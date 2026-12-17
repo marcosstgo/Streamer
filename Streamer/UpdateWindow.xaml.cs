@@ -14,13 +14,13 @@ namespace Streamer
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(10) };
         private CancellationTokenSource? _cts;
         private readonly string _newVersion;
-        private readonly string _downloadUrl;
+        private readonly Streamer.Core.UpdateAsset _asset;
 
-        public UpdateWindow(string newVersion, string downloadUrl)
+        public UpdateWindow(string newVersion, Streamer.Core.UpdateAsset asset)
         {
             InitializeComponent();
             _newVersion = newVersion;
-            _downloadUrl = downloadUrl;
+            _asset = asset;
 
             var current = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "?";
             CurrentVersionText.Text = $"v{current}";
@@ -54,22 +54,43 @@ namespace Streamer
 
         private async Task DownloadAndApplyAsync(CancellationToken ct)
         {
-            // Determine paths — Environment.ProcessPath is reliable for single-file apps
+            // A13: without the published SHA-256 there is no update
+            if (string.IsNullOrWhiteSpace(_asset.Sha256Url))
+            {
+                Fail(Str.G("str_update_no_sha"));
+                return;
+            }
+
+            // Environment.ProcessPath is reliable for single-file apps
             var currentExe = Environment.ProcessPath
                 ?? Process.GetCurrentProcess().MainModule?.FileName
                 ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Streamer Pro.exe");
-            var tempExe = Path.Combine(Path.GetTempPath(), $"StreamerPro-update-{_newVersion}.exe");
+            // Download next to the .exe (same volume, so the final move is a rename)
+            var newExe = currentExe + ".new";
 
-            // Download
             StatusText.Text = Str.G("str_update_connecting");
-            using var req = new HttpRequestMessage(HttpMethod.Get, _downloadUrl);
+            string? expectedSha;
+            using (var shaReq = new HttpRequestMessage(HttpMethod.Get, _asset.Sha256Url))
+            {
+                shaReq.Headers.UserAgent.ParseAdd("StreamerPro/updater");
+                using var shaResp = await _http.SendAsync(shaReq, ct);
+                shaResp.EnsureSuccessStatusCode();
+                expectedSha = Streamer.Core.UpdatePackage.ParseSha256(await shaResp.Content.ReadAsStringAsync(ct));
+            }
+            if (expectedSha == null)
+            {
+                Fail(Str.G("str_update_no_sha"));
+                return;
+            }
+
+            using var req = new HttpRequestMessage(HttpMethod.Get, _asset.ExeUrl);
             req.Headers.UserAgent.ParseAdd("StreamerPro/updater");
             using var response = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
 
-            var total = response.Content.Headers.ContentLength ?? -1L;
-            using var srcStream = await response.Content.ReadAsStreamAsync(ct);
-            using (var fileStream = new FileStream(tempExe, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true))
+            var total = response.Content.Headers.ContentLength ?? _asset.ExeSize;
+            using (var srcStream = await response.Content.ReadAsStreamAsync(ct))
+            using (var fileStream = new FileStream(newExe, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true))
             {
                 var buffer = new byte[65536];
                 long downloaded = 0;
@@ -85,46 +106,51 @@ namespace Streamer
                         var pct = (double)downloaded / total * 100;
                         var mb = downloaded / 1_048_576.0;
                         var totalMb = total / 1_048_576.0;
-                        Dispatcher.Invoke(() =>
-                        {
-                            DownloadProgress.Value = pct;
-                            StatusText.Text = string.Format(Str.G("str_update_downloading_fmt"), mb, totalMb);
-                        });
+                        DownloadProgress.Value = Math.Min(pct, 98);
+                        StatusText.Text = string.Format(Str.G("str_update_downloading_fmt"), mb, totalMb);
                     }
                 }
             }
 
-            Dispatcher.Invoke(() =>
+            // A13: size against assets[].size and SHA-256 against the published .sha256
+            var problem = Streamer.Core.UpdatePackage.Verify(newExe, _asset.ExeSize, expectedSha);
+            if (problem != null)
             {
-                DownloadProgress.Value = 99;
-                StatusText.Visibility = Visibility.Collapsed;
-                SuccessBanner.Visibility = Visibility.Visible;
-            });
+                try { File.Delete(newExe); } catch { }
+                Logger.LogError($"Update verification failed: {problem}");
+                Fail(string.Format(Str.G("str_update_verify_failed_fmt"), problem));
+                return;
+            }
 
-            // Small delay so user sees the success banner
-            await Task.Delay(1500, ct);
-
-            // Write a batch script to replace the exe and relaunch
-            var batchPath = Path.Combine(Path.GetTempPath(), "streamerpro_update.bat");
-            File.WriteAllText(batchPath,
-                $"@echo off\r\n" +
-                $"ping 127.0.0.1 -n 6 > nul\r\n" +
-                $":retry\r\n" +
-                $"move /Y \"{tempExe}\" \"{currentExe}\"\r\n" +
-                $"if errorlevel 1 (ping 127.0.0.1 -n 3 > nul & goto retry)\r\n" +
-                $"start \"\" \"{currentExe}\"\r\n" +
-                $"del \"%~f0\"\r\n");
-
-            var psi = new ProcessStartInfo("cmd.exe", $"/c \"{batchPath}\"")
+            // A12: rename the running .exe to .old, move the new one into place, relaunch; .old is deleted on next start
+            try
             {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
-            Process.Start(psi);
+                Streamer.Core.UpdatePackage.Swap(currentExe, newExe);
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(newExe); } catch { }
+                Logger.LogError($"Update swap failed: {ex}");
+                Fail(string.Format(Str.G("str_update_install_failed_fmt"), ex.Message));
+                return;
+            }
 
-            // Close application
-            System.Windows.Application.Current.Dispatcher.Invoke(() => System.Windows.Application.Current.Shutdown());
+            DownloadProgress.Value = 100;
+            StatusText.Visibility = Visibility.Collapsed;
+            SuccessBanner.Visibility = Visibility.Visible;
+            await Task.Delay(1500, CancellationToken.None);
+
+            Process.Start(new ProcessStartInfo(currentExe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(currentExe) ?? "" });
+            System.Windows.Application.Current.Shutdown();
+        }
+
+        private void Fail(string message)
+        {
+            StatusText.Visibility = Visibility.Visible;
+            StatusText.Text = message;
+            DownloadProgress.Value = 0;
+            UpdateBtn.IsEnabled = false;
+            CancelBtn.IsEnabled = true;
         }
 
         private void CancelBtn_Click(object sender, RoutedEventArgs e)

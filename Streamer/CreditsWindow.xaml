@@ -24,13 +24,9 @@
             </Grid.RowDefinitions>
 
             <!-- Header with gradient -->
-            <Border Grid.Row="0" Background="{StaticResource HeaderGradient}" Padding="24,22" CornerRadius="18,18,0,0">
+            <Border Grid.Row="0" Background="{DynamicResource HeaderGradient}" Padding="24,22" CornerRadius="18,18,0,0">
                 <StackPanel HorizontalAlignment="Center">
-                    <Border Width="74" Height="74" CornerRadius="18" Background="#0D1621" BorderBrush="#324256" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,10">
-                        <Grid>
-                            <TextBlock Text="&#x1F4E1;" FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI Emoji" Foreground="{StaticResource AccentYellow}"/>
-                        </Grid>
-                    </Border>
+                    <Image Source="/streamerpro.png" Width="74" Height="74" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                     <TextBlock Text="Streamer Pro" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Center"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
                         <Border Background="{StaticResource BadgeBackground}" CornerRadius="10" Padding="9,4">
@@ -38,7 +34,7 @@
                         </Border>
                     </StackPanel>
                     <TextBlock Text="{DynamicResource str_credits_tagline}" Foreground="{StaticResource TextSecondary}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0" FontStyle="Italic"/>
-                    <TextBlock Text="Built with community tools, open tech and a lot of iteration." Foreground="{StaticResource TextMuted}" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    <TextBlock Text="{DynamicResource str_credits_subtitle}" Foreground="{StaticResource TextMuted}" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 

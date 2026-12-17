@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net.Http;
 using System.Net.NetworkInformation;
+using Streamer.Core;
+using Streamer.Engine;
 using Streamer.Models;
 using Streamer.Services;
 using System.Diagnostics;
@@ -149,39 +151,44 @@ namespace Streamer
         private bool _allowClose = false;
         private CloseAction _rememberedAction = CloseAction.Ask;
         private readonly string prefsPath;
-        private string _currentTheme = "Pro";
+        private string _currentTheme = "Corillo";
 
         // ── Theme palette ──────────────────────────────────────────────────────
         private static System.Windows.Media.Color C(byte r, byte g, byte b) => System.Windows.Media.Color.FromRgb(r, g, b);
 
-        private static readonly (string Key, System.Windows.Media.Color Pro, System.Windows.Media.Color Arc)[] _themeColors =
+        // Paleta por tema: PRO (amarillo), ARC (cian) y Corillo (guía de marca La Ronda, 17-dic-2026; el tema por defecto).
+        private static readonly (string Key, System.Windows.Media.Color Pro, System.Windows.Media.Color Arc, System.Windows.Media.Color Corillo)[] _themeColors =
         {
-            ("BgPrimary",        C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18)),
-            ("BgPanel",          C(0x14,0x1C,0x26), C(0x15,0x16,0x22)),
-            ("BgPanelSecondary", C(0x1B,0x24,0x30), C(0x1A,0x1B,0x28)),
-            ("TextPrimary",      C(0xE6,0xED,0xF3), C(0xF0,0xF3,0xFF)),
-            ("TextSecondary",    C(0x9C,0xA6,0xB2), C(0xA8,0xB4,0xC6)),
-            ("TextMuted",        C(0x6B,0x76,0x83), C(0x74,0x7B,0x92)),
-            ("AccentYellow",     C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5)),
-            ("AccentYellowHover",C(0xFF,0xC9,0x4A), C(0x63,0xF1,0xFF)),
-            ("DangerRed",        C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E)),
-            ("DangerRedHover",   C(0xE3,0x4D,0x4D), C(0xFF,0x6A,0x86)),
-            ("StatusGreen",      C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1)),
-            ("StatusGreenBright",C(0x36,0xE0,0x7F), C(0x5A,0xF2,0xB8)),
-            ("InputBg",          C(0x0C,0x12,0x18), C(0x10,0x10,0x18)),
-            ("BadgeBackground",  C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5)),
-            ("BgCard",           C(0x14,0x1C,0x26), C(0x17,0x17,0x24)),
-            ("BgCardHover",      C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B)),
-            ("BgCardActive",     C(0x20,0x2A,0x34), C(0x22,0x24,0x34)),
-            ("Success",          C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1)),
-            ("Danger",           C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E)),
-            ("Warning",          C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5)),
-            ("BgPanelHover",     C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B)),
-            ("BgPanelActive",    C(0x20,0x2A,0x34), C(0x22,0x24,0x34)),
-            ("FocusBlue",        C(0x2D,0x9C,0xDB), C(0x63,0xF1,0xFF)),
-            ("SparklineBitrate", C(0xF5,0xB7,0x2E), C(0x63,0xF1,0xFF)),
-            ("SparklineCPU",     C(0x36,0xE0,0x7F), C(0x34,0xE8,0xA1)),
-            ("SparklineBg",      C(0x17,0x1A,0x20), C(0x10,0x10,0x18)),
+            ("BgPrimary",         C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18), C(0x05,0x10,0x33)),
+            ("BgPanel",           C(0x14,0x1C,0x26), C(0x15,0x16,0x22), C(0x0A,0x1A,0x4A)),
+            ("BgPanelSecondary",  C(0x1B,0x24,0x30), C(0x1A,0x1B,0x28), C(0x10,0x23,0x5C)),
+            ("TextPrimary",       C(0xE6,0xED,0xF3), C(0xF0,0xF3,0xFF), C(0xF5,0xF8,0xFF)),
+            ("TextSecondary",     C(0x9C,0xA6,0xB2), C(0xA8,0xB4,0xC6), C(0xA4,0xB6,0xE6)),
+            ("TextMuted",         C(0x6B,0x76,0x83), C(0x74,0x7B,0x92), C(0x70,0x84,0xBC)),
+            ("AccentYellow",      C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5), C(0xFF,0x6A,0x3D)),
+            ("AccentYellowHover", C(0xFF,0xC9,0x4A), C(0x63,0xF1,0xFF), C(0xFF,0x86,0x60)),
+            ("DangerRed",         C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E), C(0xE6,0x2B,0x4F)),
+            ("DangerRedHover",    C(0xE3,0x4D,0x4D), C(0xFF,0x6A,0x86), C(0xFF,0x45,0x68)),
+            ("StatusGreen",       C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1), C(0x35,0xE0,0xA1)),
+            ("StatusGreenBright", C(0x36,0xE0,0x7F), C(0x5A,0xF2,0xB8), C(0x5F,0xF0,0xB8)),
+            ("InputBg",           C(0x0C,0x12,0x18), C(0x10,0x10,0x18), C(0x06,0x12,0x3A)),
+            ("BadgeBackground",   C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5), C(0xFF,0x6A,0x3D)),
+            ("BgCard",            C(0x14,0x1C,0x26), C(0x17,0x17,0x24), C(0x0C,0x1D,0x52)),
+            ("BgCardHover",       C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B), C(0x12,0x27,0x66)),
+            ("BgCardActive",      C(0x20,0x2A,0x34), C(0x22,0x24,0x34), C(0x18,0x30,0x78)),
+            ("Success",           C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1), C(0x35,0xE0,0xA1)),
+            ("Danger",            C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E), C(0xFF,0x2D,0x55)),
+            ("Warning",           C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5), C(0xFF,0xD2,0x3F)),
+            ("BgPanelHover",      C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B), C(0x12,0x27,0x66)),
+            ("BgPanelActive",     C(0x20,0x2A,0x34), C(0x22,0x24,0x34), C(0x18,0x30,0x78)),
+            ("FocusBlue",         C(0x2D,0x9C,0xDB), C(0x63,0xF1,0xFF), C(0x6C,0xB8,0xFF)),
+            ("SparklineBitrate",  C(0xF5,0xB7,0x2E), C(0x63,0xF1,0xFF), C(0xFF,0x6A,0x3D)),
+            ("SparklineCPU",      C(0x36,0xE0,0x7F), C(0x34,0xE8,0xA1), C(0x35,0xE0,0xA1)),
+            ("SparklineBg",       C(0x17,0x1A,0x20), C(0x10,0x10,0x18), C(0x06,0x12,0x3A)),
+            ("BgInset",           C(0x0D,0x16,0x21), C(0x10,0x10,0x18), C(0x06,0x12,0x3A)),
+            ("BgInset2",          C(0x0E,0x18,0x23), C(0x13,0x13,0x1E), C(0x08,0x17,0x45)),
+            ("BorderInset",       C(0x2C,0x3D,0x50), C(0x33,0x3A,0x4A), C(0x22,0x3A,0x80)),
+            ("OnAccent",          C(0x00,0x00,0x00), C(0x00,0x00,0x00), C(0x06,0x14,0x3F)),
         };
 
         // FFmpeg progress parsing
@@ -195,16 +202,9 @@ namespace Streamer
         private DateTime _lastCpuCheck;
         private TimeSpan _lastCpuTime;
 
-        // Frame-based watchdog — tracks real output frames to detect frozen streams.
-        // Only fires after at least one frame has been produced (never during startup/connecting).
-        private int _lastFrameCount = -1;
-        private DateTime _lastFrameAdvancedUtc = DateTime.MinValue;
-        private DateTime _lastProgressUtc = DateTime.MinValue;
         private string _lastVideoHealthState = "init";
         private int _lastFfmpegExitCode = -1;
 
-        // Circular buffer size for stderr/stdout to prevent unbounded memory growth
-        private const int MaxStderrBufferLines = 200;
         private static readonly HashSet<string> StaticOverlayExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".png",
@@ -263,11 +263,6 @@ namespace Streamer
             catch { }
         }
 
-        // Reconnection settings for online mode
-        private const int MaxReconnectAttempts = 5;
-        private static readonly int[] ReconnectDelaysMs = { 2000, 4000, 8000, 16000, 30000 };
-        // Capture mode reconnects faster — DXGI recovers in milliseconds, no need to wait 2s
-        private static readonly int[] CaptureReconnectDelaysMs = { 500, 1000, 2000, 4000, 8000 };
 
         private static bool IsStaticOverlay(string overlayPath)
         {
@@ -282,7 +277,7 @@ namespace Streamer
 
             try
             {
-                overlaySize = Math.Clamp(overlaySize, 48, 128);
+                overlaySize = FfmpegArgs.ClampOverlaySize(overlaySize);
                 var fileInfo = new FileInfo(overlayPath);
                 var stamp = fileInfo.LastWriteTimeUtc.Ticks;
                 var cacheKey = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes($"{overlayPath}|{stamp}|{overlaySize}")));
@@ -479,7 +474,7 @@ namespace Streamer
 
                             if (root.TryGetProperty("RtmpBase", out var rtmpBase))
                             {
-                                RTMPBase.Text = CorregirRtmpCorillo(rtmpBase.GetString() ?? string.Empty);
+                                RTMPBase.Text = RtmpUrl.CorregirRtmpCorillo(rtmpBase.GetString() ?? string.Empty);
                                 SyncPlatformComboFromUrl();
                             }
 
@@ -734,7 +729,7 @@ namespace Streamer
                         };
                         await Dispatcher.InvokeAsync(() =>
                         {
-                            HardwareAccel.Content = $"Hardware Acceleration ({gpuLabel})";
+                            HardwareAccel.Content = Str.G("str_hw_accel") + " (" + gpuLabel + ")";
                             HardwareAccel.IsChecked = true;
                             AddToHistory($"HW encoder detected: {_detectedHwEncoder} ({gpuLabel})");
                         });
@@ -742,7 +737,7 @@ namespace Streamer
                     else
                     {
                         await Dispatcher.InvokeAsync(() =>
-                            HardwareAccel.Content = "Hardware Acceleration (No GPU)");
+                            HardwareAccel.Content = Str.G("str_hw_accel") + " (" + Str.G("str_no_gpu") + ")");
                         Debug.WriteLine("No HW encoder available, will use libx264.");
                     }
                 }
@@ -758,56 +753,6 @@ namespace Streamer
         private string GetFFprobePath()
         {
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory ?? string.Empty, "ffprobe.exe");
-        }
-
-        // Validate a single video file using ffprobe. Runs without touching UI thread.
-        // Returns (ok, message) where message is non-null when a log entry should be recorded on the UI thread.
-        private async Task<(bool ok, string? message)> ValidateVideoWithFFprobeAsync(string filePath)
-        {
-            try
-            {
-                var ffprobePath = GetFFprobePath();
-                if (!File.Exists(ffprobePath))
-                {
-                    // ffprobe not available, skip validation
-                    return (true, null);
-                }
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = ffprobePath,
-                    Arguments = $"-v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 \"{filePath}\"",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var proc = new Process { StartInfo = psi };
-                proc.Start();
-
-                var outputTask = proc.StandardOutput.ReadToEndAsync();
-                var errorTask = proc.StandardError.ReadToEndAsync();
-                var waitTask = proc.WaitForExitAsync();
-
-                await Task.WhenAll(outputTask, errorTask, waitTask).ConfigureAwait(false);
-
-                var output = await outputTask.ConfigureAwait(false);
-                var error = await errorTask.ConfigureAwait(false);
-
-                bool ok = proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(output);
-                if (!ok)
-                {
-                    return (false, $"Skipped invalid video: {Path.GetFileName(filePath)}");
-                }
-
-                return (true, null);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"ffprobe validation error for {filePath}: {ex}");
-                return (false, $"Skipped invalid video: {Path.GetFileName(filePath)}");
-            }
         }
 
         private async Task CheckFFmpegAsync()
@@ -907,7 +852,7 @@ namespace Streamer
         // ── Auto-update ───────────────────────────────────────────────────────
         private static readonly HttpClient _updateHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
         private string? _latestVersion;
-        private string? _latestDownloadUrl;
+        private UpdateAsset? _latestAsset;
 
         private async Task CheckForUpdateAsync()
         {
@@ -924,31 +869,18 @@ namespace Streamer
                 var root = doc.RootElement;
 
                 var tagName = root.GetProperty("tag_name").GetString() ?? "";
-                var latestVersion = tagName.TrimStart('v');
+                var latestVersion = UpdateVersion.FromTag(tagName);
                 var currentVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
-                // Find exe asset
-                string? downloadUrl = null;
-                if (root.TryGetProperty("assets", out var assets))
-                {
-                    foreach (var asset in assets.EnumerateArray())
-                    {
-                        var name = asset.GetProperty("name").GetString() ?? "";
-                        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                        {
-                            downloadUrl = asset.GetProperty("browser_download_url").GetString();
-                            break;
-                        }
-                    }
-                }
+                // Find the exe asset, its size and its .sha256 (A13)
+                var asset = UpdatePackage.FromRelease(root);
 
-                if (Version.TryParse(latestVersion, out var latest) &&
-                    Version.TryParse(currentVersion, out var current) &&
-                    latest > current &&
-                    downloadUrl != null)
+                if (UpdateVersion.IsNewer(latestVersion, currentVersion) && asset != null)
                 {
+                    if (asset.Sha256Url == null)
+                        Logger.LogError($"Update v{latestVersion}: the release has no {asset.ExeName}.sha256; it will not be installed.");
                     _latestVersion = latestVersion;
-                    _latestDownloadUrl = downloadUrl;
+                    _latestAsset = asset;
 
                     await Dispatcher.InvokeAsync(() =>
                     {
@@ -965,27 +897,11 @@ namespace Streamer
 
         private void UpdateBadge_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (_latestDownloadUrl == null) return;
-            var win = new UpdateWindow(_latestVersion!, _latestDownloadUrl) { Owner = this };
+            if (_latestAsset == null) return;
+            var win = new UpdateWindow(_latestVersion!, _latestAsset) { Owner = this };
             win.ShowDialog();
         }
         // ──────────────────────────────────────────────────────────────────────
-
-        /// <summary>
-        /// Corillo moved its RTMP ingest from corillo.live (now behind Cloudflare, port 1935 closed) to media.corillo.live.
-        /// Rewrites the old address saved in settings or favorites so existing users keep streaming.
-        /// </summary>
-        internal static string CorregirRtmpCorillo(string url)
-        {
-            var limpio = (url ?? string.Empty).Trim();
-            if (limpio.StartsWith("rtmp://corillo.live/", StringComparison.OrdinalIgnoreCase) ||
-                limpio.StartsWith("rtmp://www.corillo.live/", StringComparison.OrdinalIgnoreCase))
-            {
-                var resto = limpio.Substring(limpio.IndexOf("corillo.live/", StringComparison.OrdinalIgnoreCase) + "corillo.live/".Length);
-                return "rtmp://media.corillo.live/" + resto;
-            }
-            return url ?? string.Empty;
-        }
 
         private async Task CheckServerStatusAsync()
         {
@@ -996,20 +912,7 @@ namespace Streamer
 
                 try
                 {
-                    if (!string.IsNullOrWhiteSpace(rtmpUrl))
-                    {
-                        var cleaned = rtmpUrl.Trim().TrimEnd('/');
-                        // Extract hostname from rtmp://host/path or similar
-                        if (cleaned.Contains("://"))
-                        {
-                            var afterScheme = cleaned.Substring(cleaned.IndexOf("://") + 3);
-                            host = afterScheme.Split('/', ':', '?')[0];
-                        }
-                        else
-                        {
-                            host = cleaned.Split('/', ':', '?')[0];
-                        }
-                    }
+                    host = RtmpUrl.ExtractHost(rtmpUrl);
                 }
                 catch { }
 
@@ -1026,27 +929,37 @@ namespace Streamer
 
                 var displayHost = host;
 
-                // Ping the server to measure latency
+                // Ping the server to measure latency. Many servers and networks block ICMP, so when ping does not
+                // answer (timeout OR exception) fall back to a TCP connect on the RTMP port of the URL.
                 long latencyMs = -1;
                 bool online = false;
                 try
                 {
                     using var ping = new Ping();
-                    var reply = await ping.SendPingAsync(host, 3000);
+                    var reply = await ping.SendPingAsync(host, 2000);
                     if (reply.Status == IPStatus.Success)
                     {
                         latencyMs = reply.RoundtripTime;
                         online = true;
                     }
                 }
-                catch
+                catch { }
+
+                if (!online)
                 {
-                    // Ping may be blocked; fallback to TCP connect on port 1935 (RTMP)
+                    int port = rtmpUrl.TrimStart().StartsWith("rtmps://", StringComparison.OrdinalIgnoreCase) ? 443 : 1935;
+                    try
+                    {
+                        var afterHost = rtmpUrl.Substring(rtmpUrl.IndexOf(host, StringComparison.OrdinalIgnoreCase) + host.Length);
+                        if (afterHost.StartsWith(":") && int.TryParse(new string(afterHost.Skip(1).TakeWhile(char.IsDigit).ToArray()), out var pp) && pp > 0)
+                            port = pp;
+                    }
+                    catch { }
                     try
                     {
                         var sw = Stopwatch.StartNew();
                         using var tcp = new System.Net.Sockets.TcpClient();
-                        var connectTask = tcp.ConnectAsync(host, 1935);
+                        var connectTask = tcp.ConnectAsync(host, port);
                         if (await Task.WhenAny(connectTask, Task.Delay(3000)) == connectTask && tcp.Connected)
                         {
                             sw.Stop();
@@ -1125,11 +1038,8 @@ namespace Streamer
                 return false;
             }
 
-            string rtmpBase = RTMPBase.Text.Trim().TrimEnd('/');
-            if (string.IsNullOrWhiteSpace(rtmpBase) ||
-                !Uri.TryCreate(rtmpBase, UriKind.Absolute, out var rtmpBaseUri) ||
-                (!string.Equals(rtmpBaseUri.Scheme, "rtmp", StringComparison.OrdinalIgnoreCase) &&
-                 !string.Equals(rtmpBaseUri.Scheme, "rtmps", StringComparison.OrdinalIgnoreCase)))
+            string rtmpBase = RtmpUrl.NormalizeBase(RTMPBase.Text);
+            if (!RtmpUrl.IsValidBase(rtmpBase))
             {
                 System.Windows.MessageBox.Show(Str.G("str_msg_invalid_rtmp"), Str.G("str_msg_error"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1143,8 +1053,7 @@ namespace Streamer
                 return false;
             }
 
-            string streamKey = GetStreamKeyText().TrimStart('/');
-            rtmpUrl = $"{rtmpBase}/{streamKey}";
+            rtmpUrl = RtmpUrl.Combine(rtmpBase, GetStreamKeyText());
             return true;
         }
 
@@ -1264,8 +1173,8 @@ namespace Streamer
         {
             UpdateScheduledStartUi();
 
-            bool isStreaming = Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0;
-            if (!isStreaming && _scheduledStartAtLocal.HasValue && !_scheduledStartLaunching && DateTime.Now >= _scheduledStartAtLocal.Value)
+            // A11: fires even while streaming; TriggerScheduledStartAsync then discards it with its message
+            if (ScheduledStart.ShouldTrigger(_scheduledStartAtLocal, _scheduledStartLaunching, DateTime.Now))
                 _ = TriggerScheduledStartAsync();
         }
 
@@ -1273,7 +1182,7 @@ namespace Streamer
         {
             try
             {
-                var suggested = DateTime.Now.AddMinutes(10);
+                var suggested = ScheduledStart.Suggested(DateTime.Now);
                 ScheduleDateText.Text = suggested.ToString("yyyy-MM-dd");
                 ScheduleTimeText.Text = suggested.ToString("HH:mm");
                 UpdateScheduledStartUi();
@@ -1283,17 +1192,15 @@ namespace Streamer
 
         private bool TryGetScheduledStartFromInputs(out DateTime scheduledLocal)
         {
-            scheduledLocal = default;
-            var datePart = ScheduleDateText.Text.Trim();
-            var timePart = ScheduleTimeText.Text.Trim();
+            var parse = ScheduledStart.TryParse(ScheduleDateText.Text, ScheduleTimeText.Text, DateTime.Now, out scheduledLocal);
 
-            if (!DateTime.TryParse($"{datePart} {timePart}", out scheduledLocal))
+            if (parse == ScheduleParseResult.Invalid)
             {
                 MessageBox.Show(Str.G("str_schedule_invalid"), Str.G("str_msg_error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
 
-            if (scheduledLocal <= DateTime.Now.AddSeconds(5))
+            if (parse == ScheduleParseResult.TooSoon)
             {
                 MessageBox.Show(Str.G("str_schedule_past"), Str.G("str_msg_error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
@@ -1315,9 +1222,7 @@ namespace Streamer
                     var scheduled = _scheduledStartAtLocal.Value;
                     ScheduleStatusText.Text = overrideStatus ?? string.Format(Str.G("str_schedule_active_fmt"), scheduled.ToString("yyyy-MM-dd HH:mm"));
 
-                    var remaining = scheduled - DateTime.Now;
-                    if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
-                    ScheduleCountdownText.Text = string.Format(Str.G("str_schedule_countdown_fmt"), $"{remaining:dd\\:hh\\:mm\\:ss}");
+                    ScheduleCountdownText.Text = string.Format(Str.G("str_schedule_countdown_fmt"), ScheduledStart.Countdown(scheduled, DateTime.Now));
                 }
                 else
                 {
@@ -1326,7 +1231,8 @@ namespace Streamer
                 }
 
                 if (ScheduleStartBtn != null) ScheduleStartBtn.IsEnabled = !isStreaming && !_scheduledStartLaunching;
-                if (ScheduleCancelBtn != null) ScheduleCancelBtn.IsEnabled = !isStreaming && _scheduledStartAtLocal.HasValue && !_scheduledStartLaunching;
+                // A11: a pending schedule can be cancelled while streaming
+                if (ScheduleCancelBtn != null) ScheduleCancelBtn.IsEnabled = _scheduledStartAtLocal.HasValue && !_scheduledStartLaunching;
             }
             catch { }
         }
@@ -1351,13 +1257,13 @@ namespace Streamer
 
             if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0)
             {
-                await ClearScheduledStartAsync(true, Str.G("str_schedule_skipped_active")).ConfigureAwait(false);
+                await ClearScheduledStartAsync(true, Str.G("str_schedule_skipped_active"));
                 return;
             }
 
             await Dispatcher.InvokeAsync(() => UpdateScheduledStartUi(Str.G("str_status_waiting")));
             AddToHistory(string.Format(Str.G("str_schedule_triggered_fmt"), scheduled.ToString("HH:mm")));
-            await ClearScheduledStartAsync(false).ConfigureAwait(false);
+            await ClearScheduledStartAsync(false);
             await Dispatcher.InvokeAsync(() => StartStream_Click(this, new RoutedEventArgs()));
         }
 
@@ -1436,55 +1342,32 @@ namespace Streamer
         {
             try
             {
-                // Update UI metrics
+                // UI metrics only; the watchdog is fed by the engines (ProgressWatchdog)
                 var mBitrate = _regexBitrate.Match(line);
                 if (mBitrate.Success)
                     Dispatcher.BeginInvoke(() => MetricBitrate.Text = $"{mBitrate.Groups[1].Value} kb/s");
 
                 var mSpeed = _regexSpeed.Match(line);
                 if (mSpeed.Success)
-                {
-                    _lastProgressUtc = DateTime.UtcNow;
                     Dispatcher.BeginInvoke(() => MetricSpeed.Text = $"{mSpeed.Groups[1].Value}x");
-                }
 
                 var mFps = _regexFps.Match(line);
                 if (mFps.Success)
-                {
-                    _lastProgressUtc = DateTime.UtcNow;
                     Dispatcher.BeginInvoke(() => MetricFps.Text = mFps.Groups[1].Value);
-                }
-
-                // Frame count is the watchdog's heartbeat signal.
-                // Only update when the frame counter actually advances — this guarantees:
-                //   - No false positives during startup (frame=0 never triggers the watchdog)
-                //   - Reliable freeze detection once the stream is running
-                var mFrame = _regexFrame.Match(line);
-                if (mFrame.Success && int.TryParse(mFrame.Groups[1].Value, out var fc) && fc > _lastFrameCount)
-                {
-                    _lastFrameCount = fc;
-                    _lastFrameAdvancedUtc = DateTime.UtcNow;
-                    _lastProgressUtc = _lastFrameAdvancedUtc;
-                }
             }
             catch { }
         }
 
         private void ResetVideoHealthState()
         {
-            _lastFrameCount = -1;
-            _lastFrameAdvancedUtc = DateTime.MinValue;
-            _lastProgressUtc = DateTime.MinValue;
-            _watchdogKilledAt = DateTime.MinValue;
+            _watchdog.Reset();
             _lastVideoHealthState = "init";
         }
 
-        // Seconds without a new frame before the watchdog kills and restarts FFmpeg
-        private const int WatchdogStallSeconds = 35;
-        private const int WatchdogCooldownSeconds = 45;
-        private DateTime _watchdogKilledAt = DateTime.MinValue;
+        // Watchdog shared by the engines (35 s without a new frame → kill and restart FFmpeg)
+        private readonly ProgressWatchdog _watchdog = new ProgressWatchdog();
 
-        private void LogWatchdogSnapshot(string state, double staleSec, bool recentProgress, string? extra = null)
+        private void LogWatchdogSnapshot(string state, double staleSec, string? extra = null)
         {
             try
             {
@@ -1507,7 +1390,7 @@ namespace Streamer
                 try { fps = MetricFps.Text; } catch { }
 
                 Logger.LogError(
-                    $"WATCHDOG state={state}; mode={mode}; target={target}; staleSec={staleSec:F1}; recentProgress={recentProgress}; lastFrame={_lastFrameCount}; lastExit={_lastFfmpegExitCode}; fps={fps}; speed={speed}; extra={extra ?? string.Empty}");
+                    $"WATCHDOG state={state}; mode={mode}; target={target}; staleSec={staleSec:F1}; lastFrame={_watchdog.LastFrame}; lastExit={_lastFfmpegExitCode}; fps={fps}; speed={speed}; extra={extra ?? string.Empty}");
             }
             catch { }
         }
@@ -1521,28 +1404,26 @@ namespace Streamer
                 var warning = (SolidColorBrush)FindResource("Warning");
                 var danger  = (SolidColorBrush)FindResource("Danger");
 
-                bool everSeenFrames = _lastFrameAdvancedUtc != DateTime.MinValue;
-                double staleSec = everSeenFrames ? (now - _lastFrameAdvancedUtc).TotalSeconds : double.MaxValue;
-                bool recentProgress = _lastProgressUtc != DateTime.MinValue && (now - _lastProgressUtc).TotalSeconds < 12;
+                var health = _watchdog.Evaluate(now);
+                double staleSec = _watchdog.StaleSeconds(now);
                 string healthState;
 
-                // UI indicator
-                if (!everSeenFrames)
+                // UI indicator only: the kill is done by WatchdogMonitor inside the engines
+                if (health == StreamHealth.Connecting)
                 {
                     healthState = "connecting";
-                    // Startup / connecting — no frames yet, completely normal
                     VideoHealthIndicator.Fill = warning;
                     VideoHealthText.Text = Str.G("str_status_connecting");
                     VideoHealthText.Foreground = warning;
                 }
-                else if (staleSec < 5)
+                else if (health == StreamHealth.Live)
                 {
                     healthState = "live";
                     VideoHealthIndicator.Fill = success;
                     VideoHealthText.Text = Str.G("str_status_live");
                     VideoHealthText.Foreground = success;
                 }
-                else if (staleSec < WatchdogStallSeconds || recentProgress)
+                else if (health == StreamHealth.Unstable)
                 {
                     healthState = "unstable";
                     VideoHealthIndicator.Fill = warning;
@@ -1558,62 +1439,89 @@ namespace Streamer
                 }
 
                 if (_lastVideoHealthState != healthState && (healthState == "unstable" || healthState == "frozen"))
-                    LogWatchdogSnapshot(healthState, staleSec, recentProgress);
+                    LogWatchdogSnapshot(healthState, staleSec);
                 _lastVideoHealthState = healthState;
-
-                // Watchdog: only fires once real frames were seen and then stalled.
-                // The cooldown prevents repeated kills faster than one per WatchdogStallSeconds.
-                if (everSeenFrames
-                    && staleSec >= WatchdogStallSeconds
-                    && !recentProgress
-                    && (now - _watchdogKilledAt).TotalSeconds > WatchdogCooldownSeconds)
-                {
-                    var proc = ffmpegProcess;
-                    if (proc != null && !proc.HasExited)
-                    {
-                        _watchdogKilledAt = now;
-                        LogWatchdogSnapshot("kill", staleSec, recentProgress, "process killed by watchdog");
-                        Dispatcher.BeginInvoke(() => AddToHistory("⚠ Watchdog: stream congelado — reiniciando FFmpeg..."));
-                        try { proc.Kill(entireProcessTree: true); } catch { try { proc.Kill(); } catch { } }
-                    }
-                }
             }
             catch { }
         }
 
-        /// <summary>
-        /// Returns true if the stderr line is a progress/stats line (should not clutter history).
-        /// </summary>
-        private static bool IsFFmpegProgressLine(string line)
+        // ── Engine glue (Streamer.Engine): the engines run the stream, MainWindow paints the UI ──
+
+        private SingleSourceSession CreateSingleSourceSession(SingleSourceKind kind, List<string> args)
         {
-            // Progress lines typically start with "frame=", "size=", or contain "bitrate=" and "speed="
-            if (string.IsNullOrWhiteSpace(line)) return false;
-            var trimmed = line.TrimStart();
-            return trimmed.StartsWith("frame=", StringComparison.Ordinal)
-                || trimmed.StartsWith("size=", StringComparison.Ordinal)
-                || (trimmed.Contains("bitrate=") && trimmed.Contains("speed="));
+            var session = new SingleSourceSession(new SingleSourceOptions
+            {
+                FfmpegPath = GetFfmpegPath(),
+                Args = args,
+                Kind = kind,
+                ShouldLoop = () => Dispatcher.Invoke(() => ShouldLoopPlayback(isFolderMode: false)),
+                Watchdog = _watchdog
+            });
+            session.History += s => Dispatcher.BeginInvoke(() => AddToHistory(s));
+            session.Output += OnEngineFfmpegOutput;
+            session.ProcessStarted += OnEngineProcessStarted;
+            session.ProcessEnded += p =>
+            {
+                try { _lastFfmpegExitCode = p.ExitCode; } catch { }
+                Interlocked.CompareExchange(ref ffmpegProcess, null, p);
+            };
+            return session;
         }
 
-        private static bool IsBenignFFmpegWarning(string line)
+        private void OnEngineFfmpegOutput(string line)
         {
-            if (string.IsNullOrWhiteSpace(line)) return true;
-
-            return line.Contains("Resumed reading at pts", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("after a lag of", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("non monotonically increasing dts", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("Past duration", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("Thread message queue blocking", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("deprecated pixel format used", StringComparison.OrdinalIgnoreCase);
+            ParseFFmpegProgress(line);
+            if (!FfmpegErrors.IsProgressLine(line))
+                Dispatcher.BeginInvoke(() => AddToHistory(line));
         }
 
-        /// <summary>
-        /// Adds a line to a circular buffer (Queue), keeping max capacity.
-        /// </summary>
-        private static void AddToCircularBuffer(Queue<string> buffer, string line, int maxLines)
+        private void OnEngineProcessStarted(Process p)
         {
-            buffer.Enqueue(line);
-            while (buffer.Count > maxLines)
-                buffer.Dequeue();
+            _lastCpuCheck = DateTime.UtcNow;
+            _lastCpuTime = TimeSpan.Zero;
+            ffmpegProcess = p;
+        }
+
+        /// <summary>Runs an engine session in the background: UI on at the start, UI off at the end.</summary>
+        private void RunEngineSession(Func<CancellationToken, Task> run, CancellationTokenSource baseCts, int maxDurationSeconds, bool applyMaxDuration, bool waitingFirst)
+        {
+            // M2: session number; only the current session may switch the UI off when it ends
+            int session = _sessionGate.NewSession();
+            Interlocked.Exchange(ref isStreamingInt, 1);
+            _ = Task.Run(async () =>
+            {
+                using var sessionCts = applyMaxDuration
+                    ? CreateSessionCancellation(baseCts, maxDurationSeconds)
+                    : CancellationTokenSource.CreateLinkedTokenSource(baseCts.Token);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    streamStartTime = DateTime.Now;
+                    timer.Start();
+                    if (waitingFirst) UpdateStreamStatusWaiting(); else UpdateStreamStatus(true);
+                });
+                try
+                {
+                    await run(sessionCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Logger.LogError($"Engine session error: {ex}");
+                    _ = Dispatcher.BeginInvoke(() => AddToHistory($"Error: {ex.Message}"));
+                }
+                finally
+                {
+                    if (applyMaxDuration && SessionStoppedByMaxDuration(baseCts, sessionCts, maxDurationSeconds))
+                        _ = Dispatcher.BeginInvoke(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        if (!_sessionGate.IsCurrent(session)) return;
+                        Interlocked.Exchange(ref isStreamingInt, 0);
+                        timer.Stop();
+                        UpdateStreamStatus(false);
+                    });
+                }
+            });
         }
 
         private async Task LoadAndValidateSourcesAsync()
@@ -1720,33 +1628,21 @@ namespace Streamer
             return results;
         }
 
-        private async Task<(List<string> validFiles, List<string> messages)> ValidatePlayableFilesAsync(IEnumerable<string> files)
-        {
-            var fileList = files.ToList();
-            var validationTasks = fileList.Select(async v =>
-            {
-                var res = await ValidateVideoWithFFprobeAsync(v).ConfigureAwait(false);
-                return (path: v, result: res);
-            }).ToList();
-
-            var validationResults = await Task.WhenAll(validationTasks).ConfigureAwait(false);
-            var validFiles = new List<string>();
-            var messages = new List<string>();
-            foreach (var vr in validationResults)
-            {
-                if (vr.result.ok) validFiles.Add(vr.path);
-                if (!string.IsNullOrEmpty(vr.result.message)) messages.Add(vr.result.message!);
-            }
-
-            return (validFiles, messages);
-        }
-
         private async void StartStream_Click(object sender, RoutedEventArgs e)
         {
+            // M1: ignore a second click while starting or streaming
+            if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0 || !_sessionGate.TryBeginStart())
+                return;
+            SetStartButtonsEnabled(false);
+            // M1: this start's CTS, captured before any await (a second click can no longer swap it underneath)
+            ffmpegCts?.Cancel();
+            var baseCts = new CancellationTokenSource();
+            ffmpegCts = baseCts;
             try
             {
+                // A10: no ConfigureAwait(false) here: the rest of the handler touches the UI
                 if (_scheduledStartAtLocal.HasValue)
-                    await ClearScheduledStartAsync(false).ConfigureAwait(false);
+                    await ClearScheduledStartAsync(false);
 
                 if (!TryGetMaxDurationSeconds(out var maxDurationSeconds))
                     return;
@@ -1767,10 +1663,6 @@ namespace Streamer
                 bool forceYuv = ForceYUV.IsChecked == true;
                 string overlayPos = ((OverlayPositionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()) ?? "W-w-10:H-h-10";
                 int overlaySize = int.TryParse((OverlaySizeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString(), out var osz) ? osz : 130;
-
-                // Cancel previous if any and create new CTS
-                ffmpegCts?.Cancel();
-                ffmpegCts = new CancellationTokenSource();
 
                 // Sync mode flag from actual radio button state to avoid stale value
                 IsOnlineMode = ModeOnline.IsChecked == true;
@@ -1813,7 +1705,7 @@ namespace Streamer
 
                     args.AddRange(new[] { "-hide_banner", "-re", "-i", sourceUrl });
                     if (overlayActive) AddOverlayInputArguments(args, overlayPath, overlaySize);
-                    args.AddRange(BuildEncodingArguments(
+                    args.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
                         preset: preset,
                         videoBitrate: vBitrate,
@@ -1838,54 +1730,9 @@ namespace Streamer
 
                     // Start ffmpeg with auto-reconnect on failure and optional loop
                     var capturedArgs = args.ToList();
-                    var capturedCts = ffmpegCts;
-                    _ = Task.Run(async () =>
-                    {
-                        using var sessionCts = CreateSessionCancellation(capturedCts!, maxDurationSeconds);
-                        await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 1); streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatus(true); });
-                        int attempt = 0;
-                        try
-                        {
-                            while (!sessionCts.Token.IsCancellationRequested)
-                            {
-                                await ExecuteFFmpegAsync(capturedArgs, sessionCts.Token).ConfigureAwait(false);
-
-                                if (SessionStoppedByMaxDuration(capturedCts!, sessionCts, maxDurationSeconds))
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                                    break;
-                                }
-
-                                if (capturedCts.Token.IsCancellationRequested) break;
-
-                                // Check if Loop Infinito is enabled — if so, restart immediately (no backoff)
-                                bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: false));
-                                if (shouldLoop)
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory("Loop: restarting source..."));
-                                    attempt = 0; // reset reconnect counter
-                                    continue;
-                                }
-
-                                // Not looping — treat as unexpected end, reconnect with backoff
-                                attempt++;
-                                if (attempt >= MaxReconnectAttempts)
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Max reconnect attempts ({MaxReconnectAttempts}) reached. Stopping."));
-                                    break;
-                                }
-
-                                var delayMs = ReconnectDelaysMs[Math.Min(attempt - 1, ReconnectDelaysMs.Length - 1)];
-                                await Dispatcher.InvokeAsync(() => AddToHistory($"Stream ended unexpectedly. Reconnecting in {delayMs / 1000}s (attempt {attempt}/{MaxReconnectAttempts})..."));
-                                await Task.Delay(delayMs, sessionCts.Token).ConfigureAwait(false);
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
-                    });
+                    var capturedCts = baseCts;
+                    var onlineSession = CreateSingleSourceSession(SingleSourceKind.Online, capturedArgs);
+                    RunEngineSession(onlineSession.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: false);
 
                     AddToHistory($"Stream iniciado: {sourceObj.Name} - {vBitrate}");
                 }
@@ -1910,7 +1757,7 @@ namespace Streamer
 
                     args.AddRange(new[] { "-hide_banner", "-fflags", "+genpts+discardcorrupt", "-avoid_negative_ts", "make_zero", "-re", "-i", selectedFilePath });
                     if (overlayActive) AddOverlayInputArguments(args, overlayPath, overlaySize);
-                    args.AddRange(BuildEncodingArguments(
+                    args.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
                         preset: preset,
                         videoBitrate: vBitrate,
@@ -1934,58 +1781,10 @@ namespace Streamer
                     }
 
                     var capturedArgs = args.ToList();
-                    var capturedCts = ffmpegCts;
+                    var capturedCts = baseCts;
                     var fileName = Path.GetFileName(selectedFilePath);
-                    _ = Task.Run(async () =>
-                    {
-                        using var sessionCts = CreateSessionCancellation(capturedCts!, maxDurationSeconds);
-                        await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 1); streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatus(true); });
-                        int errorAttempt = 0;
-                        try
-                        {
-                            while (!sessionCts.Token.IsCancellationRequested)
-                            {
-                                _lastFfmpegExitCode = -1;
-                                await ExecuteFFmpegAsync(capturedArgs, sessionCts.Token).ConfigureAwait(false);
-
-                                if (SessionStoppedByMaxDuration(capturedCts!, sessionCts, maxDurationSeconds))
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                                    break;
-                                }
-
-                                if (capturedCts.Token.IsCancellationRequested) break;
-
-                                int exitCode = _lastFfmpegExitCode;
-                                if (exitCode == 0)
-                                {
-                                    // File finished normally — apply loop setting
-                                    errorAttempt = 0;
-                                    bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: false));
-                                    if (shouldLoop)
-                                    {
-                                        await Dispatcher.InvokeAsync(() => AddToHistory("Loop: restarting file..."));
-                                        continue;
-                                    }
-                                    break;
-                                }
-                                else
-                                {
-                                    // FFmpeg exited with error (network drop, watchdog kill, etc.) — reconnect
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    int delayMs = ReconnectDelaysMs[Math.Min(errorAttempt - 1, ReconnectDelaysMs.Length - 1)];
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Reconectando... intento {errorAttempt}/{MaxReconnectAttempts}"));
-                                    await Task.Delay(delayMs, sessionCts.Token).ConfigureAwait(false);
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
-                    });
+                    var fileSession = CreateSingleSourceSession(SingleSourceKind.File, capturedArgs);
+                    RunEngineSession(fileSession.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: false);
 
                     AddToHistory($"Stream iniciado: {fileName} - {vBitrate}");
                 }
@@ -2022,41 +1821,12 @@ namespace Streamer
                     bool captureHw = HardwareAccel.IsChecked == true && _detectedHwEncoder != null;
                     string captureEncoder = captureHw ? _detectedHwEncoder! : "libx264";
                     // Downscale to profile resolution (e.g. 1920x1080) — same as OBS canvas output
-                    string captureScale = string.IsNullOrWhiteSpace(resolution) ? "" : resolution.Replace("x", ":");
-                    var captureArgs = BuildCaptureArgs(captureMonitorIdx, captureFps, captureAudio, captureAudioDevice, captureScale, rtmpUrl, vBitrate, aBitrate, captureEncoder);
-                    var capturedCaptureCts = ffmpegCts!;
+                    string captureScale = FfmpegArgs.CaptureScaleFromResolution(resolution);
+                    var captureArgs = FfmpegArgs.BuildCaptureArgs(captureMonitorIdx, captureFps, captureAudio, captureAudioDevice, captureScale, rtmpUrl, vBitrate, aBitrate, captureEncoder);
+                    var capturedCaptureCts = baseCts;
 
-                    _ = Task.Run(async () =>
-                    {
-                        System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
-                        await Dispatcher.InvokeAsync(() => { streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatus(true); });
-                        int errorAttempt = 0;
-                        try
-                        {
-                            while (!capturedCaptureCts.Token.IsCancellationRequested)
-                            {
-                                ResetVideoHealthState();
-                                _lastFfmpegExitCode = -1;
-                                await ExecuteFFmpegAsync(captureArgs, capturedCaptureCts.Token).ConfigureAwait(false);
-                                if (capturedCaptureCts.Token.IsCancellationRequested) break;
-                                int exitCode = _lastFfmpegExitCode;
-                                if (exitCode != 0)
-                                {
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    int delayMs = CaptureReconnectDelaysMs[Math.Min(errorAttempt - 1, CaptureReconnectDelaysMs.Length - 1)];
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Reconectando... intento {errorAttempt}/{MaxReconnectAttempts}"));
-                                    await Task.Delay(delayMs, capturedCaptureCts.Token).ConfigureAwait(false);
-                                }
-                                else break;
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
-                    });
+                    var captureSession = CreateSingleSourceSession(SingleSourceKind.Capture, captureArgs);
+                    RunEngineSession(captureSession.RunAsync, capturedCaptureCts, maxDurationSeconds, applyMaxDuration: false, waitingFirst: false);
 
                     AddToHistory($"🎮 Captura: Monitor {captureMonitorIdx + 1} @ {captureFps}fps → {vBitrate}{(captureAudio ? "" : " (sin audio)")}");
                 }
@@ -2087,9 +1857,8 @@ namespace Streamer
                     var folderPath = SelectedFolderPath!;
 
                     // gather files
-                    var exts = new[] { ".mp4", ".mkv", ".mov", ".avi", ".webm" };
                     var vids = Directory.EnumerateFiles(folderPath)
-                                .Where(f => exts.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                                .Where(FolderPlaylist.IsVideoFile)
                                 .ToList();
 
                     // Capture UI flags that will be needed after awaits to avoid cross-thread access
@@ -2102,7 +1871,7 @@ namespace Streamer
 
                     if (capturedHighlights)
                     {
-                        var hlCts = ffmpegCts;
+                        var hlCts = baseCts;
                         var capturedHlFolders = new List<string> { folderPath }
                             .Concat(_hlExtraFolders.Where(Directory.Exists))
                             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -2115,11 +1884,10 @@ namespace Streamer
                             "-hide_banner",
                             "-fflags", "+genpts+discardcorrupt",
                             "-avoid_negative_ts", "make_zero",
-                            "-thread_queue_size", "512",
                             "-f", "mpegts", "-i", "pipe:0"
                         };
                         if (overlayActive) AddOverlayInputArguments(streamerArgs, overlayPath, overlaySize);
-                        streamerArgs.AddRange(BuildEncodingArguments(
+                        streamerArgs.AddRange(FfmpegArgs.BuildEncodingArguments(
                             rtmpUrl: rtmpUrl,
                             preset: preset,
                             videoBitrate: vBitrate,
@@ -2135,17 +1903,19 @@ namespace Streamer
                             overlaySize: overlaySize
                         ));
 
+                        int hlSession = _sessionGate.NewSession(); // M2
+                        System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
                         _ = Task.Run(async () =>
                         {
                             using var sessionCts = CreateSessionCancellation(hlCts!, maxDurationSeconds);
                             var sessionToken = sessionCts.Token;
-                            System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
                             await Dispatcher.InvokeAsync(() => { streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatusWaiting(); });
                             HlLogOpen(string.Join(", ", capturedHlFolders));
 
                             var clipQueue = new Queue<string>();
                             var queuedOrPendingClips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                             string? lastPlayed = null;
+                            var repeatGuard = new HighlightRepeatGuard(); // A14
                             bool isInRepeat = false;
                             var queueLock = new object();
                             Process? supplierProc = null;
@@ -2153,6 +1923,9 @@ namespace Streamer
                             Stream? streamerStdin = null;
                             bool streamerStarted = false;
                             var supplierKillCts = new CancellationTokenSource();
+                            // Watchdog del streamer (antes lo hacía el timer de la interfaz)
+                            _ = WatchdogMonitor.RunAsync(_watchdog, () => streamerProc,
+                                stale => Dispatcher.BeginInvoke(() => AddToHistory("⚠ Watchdog: stream congelado — reiniciando FFmpeg...")), sessionToken);
 
                             // Scan inicial — todas las carpetas, ordenado por fecha de creación
                             var initialClips = capturedHlFolders
@@ -2332,16 +2105,24 @@ namespace Streamer
                                             _ = HlRelayAsync(supplierProc.StandardOutput.BaseStream, streamerStdin!, sessionToken);
                                             await Dispatcher.InvokeAsync(() => UpdateStreamStatus(true));
 
-                                            // Esperar que el clip termine naturalmente — no interrumpible por clip nuevo
+                                            // Esperar que el clip termine naturalmente — no interrumpible por clip nuevo.
+                                            // A1: también se espera al streamer; si muere, se mata el supplier (si no, se queda
+                                            // bloqueado con la tubería llena) y arriba del bucle se reinicia el streamer.
                                             bool killed = false;
-                                            try { await supplierProc.WaitForExitAsync(sessionToken).ConfigureAwait(false); }
-                                            catch (OperationCanceledException) { killed = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
-                                            HlLogWrite("clip_end", new { file = Path.GetFileName(clip), elapsed_ms = (int)(DateTime.Now - clipStart).TotalMilliseconds, exit_code = supplierProc?.ExitCode, was_killed = killed });
+                                            var supplierDone = supplierProc.WaitForExitAsync(sessionToken);
+                                            var streamerGone = streamerProc!.WaitForExitAsync(sessionToken);
+                                            await Task.WhenAny(supplierDone, streamerGone).ConfigureAwait(false);
+                                            if (!supplierDone.IsCompletedSuccessfully) { killed = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
+                                            int clipExit = PipeProcesses.ExitCodeSafe(supplierProc);
+                                            repeatGuard.OnClipEnded(clip, DateTime.Now - clipStart, clipExit, killed);
+                                            HlLogWrite("clip_end", new { file = Path.GetFileName(clip), elapsed_ms = (int)(DateTime.Now - clipStart).TotalMilliseconds, exit_code = clipExit, was_killed = killed });
                                         }
                                         else if (lastPlayed != null)
                                         {
                                             isInRepeat = true;
-                                            HlLogWrite("repeat_start", new { file = Path.GetFileName(lastPlayed) });
+                                            // A14: repetir el último clip que sirvió
+                                            var repeatClip = repeatGuard.ClipToRepeat(lastPlayed)!;
+                                            HlLogWrite("repeat_start", new { file = Path.GetFileName(repeatClip) });
 
                                             // Matar supplier anterior
                                             try { supplierProc?.Kill(entireProcessTree: true); } catch { }
@@ -2350,18 +2131,32 @@ namespace Streamer
                                             var supArgs = new List<string>
                                             {
                                                 "-hide_banner", "-fflags", "+genpts", "-avoid_negative_ts", "make_zero",
-                                                "-stream_loop", "-1", "-re", "-i", lastPlayed,
+                                                "-stream_loop", "-1", "-re", "-i", repeatClip,
                                                 "-c", "copy", "-f", "mpegts", "pipe:1"
                                             };
                                             supplierProc = HlStartSupplier(supArgs);
                                             _ = HlRelayAsync(supplierProc.StandardOutput.BaseStream, streamerStdin!, sessionToken);
                                             await Dispatcher.InvokeAsync(() => UpdateStreamStatus(true));
 
-                                            // Esperar hasta que llegue clip nuevo (supplierKillCts) o el usuario pare
+                                            // Esperar hasta que llegue clip nuevo (supplierKillCts), el usuario pare o el streamer muera (A1)
+                                            var repeatStart = DateTime.Now;
                                             bool repeatKilled = false;
-                                            try { await supplierProc.WaitForExitAsync(killLinked.Token).ConfigureAwait(false); }
-                                            catch (OperationCanceledException) { repeatKilled = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
-                                            HlLogWrite("repeat_end", new { reason = sessionToken.IsCancellationRequested ? "stop" : "new_clip", was_killed = repeatKilled });
+                                            var repeatDone = supplierProc.WaitForExitAsync(killLinked.Token);
+                                            var streamerGoneR = streamerProc!.WaitForExitAsync(sessionToken);
+                                            await Task.WhenAny(repeatDone, streamerGoneR).ConfigureAwait(false);
+                                            if (!repeatDone.IsCompletedSuccessfully) { repeatKilled = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
+                                            var repeatLived = DateTime.Now - repeatStart;
+                                            HlLogWrite("repeat_end", new { reason = sessionToken.IsCancellationRequested ? "stop" : (repeatKilled ? "new_clip" : "supplier_exit"), was_killed = repeatKilled, lived_ms = (int)repeatLived.TotalMilliseconds });
+
+                                            // A14: si la repetición vivió menos de 2 s, esperar (cada vez más) antes de relanzarla
+                                            var pause = repeatGuard.OnRepeatEnded(repeatLived, interrupted: repeatKilled || PipeProcesses.HasExitedSafe(streamerProc));
+                                            if (pause > TimeSpan.Zero)
+                                            {
+                                                HlLogWrite("repeat_backoff", new { file = Path.GetFileName(repeatClip), pause_s = pause.TotalSeconds });
+                                                await Dispatcher.InvokeAsync(() => AddToHistory($"⚠ Highlights: la repetición de {Path.GetFileName(repeatClip)} falló — espera {pause.TotalSeconds:0}s"));
+                                                try { await Task.Delay(pause, killLinked.Token).ConfigureAwait(false); }
+                                                catch (OperationCanceledException) { }
+                                            }
                                         }
                                         else
                                         {
@@ -2394,8 +2189,13 @@ namespace Streamer
                                     catch { try { streamerProc?.Kill(entireProcessTree: true); } catch { } }
                                 }
                                 HlLogClose(hlCts.Token.IsCancellationRequested ? "user_stop" : (SessionStoppedByMaxDuration(hlCts!, sessionCts, maxDurationSeconds) ? "max_duration" : "streamer_exited"));
-                                System.Threading.Interlocked.Exchange(ref isStreamingInt, 0);
-                                await Dispatcher.InvokeAsync(() => { timer.Stop(); UpdateStreamStatus(false); });
+                                await Dispatcher.InvokeAsync(() =>
+                                {
+                                    if (!_sessionGate.IsCurrent(hlSession)) return;
+                                    System.Threading.Interlocked.Exchange(ref isStreamingInt, 0);
+                                    timer.Stop();
+                                    UpdateStreamStatus(false);
+                                });
                             }
                         });
 
@@ -2414,7 +2214,7 @@ namespace Streamer
                     if (hwEncoderFolder != null)
                         AddToHistory($"HWAccel: GPU encoding enabled - encoder: {hwEncoderFolder}");
 
-                    var initialValidation = await ValidatePlayableFilesAsync(vids).ConfigureAwait(false);
+                    var initialValidation = await MediaProbe.ValidateAsync(GetFFprobePath(), vids);
                     await Dispatcher.InvokeAsync(() =>
                     {
                         foreach (var m in initialValidation.messages)
@@ -2427,20 +2227,11 @@ namespace Streamer
                         return;
                     }
 
-                    var capturedCts = ffmpegCts;
-                    var capturedFolder = folderPath;
-                    var capturedExts = new[] { ".mp4", ".mkv", ".mov", ".avi", ".webm" };
+                    var capturedCts = baseCts;
 
-                    var folderStreamerArgs = new List<string>
-                    {
-                        "-hide_banner",
-                        "-fflags", "+genpts+discardcorrupt",
-                        "-avoid_negative_ts", "make_zero",
-                        "-thread_queue_size", "512",
-                        "-f", "mpegts", "-i", "pipe:0"
-                    };
+                    var folderStreamerArgs = new List<string>(FolderEngine.StreamerInputArgs);
                     if (overlayActive) AddOverlayInputArguments(folderStreamerArgs, overlayPath, overlaySize);
-                    folderStreamerArgs.AddRange(BuildEncodingArguments(
+                    folderStreamerArgs.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
                         preset: preset,
                         videoBitrate: vBitrate,
@@ -2456,171 +2247,34 @@ namespace Streamer
                         overlaySize: overlaySize
                     ));
 
-                    _ = Task.Run(async () =>
+                    var engine = new FolderEngine(new FolderEngineOptions
                     {
-                        using var sessionCts = CreateSessionCancellation(capturedCts!, maxDurationSeconds);
-                        var sessionToken = sessionCts.Token;
-                        System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
-                        await Dispatcher.InvokeAsync(() => { streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatusWaiting(); });
-
-                        Process? supplierProc = null;
-                        Process? streamerProc = null;
-                        Stream? streamerStdin = null;
-                        bool streamerStarted = false;
-                        int errorAttempt = 0;
-                        bool commandShown = false;
-                        var pendingClips = new Queue<string>(capturedRandom ? initialValidation.validFiles.OrderBy(_ => Random.Shared.Next()) : initialValidation.validFiles);
-
-                        try
-                        {
-                            while (!sessionToken.IsCancellationRequested)
-                            {
-                                if (streamerStarted && (streamerProc == null || streamerProc.HasExited))
-                                {
-                                    int exitCode = -1;
-                                    try { exitCode = streamerProc!.ExitCode; } catch { }
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"⚠ Folder streamer exited ({exitCode}) — restarting..."));
-                                    try { supplierProc?.Kill(entireProcessTree: true); } catch { }
-                                    supplierProc = null;
-                                    streamerProc = null;
-                                    streamerStdin = null;
-                                    streamerStarted = false;
-                                    ResetVideoHealthState();
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    await Task.Delay(ReconnectDelaysMs[Math.Min(errorAttempt - 1, ReconnectDelaysMs.Length - 1)], sessionToken).ConfigureAwait(false);
-                                    continue;
-                                }
-
-                                if (pendingClips.Count == 0)
-                                {
-                                    while (true)
-                                    {
-                                        var freshCandidates = Directory.EnumerateFiles(capturedFolder)
-                                            .Where(f => capturedExts.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                                            .ToList();
-
-                                        if (capturedRandom && freshCandidates.Count > 0)
-                                            freshCandidates = freshCandidates.OrderBy(_ => Random.Shared.Next()).ToList();
-
-                                        if (freshCandidates.Count > 0)
-                                        {
-                                            var validated = await ValidatePlayableFilesAsync(freshCandidates).ConfigureAwait(false);
-                                            await Dispatcher.InvokeAsync(() =>
-                                            {
-                                                foreach (var m in validated.messages)
-                                                    AddToHistory(m);
-                                            });
-
-                                            if (validated.validFiles.Count > 0)
-                                            {
-                                                pendingClips = new Queue<string>(validated.validFiles);
-                                                break;
-                                            }
-                                        }
-
-                                        bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: true));
-                                        if (!capturedWaitMode && !shouldLoop)
-                                            goto folder_done;
-
-                                        await Dispatcher.InvokeAsync(UpdateStreamStatusWaiting);
-                                        await Task.Delay(5000, sessionToken).ConfigureAwait(false);
-                                    }
-                                }
-
-                                if (pendingClips.Count == 0)
-                                    continue;
-
-                                var clipPath = pendingClips.Dequeue();
-                                var clipName = Path.GetFileName(clipPath);
-                                await Dispatcher.InvokeAsync(() => AddToHistory($"▶ Playing clip: {clipName}"));
-
-                                var supArgs = new List<string>
-                                {
-                                    "-hide_banner", "-fflags", "+genpts+discardcorrupt", "-avoid_negative_ts", "make_zero",
-                                    "-dn", "-sn", "-ignore_unknown", "-re", "-i", clipPath,
-                                    "-map", "0:v:0", "-map", "0:a:0?",
-                                    "-map_metadata", "-1", "-map_chapters", "-1",
-                                    "-c:v", "copy", "-c:a", "copy",
-                                    "-muxpreload", "0", "-muxdelay", "0",
-                                    "-f", "mpegts", "pipe:1"
-                                };
-
-                                if (showCommandFlag && !commandShown)
-                                {
-                                    commandShown = true;
-                                    string display = string.Join(" ", supArgs.Select(a => a.Contains(' ') ? $"\"{a}\"" : a));
-                                    await Dispatcher.InvokeAsync(() => System.Windows.MessageBox.Show(display, "Comando FFmpeg", MessageBoxButton.OK, MessageBoxImage.Information));
-                                }
-
-                                try { supplierProc?.Kill(entireProcessTree: true); } catch { }
-                                supplierProc = HlStartSupplier(supArgs);
-
-                                if (!streamerStarted)
-                                {
-                                    streamerProc = HlStartStreamer(folderStreamerArgs, sessionToken);
-                                    ffmpegProcess = streamerProc;
-                                    streamerStdin = streamerProc.StandardInput.BaseStream;
-                                    streamerStarted = true;
-                                }
-
-                                ResetVideoHealthState();
-                                _ = HlRelayAsync(supplierProc.StandardOutput.BaseStream, streamerStdin!, sessionToken);
-                                await Dispatcher.InvokeAsync(() => UpdateStreamStatus(true));
-
-                                bool supplierKilled = false;
-                                try { await supplierProc.WaitForExitAsync(sessionToken).ConfigureAwait(false); }
-                                catch (OperationCanceledException) { supplierKilled = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
-
-                                int supplierExit = -1;
-                                try { supplierExit = supplierProc?.ExitCode ?? -1; } catch { }
-
-                                if (SessionStoppedByMaxDuration(capturedCts!, sessionCts, maxDurationSeconds))
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                                    break;
-                                }
-
-                                if (capturedCts.Token.IsCancellationRequested) break;
-
-                                if (!supplierKilled && supplierExit == 0)
-                                {
-                                    errorAttempt = 0;
-                                    if (pendingClips.Count == 0)
-                                    {
-                                        bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: true));
-                                        if (!shouldLoop && !capturedWaitMode)
-                                            break;
-                                    }
-                                }
-                                else
-                                {
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    pendingClips = new Queue<string>(new[] { clipPath }.Concat(pendingClips));
-                                    int delayMs = ReconnectDelaysMs[Math.Min(errorAttempt - 1, ReconnectDelaysMs.Length - 1)];
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Clip failed. Reconnecting in {delayMs / 1000}s (attempt {errorAttempt}/{MaxReconnectAttempts})..."));
-                                    await Task.Delay(delayMs, sessionToken).ConfigureAwait(false);
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-
-folder_done:
-                        try
-                        {
-                            try { supplierProc?.Kill(entireProcessTree: true); } catch { }
-                            try { streamerStdin?.Close(); } catch { }
-                            if (streamerProc != null && !streamerProc.HasExited)
-                            {
-                                try { await streamerProc.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); } catch { }
-                            }
-                        }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
+                        FfmpegPath = GetFfmpegPath(),
+                        FfprobePath = GetFFprobePath(),
+                        FolderPath = folderPath,
+                        StreamerArgs = folderStreamerArgs,
+                        InitialClips = initialValidation.validFiles,
+                        Random = capturedRandom,
+                        WaitMode = capturedWaitMode,
+                        ShouldLoop = () => Dispatcher.Invoke(() => ShouldLoopPlayback(isFolderMode: true)),
+                        Watchdog = _watchdog
                     });
+                    engine.History += s => Dispatcher.BeginInvoke(() => AddToHistory(s));
+                    engine.StreamerOutput += OnEngineFfmpegOutput;
+                    engine.StreamerStarted += OnEngineProcessStarted;
+                    engine.StateChanged += st => Dispatcher.BeginInvoke(() =>
+                    {
+                        if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) == 0) return;
+                        if (st == FolderEngineState.Playing) UpdateStreamStatus(true); else UpdateStreamStatusWaiting();
+                    });
+                    engine.FirstSupplierCommand += supArgs =>
+                    {
+                        if (!showCommandFlag) return;
+                        string display = string.Join(" ", supArgs.Select(a => a.Contains(' ') ? $"\"{a}\"" : a));
+                        Dispatcher.BeginInvoke(() => System.Windows.MessageBox.Show(display, "Comando FFmpeg", MessageBoxButton.OK, MessageBoxImage.Information));
+                    };
+
+                    RunEngineSession(engine.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: true);
 
                     AddToHistory($"Stream iniciado desde carpeta: {SelectedFolderPath}");
                 }
@@ -2633,6 +2287,21 @@ folder_done:
                                   MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             }
+            finally
+            {
+                _sessionGate.EndStart();
+                // A session that started already set isStreamingInt (synchronously) and keeps the buttons off
+                if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) == 0)
+                    SetStartButtonsEnabled(true);
+            }
+        }
+
+        private readonly SessionGate _sessionGate = new SessionGate();
+
+        private void SetStartButtonsEnabled(bool enabled)
+        {
+            try { StartButton.IsEnabled = enabled; } catch { }
+            try { StartBig.IsEnabled = enabled; } catch { }
         }
 
         private void StopStream_Click(object sender, RoutedEventArgs e)
@@ -2690,7 +2359,7 @@ folder_done:
             _scheduledStartLaunching = false;
             UpdateScheduledStartUi();
             AddToHistory($"Scheduled start set for {scheduledLocal:yyyy-MM-dd HH:mm}");
-            await SaveConfigAsync().ConfigureAwait(false);
+            await SaveConfigAsync();
         }
 
         private async void ScheduleCancelBtn_Click(object sender, RoutedEventArgs e)
@@ -2698,156 +2367,7 @@ folder_done:
             if (!_scheduledStartAtLocal.HasValue)
                 return;
 
-            await ClearScheduledStartAsync(true, "Scheduled start cancelled").ConfigureAwait(false);
-        }
-
-        private async Task ExecuteFFmpegAsync(IEnumerable<string> args, CancellationToken ct)
-        {
-            var proc = new Process();
-            ProcessJob? job = null;
-
-            var ffmpegPath = GetFfmpegPath();
-            proc.StartInfo = new ProcessStartInfo
-            {
-                FileName = ffmpegPath,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-                CreateNoWindow = true
-            };
-
-            foreach (var a in args ?? Enumerable.Empty<string>())
-                proc.StartInfo.ArgumentList.Add(a);
-
-            // Reset per-process CPU tracking
-            _lastCpuCheck = DateTime.UtcNow;
-            _lastCpuTime = TimeSpan.Zero;
-
-            ffmpegProcess = proc;
-
-            // Circular buffers instead of unbounded StringBuilders
-            var outputBuffer = new Queue<string>(MaxStderrBufferLines + 10);
-            var errorBuffer = new Queue<string>(MaxStderrBufferLines + 10);
-
-            var outputTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var errorTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            proc.OutputDataReceived += (s, e) =>
-            {
-                if (e.Data == null) { outputTcs.TrySetResult(true); return; }
-                AddToCircularBuffer(outputBuffer, e.Data, MaxStderrBufferLines);
-            };
-
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null) { errorTcs.TrySetResult(true); return; }
-                AddToCircularBuffer(errorBuffer, e.Data, MaxStderrBufferLines);
-                ParseFFmpegProgress(e.Data);
-
-                // Only dispatch non-progress lines to UI history to reduce overhead
-                if (!IsFFmpegProgressLine(e.Data))
-                    Dispatcher.BeginInvoke(() => AddToHistory(e.Data));
-            };
-
-            try
-            {
-                proc.Start();
-                try
-                {
-                    job = new ProcessJob();
-                    job.AddProcess(proc);
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Failed to assign process to job: {ex}");
-                    job?.Dispose();
-                    job = null;
-                }
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
-
-                // Use WaitForExitAsync (native .NET 8) instead of polling loop
-                using (ct.Register(() =>
-                {
-                    try { if (!proc.HasExited) proc.StandardInput.WriteLine("q"); } catch { }
-                }))
-                {
-                    try
-                    {
-                        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        // Graceful shutdown: give FFmpeg 300ms after 'q' was sent, then kill
-                        try { if (!proc.WaitForExit(300)) proc.Kill(entireProcessTree: true); }
-                        catch { try { proc.Kill(); } catch { } }
-                    }
-                }
-
-                // Ensure async readers finish
-                await Task.WhenAll(outputTcs.Task, errorTcs.Task).ConfigureAwait(false);
-
-                int exitCode = -1;
-                try { exitCode = proc.ExitCode; } catch { }
-                _lastFfmpegExitCode = exitCode;
-
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    AddToHistory($"FFmpeg exited (code {exitCode})");
-
-                    // Only show error popup if exit code is non-zero and not cancelled
-                    if (exitCode != 0 && !ct.IsCancellationRequested)
-                    {
-                        var lastLines = errorBuffer.TakeLast(30).ToList();
-                        if (lastLines.Any(l => !IsFFmpegProgressLine(l) && !IsBenignFFmpegWarning(l)))
-                        {
-                            var errorText = string.Join("\n", lastLines.Where(l => !IsFFmpegProgressLine(l) && !IsBenignFFmpegWarning(l)));
-                            // Suppress popup for intentional exits (user sent q / Stop button)
-                            bool isUserQuit = errorText.Contains("[q] command received") ||
-                                             errorText.Contains("Exiting normally");
-                            // Suppress popup for transient network errors — reconnect loop handles them
-                            bool isNetworkError = errorText.Contains("-10053") || errorText.Contains("-10054") ||
-                                                  errorText.Contains("-10061") || errorText.Contains("Connection reset") ||
-                                                  errorText.Contains("Broken pipe") || errorText.Contains("Connection refused") ||
-                                                  errorText.Contains("Network unreachable") ||
-                                                  errorText.Contains("connection was aborted") ||
-                                                  errorText.Contains("AcquireNextFrame") ||   // ddagrab: fullscreen exclusive game took over display
-                                                  errorText.Contains("887a0026") ||           // DXGI_ERROR_ACCESS_LOST
-                                                  errorText.Contains("connection was forcibly closed") ||
-                                                  errorText.Contains("An existing connection was forcibly") ||
-                                                  errorText.Contains("established connection was aborted") ||
-                                                  errorText.Contains("WSAECONN") ||
-                                                  errorText.Contains("Error writing interleaved packet") ||
-                                                  errorText.Contains("Failed to write packet") ||
-                                                  errorText.Contains("Error submitting a packet to the muxer") ||
-                                                  errorText.Contains("Error writing trailer: End of file") ||
-                                                  errorText.Contains("Error closing file: End of file") ||
-                                                  errorText.Contains("End of file") ||
-                                                  errorText.Contains("Input/output error");
-                            if (!string.IsNullOrWhiteSpace(errorText) && !isNetworkError && !isUserQuit)
-                                System.Windows.MessageBox.Show(errorText, $"FFmpeg Error (code {exitCode})",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                            if (isNetworkError)
-                                AddToHistory($"Network error (code {exitCode}) — reconnecting...");
-                        }
-                    }
-                });
-            }
-            catch (OperationCanceledException) { /* cancellation */ }
-            catch (Exception ex)
-            {
-                Logger.LogError($"FFmpeg error: {ex}");
-                _ = Dispatcher.BeginInvoke(() =>
-                    System.Windows.MessageBox.Show($"Error en FFmpeg: {ex.Message}", "Error",
-                                    MessageBoxButton.OK, MessageBoxImage.Error));
-            }
-            finally
-            {
-                Interlocked.CompareExchange(ref ffmpegProcess, null, proc);
-                try { proc.Dispose(); } catch { }
-                try { job?.Dispose(); } catch { }
-            }
+            await ClearScheduledStartAsync(true, "Scheduled start cancelled");
         }
 
         /// <summary>
@@ -3037,12 +2557,12 @@ folder_done:
                     if (doc.RootElement.TryGetProperty("Theme", out var tp))
                     {
                         var t = tp.GetString();
-                        if (t == "Arc" || t == "Pro") { ApplyTheme(t); return; }
+                        if (t == "Arc" || t == "Pro" || t == "Corillo") { ApplyTheme(t); return; }
                     }
                 }
             }
             catch { }
-            ApplyTheme("Pro");
+            ApplyTheme("Corillo");
         }
 
         private void ApplyCardBorderThickness(DependencyObject parent, System.Windows.Thickness t)
@@ -3081,67 +2601,67 @@ folder_done:
 
         private void ApplyTheme(string theme)
         {
+            if (theme != "Pro" && theme != "Arc") theme = "Corillo";
             _currentTheme = theme;
             bool isArc = theme == "Arc";
+            bool isCorillo = theme == "Corillo";
             var res = System.Windows.Application.Current.Resources;
+            System.Windows.Media.Color Pick(System.Windows.Media.Color pro, System.Windows.Media.Color arc, System.Windows.Media.Color cor)
+                => isCorillo ? cor : isArc ? arc : pro;
 
             // Solid color palette tokens
-            foreach (var (key, pro, arc) in _themeColors)
-                res[key] = new SolidColorBrush(isArc ? arc : pro);
+            foreach (var (key, pro, arc, cor) in _themeColors)
+                res[key] = new SolidColorBrush(Pick(pro, arc, cor));
 
-            // Global borders in ARC should be subtle. Reserve the rainbow stripes for the toggle.
-            res["BorderBrushToken"] = isArc
-                ? (System.Windows.Media.Brush)new SolidColorBrush(C(0x33,0x3A,0x4A))
-                : new SolidColorBrush(C(0x2A,0x34,0x41));
+            res["BorderBrushToken"] = new SolidColorBrush(Pick(C(0x2A,0x34,0x41), C(0x33,0x3A,0x4A), C(0x1E,0x35,0x78)));
 
-            // Keep cards stable in both themes. ARC relies on accent and contrast, not border tricks.
-            var cardThickness = new System.Windows.Thickness(1);
-            ApplyCardBorderThickness(this, cardThickness);
+            // Keep cards stable in all themes.
+            ApplyCardBorderThickness(this, new System.Windows.Thickness(1));
 
             // StartButtonGradient
             if (res["StartButtonGradient"] is LinearGradientBrush sg && !sg.IsFrozen)
             {
-                sg.GradientStops[0].Color = isArc ? C(0x00,0xFF,0xFF) : C(0xFF,0xC1,0x07);
-                sg.GradientStops[1].Color = isArc ? C(0x00,0xCC,0xDD) : C(0xFF,0xB0,0x00);
+                sg.GradientStops[0].Color = Pick(C(0xFF,0xC1,0x07), C(0x00,0xFF,0xFF), C(0xFF,0x7A,0x4D));
+                sg.GradientStops[1].Color = Pick(C(0xFF,0xB0,0x00), C(0x00,0xCC,0xDD), C(0xFF,0x5A,0x2A));
             }
 
-            // HeaderGradient — softer night palette in ARC
-            if (res["HeaderGradient"] is LinearGradientBrush hg && !hg.IsFrozen)
+            // HeaderGradient (new brush each time: the one from App.xaml can be frozen, so editing it in place did nothing)
+            res["HeaderGradient"] = new LinearGradientBrush(new GradientStopCollection
             {
-                hg.GradientStops[0].Color = isArc ? C(0x14,0x12,0x1C) : C(0x0F,0x13,0x17);
-                hg.GradientStops[1].Color = isArc ? C(0x15,0x16,0x22) : C(0x14,0x17,0x1B);
-                if (hg.GradientStops.Count > 2)
-                    hg.GradientStops[2].Color = isArc ? C(0x10,0x10,0x18) : C(0x0E,0x15,0x20);
-            }
+                new GradientStop(Pick(C(0x17,0x28,0x3C), C(0x14,0x12,0x1C), C(0x17,0x33,0x83)), 0.0),
+                new GradientStop(Pick(C(0x12,0x1C,0x28), C(0x15,0x16,0x22), C(0x0C,0x1E,0x58)), 0.45),
+                new GradientStop(Pick(C(0x0E,0x15,0x20), C(0x10,0x10,0x18), C(0x08,0x16,0x46)), 1.0),
+            }, new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
 
             // Window background
-            Background = new SolidColorBrush(isArc ? C(0x0E,0x0E,0x18) : C(0x0F,0x17,0x20));
+            Background = new SolidColorBrush(Pick(C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18), C(0x05,0x10,0x33)));
 
-            // Theme toggle button
+            // Theme toggle button: shows the NEXT theme (Corillo -> PRO -> ARC -> Corillo)
             try
             {
-                if (isArc)
+                ArcStripes.Visibility = Visibility.Collapsed;
+                ThemeToggleBtn.Effect = null;
+                ThemeToggleBtn.Background  = new SolidColorBrush(Pick(C(0x14,0x1C,0x26), C(0x17,0x17,0x24), C(0x0A,0x1A,0x4A)));
+                ThemeToggleBtn.BorderBrush = new SolidColorBrush(Pick(C(0x2A,0x34,0x41), C(0x33,0x3A,0x4A), C(0x22,0x3A,0x80)));
+                if (isCorillo)
                 {
-                    ArcStripes.Visibility      = Visibility.Visible;
-                    ThemeToggleBtn.Background  = new SolidColorBrush(C(0x17,0x17,0x24));
+                    ThemeToggleText.Text       = "PRO";
+                    ThemeToggleText.Foreground = new SolidColorBrush(C(0xF5,0xB7,0x2E));
+                }
+                else if (isArc)
+                {
+                    ThemeToggleText.Text       = "● CORILLO";
+                    ThemeToggleText.Foreground = new SolidColorBrush(C(0xFF,0x6A,0x3D));
                     ThemeToggleBtn.BorderBrush = MakeArcStripeGradient();
                     ThemeToggleBtn.Effect      = new System.Windows.Media.Effects.DropShadowEffect
                     {
-                        Color       = C(0x5F,0xFF,0xFF),
-                        BlurRadius  = 10,
-                        Opacity     = 0.35,
-                        ShadowDepth = 0
+                        Color = C(0x5F,0xFF,0xFF), BlurRadius = 10, Opacity = 0.35, ShadowDepth = 0
                     };
-                    ThemeToggleText.Text       = "PRO";
-                    ThemeToggleText.Foreground = new SolidColorBrush(C(0xFF,0xFF,0xFF));
                 }
                 else
                 {
-                    ArcStripes.Visibility      = Visibility.Collapsed;
-                    ThemeToggleBtn.Background  = new SolidColorBrush(C(0x14,0x1C,0x26));
-                    ThemeToggleBtn.BorderBrush = new SolidColorBrush(C(0x2A,0x34,0x41));
-                    ThemeToggleBtn.Effect      = null;
-                    ThemeToggleText.Text       = "◈ ARC";
+                    ArcStripes.Visibility      = Visibility.Visible;
+                    ThemeToggleText.Text       = "ARC";
                     ThemeToggleText.Foreground = new SolidColorBrush(C(0x00,0xBF,0xBF));
                 }
             }
@@ -3150,7 +2670,7 @@ folder_done:
 
         private void ThemeToggleBtn_Click(object sender, RoutedEventArgs e)
         {
-            var next = _currentTheme == "Pro" ? "Arc" : "Pro";
+            var next = _currentTheme == "Corillo" ? "Pro" : _currentTheme == "Pro" ? "Arc" : "Corillo";
             ApplyTheme(next);
             SaveThemePreference(next);
         }
@@ -3451,343 +2971,38 @@ folder_done:
             }
         }
 
-        // Refactored helper: returns encoding/output arguments only. Does NOT include -re, -i, or hwaccel.
-        private IEnumerable<string> BuildEncodingArguments(
-            string rtmpUrl,
-            string preset,
-            string videoBitrate,
-            string audioBitrate,
-            string resolution,
-            string fps,
-            bool forceYuv,
-            bool isFolderMode,
-            string? hwEncoder = null,
-            bool hasOverlay = false,
-            bool overlayPreScaled = false,
-            string overlayPos = "W-w-10:H-h-10",
-            int overlaySize = 130)
-        {
-            var args = new List<string>(24);
-            bool isHw = !string.IsNullOrEmpty(hwEncoder);
-            var videoFilters = new List<string>();
-
-            // video encoding - select encoder based on detected HW encoder
-            args.Add("-c:v");
-            if (isHw)
-            {
-                args.Add(hwEncoder!);
-                args.Add("-preset");
-
-                if (hwEncoder!.Contains("nvenc"))
-                {
-                    // NVENC presets: p1 (fastest) to p7 (slowest)
-                    var nvPreset = preset switch
-                    {
-                        "ultrafast" or "superfast" or "veryfast" => "p1",
-                        "faster" => "p3",
-                        "fast" => "p4",
-                        "medium" => "p5",
-                        _ => "p4"
-                    };
-                    args.Add(nvPreset);
-                }
-                else if (hwEncoder.Contains("qsv"))
-                {
-                    // QSV presets: veryfast, faster, fast, medium, slow, veryslow
-                    args.Add(string.IsNullOrWhiteSpace(preset) ? "fast" : preset);
-                }
-                else if (hwEncoder.Contains("amf"))
-                {
-                    // AMF uses -quality instead of -preset
-                    args.RemoveAt(args.Count - 1); // remove "-preset" we just added
-                    args.Add("-quality");
-                    var amfQuality = preset switch
-                    {
-                        "ultrafast" or "superfast" or "veryfast" => "speed",
-                        "faster" or "fast" => "balanced",
-                        "medium" => "quality",
-                        _ => "balanced"
-                    };
-                    args.Add(amfQuality);
-                }
-                else
-                {
-                    args.Add(string.IsNullOrWhiteSpace(preset) ? "fast" : preset);
-                }
-            }
-            else
-            {
-                args.Add("libx264");
-                args.Add("-preset");
-                args.Add(string.IsNullOrWhiteSpace(preset) ? "veryfast" : preset);
-                args.Add("-tune");
-                args.Add("zerolatency");
-            }
-
-            if (!string.IsNullOrWhiteSpace(videoBitrate))
-            {
-                args.Add("-b:v");
-                args.Add(videoBitrate);
-
-                // Constrain bitrate peaks for stable RTMP delivery
-                args.Add("-minrate");
-                args.Add(videoBitrate);
-                args.Add("-maxrate");
-                args.Add(videoBitrate);
-
-                // Use a tighter VBV buffer for live streams so the encoder stays closer to target bitrate.
-                var numericPart = new string(videoBitrate.Where(c => char.IsDigit(c)).ToArray());
-                var suffix = new string(videoBitrate.Where(c => !char.IsDigit(c)).ToArray());
-                if (int.TryParse(numericPart, out var bitrateValue))
-                {
-                    args.Add("-bufsize");
-                    args.Add($"{bitrateValue}{suffix}");
-                }
-            }
-
-            // Build video filter: scale/FPS normalization + overlay (if logo set)
-
-            if (!string.IsNullOrWhiteSpace(resolution))
-            {
-                var sep = resolution.Contains('x') ? 'x' : (resolution.Contains('X') ? 'X' : '\0');
-                int w = 0, h = 0;
-                if (sep != '\0')
-                {
-                    var parts = resolution.Split(sep);
-                    if (parts.Length == 2 && int.TryParse(parts[0].Trim(), out w) && int.TryParse(parts[1].Trim(), out h))
-                        videoFilters.Add($"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1");
-                    else
-                    {
-                        args.Add("-s");
-                        args.Add(resolution);
-                    }
-                }
-                else
-                {
-                    args.Add("-s");
-                    args.Add(resolution);
-                }
-            }
-
-            int normalizedFps = 0;
-            if (!string.IsNullOrWhiteSpace(fps) && int.TryParse(fps, out var fpsValue) && fpsValue > 0)
-            {
-                normalizedFps = fpsValue;
-                videoFilters.Add($"fps={fpsValue}");
-            }
-
-            overlaySize = Math.Clamp(overlaySize, 48, 128);
-            if (hasOverlay)
-            {
-                // Static overlays are pre-scaled before FFmpeg starts so the filter only composites frames.
-                string overlayFilter = overlayPreScaled
-                    ? "[1:v]format=rgba[_logo]"
-                    : $"[1:v]format=rgba,scale={overlaySize}:-1:flags=fast_bilinear[_logo]";
-                string baseFilter = videoFilters.Count > 0 ? string.Join(",", videoFilters) : "null";
-                string fc = $"[0:v]{baseFilter}[_base];{overlayFilter};[_base][_logo]overlay={overlayPos}:eval=init:repeatlast=1:format=auto[_out]";
-
-                args.Add("-filter_complex");
-                args.Add(fc);
-                args.Add("-map");
-                args.Add("[_out]");
-                args.Add("-map");
-                args.Add("0:a:0?");
-            }
-            else if (videoFilters.Count > 0)
-            {
-                args.Add("-vf");
-                args.Add(string.Join(",", videoFilters));
-            }
-
-            if (!hasOverlay)
-            {
-                args.Add("-map");
-                args.Add("0:v:0");
-                args.Add("-map");
-                args.Add("0:a:0?");
-            }
-
-            args.Add("-fps_mode");
-            args.Add("cfr");
-
-            // Keyframe interval = 2s (required by RTMP/HLS servers)
-            int gopSize = 60; // default for 30fps
-            if (normalizedFps > 0)
-                gopSize = normalizedFps * 2;
-            args.Add("-g");
-            args.Add(gopSize.ToString());
-            if (!isHw)
-            {
-                // Keep GOP cadence deterministic so live platforms receive regular keyframes.
-                var x264Params = $"keyint={gopSize}:min-keyint={gopSize}:scenecut=0:force-cfr=1";
-                if (!string.IsNullOrWhiteSpace(videoBitrate))
-                    x264Params += ":nal-hrd=cbr";
-                args.Add("-x264-params");
-                args.Add(x264Params);
-            }
-            else if (hwEncoder!.Contains("nvenc"))
-            {
-                args.Add("-tune");
-                args.Add("ll");
-                args.Add("-rc");
-                args.Add("cbr");
-                args.Add("-rc-lookahead");
-                args.Add("0");
-                args.Add("-forced-idr");
-                args.Add("1");
-            }
-            else if (hwEncoder.Contains("amf"))
-            {
-                // AMF: enforce CBR mode explicitly (default is VBR)
-                args.Add("-rc");
-                args.Add("cbr");
-            }
-            else if (hwEncoder.Contains("qsv"))
-            {
-                // QSV: disable look-ahead for low-latency live streaming
-                args.Add("-look_ahead");
-                args.Add("0");
-            }
-
-            // Force keyframes at exact 2s intervals (critical for concat/playlist mode)
-            if (isFolderMode)
-            {
-                args.Add("-force_key_frames");
-                args.Add("expr:gte(t,n_forced*2)");
-            }
-
-            if (forceYuv)
-            {
-                args.Add("-pix_fmt");
-                args.Add("yuv420p");
-            }
-
-            // audio encoding
-            args.Add("-af");
-            args.Add("aresample=async=1:first_pts=0");
-            args.Add("-c:a");
-            args.Add("aac");
-            if (!string.IsNullOrWhiteSpace(audioBitrate))
-            {
-                args.Add("-b:a");
-                args.Add(audioBitrate);
-            }
-
-            // In folder (concat) mode, force common audio layout/samplerate for robustness
-            if (isFolderMode)
-            {
-                args.Add("-ac"); args.Add("2");
-                args.Add("-ar"); args.Add("48000");
-            }
-
-            args.Add("-max_interleave_delta");
-            args.Add("0");
-            args.Add("-muxdelay");
-            args.Add("0");
-            args.Add("-muxpreload");
-            args.Add("0");
-            args.Add("-f");
-            args.Add("flv");
-            args.Add("-flvflags");
-            args.Add("no_duration_filesize");
-            args.Add("-rtmp_live");
-            args.Add("live");
-            args.Add(rtmpUrl);
-
-            return args;
-        }
-
         // ── Highlights helpers ──────────────────────────────────────────────
 
-        /// <summary>Inicia el proceso FFmpeg permanente del streamer. Lee MPEG-TS de stdin, empuja a RTMP.</summary>
         private Process HlStartStreamer(IEnumerable<string> args, CancellationToken ct)
         {
-            var proc = new Process();
-            proc.StartInfo = new ProcessStartInfo
-            {
-                FileName = GetFfmpegPath(),
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = false,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-            foreach (var a in args)
-                proc.StartInfo.ArgumentList.Add(a);
-
             _lastCpuCheck = DateTime.UtcNow;
             _lastCpuTime = TimeSpan.Zero;
-
-            proc.ErrorDataReceived += (s, e) =>
+            return PipeProcesses.StartStreamer(GetFfmpegPath(), args, line =>
             {
-                if (e.Data == null) return;
-                ParseFFmpegProgress(e.Data);
-                if (!IsFFmpegProgressLine(e.Data))
+                _watchdog.OnLine(line, DateTime.UtcNow);
+                ParseFFmpegProgress(line);
+                if (!FfmpegErrors.IsProgressLine(line))
                 {
-                    if (e.Data.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
-                        e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                        e.Data.Contains("Invalid", StringComparison.OrdinalIgnoreCase))
-                        HlLogWrite("streamer_error", new { text = e.Data });
-                    Dispatcher.BeginInvoke(() => AddToHistory(e.Data));
+                    if (line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+                        line.Contains("Invalid", StringComparison.OrdinalIgnoreCase))
+                        HlLogWrite("streamer_error", new { text = line });
+                    Dispatcher.BeginInvoke(() => AddToHistory(line));
                 }
-            };
-
-            proc.Start();
-            proc.BeginErrorReadLine();
-
-            // Al detener: cerrar stdin → FFmpeg recibe EOF → sale limpiamente
-            ct.Register(() => { try { proc.StandardInput.Close(); } catch { } });
-
-            return proc;
+            }, ct);
         }
 
         /// <summary>Inicia el proceso FFmpeg del supplier. Lee el clip, escribe MPEG-TS a stdout.</summary>
         private Process HlStartSupplier(IEnumerable<string> args)
         {
-            var proc = new Process();
-            proc.StartInfo = new ProcessStartInfo
+            return PipeProcesses.StartSupplier(GetFfmpegPath(), args, line =>
             {
-                FileName = GetFfmpegPath(),
-                UseShellExecute = false,
-                RedirectStandardInput = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-            foreach (var a in args)
-                proc.StartInfo.ArgumentList.Add(a);
-
-            // Drenar stderr para evitar bloqueo — solo loguear errores reales
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null || IsFFmpegProgressLine(e.Data)) return;
-                Dispatcher.BeginInvoke(() => AddToHistory($"[supply] {e.Data}"));
-            };
-
-            proc.Start();
-            proc.BeginErrorReadLine();
-
-            return proc;
+                if (FfmpegErrors.IsProgressLine(line)) return;
+                Dispatcher.BeginInvoke(() => AddToHistory($"[supply] {line}"));
+            });
         }
 
-        /// <summary>Copia bytes de source a destination hasta EOF, cancelación o error.</summary>
-        private static async Task HlRelayAsync(Stream source, Stream destination, CancellationToken ct)
-        {
-            var buf = new byte[65536];
-            try
-            {
-                while (!ct.IsCancellationRequested)
-                {
-                    int n;
-                    try { n = await source.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false); }
-                    catch { break; }
-                    if (n == 0) break; // supplier terminó
-                    try { await destination.WriteAsync(buf, 0, n, CancellationToken.None).ConfigureAwait(false); }
-                    catch { break; } // streamer cerrado
-                }
-            }
-            catch { }
-        }
+        private static Task<RelayEnd> HlRelayAsync(Stream source, Stream destination, CancellationToken ct)
+            => PipeProcesses.RelayAsync(source, destination, ct);
 
         // ── Fin Highlights helpers ──────────────────────────────────────────
 
@@ -3805,7 +3020,7 @@ folder_done:
                 try { StartBig.IsEnabled = false; } catch { }
                 try { StopBig.IsEnabled = true; } catch { }
                 try { ScheduleStartBtn.IsEnabled = false; } catch { }
-                try { ScheduleCancelBtn.IsEnabled = false; } catch { }
+                UpdateScheduledStartUi();
                 try { VideoHealthIndicator.Visibility = Visibility.Visible; } catch { }
                 try { VideoHealthText.Visibility = Visibility.Visible; } catch { }
                 ResetVideoHealthState();
@@ -3873,60 +3088,21 @@ folder_done:
             // Make profile buttons mutually exclusive and update related fields
             if (sender is Button button && button.Tag is string profile)
             {
-                // Update fields based on profile (maintain existing behavior)
-                switch (profile)
+                // Update fields based on profile (maintain existing behavior); "custom" leaves them as they are
+                bool knownProfile = StreamProfiles.TryGet(profile, out var profileSettings);
+                if (knownProfile)
                 {
-                    case "480p":
-                        VideoBitrateManual.Text = "1000k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "854x480";
-                        FPSManual.Text = "30";
-                        break;
-                    case "720p":
-                        VideoBitrateManual.Text = "2500k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "1280x720";
-                        FPSManual.Text = "30";
-                        break;
-                    case "1080p":
-                        VideoBitrateManual.Text = "4500k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "1920x1080";
-                        FPSManual.Text = "30";
-                        break;
-                    case "1080p60":
-                        VideoBitrateManual.Text = "5000k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "1920x1080";
-                        FPSManual.Text = "60";
-                        break;
+                    VideoBitrateManual.Text = profileSettings.VideoBitrate;
+                    AudioBitrateManual.Text = profileSettings.AudioBitrate;
+                    ResolutionManual.Text = profileSettings.Resolution;
+                    FPSManual.Text = profileSettings.Fps;
                 }
 
                 // Maintain x264 preset selection if buttons correlate to presets
-                // Map profile tags to preset choices when applicable
                 try
                 {
-                    if (PresetCombo != null)
-                    {
-                        // heuristic: 720p and others likely want 'veryfast' or similar preset
-                        switch (profile)
-                        {
-                            case "480p":
-                                SelectPreset("veryfast");
-                                break;
-                            case "720p":
-                                SelectPreset("veryfast");
-                                break;
-                            case "1080p":
-                                SelectPreset("fast");
-                                break;
-                            case "1080p60":
-                                SelectPreset("faster");
-                                break;
-                            default:
-                                break;
-                        }
-                    }
+                    if (PresetCombo != null && knownProfile)
+                        SelectPreset(profileSettings.Preset);
                 }
                 catch { }
 
@@ -4120,7 +3296,7 @@ folder_done:
                             {
                                 if (config.ContainsKey("RtmpBase"))
                                 {
-                                    RTMPBase.Text = CorregirRtmpCorillo(config["RtmpBase"]?.ToString() ?? "");
+                                    RTMPBase.Text = RtmpUrl.CorregirRtmpCorillo(config["RtmpBase"]?.ToString() ?? "");
                                     SyncPlatformComboFromUrl();
                                 }
                                 if (config.ContainsKey("StreamKey"))
@@ -4420,73 +3596,6 @@ folder_done:
             {
                 return (false, ex.Message);
             }
-        }
-
-        private List<string> BuildCaptureArgs(int monitorIdx, int fps, bool captureAudio, string captureAudioDevice, string scale, string rtmpUrl, string vBitrate, string aBitrate, string hwEncoder)
-        {
-            var args = new List<string> { "-hide_banner" };
-            bool isHwEnc = hwEncoder.Contains("nvenc") || hwEncoder.Contains("amf") || hwEncoder.Contains("qsv");
-            // scale filter: fit dentro del profile resolution manteniendo aspect ratio, pad con negro
-            string scaleFilter = "";
-            if (!string.IsNullOrWhiteSpace(scale))
-            {
-                var sp = scale.Split(':');
-                if (sp.Length == 2 && int.TryParse(sp[0], out int sw) && int.TryParse(sp[1], out int sh))
-                    scaleFilter = $",scale={sw}:{sh}:force_original_aspect_ratio=decrease,pad={sw}:{sh}:(ow-iw)/2:(oh-ih)/2,setsar=1";
-                else
-                    scaleFilter = $",scale={scale}";
-            }
-
-            // Init D3D11 device required by ddagrab
-            args.AddRange(new[] { "-init_hw_device", "d3d11va=dda:0" });
-
-            // Audio input via dshow (wasapi not available in this build)
-            if (captureAudio)
-                args.AddRange(new[] { "-f", "dshow", "-i", $"audio={captureAudioDevice}" });
-
-            // Video: ddagrab → hwdownload → optional scale → encode
-            // NVENC without scale: stay in D3D11 GPU memory (most efficient)
-            // NVENC with scale + x264: download to CPU (bgra), scale, then encode
-            // NVENC can encode from CPU frames; x264 always needs CPU frames
-            if (isHwEnc && string.IsNullOrWhiteSpace(scale))
-            {
-                // Pure GPU path — no download, no scale
-                args.AddRange(new[] {
-                    "-filter_complex", $"ddagrab=output_idx={monitorIdx}:framerate={fps}:draw_mouse=1[cap]",
-                    "-map", "[cap]"
-                });
-            }
-            else
-            {
-                // CPU path: hwdownload → format → optional scale → encode (NVENC or x264)
-                args.AddRange(new[] {
-                    "-filter_complex", $"ddagrab=output_idx={monitorIdx}:framerate={fps}:draw_mouse=1[cap];[cap]hwdownload,format=bgra{scaleFilter}[out]",
-                    "-map", "[out]"
-                });
-            }
-
-            if (captureAudio)
-                args.AddRange(new[] { "-map", "0:a" });
-
-            // Video encode — encoder-specific params (preset names differ per vendor)
-            if (hwEncoder.Contains("nvenc"))
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate, "-preset", "p4", "-rc", "cbr" });
-            else if (hwEncoder.Contains("amf"))
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate, "-quality", "balanced", "-rc", "cbr" });
-            else if (hwEncoder.Contains("qsv"))
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate, "-preset", "fast" });
-            else if (isHwEnc)
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate });
-            else
-                args.AddRange(new[] { "-c:v", "libx264", "-b:v", vBitrate, "-preset", "veryfast", "-tune", "zerolatency" });
-
-            // Audio encode
-            if (captureAudio)
-                args.AddRange(new[] { "-c:a", "aac", "-b:a", aBitrate });
-
-            // Output
-            args.AddRange(new[] { "-f", "flv", rtmpUrl });
-            return args;
         }
 
         private async void CapturePreviewBtn_Click(object sender, RoutedEventArgs e)

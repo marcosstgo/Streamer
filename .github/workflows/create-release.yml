@@ -77,9 +77,19 @@ jobs:
         run: |
           dotnet publish "Streamer/Streamer.csproj" /p:PublishProfile="Properties\PublishProfiles\Release-win-x64.pubxml"
 
+      - name: SHA-256 of the executable
+        shell: pwsh
+        run: |
+          # The app downloads Streamer.Pro.exe.sha256 and refuses to update without it (review A13)
+          $exe = "Streamer\bin\Release\publish-selfcontained\Streamer Pro.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          "$hash  Streamer.Pro.exe" | Set-Content -NoNewline -Encoding ascii "Streamer.Pro.exe.sha256"
+          Get-Content "Streamer.Pro.exe.sha256"
+
       - name: Upload release asset
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN != '' && secrets.RELEASE_TOKEN || github.token }}
         run: |
           gh release upload "${{ github.ref_name }}" "Streamer\bin\Release\publish-selfcontained\Streamer Pro.exe#Streamer.Pro.exe" --clobber --repo "${{ github.repository }}"
+          gh release upload "${{ github.ref_name }}" "Streamer.Pro.exe.sha256" --clobber --repo "${{ github.repository }}"
