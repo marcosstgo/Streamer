@@ -1,5 +1,32 @@
 # Changelog
 
+## [v3.1.0] - 2026-12-17
+
+Versión de estabilidad y el nuevo tema Corillo. Cada arreglo lleva su prueba: 221 unitarias, 8 de integración con un
+servidor de streaming real y 4 contra la plataforma Corillo. Ahora Streamer Pro es software libre (GPL-3.0-or-later).
+
+### Nuevo
+- Tema **Corillo** (por defecto) con los colores de la marca y el ícono nuevo; los temas Pro y Arc siguen disponibles.
+- Interfaz en español; créditos al día (OBS Studio, FFmpeg, x264, MediaMTX, Corillo).
+- El indicador de servidor prueba el puerto cuando el ping no contesta (Corillo dice «En línea» de verdad).
+- Las actualizaciones verifican tamaño y SHA-256 antes de instalarse, sin .bat (funciona con acentos y ñ).
+
+### Arreglado
+- **Carpeta y Highlights no arrancaban con el FFmpeg actual (9.x).**
+- Carpeta se recupera sola si se corta la conexión a mitad de un video (antes se quedaba colgada).
+- Videos dañados o borrados se saltan; el primer video sin audio ya no deja muda la transmisión.
+- El vigilante reinicia un FFmpeg congelado y ya no mata las reconexiones; reconexión sin límite (espera máxima 30 s).
+- Sin ventanas de error que detengan la reconexión; un fallo interno ya no apaga la transmisión.
+- Programado: Iniciar a mano con algo programado funciona; lo programado no sale solo al terminar un vivo y se cancela en vivo.
+- Doble clic en Iniciar, y Stop + Start rápido, ya no rompen la sesión.
+- La dirección de Corillo es `rtmp://media.corillo.live/live/` y se corrige sola en ajustes y favoritos.
+
+### Cambios que notarás
+- La transmisión ya no se detiene sola por errores: hay que darle a Stop.
+- Se rechazan videos que no sean H.264 o HEVC (por ejemplo .webm), con su mensaje en el historial.
+- En Carpeta el audio se convierte siempre a AAC 48 kHz estéreo.
+
+
 ## [3.0.3] - 2026-12-17
 
 ### Fixed
