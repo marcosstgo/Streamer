@@ -20,7 +20,7 @@ namespace Streamer.IntegrationTests.Infra
         public string SinAudio { get; private set; } = "";
         /// <summary>1280x720 25 fps, aac mono 44.1 kHz, 6 s.</summary>
         public string OtraResolucion { get; private set; } = "";
-        /// <summary>Bytes truncated (moov atom missing): unreadable.</summary>
+        /// <summary>Bytes cut out of the middle of a clip (no header, truncated): unreadable.</summary>
         public string Corrupto { get; private set; } = "";
         /// <summary>VP9 + Opus in .webm (cannot be copied to MPEG-TS).</summary>
         public string Vp9 { get; private set; } = "";
@@ -55,9 +55,9 @@ namespace Streamer.IntegrationTests.Infra
             };
             await Task.WhenAll(jobs);
 
-            // Corrupt clip: first 35 % of a normal clip (the moov atom is at the end, so it is unreadable)
+            // Corrupt clip: the middle third of a normal clip (no ftyp/moov header, truncated data): unreadable
             var bytes = await File.ReadAllBytesAsync(c.Normal1);
-            await File.WriteAllBytesAsync(c.Corrupto, bytes.Take(bytes.Length * 35 / 100).ToArray());
+            await File.WriteAllBytesAsync(c.Corrupto, bytes.Skip(bytes.Length / 3).Take(bytes.Length / 3).ToArray());
             return c;
         }
 

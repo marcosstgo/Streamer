@@ -40,13 +40,17 @@ namespace Streamer.Engine
     /// </summary>
     internal sealed class FolderEngine
     {
-        /// <summary>Input part of the streamer arguments (MPEG-TS from stdin).</summary>
+        /// <summary>
+        /// Input part of the streamer arguments (MPEG-TS from stdin).
+        /// No "-thread_queue_size" here: FFmpeg 9 made it a muxer (output) option and rejects it before an input
+        /// ("Error parsing options for input file pipe:0"), which killed the streamer at start with the current
+        /// gyan.dev build. Older builds don't need it either.
+        /// </summary>
         public static readonly string[] StreamerInputArgs =
         {
             "-hide_banner",
             "-fflags", "+genpts+discardcorrupt",
             "-avoid_negative_ts", "make_zero",
-            "-thread_queue_size", "512",
             "-f", "mpegts", "-i", "pipe:0"
         };
 

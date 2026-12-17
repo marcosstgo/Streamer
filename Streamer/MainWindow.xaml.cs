@@ -1883,7 +1883,6 @@ namespace Streamer
                             "-hide_banner",
                             "-fflags", "+genpts+discardcorrupt",
                             "-avoid_negative_ts", "make_zero",
-                            "-thread_queue_size", "512",
                             "-f", "mpegts", "-i", "pipe:0"
                         };
                         if (overlayActive) AddOverlayInputArguments(streamerArgs, overlayPath, overlaySize);
