@@ -26,6 +26,14 @@ foreach ($t in $Temas) {
   $p = Start-Process -FilePath $Exe -PassThru
   $h = [IntPtr]::Zero
   for ($i=0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $p.Refresh(); $h = $p.MainWindowHandle }
+  if ($h -eq [IntPtr]::Zero) {
+    Write-Host "La app no abrió ventana (tema $t). HasExited=$($p.HasExited) ExitCode=$(if($p.HasExited){$p.ExitCode})"
+    Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
+      Where-Object { $_.ProviderName -match '.NET Runtime|Application Error' } | Select-Object -First 3 | ForEach-Object { $_.Message }
+    Get-ChildItem (Split-Path $Exe) -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
+    Get-ChildItem (Join-Path $env:APPDATA 'CorilloStreamer') -Filter *.log -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
+    throw "Sin ventana"
+  }
   Start-Sleep 6
   # Cierra el aviso de primera vez de FFmpeg si aparece
   foreach ($titulo in 'FFmpeg no encontrado','FFmpeg not found') {
