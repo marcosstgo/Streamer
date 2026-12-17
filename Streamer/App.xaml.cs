@@ -57,14 +57,9 @@ namespace Streamer
 
         private void TaskScheduler_UnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
         {
-            try
-            {
-                Debug.WriteLine($"UnobservedTaskException: {e.Exception}");
-                Logger.LogError($"UnobservedTaskException: {e.Exception}");
-                try { (Current?.MainWindow as MainWindow)?.PerformShutdownCleanup(); } catch (Exception ex) { Debug.WriteLine($"Cleanup error: {ex}"); }
-                e.SetObserved();
-            }
-            catch { }
+            Streamer.Core.UnobservedTaskPolicy.Handle(e,
+                msg => { Debug.WriteLine(msg); Logger.LogError(msg); },
+                () => (Current?.MainWindow as MainWindow)?.PerformShutdownCleanup());
         }
     }
 }

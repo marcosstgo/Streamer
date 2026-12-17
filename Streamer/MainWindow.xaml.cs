@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using Streamer.Core;
+using Streamer.Engine;
 using Streamer.Models;
 using Streamer.Services;
 using System.Diagnostics;
@@ -201,16 +202,9 @@ namespace Streamer
         private DateTime _lastCpuCheck;
         private TimeSpan _lastCpuTime;
 
-        // Frame-based watchdog — tracks real output frames to detect frozen streams.
-        // Only fires after at least one frame has been produced (never during startup/connecting).
-        private int _lastFrameCount = -1;
-        private DateTime _lastFrameAdvancedUtc = DateTime.MinValue;
-        private DateTime _lastProgressUtc = DateTime.MinValue;
         private string _lastVideoHealthState = "init";
         private int _lastFfmpegExitCode = -1;
 
-        // Circular buffer size for stderr/stdout to prevent unbounded memory growth
-        private const int MaxStderrBufferLines = 200;
         private static readonly HashSet<string> StaticOverlayExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".png",
@@ -269,11 +263,6 @@ namespace Streamer
             catch { }
         }
 
-        // Reconnection settings for online mode
-        private const int MaxReconnectAttempts = 5;
-        private static readonly int[] ReconnectDelaysMs = { 2000, 4000, 8000, 16000, 30000 };
-        // Capture mode reconnects faster — DXGI recovers in milliseconds, no need to wait 2s
-        private static readonly int[] CaptureReconnectDelaysMs = { 500, 1000, 2000, 4000, 8000 };
 
         private static bool IsStaticOverlay(string overlayPath)
         {
@@ -764,56 +753,6 @@ namespace Streamer
         private string GetFFprobePath()
         {
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory ?? string.Empty, "ffprobe.exe");
-        }
-
-        // Validate a single video file using ffprobe. Runs without touching UI thread.
-        // Returns (ok, message) where message is non-null when a log entry should be recorded on the UI thread.
-        private async Task<(bool ok, string? message)> ValidateVideoWithFFprobeAsync(string filePath)
-        {
-            try
-            {
-                var ffprobePath = GetFFprobePath();
-                if (!File.Exists(ffprobePath))
-                {
-                    // ffprobe not available, skip validation
-                    return (true, null);
-                }
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = ffprobePath,
-                    Arguments = $"-v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 \"{filePath}\"",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var proc = new Process { StartInfo = psi };
-                proc.Start();
-
-                var outputTask = proc.StandardOutput.ReadToEndAsync();
-                var errorTask = proc.StandardError.ReadToEndAsync();
-                var waitTask = proc.WaitForExitAsync();
-
-                await Task.WhenAll(outputTask, errorTask, waitTask).ConfigureAwait(false);
-
-                var output = await outputTask.ConfigureAwait(false);
-                var error = await errorTask.ConfigureAwait(false);
-
-                bool ok = proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(output);
-                if (!ok)
-                {
-                    return (false, $"Skipped invalid video: {Path.GetFileName(filePath)}");
-                }
-
-                return (true, null);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"ffprobe validation error for {filePath}: {ex}");
-                return (false, $"Skipped invalid video: {Path.GetFileName(filePath)}");
-            }
         }
 
         private async Task CheckFFmpegAsync()
@@ -1413,55 +1352,32 @@ namespace Streamer
         {
             try
             {
-                // Update UI metrics
+                // UI metrics only; the watchdog is fed by the engines (ProgressWatchdog)
                 var mBitrate = _regexBitrate.Match(line);
                 if (mBitrate.Success)
                     Dispatcher.BeginInvoke(() => MetricBitrate.Text = $"{mBitrate.Groups[1].Value} kb/s");
 
                 var mSpeed = _regexSpeed.Match(line);
                 if (mSpeed.Success)
-                {
-                    _lastProgressUtc = DateTime.UtcNow;
                     Dispatcher.BeginInvoke(() => MetricSpeed.Text = $"{mSpeed.Groups[1].Value}x");
-                }
 
                 var mFps = _regexFps.Match(line);
                 if (mFps.Success)
-                {
-                    _lastProgressUtc = DateTime.UtcNow;
                     Dispatcher.BeginInvoke(() => MetricFps.Text = mFps.Groups[1].Value);
-                }
-
-                // Frame count is the watchdog's heartbeat signal.
-                // Only update when the frame counter actually advances — this guarantees:
-                //   - No false positives during startup (frame=0 never triggers the watchdog)
-                //   - Reliable freeze detection once the stream is running
-                var mFrame = _regexFrame.Match(line);
-                if (mFrame.Success && int.TryParse(mFrame.Groups[1].Value, out var fc) && fc > _lastFrameCount)
-                {
-                    _lastFrameCount = fc;
-                    _lastFrameAdvancedUtc = DateTime.UtcNow;
-                    _lastProgressUtc = _lastFrameAdvancedUtc;
-                }
             }
             catch { }
         }
 
         private void ResetVideoHealthState()
         {
-            _lastFrameCount = -1;
-            _lastFrameAdvancedUtc = DateTime.MinValue;
-            _lastProgressUtc = DateTime.MinValue;
-            _watchdogKilledAt = DateTime.MinValue;
+            _watchdog.Reset();
             _lastVideoHealthState = "init";
         }
 
-        // Seconds without a new frame before the watchdog kills and restarts FFmpeg
-        private const int WatchdogStallSeconds = 35;
-        private const int WatchdogCooldownSeconds = 45;
-        private DateTime _watchdogKilledAt = DateTime.MinValue;
+        // Watchdog shared by the engines (35 s without a new frame → kill and restart FFmpeg)
+        private readonly ProgressWatchdog _watchdog = new ProgressWatchdog();
 
-        private void LogWatchdogSnapshot(string state, double staleSec, bool recentProgress, string? extra = null)
+        private void LogWatchdogSnapshot(string state, double staleSec, string? extra = null)
         {
             try
             {
@@ -1484,7 +1400,7 @@ namespace Streamer
                 try { fps = MetricFps.Text; } catch { }
 
                 Logger.LogError(
-                    $"WATCHDOG state={state}; mode={mode}; target={target}; staleSec={staleSec:F1}; recentProgress={recentProgress}; lastFrame={_lastFrameCount}; lastExit={_lastFfmpegExitCode}; fps={fps}; speed={speed}; extra={extra ?? string.Empty}");
+                    $"WATCHDOG state={state}; mode={mode}; target={target}; staleSec={staleSec:F1}; lastFrame={_watchdog.LastFrame}; lastExit={_lastFfmpegExitCode}; fps={fps}; speed={speed}; extra={extra ?? string.Empty}");
             }
             catch { }
         }
@@ -1498,28 +1414,26 @@ namespace Streamer
                 var warning = (SolidColorBrush)FindResource("Warning");
                 var danger  = (SolidColorBrush)FindResource("Danger");
 
-                bool everSeenFrames = _lastFrameAdvancedUtc != DateTime.MinValue;
-                double staleSec = everSeenFrames ? (now - _lastFrameAdvancedUtc).TotalSeconds : double.MaxValue;
-                bool recentProgress = _lastProgressUtc != DateTime.MinValue && (now - _lastProgressUtc).TotalSeconds < 12;
+                var health = _watchdog.Evaluate(now);
+                double staleSec = _watchdog.StaleSeconds(now);
                 string healthState;
 
-                // UI indicator
-                if (!everSeenFrames)
+                // UI indicator only: the kill is done by WatchdogMonitor inside the engines
+                if (health == StreamHealth.Connecting)
                 {
                     healthState = "connecting";
-                    // Startup / connecting — no frames yet, completely normal
                     VideoHealthIndicator.Fill = warning;
                     VideoHealthText.Text = Str.G("str_status_connecting");
                     VideoHealthText.Foreground = warning;
                 }
-                else if (staleSec < 5)
+                else if (health == StreamHealth.Live)
                 {
                     healthState = "live";
                     VideoHealthIndicator.Fill = success;
                     VideoHealthText.Text = Str.G("str_status_live");
                     VideoHealthText.Foreground = success;
                 }
-                else if (staleSec < WatchdogStallSeconds || recentProgress)
+                else if (health == StreamHealth.Unstable)
                 {
                     healthState = "unstable";
                     VideoHealthIndicator.Fill = warning;
@@ -1535,62 +1449,83 @@ namespace Streamer
                 }
 
                 if (_lastVideoHealthState != healthState && (healthState == "unstable" || healthState == "frozen"))
-                    LogWatchdogSnapshot(healthState, staleSec, recentProgress);
+                    LogWatchdogSnapshot(healthState, staleSec);
                 _lastVideoHealthState = healthState;
-
-                // Watchdog: only fires once real frames were seen and then stalled.
-                // The cooldown prevents repeated kills faster than one per WatchdogStallSeconds.
-                if (everSeenFrames
-                    && staleSec >= WatchdogStallSeconds
-                    && !recentProgress
-                    && (now - _watchdogKilledAt).TotalSeconds > WatchdogCooldownSeconds)
-                {
-                    var proc = ffmpegProcess;
-                    if (proc != null && !proc.HasExited)
-                    {
-                        _watchdogKilledAt = now;
-                        LogWatchdogSnapshot("kill", staleSec, recentProgress, "process killed by watchdog");
-                        Dispatcher.BeginInvoke(() => AddToHistory("⚠ Watchdog: stream congelado — reiniciando FFmpeg..."));
-                        try { proc.Kill(entireProcessTree: true); } catch { try { proc.Kill(); } catch { } }
-                    }
-                }
             }
             catch { }
         }
 
-        /// <summary>
-        /// Returns true if the stderr line is a progress/stats line (should not clutter history).
-        /// </summary>
-        private static bool IsFFmpegProgressLine(string line)
+        // ── Engine glue (Streamer.Engine): the engines run the stream, MainWindow paints the UI ──
+
+        private SingleSourceSession CreateSingleSourceSession(SingleSourceKind kind, List<string> args)
         {
-            // Progress lines typically start with "frame=", "size=", or contain "bitrate=" and "speed="
-            if (string.IsNullOrWhiteSpace(line)) return false;
-            var trimmed = line.TrimStart();
-            return trimmed.StartsWith("frame=", StringComparison.Ordinal)
-                || trimmed.StartsWith("size=", StringComparison.Ordinal)
-                || (trimmed.Contains("bitrate=") && trimmed.Contains("speed="));
+            var session = new SingleSourceSession(new SingleSourceOptions
+            {
+                FfmpegPath = GetFfmpegPath(),
+                Args = args,
+                Kind = kind,
+                ShouldLoop = () => Dispatcher.Invoke(() => ShouldLoopPlayback(isFolderMode: false)),
+                Watchdog = _watchdog
+            });
+            session.History += s => Dispatcher.BeginInvoke(() => AddToHistory(s));
+            session.Output += OnEngineFfmpegOutput;
+            session.ProcessStarted += OnEngineProcessStarted;
+            session.ProcessEnded += p =>
+            {
+                try { _lastFfmpegExitCode = p.ExitCode; } catch { }
+                Interlocked.CompareExchange(ref ffmpegProcess, null, p);
+            };
+            session.ErrorDialog += (title, text) =>
+                Dispatcher.Invoke(() => System.Windows.MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Warning));
+            return session;
         }
 
-        private static bool IsBenignFFmpegWarning(string line)
+        private void OnEngineFfmpegOutput(string line)
         {
-            if (string.IsNullOrWhiteSpace(line)) return true;
-
-            return line.Contains("Resumed reading at pts", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("after a lag of", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("non monotonically increasing dts", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("Past duration", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("Thread message queue blocking", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("deprecated pixel format used", StringComparison.OrdinalIgnoreCase);
+            ParseFFmpegProgress(line);
+            if (!FfmpegErrors.IsProgressLine(line))
+                Dispatcher.BeginInvoke(() => AddToHistory(line));
         }
 
-        /// <summary>
-        /// Adds a line to a circular buffer (Queue), keeping max capacity.
-        /// </summary>
-        private static void AddToCircularBuffer(Queue<string> buffer, string line, int maxLines)
+        private void OnEngineProcessStarted(Process p)
         {
-            buffer.Enqueue(line);
-            while (buffer.Count > maxLines)
-                buffer.Dequeue();
+            _lastCpuCheck = DateTime.UtcNow;
+            _lastCpuTime = TimeSpan.Zero;
+            ffmpegProcess = p;
+        }
+
+        /// <summary>Runs an engine session in the background: UI on at the start, UI off at the end.</summary>
+        private void RunEngineSession(Func<CancellationToken, Task> run, CancellationTokenSource baseCts, int maxDurationSeconds, bool applyMaxDuration, bool waitingFirst)
+        {
+            _ = Task.Run(async () =>
+            {
+                using var sessionCts = applyMaxDuration
+                    ? CreateSessionCancellation(baseCts, maxDurationSeconds)
+                    : CancellationTokenSource.CreateLinkedTokenSource(baseCts.Token);
+                Interlocked.Exchange(ref isStreamingInt, 1);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    streamStartTime = DateTime.Now;
+                    timer.Start();
+                    if (waitingFirst) UpdateStreamStatusWaiting(); else UpdateStreamStatus(true);
+                });
+                try
+                {
+                    await run(sessionCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Logger.LogError($"Engine session error: {ex}");
+                    _ = Dispatcher.BeginInvoke(() => AddToHistory($"Error: {ex.Message}"));
+                }
+                finally
+                {
+                    if (applyMaxDuration && SessionStoppedByMaxDuration(baseCts, sessionCts, maxDurationSeconds))
+                        _ = Dispatcher.BeginInvoke(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
+                    await Dispatcher.InvokeAsync(() => { Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
+                }
+            });
         }
 
         private async Task LoadAndValidateSourcesAsync()
@@ -1697,27 +1632,6 @@ namespace Streamer
             return results;
         }
 
-        private async Task<(List<string> validFiles, List<string> messages)> ValidatePlayableFilesAsync(IEnumerable<string> files)
-        {
-            var fileList = files.ToList();
-            var validationTasks = fileList.Select(async v =>
-            {
-                var res = await ValidateVideoWithFFprobeAsync(v).ConfigureAwait(false);
-                return (path: v, result: res);
-            }).ToList();
-
-            var validationResults = await Task.WhenAll(validationTasks).ConfigureAwait(false);
-            var validFiles = new List<string>();
-            var messages = new List<string>();
-            foreach (var vr in validationResults)
-            {
-                if (vr.result.ok) validFiles.Add(vr.path);
-                if (!string.IsNullOrEmpty(vr.result.message)) messages.Add(vr.result.message!);
-            }
-
-            return (validFiles, messages);
-        }
-
         private async void StartStream_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -1816,53 +1730,8 @@ namespace Streamer
                     // Start ffmpeg with auto-reconnect on failure and optional loop
                     var capturedArgs = args.ToList();
                     var capturedCts = ffmpegCts;
-                    _ = Task.Run(async () =>
-                    {
-                        using var sessionCts = CreateSessionCancellation(capturedCts!, maxDurationSeconds);
-                        await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 1); streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatus(true); });
-                        int attempt = 0;
-                        try
-                        {
-                            while (!sessionCts.Token.IsCancellationRequested)
-                            {
-                                await ExecuteFFmpegAsync(capturedArgs, sessionCts.Token).ConfigureAwait(false);
-
-                                if (SessionStoppedByMaxDuration(capturedCts!, sessionCts, maxDurationSeconds))
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                                    break;
-                                }
-
-                                if (capturedCts.Token.IsCancellationRequested) break;
-
-                                // Check if Loop Infinito is enabled — if so, restart immediately (no backoff)
-                                bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: false));
-                                if (shouldLoop)
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory("Loop: restarting source..."));
-                                    attempt = 0; // reset reconnect counter
-                                    continue;
-                                }
-
-                                // Not looping — treat as unexpected end, reconnect with backoff
-                                attempt++;
-                                if (attempt >= MaxReconnectAttempts)
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Max reconnect attempts ({MaxReconnectAttempts}) reached. Stopping."));
-                                    break;
-                                }
-
-                                var delayMs = ReconnectDelaysMs[Math.Min(attempt - 1, ReconnectDelaysMs.Length - 1)];
-                                await Dispatcher.InvokeAsync(() => AddToHistory($"Stream ended unexpectedly. Reconnecting in {delayMs / 1000}s (attempt {attempt}/{MaxReconnectAttempts})..."));
-                                await Task.Delay(delayMs, sessionCts.Token).ConfigureAwait(false);
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
-                    });
+                    var onlineSession = CreateSingleSourceSession(SingleSourceKind.Online, capturedArgs);
+                    RunEngineSession(onlineSession.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: false);
 
                     AddToHistory($"Stream iniciado: {sourceObj.Name} - {vBitrate}");
                 }
@@ -1913,56 +1782,8 @@ namespace Streamer
                     var capturedArgs = args.ToList();
                     var capturedCts = ffmpegCts;
                     var fileName = Path.GetFileName(selectedFilePath);
-                    _ = Task.Run(async () =>
-                    {
-                        using var sessionCts = CreateSessionCancellation(capturedCts!, maxDurationSeconds);
-                        await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 1); streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatus(true); });
-                        int errorAttempt = 0;
-                        try
-                        {
-                            while (!sessionCts.Token.IsCancellationRequested)
-                            {
-                                _lastFfmpegExitCode = -1;
-                                await ExecuteFFmpegAsync(capturedArgs, sessionCts.Token).ConfigureAwait(false);
-
-                                if (SessionStoppedByMaxDuration(capturedCts!, sessionCts, maxDurationSeconds))
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                                    break;
-                                }
-
-                                if (capturedCts.Token.IsCancellationRequested) break;
-
-                                int exitCode = _lastFfmpegExitCode;
-                                if (exitCode == 0)
-                                {
-                                    // File finished normally — apply loop setting
-                                    errorAttempt = 0;
-                                    bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: false));
-                                    if (shouldLoop)
-                                    {
-                                        await Dispatcher.InvokeAsync(() => AddToHistory("Loop: restarting file..."));
-                                        continue;
-                                    }
-                                    break;
-                                }
-                                else
-                                {
-                                    // FFmpeg exited with error (network drop, watchdog kill, etc.) — reconnect
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    int delayMs = ReconnectDelaysMs[Math.Min(errorAttempt - 1, ReconnectDelaysMs.Length - 1)];
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Reconectando... intento {errorAttempt}/{MaxReconnectAttempts}"));
-                                    await Task.Delay(delayMs, sessionCts.Token).ConfigureAwait(false);
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
-                    });
+                    var fileSession = CreateSingleSourceSession(SingleSourceKind.File, capturedArgs);
+                    RunEngineSession(fileSession.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: false);
 
                     AddToHistory($"Stream iniciado: {fileName} - {vBitrate}");
                 }
@@ -2003,37 +1824,8 @@ namespace Streamer
                     var captureArgs = FfmpegArgs.BuildCaptureArgs(captureMonitorIdx, captureFps, captureAudio, captureAudioDevice, captureScale, rtmpUrl, vBitrate, aBitrate, captureEncoder);
                     var capturedCaptureCts = ffmpegCts!;
 
-                    _ = Task.Run(async () =>
-                    {
-                        System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
-                        await Dispatcher.InvokeAsync(() => { streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatus(true); });
-                        int errorAttempt = 0;
-                        try
-                        {
-                            while (!capturedCaptureCts.Token.IsCancellationRequested)
-                            {
-                                ResetVideoHealthState();
-                                _lastFfmpegExitCode = -1;
-                                await ExecuteFFmpegAsync(captureArgs, capturedCaptureCts.Token).ConfigureAwait(false);
-                                if (capturedCaptureCts.Token.IsCancellationRequested) break;
-                                int exitCode = _lastFfmpegExitCode;
-                                if (exitCode != 0)
-                                {
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    int delayMs = CaptureReconnectDelaysMs[Math.Min(errorAttempt - 1, CaptureReconnectDelaysMs.Length - 1)];
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Reconectando... intento {errorAttempt}/{MaxReconnectAttempts}"));
-                                    await Task.Delay(delayMs, capturedCaptureCts.Token).ConfigureAwait(false);
-                                }
-                                else break;
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
-                    });
+                    var captureSession = CreateSingleSourceSession(SingleSourceKind.Capture, captureArgs);
+                    RunEngineSession(captureSession.RunAsync, capturedCaptureCts, maxDurationSeconds, applyMaxDuration: false, waitingFirst: false);
 
                     AddToHistory($"🎮 Captura: Monitor {captureMonitorIdx + 1} @ {captureFps}fps → {vBitrate}{(captureAudio ? "" : " (sin audio)")}");
                 }
@@ -2390,7 +2182,7 @@ namespace Streamer
                     if (hwEncoderFolder != null)
                         AddToHistory($"HWAccel: GPU encoding enabled - encoder: {hwEncoderFolder}");
 
-                    var initialValidation = await ValidatePlayableFilesAsync(vids).ConfigureAwait(false);
+                    var initialValidation = await MediaProbe.ValidateAsync(GetFFprobePath(), vids).ConfigureAwait(false);
                     await Dispatcher.InvokeAsync(() =>
                     {
                         foreach (var m in initialValidation.messages)
@@ -2404,17 +2196,8 @@ namespace Streamer
                     }
 
                     var capturedCts = ffmpegCts;
-                    var capturedFolder = folderPath;
-                    var capturedExts = new[] { ".mp4", ".mkv", ".mov", ".avi", ".webm" };
 
-                    var folderStreamerArgs = new List<string>
-                    {
-                        "-hide_banner",
-                        "-fflags", "+genpts+discardcorrupt",
-                        "-avoid_negative_ts", "make_zero",
-                        "-thread_queue_size", "512",
-                        "-f", "mpegts", "-i", "pipe:0"
-                    };
+                    var folderStreamerArgs = new List<string>(FolderEngine.StreamerInputArgs);
                     if (overlayActive) AddOverlayInputArguments(folderStreamerArgs, overlayPath, overlaySize);
                     folderStreamerArgs.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
@@ -2432,171 +2215,34 @@ namespace Streamer
                         overlaySize: overlaySize
                     ));
 
-                    _ = Task.Run(async () =>
+                    var engine = new FolderEngine(new FolderEngineOptions
                     {
-                        using var sessionCts = CreateSessionCancellation(capturedCts!, maxDurationSeconds);
-                        var sessionToken = sessionCts.Token;
-                        System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
-                        await Dispatcher.InvokeAsync(() => { streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatusWaiting(); });
-
-                        Process? supplierProc = null;
-                        Process? streamerProc = null;
-                        Stream? streamerStdin = null;
-                        bool streamerStarted = false;
-                        int errorAttempt = 0;
-                        bool commandShown = false;
-                        var pendingClips = new Queue<string>(FolderPlaylist.Order(initialValidation.validFiles, capturedRandom));
-
-                        try
-                        {
-                            while (!sessionToken.IsCancellationRequested)
-                            {
-                                if (streamerStarted && (streamerProc == null || streamerProc.HasExited))
-                                {
-                                    int exitCode = -1;
-                                    try { exitCode = streamerProc!.ExitCode; } catch { }
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"⚠ Folder streamer exited ({exitCode}) — restarting..."));
-                                    try { supplierProc?.Kill(entireProcessTree: true); } catch { }
-                                    supplierProc = null;
-                                    streamerProc = null;
-                                    streamerStdin = null;
-                                    streamerStarted = false;
-                                    ResetVideoHealthState();
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    await Task.Delay(ReconnectDelaysMs[Math.Min(errorAttempt - 1, ReconnectDelaysMs.Length - 1)], sessionToken).ConfigureAwait(false);
-                                    continue;
-                                }
-
-                                if (pendingClips.Count == 0)
-                                {
-                                    while (true)
-                                    {
-                                        var freshCandidates = Directory.EnumerateFiles(capturedFolder)
-                                            .Where(f => capturedExts.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                                            .ToList();
-
-                                        if (capturedRandom && freshCandidates.Count > 0)
-                                            freshCandidates = FolderPlaylist.Order(freshCandidates, random: true);
-
-                                        if (freshCandidates.Count > 0)
-                                        {
-                                            var validated = await ValidatePlayableFilesAsync(freshCandidates).ConfigureAwait(false);
-                                            await Dispatcher.InvokeAsync(() =>
-                                            {
-                                                foreach (var m in validated.messages)
-                                                    AddToHistory(m);
-                                            });
-
-                                            if (validated.validFiles.Count > 0)
-                                            {
-                                                pendingClips = new Queue<string>(validated.validFiles);
-                                                break;
-                                            }
-                                        }
-
-                                        bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: true));
-                                        if (!capturedWaitMode && !shouldLoop)
-                                            goto folder_done;
-
-                                        await Dispatcher.InvokeAsync(UpdateStreamStatusWaiting);
-                                        await Task.Delay(5000, sessionToken).ConfigureAwait(false);
-                                    }
-                                }
-
-                                if (pendingClips.Count == 0)
-                                    continue;
-
-                                var clipPath = pendingClips.Dequeue();
-                                var clipName = Path.GetFileName(clipPath);
-                                await Dispatcher.InvokeAsync(() => AddToHistory($"▶ Playing clip: {clipName}"));
-
-                                var supArgs = new List<string>
-                                {
-                                    "-hide_banner", "-fflags", "+genpts+discardcorrupt", "-avoid_negative_ts", "make_zero",
-                                    "-dn", "-sn", "-ignore_unknown", "-re", "-i", clipPath,
-                                    "-map", "0:v:0", "-map", "0:a:0?",
-                                    "-map_metadata", "-1", "-map_chapters", "-1",
-                                    "-c:v", "copy", "-c:a", "copy",
-                                    "-muxpreload", "0", "-muxdelay", "0",
-                                    "-f", "mpegts", "pipe:1"
-                                };
-
-                                if (showCommandFlag && !commandShown)
-                                {
-                                    commandShown = true;
-                                    string display = string.Join(" ", supArgs.Select(a => a.Contains(' ') ? $"\"{a}\"" : a));
-                                    await Dispatcher.InvokeAsync(() => System.Windows.MessageBox.Show(display, "Comando FFmpeg", MessageBoxButton.OK, MessageBoxImage.Information));
-                                }
-
-                                try { supplierProc?.Kill(entireProcessTree: true); } catch { }
-                                supplierProc = HlStartSupplier(supArgs);
-
-                                if (!streamerStarted)
-                                {
-                                    streamerProc = HlStartStreamer(folderStreamerArgs, sessionToken);
-                                    ffmpegProcess = streamerProc;
-                                    streamerStdin = streamerProc.StandardInput.BaseStream;
-                                    streamerStarted = true;
-                                }
-
-                                ResetVideoHealthState();
-                                _ = HlRelayAsync(supplierProc.StandardOutput.BaseStream, streamerStdin!, sessionToken);
-                                await Dispatcher.InvokeAsync(() => UpdateStreamStatus(true));
-
-                                bool supplierKilled = false;
-                                try { await supplierProc.WaitForExitAsync(sessionToken).ConfigureAwait(false); }
-                                catch (OperationCanceledException) { supplierKilled = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
-
-                                int supplierExit = -1;
-                                try { supplierExit = supplierProc?.ExitCode ?? -1; } catch { }
-
-                                if (SessionStoppedByMaxDuration(capturedCts!, sessionCts, maxDurationSeconds))
-                                {
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                                    break;
-                                }
-
-                                if (capturedCts.Token.IsCancellationRequested) break;
-
-                                if (!supplierKilled && supplierExit == 0)
-                                {
-                                    errorAttempt = 0;
-                                    if (pendingClips.Count == 0)
-                                    {
-                                        bool shouldLoop = await Dispatcher.InvokeAsync(() => ShouldLoopPlayback(isFolderMode: true));
-                                        if (!shouldLoop && !capturedWaitMode)
-                                            break;
-                                    }
-                                }
-                                else
-                                {
-                                    errorAttempt++;
-                                    if (errorAttempt > MaxReconnectAttempts) break;
-                                    pendingClips = new Queue<string>(new[] { clipPath }.Concat(pendingClips));
-                                    int delayMs = ReconnectDelaysMs[Math.Min(errorAttempt - 1, ReconnectDelaysMs.Length - 1)];
-                                    await Dispatcher.InvokeAsync(() => AddToHistory($"Clip failed. Reconnecting in {delayMs / 1000}s (attempt {errorAttempt}/{MaxReconnectAttempts})..."));
-                                    await Task.Delay(delayMs, sessionToken).ConfigureAwait(false);
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException) { }
-
-folder_done:
-                        try
-                        {
-                            try { supplierProc?.Kill(entireProcessTree: true); } catch { }
-                            try { streamerStdin?.Close(); } catch { }
-                            if (streamerProc != null && !streamerProc.HasExited)
-                            {
-                                try { await streamerProc.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); } catch { }
-                            }
-                        }
-                        finally
-                        {
-                            await Dispatcher.InvokeAsync(() => { System.Threading.Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
-                        }
+                        FfmpegPath = GetFfmpegPath(),
+                        FfprobePath = GetFFprobePath(),
+                        FolderPath = folderPath,
+                        StreamerArgs = folderStreamerArgs,
+                        InitialClips = initialValidation.validFiles,
+                        Random = capturedRandom,
+                        WaitMode = capturedWaitMode,
+                        ShouldLoop = () => Dispatcher.Invoke(() => ShouldLoopPlayback(isFolderMode: true)),
+                        Watchdog = _watchdog
                     });
+                    engine.History += s => Dispatcher.BeginInvoke(() => AddToHistory(s));
+                    engine.StreamerOutput += OnEngineFfmpegOutput;
+                    engine.StreamerStarted += OnEngineProcessStarted;
+                    engine.StateChanged += st => Dispatcher.BeginInvoke(() =>
+                    {
+                        if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) == 0) return;
+                        if (st == FolderEngineState.Playing) UpdateStreamStatus(true); else UpdateStreamStatusWaiting();
+                    });
+                    engine.FirstSupplierCommand += supArgs =>
+                    {
+                        if (!showCommandFlag) return;
+                        string display = string.Join(" ", supArgs.Select(a => a.Contains(' ') ? $"\"{a}\"" : a));
+                        Dispatcher.BeginInvoke(() => System.Windows.MessageBox.Show(display, "Comando FFmpeg", MessageBoxButton.OK, MessageBoxImage.Information));
+                    };
+
+                    RunEngineSession(engine.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: true);
 
                     AddToHistory($"Stream iniciado desde carpeta: {SelectedFolderPath}");
                 }
@@ -2675,155 +2321,6 @@ folder_done:
                 return;
 
             await ClearScheduledStartAsync(true, "Scheduled start cancelled").ConfigureAwait(false);
-        }
-
-        private async Task ExecuteFFmpegAsync(IEnumerable<string> args, CancellationToken ct)
-        {
-            var proc = new Process();
-            ProcessJob? job = null;
-
-            var ffmpegPath = GetFfmpegPath();
-            proc.StartInfo = new ProcessStartInfo
-            {
-                FileName = ffmpegPath,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-                CreateNoWindow = true
-            };
-
-            foreach (var a in args ?? Enumerable.Empty<string>())
-                proc.StartInfo.ArgumentList.Add(a);
-
-            // Reset per-process CPU tracking
-            _lastCpuCheck = DateTime.UtcNow;
-            _lastCpuTime = TimeSpan.Zero;
-
-            ffmpegProcess = proc;
-
-            // Circular buffers instead of unbounded StringBuilders
-            var outputBuffer = new Queue<string>(MaxStderrBufferLines + 10);
-            var errorBuffer = new Queue<string>(MaxStderrBufferLines + 10);
-
-            var outputTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var errorTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            proc.OutputDataReceived += (s, e) =>
-            {
-                if (e.Data == null) { outputTcs.TrySetResult(true); return; }
-                AddToCircularBuffer(outputBuffer, e.Data, MaxStderrBufferLines);
-            };
-
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null) { errorTcs.TrySetResult(true); return; }
-                AddToCircularBuffer(errorBuffer, e.Data, MaxStderrBufferLines);
-                ParseFFmpegProgress(e.Data);
-
-                // Only dispatch non-progress lines to UI history to reduce overhead
-                if (!IsFFmpegProgressLine(e.Data))
-                    Dispatcher.BeginInvoke(() => AddToHistory(e.Data));
-            };
-
-            try
-            {
-                proc.Start();
-                try
-                {
-                    job = new ProcessJob();
-                    job.AddProcess(proc);
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Failed to assign process to job: {ex}");
-                    job?.Dispose();
-                    job = null;
-                }
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
-
-                // Use WaitForExitAsync (native .NET 8) instead of polling loop
-                using (ct.Register(() =>
-                {
-                    try { if (!proc.HasExited) proc.StandardInput.WriteLine("q"); } catch { }
-                }))
-                {
-                    try
-                    {
-                        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        // Graceful shutdown: give FFmpeg 300ms after 'q' was sent, then kill
-                        try { if (!proc.WaitForExit(300)) proc.Kill(entireProcessTree: true); }
-                        catch { try { proc.Kill(); } catch { } }
-                    }
-                }
-
-                // Ensure async readers finish
-                await Task.WhenAll(outputTcs.Task, errorTcs.Task).ConfigureAwait(false);
-
-                int exitCode = -1;
-                try { exitCode = proc.ExitCode; } catch { }
-                _lastFfmpegExitCode = exitCode;
-
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    AddToHistory($"FFmpeg exited (code {exitCode})");
-
-                    // Only show error popup if exit code is non-zero and not cancelled
-                    if (exitCode != 0 && !ct.IsCancellationRequested)
-                    {
-                        var lastLines = errorBuffer.TakeLast(30).ToList();
-                        if (lastLines.Any(l => !IsFFmpegProgressLine(l) && !IsBenignFFmpegWarning(l)))
-                        {
-                            var errorText = string.Join("\n", lastLines.Where(l => !IsFFmpegProgressLine(l) && !IsBenignFFmpegWarning(l)));
-                            // Suppress popup for intentional exits (user sent q / Stop button)
-                            bool isUserQuit = errorText.Contains("[q] command received") ||
-                                             errorText.Contains("Exiting normally");
-                            // Suppress popup for transient network errors — reconnect loop handles them
-                            bool isNetworkError = errorText.Contains("-10053") || errorText.Contains("-10054") ||
-                                                  errorText.Contains("-10061") || errorText.Contains("Connection reset") ||
-                                                  errorText.Contains("Broken pipe") || errorText.Contains("Connection refused") ||
-                                                  errorText.Contains("Network unreachable") ||
-                                                  errorText.Contains("connection was aborted") ||
-                                                  errorText.Contains("AcquireNextFrame") ||   // ddagrab: fullscreen exclusive game took over display
-                                                  errorText.Contains("887a0026") ||           // DXGI_ERROR_ACCESS_LOST
-                                                  errorText.Contains("connection was forcibly closed") ||
-                                                  errorText.Contains("An existing connection was forcibly") ||
-                                                  errorText.Contains("established connection was aborted") ||
-                                                  errorText.Contains("WSAECONN") ||
-                                                  errorText.Contains("Error writing interleaved packet") ||
-                                                  errorText.Contains("Failed to write packet") ||
-                                                  errorText.Contains("Error submitting a packet to the muxer") ||
-                                                  errorText.Contains("Error writing trailer: End of file") ||
-                                                  errorText.Contains("Error closing file: End of file") ||
-                                                  errorText.Contains("End of file") ||
-                                                  errorText.Contains("Input/output error");
-                            if (!string.IsNullOrWhiteSpace(errorText) && !isNetworkError && !isUserQuit)
-                                System.Windows.MessageBox.Show(errorText, $"FFmpeg Error (code {exitCode})",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                            if (isNetworkError)
-                                AddToHistory($"Network error (code {exitCode}) — reconnecting...");
-                        }
-                    }
-                });
-            }
-            catch (OperationCanceledException) { /* cancellation */ }
-            catch (Exception ex)
-            {
-                Logger.LogError($"FFmpeg error: {ex}");
-                _ = Dispatcher.BeginInvoke(() =>
-                    System.Windows.MessageBox.Show($"Error en FFmpeg: {ex.Message}", "Error",
-                                    MessageBoxButton.OK, MessageBoxImage.Error));
-            }
-            finally
-            {
-                Interlocked.CompareExchange(ref ffmpegProcess, null, proc);
-                try { proc.Dispose(); } catch { }
-                try { job?.Dispose(); } catch { }
-            }
         }
 
         /// <summary>
@@ -3429,95 +2926,36 @@ folder_done:
 
         // ── Highlights helpers ──────────────────────────────────────────────
 
-        /// <summary>Inicia el proceso FFmpeg permanente del streamer. Lee MPEG-TS de stdin, empuja a RTMP.</summary>
         private Process HlStartStreamer(IEnumerable<string> args, CancellationToken ct)
         {
-            var proc = new Process();
-            proc.StartInfo = new ProcessStartInfo
-            {
-                FileName = GetFfmpegPath(),
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = false,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-            foreach (var a in args)
-                proc.StartInfo.ArgumentList.Add(a);
-
             _lastCpuCheck = DateTime.UtcNow;
             _lastCpuTime = TimeSpan.Zero;
-
-            proc.ErrorDataReceived += (s, e) =>
+            return PipeProcesses.StartStreamer(GetFfmpegPath(), args, line =>
             {
-                if (e.Data == null) return;
-                ParseFFmpegProgress(e.Data);
-                if (!IsFFmpegProgressLine(e.Data))
+                _watchdog.OnLine(line, DateTime.UtcNow);
+                ParseFFmpegProgress(line);
+                if (!FfmpegErrors.IsProgressLine(line))
                 {
-                    if (e.Data.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
-                        e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-                        e.Data.Contains("Invalid", StringComparison.OrdinalIgnoreCase))
-                        HlLogWrite("streamer_error", new { text = e.Data });
-                    Dispatcher.BeginInvoke(() => AddToHistory(e.Data));
+                    if (line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+                        line.Contains("Invalid", StringComparison.OrdinalIgnoreCase))
+                        HlLogWrite("streamer_error", new { text = line });
+                    Dispatcher.BeginInvoke(() => AddToHistory(line));
                 }
-            };
-
-            proc.Start();
-            proc.BeginErrorReadLine();
-
-            // Al detener: cerrar stdin → FFmpeg recibe EOF → sale limpiamente
-            ct.Register(() => { try { proc.StandardInput.Close(); } catch { } });
-
-            return proc;
+            }, ct);
         }
 
         /// <summary>Inicia el proceso FFmpeg del supplier. Lee el clip, escribe MPEG-TS a stdout.</summary>
         private Process HlStartSupplier(IEnumerable<string> args)
         {
-            var proc = new Process();
-            proc.StartInfo = new ProcessStartInfo
+            return PipeProcesses.StartSupplier(GetFfmpegPath(), args, line =>
             {
-                FileName = GetFfmpegPath(),
-                UseShellExecute = false,
-                RedirectStandardInput = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-            foreach (var a in args)
-                proc.StartInfo.ArgumentList.Add(a);
-
-            // Drenar stderr para evitar bloqueo — solo loguear errores reales
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null || IsFFmpegProgressLine(e.Data)) return;
-                Dispatcher.BeginInvoke(() => AddToHistory($"[supply] {e.Data}"));
-            };
-
-            proc.Start();
-            proc.BeginErrorReadLine();
-
-            return proc;
+                if (FfmpegErrors.IsProgressLine(line)) return;
+                Dispatcher.BeginInvoke(() => AddToHistory($"[supply] {line}"));
+            });
         }
 
-        /// <summary>Copia bytes de source a destination hasta EOF, cancelación o error.</summary>
-        private static async Task HlRelayAsync(Stream source, Stream destination, CancellationToken ct)
-        {
-            var buf = new byte[65536];
-            try
-            {
-                while (!ct.IsCancellationRequested)
-                {
-                    int n;
-                    try { n = await source.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false); }
-                    catch { break; }
-                    if (n == 0) break; // supplier terminó
-                    try { await destination.WriteAsync(buf, 0, n, CancellationToken.None).ConfigureAwait(false); }
-                    catch { break; } // streamer cerrado
-                }
-            }
-            catch { }
-        }
+        private static Task<RelayEnd> HlRelayAsync(Stream source, Stream destination, CancellationToken ct)
+            => PipeProcesses.RelayAsync(source, destination, ct);
 
         // ── Fin Highlights helpers ──────────────────────────────────────────
 

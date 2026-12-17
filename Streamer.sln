@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Streamer", "Streamer\Stream
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Streamer.Tests", "Streamer.Tests\Streamer.Tests.csproj", "{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Streamer.IntegrationTests", "Streamer.IntegrationTests\Streamer.IntegrationTests.csproj", "{7C2E4B1D-5A6F-4E70-9B82-A3C4D5E6F708}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +23,10 @@ Global
 		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7C2E4B1D-5A6F-4E70-9B82-A3C4D5E6F708}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C2E4B1D-5A6F-4E70-9B82-A3C4D5E6F708}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C2E4B1D-5A6F-4E70-9B82-A3C4D5E6F708}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C2E4B1D-5A6F-4E70-9B82-A3C4D5E6F708}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
