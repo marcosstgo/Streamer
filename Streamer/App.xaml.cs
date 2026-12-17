@@ -57,9 +57,8 @@ namespace Streamer
 
         private void TaskScheduler_UnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
         {
-            Streamer.Core.UnobservedTaskPolicy.Handle(e,
-                msg => { Debug.WriteLine(msg); Logger.LogError(msg); },
-                () => (Current?.MainWindow as MainWindow)?.PerformShutdownCleanup());
+            // A3: only log; never clean up or stop the active stream
+            Streamer.Core.UnobservedTaskPolicy.Handle(e, msg => { Debug.WriteLine(msg); Logger.LogError(msg); });
         }
     }
 }
