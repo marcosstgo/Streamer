@@ -233,7 +233,6 @@ Detalle: {0}</sys:String>
     <sys:String x:Key="str_fav_sub">Guarda tus ajustes y cárgalos rápido antes de salir al aire.</sys:String>
     <sys:String x:Key="str_history_sub">Lo último que pasó, para entender rápido cualquier problema.</sys:String>
     <sys:String x:Key="str_hw_accel">Aceleración por hardware</sys:String>
-    <sys:String x:Key="str_select">Escoger...</sys:String>
     <sys:String x:Key="str_tagline_sub">Transmite en vivo, archivos o tu pantalla a cualquier plataforma.</sys:String>
     <sys:String x:Key="str_brand_by">de Corillo</sys:String>
 </ResourceDictionary>

@@ -233,7 +233,6 @@ Details: {0}</sys:String>
     <sys:String x:Key="str_fav_sub">Store reusable stream setups and load them quickly before going live.</sys:String>
     <sys:String x:Key="str_history_sub">Recent sessions stay visible here for quick context and troubleshooting.</sys:String>
     <sys:String x:Key="str_hw_accel">Hardware Acceleration</sys:String>
-    <sys:String x:Key="str_select">Select...</sys:String>
     <sys:String x:Key="str_tagline_sub">Stream live sources, files or your screen to any platform.</sys:String>
     <sys:String x:Key="str_brand_by">by Corillo</sys:String>
 </ResourceDictionary>
