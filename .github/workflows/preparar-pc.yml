@@ -1,0 +1,29 @@
+name: Probar preparar-pc
+
+# Corre tools/preparar-pc.ps1 en una Windows limpia de GitHub para comprobar que el comando
+# que se le da a una PC nueva funciona de punta a punta (clona, compila y deja el .exe).
+on:
+  push:
+    branches: [master]
+    paths: ['tools/preparar-pc.ps1', '.github/workflows/preparar-pc.yml']
+  workflow_dispatch: {}
+
+jobs:
+  preparar:
+    runs-on: windows-latest
+    steps:
+      - name: Correr el script como lo correria una PC
+        shell: pwsh
+        run: |
+          irm "https://raw.githubusercontent.com/marcosstgo/Streamer/${{ github.sha }}/tools/preparar-pc.ps1" | iex
+      - name: Comprobar resultado
+        shell: pwsh
+        run: |
+          $exe = 'C:\Streamer Pro\app\Streamer Pro.exe'
+          if (-not (Test-Path $exe)) { throw "No se creo $exe" }
+          $v = (Get-Item $exe).VersionInfo.FileVersion
+          Write-Host "Streamer Pro.exe $v  $((Get-Item $exe).Length) bytes"
+          foreach ($b in 'ABRIR CON CLAUDE.bat','PROBAR STREAMER PRO.bat') {
+            if (-not (Test-Path "C:\Streamer Pro\$b")) { throw "Falta $b" }
+            Get-Content "C:\Streamer Pro\$b"
+          }
