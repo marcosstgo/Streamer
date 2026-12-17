@@ -17,27 +17,11 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: '8.0.x' }
 
-      - name: Bajar FFmpeg (gyan.dev essentials)
-        shell: pwsh
-        run: |
-          $dir = "$env:RUNNER_TEMP\ffmpeg"
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
-          Expand-Archive "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath $dir -Force
-          $bin = (Get-ChildItem $dir -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
-          & "$bin\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
-          "STREAMER_FFMPEG_DIR=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Bajar MediaMTX (release oficial)
+      - name: Bajar FFmpeg y MediaMTX
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          $dir = "$env:RUNNER_TEMP\mediamtx"
-          gh release download -R bluenviron/mediamtx -p "*windows_amd64.zip" -D "$env:RUNNER_TEMP\mtxzip"
-          $zip = Get-ChildItem "$env:RUNNER_TEMP\mtxzip" -Filter *.zip | Select-Object -First 1
-          Write-Host "MediaMTX: $($zip.Name)"
-          Expand-Archive $zip.FullName -DestinationPath $dir -Force
-          "STREAMER_MEDIAMTX=$dir\mediamtx.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        run: ./tools/ci-binarios.ps1 -MediaMtx
 
       - name: Compilar
         shell: pwsh
