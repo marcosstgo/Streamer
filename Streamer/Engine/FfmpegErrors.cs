@@ -29,6 +29,7 @@ namespace Streamer.Engine
             "Error closing file: End of file",
             "End of file",
             "Input/output error",
+            "I/O error",          // Windows text of the same error (A9)
         };
 
         internal static bool IsProgressLine(string? line)

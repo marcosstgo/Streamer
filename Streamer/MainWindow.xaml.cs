@@ -1475,8 +1475,6 @@ namespace Streamer
                 try { _lastFfmpegExitCode = p.ExitCode; } catch { }
                 Interlocked.CompareExchange(ref ffmpegProcess, null, p);
             };
-            session.ErrorDialog += (title, text) =>
-                Dispatcher.Invoke(() => System.Windows.MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Warning));
             return session;
         }
 

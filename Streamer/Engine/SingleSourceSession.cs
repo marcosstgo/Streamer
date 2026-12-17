@@ -44,8 +44,6 @@ namespace Streamer.Engine
         public event Action<string>? Output;
         public event Action<Process>? ProcessStarted;
         public event Action<Process>? ProcessEnded;
-        /// <summary>FFmpeg error that is not a network error (title, text).</summary>
-        public event Action<string, string>? ErrorDialog;
 
         public int LastExitCode { get; private set; } = -1;
         public int ProcessesStarted { get; private set; }
@@ -130,26 +128,31 @@ namespace Streamer.Engine
             }
         }
 
+        /// <summary>
+        /// A9: errors only go to the history and the log. Never a modal dialog here: this is the reconnect path and
+        /// the stream would stay down until someone clicks OK.
+        /// </summary>
         private void ReportExit(FfmpegRunResult r, CancellationToken ct)
         {
             Hist($"FFmpeg exited (code {r.ExitCode})");
             if (r.StartError != null)
             {
-                try { ErrorDialog?.Invoke("Error", $"Error en FFmpeg: {r.StartError.Message}"); } catch { }
+                Hist($"Error en FFmpeg: {r.StartError.Message}");
                 return;
             }
             if (r.ExitCode == 0 || ct.IsCancellationRequested) return;
 
             var errorText = FfmpegErrors.ErrorText(r.LastErrorLines);
             if (string.IsNullOrWhiteSpace(errorText)) return;
-            bool isUserQuit = FfmpegErrors.IsUserQuit(errorText);
-            bool isNetworkError = FfmpegErrors.IsNetworkError(errorText);
-            if (!isNetworkError && !isUserQuit)
+            if (FfmpegErrors.IsUserQuit(errorText)) return;
+            if (FfmpegErrors.IsNetworkError(errorText))
             {
-                try { ErrorDialog?.Invoke($"FFmpeg Error (code {r.ExitCode})", errorText); } catch { }
-            }
-            if (isNetworkError)
                 Hist($"Network error (code {r.ExitCode}) — reconnecting...");
+                return;
+            }
+            var lastLine = errorText.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? errorText;
+            Hist($"FFmpeg error (code {r.ExitCode}): {lastLine}");
+            Logger.LogError($"FFmpeg error (code {r.ExitCode}):\n{errorText}");
         }
     }
 }

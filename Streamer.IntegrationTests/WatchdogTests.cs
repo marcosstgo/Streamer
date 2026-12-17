@@ -48,7 +48,6 @@ namespace Streamer.IntegrationTests
             });
             session.History += s => { history.Enqueue(s); log.Write("hist: " + s); };
             session.Output += s => { if (!FfmpegErrors.IsProgressLine(s)) log.Write("ffmpeg: " + s); };
-            session.ErrorDialog += (t, s) => log.Write($"DIÁLOGO {t}: {s}");
 
             using var cts = new CancellationTokenSource();
             var runTask = Task.Run(() => session.RunAsync(cts.Token));
