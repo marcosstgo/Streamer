@@ -1184,8 +1184,8 @@ namespace Streamer
         {
             UpdateScheduledStartUi();
 
-            bool isStreaming = Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0;
-            if (ScheduledStart.ShouldTrigger(isStreaming, _scheduledStartAtLocal, _scheduledStartLaunching, DateTime.Now))
+            // A11: fires even while streaming; TriggerScheduledStartAsync then discards it with its message
+            if (ScheduledStart.ShouldTrigger(_scheduledStartAtLocal, _scheduledStartLaunching, DateTime.Now))
                 _ = TriggerScheduledStartAsync();
         }
 
@@ -1242,7 +1242,8 @@ namespace Streamer
                 }
 
                 if (ScheduleStartBtn != null) ScheduleStartBtn.IsEnabled = !isStreaming && !_scheduledStartLaunching;
-                if (ScheduleCancelBtn != null) ScheduleCancelBtn.IsEnabled = !isStreaming && _scheduledStartAtLocal.HasValue && !_scheduledStartLaunching;
+                // A11: a pending schedule can be cancelled while streaming
+                if (ScheduleCancelBtn != null) ScheduleCancelBtn.IsEnabled = _scheduledStartAtLocal.HasValue && !_scheduledStartLaunching;
             }
             catch { }
         }
@@ -1267,13 +1268,13 @@ namespace Streamer
 
             if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0)
             {
-                await ClearScheduledStartAsync(true, Str.G("str_schedule_skipped_active")).ConfigureAwait(false);
+                await ClearScheduledStartAsync(true, Str.G("str_schedule_skipped_active"));
                 return;
             }
 
             await Dispatcher.InvokeAsync(() => UpdateScheduledStartUi(Str.G("str_status_waiting")));
             AddToHistory(string.Format(Str.G("str_schedule_triggered_fmt"), scheduled.ToString("HH:mm")));
-            await ClearScheduledStartAsync(false).ConfigureAwait(false);
+            await ClearScheduledStartAsync(false);
             await Dispatcher.InvokeAsync(() => StartStream_Click(this, new RoutedEventArgs()));
         }
 
@@ -1495,12 +1496,14 @@ namespace Streamer
         /// <summary>Runs an engine session in the background: UI on at the start, UI off at the end.</summary>
         private void RunEngineSession(Func<CancellationToken, Task> run, CancellationTokenSource baseCts, int maxDurationSeconds, bool applyMaxDuration, bool waitingFirst)
         {
+            // M2: session number; only the current session may switch the UI off when it ends
+            int session = _sessionGate.NewSession();
+            Interlocked.Exchange(ref isStreamingInt, 1);
             _ = Task.Run(async () =>
             {
                 using var sessionCts = applyMaxDuration
                     ? CreateSessionCancellation(baseCts, maxDurationSeconds)
                     : CancellationTokenSource.CreateLinkedTokenSource(baseCts.Token);
-                Interlocked.Exchange(ref isStreamingInt, 1);
                 await Dispatcher.InvokeAsync(() =>
                 {
                     streamStartTime = DateTime.Now;
@@ -1521,7 +1524,13 @@ namespace Streamer
                 {
                     if (applyMaxDuration && SessionStoppedByMaxDuration(baseCts, sessionCts, maxDurationSeconds))
                         _ = Dispatcher.BeginInvoke(() => AddToHistory($"Duración máxima alcanzada ({maxDurationSeconds}s). Deteniendo stream."));
-                    await Dispatcher.InvokeAsync(() => { Interlocked.Exchange(ref isStreamingInt, 0); timer.Stop(); UpdateStreamStatus(false); });
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        if (!_sessionGate.IsCurrent(session)) return;
+                        Interlocked.Exchange(ref isStreamingInt, 0);
+                        timer.Stop();
+                        UpdateStreamStatus(false);
+                    });
                 }
             });
         }
@@ -1632,10 +1641,19 @@ namespace Streamer
 
         private async void StartStream_Click(object sender, RoutedEventArgs e)
         {
+            // M1: ignore a second click while starting or streaming
+            if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0 || !_sessionGate.TryBeginStart())
+                return;
+            SetStartButtonsEnabled(false);
+            // M1: this start's CTS, captured before any await (a second click can no longer swap it underneath)
+            ffmpegCts?.Cancel();
+            var baseCts = new CancellationTokenSource();
+            ffmpegCts = baseCts;
             try
             {
+                // A10: no ConfigureAwait(false) here: the rest of the handler touches the UI
                 if (_scheduledStartAtLocal.HasValue)
-                    await ClearScheduledStartAsync(false).ConfigureAwait(false);
+                    await ClearScheduledStartAsync(false);
 
                 if (!TryGetMaxDurationSeconds(out var maxDurationSeconds))
                     return;
@@ -1656,10 +1674,6 @@ namespace Streamer
                 bool forceYuv = ForceYUV.IsChecked == true;
                 string overlayPos = ((OverlayPositionCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()) ?? "W-w-10:H-h-10";
                 int overlaySize = int.TryParse((OverlaySizeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString(), out var osz) ? osz : 130;
-
-                // Cancel previous if any and create new CTS
-                ffmpegCts?.Cancel();
-                ffmpegCts = new CancellationTokenSource();
 
                 // Sync mode flag from actual radio button state to avoid stale value
                 IsOnlineMode = ModeOnline.IsChecked == true;
@@ -1727,7 +1741,7 @@ namespace Streamer
 
                     // Start ffmpeg with auto-reconnect on failure and optional loop
                     var capturedArgs = args.ToList();
-                    var capturedCts = ffmpegCts;
+                    var capturedCts = baseCts;
                     var onlineSession = CreateSingleSourceSession(SingleSourceKind.Online, capturedArgs);
                     RunEngineSession(onlineSession.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: false);
 
@@ -1778,7 +1792,7 @@ namespace Streamer
                     }
 
                     var capturedArgs = args.ToList();
-                    var capturedCts = ffmpegCts;
+                    var capturedCts = baseCts;
                     var fileName = Path.GetFileName(selectedFilePath);
                     var fileSession = CreateSingleSourceSession(SingleSourceKind.File, capturedArgs);
                     RunEngineSession(fileSession.RunAsync, capturedCts!, maxDurationSeconds, applyMaxDuration: true, waitingFirst: false);
@@ -1820,7 +1834,7 @@ namespace Streamer
                     // Downscale to profile resolution (e.g. 1920x1080) — same as OBS canvas output
                     string captureScale = FfmpegArgs.CaptureScaleFromResolution(resolution);
                     var captureArgs = FfmpegArgs.BuildCaptureArgs(captureMonitorIdx, captureFps, captureAudio, captureAudioDevice, captureScale, rtmpUrl, vBitrate, aBitrate, captureEncoder);
-                    var capturedCaptureCts = ffmpegCts!;
+                    var capturedCaptureCts = baseCts;
 
                     var captureSession = CreateSingleSourceSession(SingleSourceKind.Capture, captureArgs);
                     RunEngineSession(captureSession.RunAsync, capturedCaptureCts, maxDurationSeconds, applyMaxDuration: false, waitingFirst: false);
@@ -1868,7 +1882,7 @@ namespace Streamer
 
                     if (capturedHighlights)
                     {
-                        var hlCts = ffmpegCts;
+                        var hlCts = baseCts;
                         var capturedHlFolders = new List<string> { folderPath }
                             .Concat(_hlExtraFolders.Where(Directory.Exists))
                             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -1900,11 +1914,12 @@ namespace Streamer
                             overlaySize: overlaySize
                         ));
 
+                        int hlSession = _sessionGate.NewSession(); // M2
+                        System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
                         _ = Task.Run(async () =>
                         {
                             using var sessionCts = CreateSessionCancellation(hlCts!, maxDurationSeconds);
                             var sessionToken = sessionCts.Token;
-                            System.Threading.Interlocked.Exchange(ref isStreamingInt, 1);
                             await Dispatcher.InvokeAsync(() => { streamStartTime = DateTime.Now; timer.Start(); UpdateStreamStatusWaiting(); });
                             HlLogOpen(string.Join(", ", capturedHlFolders));
 
@@ -2162,8 +2177,13 @@ namespace Streamer
                                     catch { try { streamerProc?.Kill(entireProcessTree: true); } catch { } }
                                 }
                                 HlLogClose(hlCts.Token.IsCancellationRequested ? "user_stop" : (SessionStoppedByMaxDuration(hlCts!, sessionCts, maxDurationSeconds) ? "max_duration" : "streamer_exited"));
-                                System.Threading.Interlocked.Exchange(ref isStreamingInt, 0);
-                                await Dispatcher.InvokeAsync(() => { timer.Stop(); UpdateStreamStatus(false); });
+                                await Dispatcher.InvokeAsync(() =>
+                                {
+                                    if (!_sessionGate.IsCurrent(hlSession)) return;
+                                    System.Threading.Interlocked.Exchange(ref isStreamingInt, 0);
+                                    timer.Stop();
+                                    UpdateStreamStatus(false);
+                                });
                             }
                         });
 
@@ -2182,7 +2202,7 @@ namespace Streamer
                     if (hwEncoderFolder != null)
                         AddToHistory($"HWAccel: GPU encoding enabled - encoder: {hwEncoderFolder}");
 
-                    var initialValidation = await MediaProbe.ValidateAsync(GetFFprobePath(), vids).ConfigureAwait(false);
+                    var initialValidation = await MediaProbe.ValidateAsync(GetFFprobePath(), vids);
                     await Dispatcher.InvokeAsync(() =>
                     {
                         foreach (var m in initialValidation.messages)
@@ -2195,7 +2215,7 @@ namespace Streamer
                         return;
                     }
 
-                    var capturedCts = ffmpegCts;
+                    var capturedCts = baseCts;
 
                     var folderStreamerArgs = new List<string>(FolderEngine.StreamerInputArgs);
                     if (overlayActive) AddOverlayInputArguments(folderStreamerArgs, overlayPath, overlaySize);
@@ -2255,6 +2275,21 @@ namespace Streamer
                                   MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             }
+            finally
+            {
+                _sessionGate.EndStart();
+                // A session that started already set isStreamingInt (synchronously) and keeps the buttons off
+                if (Interlocked.CompareExchange(ref isStreamingInt, 0, 0) == 0)
+                    SetStartButtonsEnabled(true);
+            }
+        }
+
+        private readonly SessionGate _sessionGate = new SessionGate();
+
+        private void SetStartButtonsEnabled(bool enabled)
+        {
+            try { StartButton.IsEnabled = enabled; } catch { }
+            try { StartBig.IsEnabled = enabled; } catch { }
         }
 
         private void StopStream_Click(object sender, RoutedEventArgs e)
@@ -2312,7 +2347,7 @@ namespace Streamer
             _scheduledStartLaunching = false;
             UpdateScheduledStartUi();
             AddToHistory($"Scheduled start set for {scheduledLocal:yyyy-MM-dd HH:mm}");
-            await SaveConfigAsync().ConfigureAwait(false);
+            await SaveConfigAsync();
         }
 
         private async void ScheduleCancelBtn_Click(object sender, RoutedEventArgs e)
@@ -2320,7 +2355,7 @@ namespace Streamer
             if (!_scheduledStartAtLocal.HasValue)
                 return;
 
-            await ClearScheduledStartAsync(true, "Scheduled start cancelled").ConfigureAwait(false);
+            await ClearScheduledStartAsync(true, "Scheduled start cancelled");
         }
 
         /// <summary>
@@ -2973,7 +3008,7 @@ namespace Streamer
                 try { StartBig.IsEnabled = false; } catch { }
                 try { StopBig.IsEnabled = true; } catch { }
                 try { ScheduleStartBtn.IsEnabled = false; } catch { }
-                try { ScheduleCancelBtn.IsEnabled = false; } catch { }
+                UpdateScheduledStartUi();
                 try { VideoHealthIndicator.Visibility = Visibility.Visible; } catch { }
                 try { VideoHealthText.Visibility = Visibility.Visible; } catch { }
                 ResetVideoHealthState();

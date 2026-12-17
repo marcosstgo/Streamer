@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using Streamer.Core;
 using Xunit;
@@ -96,16 +96,23 @@ namespace Streamer.Tests
         }
 
         [Theory]
-        [InlineData(false, true, false, 0, true)]    // llegó la hora
-        [InlineData(false, true, false, 30, true)]   // ya pasó (p. ej. la PC estaba dormida)
-        [InlineData(false, true, false, -1, false)]  // falta un segundo
-        [InlineData(true, true, false, 0, false)]    // ya está transmitiendo
-        [InlineData(false, true, true, 0, false)]    // ya se está lanzando
-        [InlineData(false, false, false, 0, false)]  // no hay nada programado
-        public void CuandoArranca(bool transmitiendo, bool hayProgramado, bool lanzando, int segundosDespues, bool arranca)
+        [InlineData(true, false, 0, true)]    // llegó la hora
+        [InlineData(true, false, 30, true)]   // ya pasó (p. ej. la PC estaba dormida)
+        [InlineData(true, false, -1, false)]  // falta un segundo
+        [InlineData(true, true, 0, false)]    // ya se está lanzando
+        [InlineData(false, false, 0, false)]  // no hay nada programado
+        public void CuandoArranca(bool hayProgramado, bool lanzando, int segundosDespues, bool arranca)
         {
             DateTime? programado = hayProgramado ? Ahora : null;
-            Assert.Equal(arranca, ScheduledStart.ShouldTrigger(transmitiendo, programado, lanzando, Ahora.AddSeconds(segundosDespues)));
+            Assert.Equal(arranca, ScheduledStart.ShouldTrigger(programado, lanzando, Ahora.AddSeconds(segundosDespues)));
+        }
+
+        // A11: si a la hora ya se está transmitiendo, igual se dispara: TriggerScheduledStartAsync lo descarta
+        // con su mensaje (antes quedaba pendiente y salía al terminar el stream).
+        [Fact]
+        public void Transmitiendo_a_la_hora_se_dispara_para_descartarlo()
+        {
+            Assert.True(ScheduledStart.ShouldTrigger(Ahora, launching: false, Ahora.AddSeconds(1)));
         }
 
         [Theory]

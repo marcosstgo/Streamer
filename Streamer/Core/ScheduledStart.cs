@@ -39,9 +39,13 @@ namespace Streamer.Core
             return ScheduleParseResult.Ok;
         }
 
-        /// <summary>True when the timer tick has to launch the stream.</summary>
-        internal static bool ShouldTrigger(bool isStreaming, DateTime? scheduledLocal, bool launching, DateTime now) =>
-            !isStreaming && scheduledLocal.HasValue && !launching && now >= scheduledLocal.Value;
+        /// <summary>
+        /// True when the timer tick has to act on the scheduled start. It does not look at whether a stream is
+        /// running (A11): if one is, the trigger discards the schedule with its message instead of leaving it
+        /// pending until the stream ends.
+        /// </summary>
+        internal static bool ShouldTrigger(DateTime? scheduledLocal, bool launching, DateTime now) =>
+            scheduledLocal.HasValue && !launching && now >= scheduledLocal.Value;
 
         /// <summary>Countdown value (dd:hh:mm:ss), never negative.</summary>
         internal static string Countdown(DateTime scheduledLocal, DateTime now)
