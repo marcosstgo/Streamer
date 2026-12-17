@@ -16,6 +16,13 @@ jobs:
       - name: Compilar
         shell: pwsh
         run: dotnet publish "Streamer/Streamer.csproj" /p:PublishProfile="Properties\PublishProfiles\Release-win-x64.pubxml"
+      - name: FFmpeg junto al .exe (para que la app se vea como en una PC normal)
+        shell: pwsh
+        env: { GH_TOKEN: ${{ github.token }} }
+        run: |
+          ./tools/ci-binarios.ps1
+          $bin = (Get-Content $env:GITHUB_ENV | Where-Object { $_ -like 'STREAMER_FFMPEG_DIR=*' } | Select-Object -Last 1).Split('=',2)[1]
+          Copy-Item "$bin\ffmpeg.exe","$bin\ffprobe.exe" "Streamer\bin\Release\publish-selfcontained\"
       - name: Capturas
         shell: pwsh
         run: pwsh -File tools/captura.ps1 -Exe "Streamer\bin\Release\publish-selfcontained\Streamer Pro.exe" -Salida capturas
