@@ -53,7 +53,8 @@ This document collects day-to-day operational notes for running and testing `Str
 
 - the app must remain open or minimized to tray
 - if Windows is asleep or the machine is off, the stream will not start
-- if a stream is already active when the time is reached, the scheduled start is ignored
+- if a stream is already active when the time is reached, the scheduled start is discarded with a message
+  in the history (it can also be cancelled while streaming)
 
 ## Logging
 
@@ -117,6 +118,28 @@ What to verify:
 2. Confirm countdown moves every second
 3. Confirm the stream starts automatically at the scheduled time
 4. Confirm the schedule clears after it triggers
+
+## Reconnection
+
+- Online / File / Capture and the Folder streamer retry **without a limit**; the pause grows up to 30 s and goes
+  back to the shortest one after a process that ran more than 60 s or produced frames.
+- Errors in the reconnect path only go to the history and the log (no dialog that waits for OK).
+- The watchdog only looks at the `frame=` counter: 35 s without new frames → FFmpeg is restarted.
+
+## Updates
+
+The app only installs an update when the release has `Streamer.Pro.exe.sha256` (published by
+`create-release.yml`) and the download matches its size and SHA-256. The running `.exe` is renamed to `.old`,
+the new one takes its place, the app restarts, and the `.old` file is deleted on the next start.
+
+## Tests
+
+- `Streamer.Tests` (`pruebas.yml`): unit tests.
+- `Streamer.IntegrationTests` (`integracion.yml`): real streaming to a local MediaMTX, measured from the server
+  (MediaMTX API and `ffprobe`): several clips, silent first clip, corrupt clip, deleted clip, server restart,
+  frozen source, Stop/Start.
+- `corillo.yml`: the main cases against the Corillo test channel (`rtmp://media.corillo.live/pruebas/ci-<run>-<case>`,
+  secret `CORILLO_PRUEBAS_KEY`; skipped without it).
 
 ## Design Notes
 

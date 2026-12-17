@@ -1,0 +1,75 @@
+name: Corillo (canal de pruebas)
+
+# Los casos de integración más importantes contra el servidor real de Corillo:
+# rtmp://media.corillo.live/pruebas/ci-<run_id>-<caso> (no sale en corillo.live, no graba VOD, no avisa en Discord).
+# La clave viene solo del secreto CORILLO_PRUEBAS_KEY por env; los registros la tapan con ***.
+# Sin el secreto (forks, PRs) el job se salta. La prueba de «se cae el servidor» es solo con MediaMTX local.
+on:
+  push:
+    branches: ['marca-**']
+  workflow_dispatch: {}
+
+# Una corrida a la vez: es el servidor real de la casa
+concurrency:
+  group: corillo-pruebas
+  cancel-in-progress: false
+
+jobs:
+  corillo:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CORILLO_PRUEBAS_KEY: ${{ secrets.CORILLO_PRUEBAS_KEY }}
+    steps:
+      - name: ¿Está la clave del canal de pruebas?
+        id: clave
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrEmpty($env:CORILLO_PRUEBAS_KEY)) {
+            Write-Host "No está CORILLO_PRUEBAS_KEY (fork o PR): se salta."
+            "ok=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "ok=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - uses: actions/checkout@v5
+        if: steps.clave.outputs.ok == 'true'
+
+      - uses: actions/setup-dotnet@v5
+        if: steps.clave.outputs.ok == 'true'
+        with: { dotnet-version: '8.0.x' }
+
+      - name: Bajar FFmpeg
+        if: steps.clave.outputs.ok == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/ci-binarios.ps1
+
+      - name: Compilar
+        if: steps.clave.outputs.ok == 'true'
+        shell: pwsh
+        run: dotnet build "Streamer.IntegrationTests/Streamer.IntegrationTests.csproj" -c Release
+
+      - name: Pruebas contra Corillo (Carpeta, sin audio, corrupto, Stop/Start)
+        if: steps.clave.outputs.ok == 'true'
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          STREAMER_TARGET: corillo
+          STREAMER_TEST_LOGS: ${{ runner.temp }}\corillo-logs
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:STREAMER_TEST_LOGS | Out-Null
+          Write-Host "Paths: pruebas/ci-$env:GITHUB_RUN_ID-<caso> (carpeta, sinaudio, corrupto, stopstart)"
+          dotnet test "Streamer.IntegrationTests/Streamer.IntegrationTests.csproj" -c Release --no-build `
+            --filter "Destino=ambos" `
+            --logger "console;verbosity=normal" --logger "trx;LogFileName=corillo.trx" --results-directory TestResults
+
+      - name: Guardar registros
+        if: always() && steps.clave.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: corillo
+          path: |
+            TestResults/
+            ${{ runner.temp }}\corillo-logs

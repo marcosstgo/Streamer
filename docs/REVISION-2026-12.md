@@ -5,6 +5,33 @@ Tres revisiones de solo lectura (17-dic-2026) sobre la rama `marca-corillo`: (A)
 Los marcados ✔ se verificaron leyendo el código otra vez. Cada arreglo lleva su prueba (unitaria o de integración
 con un servidor RTMP local en CI) antes de marcarlo hecho.
 
+## Estado — fase 1 (17-dic-2026, rama `marca-corillo`)
+
+Arreglados, cada uno con su prueba (unitaria en `Streamer.Tests`, de integración en `Streamer.IntegrationTests`
+contra un MediaMTX local en `integracion.yml`, y los casos principales también contra el canal de pruebas de
+Corillo en `corillo.yml`):
+
+| # | Prueba |
+|---|--------|
+| A1, A4, A5, M19, A6 | integración: reinicio del servidor a mitad de clip, clip corrupto en medio, primer clip sin audio, clip borrado, validación; unitarias `SupplierArgsTests` |
+| A2, A7, A8 | `ProgressWatchdogTests`, `ReconnectPolicyTests`; integración: fuente que se congela |
+| A3 | `UnobservedTaskPolicyTests` |
+| A9 | `FfmpegErrorsTests` |
+| A10, A11 | `ScheduledStartTests` |
+| A12, A13 | `UpdatePackageTests` (+ `create-release.yml` publica `Streamer.Pro.exe.sha256`) |
+| A14 | `HighlightRepeatGuardTests` |
+| M1, M2 | `SessionGateTests` |
+
+Encontrados por las pruebas de integración y arreglados también:
+- **FFmpeg 9** (el build actual de gyan.dev, el que baja la app) rechaza `-thread_queue_size` antes de una entrada:
+  el streamer de Carpeta y Highlights moría al arrancar.
+- **Thread pool sin hilos**: relay y lectores de stderr usaban un hilo del pool cada uno; con varios FFmpeg el stream
+  se quedaba quieto 20–45 s. Ahora tienen hilos propios.
+
+El motor de Carpeta está en `Streamer/Engine/FolderEngine.cs` y En línea / Archivo / Captura en
+`Streamer/Engine/SingleSourceSession.cs`; `MainWindow` solo pinta la interfaz. Lo que queda (Medias y Bajas sin
+marcar) es fase 2.
+
 ## Alta — cortan el stream, lo cuelgan o dejan la app rota
 
 | # | Qué | Dónde | Caso |

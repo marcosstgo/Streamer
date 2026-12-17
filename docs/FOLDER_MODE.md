@@ -35,9 +35,21 @@ The supplier is clip-specific and intentionally minimal:
 - maps only the primary video and primary audio stream
 - ignores data/subtitle/unknown streams
 - strips metadata and chapters
+- copies the video (only H.264/HEVC are accepted; validation rejects VP9, ProRes, AV1...)
+- re-encodes the audio to AAC 48 kHz stereo, and adds a silent track (`anullsrc`) when the clip has none,
+  so the streamer always sees the same audio and a silent first clip never leaves the session mute
 - outputs `mpegts` to `pipe:1`
 
 The supplier is restarted for every new clip.
+
+### Recovery (engine: `Streamer/Engine/FolderEngine.cs`)
+
+- The engine waits for supplier, streamer and relay at the same time (`Task.WhenAny`).
+- If the **streamer** dies (network cut, server restart, watchdog): the supplier is killed, the streamer is
+  restarted after a growing pause (max 30 s, no limit of attempts) and the same clip is played again.
+- If a **clip** fails while the streamer is alive (corrupt, unreadable): it is skipped for the rest of the session.
+- A clip deleted from the queue is skipped; a folder that disappears (USB, network) is retried, not fatal.
+- The relay and the stderr readers run on their own threads, so a busy thread pool cannot stall the stream.
 
 ### Streamer
 
