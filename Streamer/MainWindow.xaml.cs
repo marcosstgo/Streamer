@@ -852,7 +852,7 @@ namespace Streamer
         // ── Auto-update ───────────────────────────────────────────────────────
         private static readonly HttpClient _updateHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
         private string? _latestVersion;
-        private string? _latestDownloadUrl;
+        private UpdateAsset? _latestAsset;
 
         private async Task CheckForUpdateAsync()
         {
@@ -872,26 +872,15 @@ namespace Streamer
                 var latestVersion = UpdateVersion.FromTag(tagName);
                 var currentVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
-                // Find exe asset
-                string? downloadUrl = null;
-                if (root.TryGetProperty("assets", out var assets))
-                {
-                    foreach (var asset in assets.EnumerateArray())
-                    {
-                        var name = asset.GetProperty("name").GetString() ?? "";
-                        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                        {
-                            downloadUrl = asset.GetProperty("browser_download_url").GetString();
-                            break;
-                        }
-                    }
-                }
+                // Find the exe asset, its size and its .sha256 (A13)
+                var asset = UpdatePackage.FromRelease(root);
 
-                if (UpdateVersion.IsNewer(latestVersion, currentVersion) &&
-                    downloadUrl != null)
+                if (UpdateVersion.IsNewer(latestVersion, currentVersion) && asset != null)
                 {
+                    if (asset.Sha256Url == null)
+                        Logger.LogError($"Update v{latestVersion}: the release has no {asset.ExeName}.sha256; it will not be installed.");
                     _latestVersion = latestVersion;
-                    _latestDownloadUrl = downloadUrl;
+                    _latestAsset = asset;
 
                     await Dispatcher.InvokeAsync(() =>
                     {
@@ -908,8 +897,8 @@ namespace Streamer
 
         private void UpdateBadge_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (_latestDownloadUrl == null) return;
-            var win = new UpdateWindow(_latestVersion!, _latestDownloadUrl) { Owner = this };
+            if (_latestAsset == null) return;
+            var win = new UpdateWindow(_latestVersion!, _latestAsset) { Owner = this };
             win.ShowDialog();
         }
         // ──────────────────────────────────────────────────────────────────────

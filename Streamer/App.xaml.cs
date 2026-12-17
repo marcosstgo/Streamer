@@ -19,6 +19,21 @@ namespace Streamer
 
             // Task scheduler unobserved exceptions
             TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+
+            // A12: delete the ".old" left by the last update (it may still be locked for a moment: retry a few times)
+            var exe = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exe))
+            {
+                _ = Task.Run(async () =>
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        Streamer.Core.UpdatePackage.CleanupOld(exe);
+                        if (!System.IO.File.Exists(Streamer.Core.UpdatePackage.OldPath(exe))) break;
+                        await Task.Delay(3000);
+                    }
+                });
+            }
         }
 
         private void App_DispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
