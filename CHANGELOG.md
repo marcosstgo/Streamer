@@ -1,5 +1,22 @@
 # Changelog
 
+## [v3.1.0-beta.1] - 2026-12-17
+
+**Beta de prueba.** No se instala sola por actualización automática; la versión oficial sigue siendo la 3.0.2.
+
+### Nuevo
+- Tema **Corillo** (por defecto) con los colores de la marca La Ronda, y el ícono nuevo de Streamer Pro. Los temas Pro y Arc siguen disponibles (botón de tema: Corillo → Pro → Arc).
+- La interfaz quedó en español (los textos que estaban en inglés).
+- El indicador del servidor prueba el puerto de streaming cuando el servidor no contesta ping (Corillo bloquea el ping): ahora dice «En línea» de verdad.
+
+### Arreglado
+- El preset de Corillo transmite a `rtmp://media.corillo.live/live/` y corrige solo las direcciones viejas guardadas (incluido 3.0.3).
+- Tamaño del logo superpuesto limitado a 48–220 px; resoluciones con «×» o espacios; bufsize con bitrate con espacios; dirección de Corillo con puerto; clave con espacios al final.
+
+### Todavía no incluye
+- Los arreglos de estabilidad de la revisión de diciembre (cola de carpeta, vigilante, reconexión, programado). Van en la próxima beta.
+
+
 ## [3.0.3] - 2026-12-17
 
 ### Fixed
