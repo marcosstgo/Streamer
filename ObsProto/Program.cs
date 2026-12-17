@@ -232,7 +232,7 @@ internal static unsafe class Program
         else
         {
             var start = Clock.Elapsed;
-            Say($"transmitiendo (conectó en {obs_output_get_connect_time_ms(output)} ms)");
+            Say("transmitiendo (la conexión sigue en otro hilo; ver líneas [rtmp stream])");
             while ((Clock.Elapsed - start).TotalSeconds < seconds)
             {
                 Thread.Sleep(5000);

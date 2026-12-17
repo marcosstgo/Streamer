@@ -1,6 +1,6 @@
 # Mide cuánto pesa el subconjunto de OBS que Streamer Pro tendría que distribuir
 # (libobs + D3D11 + FFmpeg + módulos de captura, audio, codificadores y RTMP; sin interfaz Qt, sin navegador, sin .pdb).
-param([Parameter(Mandatory)] [string] $Obs)
+param([Parameter(Mandatory)] [string] $Obs, [string] $Destino)
 
 $bin = Join-Path $Obs 'bin\64bit'
 $excluirBin = '^(Qt6.*|obs64\.exe|obs-frontend-api\.dll|obs-scripting\.dll|lua51\.dll|libobs-opengl\.dll)$'
@@ -20,3 +20,14 @@ foreach ($g in @(@{n='bin\64bit (libobs, D3D11, FFmpeg, x264, etc.)'; f=$binFile
 Write-Host ("{0,-48} {1,8:N1} MB" -f 'TOTAL mínimo sin comprimir', ($tot/1MB))
 Write-Host "Archivos más grandes:"
 ($binFiles + $modFiles) | Sort-Object Length -Descending | Select-Object -First 8 | ForEach-Object { Write-Host ("  {0,8:N1} MB  {1}" -f ($_.Length/1MB), $_.Name) }
+
+# Copiar solo eso a otra carpeta con la misma estructura (así el prototipo corre desde lo mínimo).
+if ($Destino) {
+  foreach ($f in ($binFiles + $modFiles + $dataFiles)) {
+    $rel = $f.FullName.Substring($Obs.TrimEnd('\').Length + 1)
+    $dst = Join-Path $Destino $rel
+    New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+    Copy-Item $f.FullName $dst
+  }
+  Write-Host "Copiado lo mínimo a $Destino"
+}
