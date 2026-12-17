@@ -65,6 +65,10 @@ internal static unsafe class Program
         string window = Arg(args, "--window", "");
         bool probeMonitor = args.Contains("--probe-monitor");
         int monitorIdx = int.Parse(Arg(args, "--monitor", "0"));
+        // Lienzo por defecto 1080p: cualquier monitor o juego se reescala a 1920x1080 (decisión de Marcos, 17-dic).
+        uint outW = uint.Parse(Arg(args, "--width", "1920"));
+        uint outH = uint.Parse(Arg(args, "--height", "1080"));
+        int bitrate = int.Parse(Arg(args, "--bitrate", "6000"));
         string secret = Environment.GetEnvironmentVariable("CORILLO_PRUEBAS_KEY") ?? "";
 
         Say($"OBS en {obsRoot}");
@@ -90,7 +94,7 @@ internal static unsafe class Program
         var ovi = new obs_video_info
         {
             graphics_module = gfx, fps_num = 30, fps_den = 1,
-            base_width = 1280, base_height = 720, output_width = 1280, output_height = 720,
+            base_width = outW, base_height = outH, output_width = outW, output_height = outH,
             output_format = 2, adapter = 0, gpu_conversion = true, colorspace = 2, range = 1, scale_type = 2,
         };
         var t0 = Clock.Elapsed;
@@ -153,8 +157,8 @@ internal static unsafe class Program
             case "color":
                 srcId = "color_source_v3";
                 obs_data_set_int(ss, "color", 0xFFD06020); // ABGR
-                obs_data_set_int(ss, "width", 1280);
-                obs_data_set_int(ss, "height", 720);
+                obs_data_set_int(ss, "width", (long)outW);
+                obs_data_set_int(ss, "height", (long)outH);
                 break;
             case "monitor":
                 srcId = "monitor_capture";
@@ -214,7 +218,7 @@ internal static unsafe class Program
         IntPtr item = obs_scene_add(scene, src);
         obs_sceneitem_set_bounds_type(item, 2);
         obs_sceneitem_set_bounds_alignment(item, 0);
-        float* bounds = stackalloc float[2] { 1280f, 720f };
+        float* bounds = stackalloc float[2] { outW, outH };
         obs_sceneitem_set_bounds(item, bounds);
         obs_set_output_source(0, obs_scene_get_source(scene));
 
@@ -231,7 +235,7 @@ internal static unsafe class Program
         // Codificadores
         IntPtr vs = obs_data_create();
         obs_data_set_string(vs, "rate_control", "CBR");
-        obs_data_set_int(vs, "bitrate", 2500);
+        obs_data_set_int(vs, "bitrate", bitrate);
         obs_data_set_int(vs, "keyint_sec", 2);
         obs_data_set_string(vs, "preset", "veryfast");
         obs_data_set_string(vs, "profile", "main");
@@ -256,7 +260,7 @@ internal static unsafe class Program
         obs_output_set_audio_encoder(output, aenc, 0);
         obs_output_set_service(output, service);
 
-        Say($"conectando a {server}/{name} (clave {(secret == "" ? "no" : "sí")}) con {encoderId} 2500 kbps + AAC 160 kbps, {seconds} s");
+        Say($"conectando a {server}/{name} (clave {(secret == "" ? "no" : "sí")}) con {encoderId} {bitrate} kbps a {outW}x{outH} + AAC 160 kbps, {seconds} s");
         int exit = 0;
         if (!obs_output_start(output))
         {
