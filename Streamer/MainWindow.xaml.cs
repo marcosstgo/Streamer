@@ -150,39 +150,44 @@ namespace Streamer
         private bool _allowClose = false;
         private CloseAction _rememberedAction = CloseAction.Ask;
         private readonly string prefsPath;
-        private string _currentTheme = "Pro";
+        private string _currentTheme = "Corillo";
 
         // ── Theme palette ──────────────────────────────────────────────────────
         private static System.Windows.Media.Color C(byte r, byte g, byte b) => System.Windows.Media.Color.FromRgb(r, g, b);
 
-        private static readonly (string Key, System.Windows.Media.Color Pro, System.Windows.Media.Color Arc)[] _themeColors =
+        // Paleta por tema: PRO (amarillo), ARC (cian) y Corillo (guía de marca La Ronda, 17-dic-2026; el tema por defecto).
+        private static readonly (string Key, System.Windows.Media.Color Pro, System.Windows.Media.Color Arc, System.Windows.Media.Color Corillo)[] _themeColors =
         {
-            ("BgPrimary",        C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18)),
-            ("BgPanel",          C(0x14,0x1C,0x26), C(0x15,0x16,0x22)),
-            ("BgPanelSecondary", C(0x1B,0x24,0x30), C(0x1A,0x1B,0x28)),
-            ("TextPrimary",      C(0xE6,0xED,0xF3), C(0xF0,0xF3,0xFF)),
-            ("TextSecondary",    C(0x9C,0xA6,0xB2), C(0xA8,0xB4,0xC6)),
-            ("TextMuted",        C(0x6B,0x76,0x83), C(0x74,0x7B,0x92)),
-            ("AccentYellow",     C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5)),
-            ("AccentYellowHover",C(0xFF,0xC9,0x4A), C(0x63,0xF1,0xFF)),
-            ("DangerRed",        C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E)),
-            ("DangerRedHover",   C(0xE3,0x4D,0x4D), C(0xFF,0x6A,0x86)),
-            ("StatusGreen",      C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1)),
-            ("StatusGreenBright",C(0x36,0xE0,0x7F), C(0x5A,0xF2,0xB8)),
-            ("InputBg",          C(0x0C,0x12,0x18), C(0x10,0x10,0x18)),
-            ("BadgeBackground",  C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5)),
-            ("BgCard",           C(0x14,0x1C,0x26), C(0x17,0x17,0x24)),
-            ("BgCardHover",      C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B)),
-            ("BgCardActive",     C(0x20,0x2A,0x34), C(0x22,0x24,0x34)),
-            ("Success",          C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1)),
-            ("Danger",           C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E)),
-            ("Warning",          C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5)),
-            ("BgPanelHover",     C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B)),
-            ("BgPanelActive",    C(0x20,0x2A,0x34), C(0x22,0x24,0x34)),
-            ("FocusBlue",        C(0x2D,0x9C,0xDB), C(0x63,0xF1,0xFF)),
-            ("SparklineBitrate", C(0xF5,0xB7,0x2E), C(0x63,0xF1,0xFF)),
-            ("SparklineCPU",     C(0x36,0xE0,0x7F), C(0x34,0xE8,0xA1)),
-            ("SparklineBg",      C(0x17,0x1A,0x20), C(0x10,0x10,0x18)),
+            ("BgPrimary",         C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18), C(0x05,0x10,0x33)),
+            ("BgPanel",           C(0x14,0x1C,0x26), C(0x15,0x16,0x22), C(0x0A,0x1A,0x4A)),
+            ("BgPanelSecondary",  C(0x1B,0x24,0x30), C(0x1A,0x1B,0x28), C(0x10,0x23,0x5C)),
+            ("TextPrimary",       C(0xE6,0xED,0xF3), C(0xF0,0xF3,0xFF), C(0xF5,0xF8,0xFF)),
+            ("TextSecondary",     C(0x9C,0xA6,0xB2), C(0xA8,0xB4,0xC6), C(0xA4,0xB6,0xE6)),
+            ("TextMuted",         C(0x6B,0x76,0x83), C(0x74,0x7B,0x92), C(0x70,0x84,0xBC)),
+            ("AccentYellow",      C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5), C(0xFF,0x6A,0x3D)),
+            ("AccentYellowHover", C(0xFF,0xC9,0x4A), C(0x63,0xF1,0xFF), C(0xFF,0x86,0x60)),
+            ("DangerRed",         C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E), C(0xE6,0x2B,0x4F)),
+            ("DangerRedHover",    C(0xE3,0x4D,0x4D), C(0xFF,0x6A,0x86), C(0xFF,0x45,0x68)),
+            ("StatusGreen",       C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1), C(0x35,0xE0,0xA1)),
+            ("StatusGreenBright", C(0x36,0xE0,0x7F), C(0x5A,0xF2,0xB8), C(0x5F,0xF0,0xB8)),
+            ("InputBg",           C(0x0C,0x12,0x18), C(0x10,0x10,0x18), C(0x06,0x12,0x3A)),
+            ("BadgeBackground",   C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5), C(0xFF,0x6A,0x3D)),
+            ("BgCard",            C(0x14,0x1C,0x26), C(0x17,0x17,0x24), C(0x0C,0x1D,0x52)),
+            ("BgCardHover",       C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B), C(0x12,0x27,0x66)),
+            ("BgCardActive",      C(0x20,0x2A,0x34), C(0x22,0x24,0x34), C(0x18,0x30,0x78)),
+            ("Success",           C(0x2E,0xCC,0x71), C(0x34,0xE8,0xA1), C(0x35,0xE0,0xA1)),
+            ("Danger",            C(0xC6,0x3D,0x3D), C(0xFF,0x4C,0x6E), C(0xFF,0x2D,0x55)),
+            ("Warning",           C(0xF5,0xB7,0x2E), C(0x38,0xE6,0xF5), C(0xFF,0xD2,0x3F)),
+            ("BgPanelHover",      C(0x17,0x20,0x29), C(0x1C,0x1D,0x2B), C(0x12,0x27,0x66)),
+            ("BgPanelActive",     C(0x20,0x2A,0x34), C(0x22,0x24,0x34), C(0x18,0x30,0x78)),
+            ("FocusBlue",         C(0x2D,0x9C,0xDB), C(0x63,0xF1,0xFF), C(0x6C,0xB8,0xFF)),
+            ("SparklineBitrate",  C(0xF5,0xB7,0x2E), C(0x63,0xF1,0xFF), C(0xFF,0x6A,0x3D)),
+            ("SparklineCPU",      C(0x36,0xE0,0x7F), C(0x34,0xE8,0xA1), C(0x35,0xE0,0xA1)),
+            ("SparklineBg",       C(0x17,0x1A,0x20), C(0x10,0x10,0x18), C(0x06,0x12,0x3A)),
+            ("BgInset",           C(0x0D,0x16,0x21), C(0x10,0x10,0x18), C(0x06,0x12,0x3A)),
+            ("BgInset2",          C(0x0E,0x18,0x23), C(0x13,0x13,0x1E), C(0x08,0x17,0x45)),
+            ("BorderInset",       C(0x2C,0x3D,0x50), C(0x33,0x3A,0x4A), C(0x22,0x3A,0x80)),
+            ("OnAccent",          C(0x00,0x00,0x00), C(0x00,0x00,0x00), C(0x06,0x14,0x3F)),
         };
 
         // FFmpeg progress parsing
@@ -996,27 +1001,37 @@ namespace Streamer
 
                 var displayHost = host;
 
-                // Ping the server to measure latency
+                // Ping the server to measure latency. Many servers and networks block ICMP, so when ping does not
+                // answer (timeout OR exception) fall back to a TCP connect on the RTMP port of the URL.
                 long latencyMs = -1;
                 bool online = false;
                 try
                 {
                     using var ping = new Ping();
-                    var reply = await ping.SendPingAsync(host, 3000);
+                    var reply = await ping.SendPingAsync(host, 2000);
                     if (reply.Status == IPStatus.Success)
                     {
                         latencyMs = reply.RoundtripTime;
                         online = true;
                     }
                 }
-                catch
+                catch { }
+
+                if (!online)
                 {
-                    // Ping may be blocked; fallback to TCP connect on port 1935 (RTMP)
+                    int port = rtmpUrl.TrimStart().StartsWith("rtmps://", StringComparison.OrdinalIgnoreCase) ? 443 : 1935;
+                    try
+                    {
+                        var afterHost = rtmpUrl.Substring(rtmpUrl.IndexOf(host, StringComparison.OrdinalIgnoreCase) + host.Length);
+                        if (afterHost.StartsWith(":") && int.TryParse(new string(afterHost.Skip(1).TakeWhile(char.IsDigit).ToArray()), out var pp) && pp > 0)
+                            port = pp;
+                    }
+                    catch { }
                     try
                     {
                         var sw = Stopwatch.StartNew();
                         using var tcp = new System.Net.Sockets.TcpClient();
-                        var connectTask = tcp.ConnectAsync(host, 1935);
+                        var connectTask = tcp.ConnectAsync(host, port);
                         if (await Task.WhenAny(connectTask, Task.Delay(3000)) == connectTask && tcp.Connected)
                         {
                             sw.Stop();
@@ -2998,12 +3013,12 @@ folder_done:
                     if (doc.RootElement.TryGetProperty("Theme", out var tp))
                     {
                         var t = tp.GetString();
-                        if (t == "Arc" || t == "Pro") { ApplyTheme(t); return; }
+                        if (t == "Arc" || t == "Pro" || t == "Corillo") { ApplyTheme(t); return; }
                     }
                 }
             }
             catch { }
-            ApplyTheme("Pro");
+            ApplyTheme("Corillo");
         }
 
         private void ApplyCardBorderThickness(DependencyObject parent, System.Windows.Thickness t)
@@ -3042,67 +3057,68 @@ folder_done:
 
         private void ApplyTheme(string theme)
         {
+            if (theme != "Pro" && theme != "Arc") theme = "Corillo";
             _currentTheme = theme;
             bool isArc = theme == "Arc";
+            bool isCorillo = theme == "Corillo";
             var res = System.Windows.Application.Current.Resources;
+            System.Windows.Media.Color Pick(System.Windows.Media.Color pro, System.Windows.Media.Color arc, System.Windows.Media.Color cor)
+                => isCorillo ? cor : isArc ? arc : pro;
 
             // Solid color palette tokens
-            foreach (var (key, pro, arc) in _themeColors)
-                res[key] = new SolidColorBrush(isArc ? arc : pro);
+            foreach (var (key, pro, arc, cor) in _themeColors)
+                res[key] = new SolidColorBrush(Pick(pro, arc, cor));
 
-            // Global borders in ARC should be subtle. Reserve the rainbow stripes for the toggle.
-            res["BorderBrushToken"] = isArc
-                ? (System.Windows.Media.Brush)new SolidColorBrush(C(0x33,0x3A,0x4A))
-                : new SolidColorBrush(C(0x2A,0x34,0x41));
+            res["BorderBrushToken"] = new SolidColorBrush(Pick(C(0x2A,0x34,0x41), C(0x33,0x3A,0x4A), C(0x1E,0x35,0x78)));
 
-            // Keep cards stable in both themes. ARC relies on accent and contrast, not border tricks.
-            var cardThickness = new System.Windows.Thickness(1);
-            ApplyCardBorderThickness(this, cardThickness);
+            // Keep cards stable in all themes.
+            ApplyCardBorderThickness(this, new System.Windows.Thickness(1));
 
             // StartButtonGradient
             if (res["StartButtonGradient"] is LinearGradientBrush sg && !sg.IsFrozen)
             {
-                sg.GradientStops[0].Color = isArc ? C(0x00,0xFF,0xFF) : C(0xFF,0xC1,0x07);
-                sg.GradientStops[1].Color = isArc ? C(0x00,0xCC,0xDD) : C(0xFF,0xB0,0x00);
+                sg.GradientStops[0].Color = Pick(C(0xFF,0xC1,0x07), C(0x00,0xFF,0xFF), C(0xFF,0x7A,0x4D));
+                sg.GradientStops[1].Color = Pick(C(0xFF,0xB0,0x00), C(0x00,0xCC,0xDD), C(0xFF,0x5A,0x2A));
             }
 
-            // HeaderGradient — softer night palette in ARC
+            // HeaderGradient
             if (res["HeaderGradient"] is LinearGradientBrush hg && !hg.IsFrozen)
             {
-                hg.GradientStops[0].Color = isArc ? C(0x14,0x12,0x1C) : C(0x0F,0x13,0x17);
-                hg.GradientStops[1].Color = isArc ? C(0x15,0x16,0x22) : C(0x14,0x17,0x1B);
+                hg.GradientStops[0].Color = Pick(C(0x0F,0x13,0x17), C(0x14,0x12,0x1C), C(0x17,0x33,0x83));
+                hg.GradientStops[1].Color = Pick(C(0x14,0x17,0x1B), C(0x15,0x16,0x22), C(0x0C,0x1E,0x58));
                 if (hg.GradientStops.Count > 2)
-                    hg.GradientStops[2].Color = isArc ? C(0x10,0x10,0x18) : C(0x0E,0x15,0x20);
+                    hg.GradientStops[2].Color = Pick(C(0x0E,0x15,0x20), C(0x10,0x10,0x18), C(0x08,0x16,0x46));
             }
 
             // Window background
-            Background = new SolidColorBrush(isArc ? C(0x0E,0x0E,0x18) : C(0x0F,0x17,0x20));
+            Background = new SolidColorBrush(Pick(C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18), C(0x05,0x10,0x33)));
 
-            // Theme toggle button
+            // Theme toggle button: shows the NEXT theme (Corillo -> PRO -> ARC -> Corillo)
             try
             {
-                if (isArc)
+                ArcStripes.Visibility = Visibility.Collapsed;
+                ThemeToggleBtn.Effect = null;
+                ThemeToggleBtn.Background  = new SolidColorBrush(Pick(C(0x14,0x1C,0x26), C(0x17,0x17,0x24), C(0x0A,0x1A,0x4A)));
+                ThemeToggleBtn.BorderBrush = new SolidColorBrush(Pick(C(0x2A,0x34,0x41), C(0x33,0x3A,0x4A), C(0x22,0x3A,0x80)));
+                if (isCorillo)
                 {
-                    ArcStripes.Visibility      = Visibility.Visible;
-                    ThemeToggleBtn.Background  = new SolidColorBrush(C(0x17,0x17,0x24));
+                    ThemeToggleText.Text       = "PRO";
+                    ThemeToggleText.Foreground = new SolidColorBrush(C(0xF5,0xB7,0x2E));
+                }
+                else if (isArc)
+                {
+                    ThemeToggleText.Text       = "● CORILLO";
+                    ThemeToggleText.Foreground = new SolidColorBrush(C(0xFF,0x6A,0x3D));
                     ThemeToggleBtn.BorderBrush = MakeArcStripeGradient();
                     ThemeToggleBtn.Effect      = new System.Windows.Media.Effects.DropShadowEffect
                     {
-                        Color       = C(0x5F,0xFF,0xFF),
-                        BlurRadius  = 10,
-                        Opacity     = 0.35,
-                        ShadowDepth = 0
+                        Color = C(0x5F,0xFF,0xFF), BlurRadius = 10, Opacity = 0.35, ShadowDepth = 0
                     };
-                    ThemeToggleText.Text       = "PRO";
-                    ThemeToggleText.Foreground = new SolidColorBrush(C(0xFF,0xFF,0xFF));
                 }
                 else
                 {
-                    ArcStripes.Visibility      = Visibility.Collapsed;
-                    ThemeToggleBtn.Background  = new SolidColorBrush(C(0x14,0x1C,0x26));
-                    ThemeToggleBtn.BorderBrush = new SolidColorBrush(C(0x2A,0x34,0x41));
-                    ThemeToggleBtn.Effect      = null;
-                    ThemeToggleText.Text       = "◈ ARC";
+                    ArcStripes.Visibility      = Visibility.Visible;
+                    ThemeToggleText.Text       = "ARC";
                     ThemeToggleText.Foreground = new SolidColorBrush(C(0x00,0xBF,0xBF));
                 }
             }
@@ -3111,7 +3127,7 @@ folder_done:
 
         private void ThemeToggleBtn_Click(object sender, RoutedEventArgs e)
         {
-            var next = _currentTheme == "Pro" ? "Arc" : "Pro";
+            var next = _currentTheme == "Corillo" ? "Pro" : _currentTheme == "Pro" ? "Arc" : "Corillo";
             ApplyTheme(next);
             SaveThemePreference(next);
         }

@@ -32,7 +32,7 @@
     <sys:String x:Key="str_schedule_skipped_active">El inicio programado se ignoró porque ya hay un stream activo.</sys:String>
 
     <!-- Header -->
-    <sys:String x:Key="str_tagline">Streaming profesional simplificado</sys:String>
+    <sys:String x:Key="str_tagline">El streamer de Corillo · streaming profesional simplificado</sys:String>
     <sys:String x:Key="str_server_prefix">Servidor:</sys:String>
     <sys:String x:Key="str_server_default">Servidor: --</sys:String>
     <sys:String x:Key="str_server_error">Servidor: Error</sys:String>
@@ -213,4 +213,27 @@ Detalle: {0}</sys:String>
     <sys:String x:Key="str_credits_thanks_section">Agradecimientos</sys:String>
     <sys:String x:Key="str_credits_thanks_text">A la comunidad de software libre, a todos los que contribuyen al ecosistema open source, y a los streamers que hacen posible la creación de contenido.</sys:String>
 
+    <!-- 17-dic-2026: textos que estaban fijos en inglés + marca Corillo -->
+    <sys:String x:Key="str_src_online">En línea</sys:String>
+    <sys:String x:Key="str_src_online_sub">Fuentes en vivo</sys:String>
+    <sys:String x:Key="str_src_folder_sub">Carpetas de videos</sys:String>
+    <sys:String x:Key="str_src_file_sub">Un solo video</sys:String>
+    <sys:String x:Key="str_src_capture_sub">Tu pantalla</sys:String>
+    <sys:String x:Key="str_loop_playlist">Repetir la lista</sys:String>
+    <sys:String x:Key="str_random_playlist">Orden al azar</sys:String>
+    <sys:String x:Key="str_adv_sub">Cómo trabaja el motor durante la transmisión.</sys:String>
+    <sys:String x:Key="str_profiles_sub">Escoge un perfil y ajusta los detalles abajo.</sys:String>
+    <sys:String x:Key="str_profile_custom">A tu medida</sys:String>
+    <sys:String x:Key="str_video_bitrate">Bitrate de video</sys:String>
+    <sys:String x:Key="str_audio_bitrate">Bitrate de audio</sys:String>
+    <sys:String x:Key="str_launch">Salir al aire</sys:String>
+    <sys:String x:Key="str_launch_sub">Empieza la transmisión o detén la que está corriendo.</sys:String>
+    <sys:String x:Key="str_session">Sesión</sys:String>
+    <sys:String x:Key="str_logo_sub">Pon tu logo encima del video, en la esquina que escojas.</sys:String>
+    <sys:String x:Key="str_fav_sub">Guarda tus ajustes y cárgalos rápido antes de salir al aire.</sys:String>
+    <sys:String x:Key="str_history_sub">Lo último que pasó, para entender rápido cualquier problema.</sys:String>
+    <sys:String x:Key="str_hw_accel">Aceleración por hardware</sys:String>
+    <sys:String x:Key="str_select">Escoger...</sys:String>
+    <sys:String x:Key="str_tagline_sub">Transmite en vivo, archivos o tu pantalla a cualquier plataforma.</sys:String>
+    <sys:String x:Key="str_brand_by">de Corillo</sys:String>
 </ResourceDictionary>

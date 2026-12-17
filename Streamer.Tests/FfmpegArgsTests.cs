@@ -165,7 +165,7 @@ namespace Streamer.Tests
             Assert.Equal("6M", a.ValueOf("-bufsize"));
         }
 
-        [Fact(Skip = "BUG: con un bitrate decimal ('2.5M') el -bufsize sale '25.M' (10 veces más grande) porque se separan dígitos y no-dígitos y se pierde el punto.")]
+        [Fact]
         public void BitrateDecimalMantieneElBufsize()
         {
             Assert.Equal("2.5M", Build(videoBitrate: "2.5M").ValueOf("-bufsize"));
@@ -279,15 +279,16 @@ namespace Streamer.Tests
         [InlineData(48, 48)]
         [InlineData(80, 80)]
         [InlineData(128, 128)]
-        [InlineData(130, 128)]
-        [InlineData(500, 128)]
+        [InlineData(130, 130)]
+        [InlineData(200, 200)]
+        [InlineData(500, 220)]
         public void TamanoDelLogoSeLimita(int pedido, int usado)
         {
             Assert.Equal(usado, FfmpegArgs.ClampOverlaySize(pedido));
             Assert.Contains($"scale={usado}:-1:", Build(hasOverlay: true, overlaySize: pedido).ValueOf("-filter_complex"));
         }
 
-        [Fact(Skip = "BUG: el menú del logo ofrece Pequeño=80, Mediano=130 y Grande=200, pero el tope de 128 px deja Mediano y Grande iguales (128).")]
+        [Fact]
         public void LogoGrandeEsMasGrandeQueMediano()
         {
             Assert.True(FfmpegArgs.ClampOverlaySize(200) > FfmpegArgs.ClampOverlaySize(130));
@@ -410,7 +411,7 @@ namespace Streamer.Tests
             Assert.Equal(esperada, FfmpegArgs.CaptureScaleFromResolution(res));
         }
 
-        [Fact(Skip = "BUG: en modo captura, una resolución con X mayúscula ('1920X1080') no se convierte a '1920:1080' y FFmpeg recibe 'scale=1920X1080', que es inválido (el modo normal sí acepta la X mayúscula).")]
+        [Fact]
         public void EscalaDeCapturaConXMayuscula()
         {
             Assert.Equal("1920:1080", FfmpegArgs.CaptureScaleFromResolution("1920X1080"));

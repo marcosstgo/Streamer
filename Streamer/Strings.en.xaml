@@ -32,7 +32,7 @@
     <sys:String x:Key="str_schedule_skipped_active">Scheduled start ignored because a stream is already active.</sys:String>
 
     <!-- Header -->
-    <sys:String x:Key="str_tagline">Professional streaming simplified</sys:String>
+    <sys:String x:Key="str_tagline">Corillo's streamer · professional streaming simplified</sys:String>
     <sys:String x:Key="str_server_prefix">Server:</sys:String>
     <sys:String x:Key="str_server_default">Server: --</sys:String>
     <sys:String x:Key="str_server_error">Server: Error</sys:String>
@@ -213,4 +213,27 @@ Details: {0}</sys:String>
     <sys:String x:Key="str_credits_thanks_section">Acknowledgements</sys:String>
     <sys:String x:Key="str_credits_thanks_text">To the open source community, everyone who contributes to the open source ecosystem, and the streamers who make content creation possible.</sys:String>
 
+    <!-- 17-dic-2026: textos que estaban fijos en inglés + marca Corillo -->
+    <sys:String x:Key="str_src_online">Online</sys:String>
+    <sys:String x:Key="str_src_online_sub">Live sources</sys:String>
+    <sys:String x:Key="str_src_folder_sub">Playlist folders</sys:String>
+    <sys:String x:Key="str_src_file_sub">Single clip</sys:String>
+    <sys:String x:Key="str_src_capture_sub">Display capture</sys:String>
+    <sys:String x:Key="str_loop_playlist">Loop playlist</sys:String>
+    <sys:String x:Key="str_random_playlist">Randomize playlist</sys:String>
+    <sys:String x:Key="str_adv_sub">Engine and runtime behavior for streams.</sys:String>
+    <sys:String x:Key="str_profiles_sub">Choose a launch profile, then fine-tune the stream envelope below.</sys:String>
+    <sys:String x:Key="str_profile_custom">Custom</sys:String>
+    <sys:String x:Key="str_video_bitrate">Video Bitrate</sys:String>
+    <sys:String x:Key="str_audio_bitrate">Audio Bitrate</sys:String>
+    <sys:String x:Key="str_launch">Launch</sys:String>
+    <sys:String x:Key="str_launch_sub">Start the configured stream or stop the current session.</sys:String>
+    <sys:String x:Key="str_session">Session</sys:String>
+    <sys:String x:Key="str_logo_sub">Brand the output with a logo and keep its placement predictable.</sys:String>
+    <sys:String x:Key="str_fav_sub">Store reusable stream setups and load them quickly before going live.</sys:String>
+    <sys:String x:Key="str_history_sub">Recent sessions stay visible here for quick context and troubleshooting.</sys:String>
+    <sys:String x:Key="str_hw_accel">Hardware Acceleration</sys:String>
+    <sys:String x:Key="str_select">Select...</sys:String>
+    <sys:String x:Key="str_tagline_sub">Stream live sources, files or your screen to any platform.</sys:String>
+    <sys:String x:Key="str_brand_by">by Corillo</sys:String>
 </ResourceDictionary>

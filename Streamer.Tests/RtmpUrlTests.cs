@@ -50,7 +50,7 @@ namespace Streamer.Tests
             Assert.Equal(una, RtmpUrl.CorregirRtmpCorillo(una));
         }
 
-        [Fact(Skip = "BUG: la dirección vieja con puerto explícito (rtmp://corillo.live:1935/live/) no se migra porque solo se busca el prefijo 'rtmp://corillo.live/'.")]
+        [Fact]
         public void MigraLaDireccionViejaConPuerto()
         {
             Assert.Equal("rtmp://media.corillo.live:1935/live/", RtmpUrl.CorregirRtmpCorillo("rtmp://corillo.live:1935/live/"));
@@ -80,7 +80,7 @@ namespace Streamer.Tests
             Assert.Equal("rtmp://h/app/AbC/dEf", RtmpUrl.Combine("rtmp://h/app", "AbC/dEf"));
         }
 
-        [Fact(Skip = "BUG: la clave no se recorta; si se pega con un espacio o salto de línea al final, la URL sale 'rtmp://.../clave ' y el servidor la rechaza.")]
+        [Fact]
         public void RecortaEspaciosDeLaClave()
         {
             Assert.Equal("rtmp://media.corillo.live/live/clave", RtmpUrl.Combine("rtmp://media.corillo.live/live/", " clave \n"));

@@ -5,7 +5,7 @@
         Height="990" Width="1200"
         MinHeight="750" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
-        Background="#0F1720"
+        Background="{DynamicResource BgInset}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         FontFamily="{DynamicResource FontFamilyPrimary}">
@@ -14,7 +14,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
 
-    <DockPanel Margin="20" Background="{StaticResource BgPrimary}">
+    <DockPanel Margin="20" Background="{DynamicResource BgPrimary}">
 
         <!-- ====== BOTTOM-PINNED SECTIONS (DockPanel.Dock="Bottom") ====== -->
 
@@ -26,7 +26,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" Foreground="{StaticResource TextMuted}" FontSize="11" VerticalAlignment="Center" Text="{DynamicResource str_footer_credit}"/>
+                <TextBlock Grid.Column="0" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center" Text="{DynamicResource str_footer_credit}"/>
 
                 <Button Grid.Column="1" x:Name="CreditsButton" Content="{DynamicResource str_credits_btn}" Style="{StaticResource SecondaryButton}" Padding="10,4" Click="CreditsButton_Click"/>
             </Grid>
@@ -34,7 +34,7 @@
 
 
         <!-- Footer / Status bar -->
-        <Border DockPanel.Dock="Bottom" Background="#101925" CornerRadius="16" Padding="14,10" Margin="0,0,0,6" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource BgInset2}" CornerRadius="16" Padding="14,10" Margin="0,0,0,6" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -47,53 +47,53 @@
                 <!-- Status pill -->
                 <Border Grid.Column="0" Style="{StaticResource StatusPill}" VerticalAlignment="Center" Margin="0,0,16,0">
                     <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="StreamStatus" Width="10" Height="10" Fill="{StaticResource DangerRed}" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="StreamStatusText" Text="{DynamicResource str_status_stopped}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="13"/>
+                        <Ellipse x:Name="StreamStatus" Width="10" Height="10" Fill="{DynamicResource DangerRed}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="StreamStatusText" Text="{DynamicResource str_status_stopped}" Foreground="{DynamicResource TextPrimary}" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="13"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Live metrics inline -->
                 <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Border Background="#0B131D" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="#27384A" BorderThickness="1">
+                    <Border Background="{DynamicResource BgInset}" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="BITRATE" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="MetricBitrate" Text="--" Foreground="{StaticResource AccentYellow}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="BITRATE" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="MetricBitrate" Text="--" Foreground="{DynamicResource AccentYellow}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#0B131D" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="#27384A" BorderThickness="1">
+                    <Border Background="{DynamicResource BgInset}" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="FPS" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="MetricFps" Text="--" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="FPS" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="MetricFps" Text="--" Foreground="{DynamicResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#0B131D" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="#27384A" BorderThickness="1">
+                    <Border Background="{DynamicResource BgInset}" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="CPU" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="MetricCpu" Text="--" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="CPU" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="MetricCpu" Text="--" Foreground="{DynamicResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#0B131D" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="#27384A" BorderThickness="1">
+                    <Border Background="{DynamicResource BgInset}" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="MEM" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="MetricMem" Text="--" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="MEM" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="MetricMem" Text="--" Foreground="{DynamicResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#0B131D" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="#27384A" BorderThickness="1">
+                    <Border Background="{DynamicResource BgInset}" CornerRadius="10" Padding="8,6" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="GPU" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="MetricGpu" Text="--" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="GPU" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="MetricGpu" Text="--" Foreground="{DynamicResource TextPrimary}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#0B131D" CornerRadius="10" Padding="8,6" BorderBrush="#27384A" BorderThickness="1">
+                    <Border Background="{DynamicResource BgInset}" CornerRadius="10" Padding="8,6" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="SPEED" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="MetricSpeed" Text="--" Foreground="{StaticResource SparklineCPU}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="SPEED" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="MetricSpeed" Text="--" Foreground="{DynamicResource SparklineCPU}" FontSize="12" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </WrapPanel>
 
                 <!-- Stream time -->
-                <TextBlock Grid.Column="2" x:Name="StreamTime" Text="00:00:00" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" HorizontalAlignment="Center" FontFamily="{DynamicResource MonoFont}" FontSize="12.5"/>
+                <TextBlock Grid.Column="2" x:Name="StreamTime" Text="00:00:00" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" HorizontalAlignment="Center" FontFamily="{DynamicResource MonoFont}" FontSize="12.5"/>
 
                 <!-- Right action buttons -->
                 <Button Grid.Column="3" x:Name="StartButton" Style="{StaticResource PrimaryButton}" Content="▶ Start" Padding="10,5" FontSize="11" Margin="0,0,6,0" Opacity="0.82" Click="StartStream_Click"/>
@@ -107,7 +107,7 @@
             <StackPanel>
 
                 <!-- Header / Topbar -->
-                <Border Background="{StaticResource HeaderGradient}" CornerRadius="18" Padding="18,16" Margin="0,0,0,16" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                <Border Background="{StaticResource HeaderGradient}" CornerRadius="18" Padding="18,16" Margin="0,0,0,16" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -116,42 +116,42 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Orientation="Horizontal" Grid.Column="0" VerticalAlignment="Center">
-                            <Border Width="58" Height="58" CornerRadius="15" Background="#0D1621" BorderBrush="#33465E" BorderThickness="1" Margin="0,0,16,0">
-                                <Image Source="/streamerpro.png" Width="40" Height="40" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" RenderOptions.EdgeMode="Aliased"/>
+                            <Border Width="58" Height="58" CornerRadius="15" Margin="0,0,16,0" ClipToBounds="True">
+                                <Image Source="/streamerpro.png" Width="58" Height="58" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock x:Name="TitleText" Text="Streamer Pro" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
+                                    <TextBlock x:Name="TitleText" Text="Streamer Pro" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                     <Border Style="{StaticResource BadgeStyle}" Margin="10,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="VersionBadge" Text="v2.0.2" FontWeight="Bold" Foreground="Black" FontSize="11"/>
+                                        <TextBlock x:Name="VersionBadge" Text="v2.0.2" FontWeight="Bold" Foreground="{DynamicResource OnAccent}" FontSize="11"/>
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Text="{DynamicResource str_tagline}" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,3,0,0"/>
-                                <TextBlock Text="Control room for live, local and capture streaming." Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,2,0,0"/>
+                                <TextBlock Text="{DynamicResource str_tagline}" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,3,0,0"/>
+                                <TextBlock Text="{DynamicResource str_tagline_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,2,0,0"/>
                             </StackPanel>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Background="#0D1621" CornerRadius="18" Padding="12,8" Margin="0,0,10,0" BorderBrush="#324256" BorderThickness="1">
+                            <Border Background="{DynamicResource BgInset}" CornerRadius="18" Padding="12,8" Margin="0,0,10,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="ServerIndicator" Width="10" Height="10" Fill="{StaticResource TextMuted}" Margin="0,0,6,0"/>
-                                    <TextBlock x:Name="ServerStatusText" Text="Servidor: --" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" FontSize="11"/>
-                                    <TextBlock Text=" · " Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" FontSize="11"/>
-                                    <TextBlock x:Name="ServerLatencyText" Text="--" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" FontSize="11"/>
+                                    <Ellipse x:Name="ServerIndicator" Width="10" Height="10" Fill="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="ServerStatusText" Text="Servidor: --" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" FontSize="11"/>
+                                    <TextBlock Text=" · " Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" FontSize="11"/>
+                                    <TextBlock x:Name="ServerLatencyText" Text="--" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" FontSize="11"/>
                                 </StackPanel>
                             </Border>
-                            <Border x:Name="FFmpegPill" Background="#0D1621" CornerRadius="18" Padding="12,8" Margin="0,0,10,0" BorderBrush="#324256" BorderThickness="1" MouseLeftButtonUp="FFmpegPill_Click">
+                            <Border x:Name="FFmpegPill" Background="{DynamicResource BgInset}" CornerRadius="18" Padding="12,8" Margin="0,0,10,0" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1" MouseLeftButtonUp="FFmpegPill_Click">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="FFmpegIndicator" Width="10" Height="10" Fill="{StaticResource StatusGreen}" Margin="0,0,8,0"/>
-                                    <TextBlock x:Name="FFmpegStatusText" Text="FFmpeg: Detectado" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"/>
+                                    <Ellipse x:Name="FFmpegIndicator" Width="10" Height="10" Fill="{DynamicResource StatusGreen}" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="FFmpegStatusText" Text="FFmpeg: Detectado" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"/>
                                 </StackPanel>
                             </Border>
 
                             <!-- Update badge (hidden until update available) -->
-                            <Border x:Name="UpdateBadge" Background="#F5B72E" CornerRadius="16" Padding="10,6" Margin="0,0,10,0" Visibility="Collapsed" MouseLeftButtonUp="UpdateBadge_Click" Cursor="Hand" ToolTip="{DynamicResource str_update_tooltip}">
+                            <Border x:Name="UpdateBadge" Background="{DynamicResource BadgeBackground}" CornerRadius="16" Padding="10,6" Margin="0,0,10,0" Visibility="Collapsed" MouseLeftButtonUp="UpdateBadge_Click" Cursor="Hand" ToolTip="{DynamicResource str_update_tooltip}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="↑" Foreground="Black" VerticalAlignment="Center" Margin="0,0,5,0" FontWeight="Bold" FontSize="13"/>
-                                    <TextBlock x:Name="UpdateBadgeText" Text="v0.0.0 disponible" Foreground="Black" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="↑" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center" Margin="0,0,5,0" FontWeight="Bold" FontSize="13"/>
+                                    <TextBlock x:Name="UpdateBadgeText" Text="v0.0.0 disponible" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"/>
                                 </StackPanel>
                             </Border>
 
@@ -162,8 +162,8 @@
                                     Click="ThemeToggleBtn_Click"
                                     Cursor="Hand"
                                     ToolTip="{DynamicResource str_theme_tooltip}"
-                                    Background="#0D1621"
-                                    BorderBrush="#324256">
+                                    Background="{DynamicResource BgInset}"
+                                    BorderBrush="{DynamicResource BorderInset}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="Bd" CornerRadius="16"
@@ -205,8 +205,8 @@
                                     Click="LangToggleBtn_Click"
                                     Cursor="Hand"
                                     ToolTip="{DynamicResource str_lang_tooltip}"
-                                    Background="#0D1621"
-                                    BorderBrush="#324256">
+                                    Background="{DynamicResource BgInset}"
+                                    BorderBrush="{DynamicResource BorderInset}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="Bd" CornerRadius="16"
@@ -280,7 +280,7 @@
                                 </Grid.ColumnDefinitions>
                                 <PasswordBox x:Name="StreamKeyHidden" Grid.Column="0" PasswordChar="&#x25CF;" Style="{StaticResource PasswordBoxStyle}" ToolTip="Stream Key" LostFocus="StreamKey_LostFocus"/>
                                 <TextBox x:Name="StreamKey" Grid.Column="0" Style="{StaticResource TextBoxStyle}" ToolTip="Stream Key" Visibility="Collapsed" LostFocus="StreamKey_LostFocus"/>
-                                <Button x:Name="ToggleKeyBtn" Grid.Column="1" Content="👁" Width="30" Height="28" Margin="4,0,0,0" Cursor="Hand" Click="ToggleStreamKey_Click" ToolTip="{DynamicResource str_streamkey_toggle}" Background="Transparent" Foreground="{StaticResource TextMuted}" BorderThickness="0" FontSize="14"/>
+                                <Button x:Name="ToggleKeyBtn" Grid.Column="1" Content="👁" Width="30" Height="28" Margin="4,0,0,0" Cursor="Hand" Click="ToggleStreamKey_Click" ToolTip="{DynamicResource str_streamkey_toggle}" Background="Transparent" Foreground="{DynamicResource TextMuted}" BorderThickness="0" FontSize="14"/>
                             </Grid>
 
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource str_label_rtmp}" Style="{StaticResource LabelStyle}" VerticalAlignment="Center"/>
@@ -289,27 +289,27 @@
 
                         <!-- FUENTE -->
                         <TextBlock Text="{DynamicResource str_label_source}" Style="{StaticResource SectionLabel}"/>
-                        <Border Background="#0E1823" CornerRadius="16" BorderBrush="#2A3B4E" BorderThickness="1" Padding="8" Margin="0,2,0,8">
+                        <Border Background="{DynamicResource BgInset2}" CornerRadius="16" BorderBrush="{DynamicResource BorderInset}" BorderThickness="1" Padding="8" Margin="0,2,0,8">
                         <UniformGrid Columns="4">
                             <RadioButton x:Name="ModeOnline" IsChecked="True" Style="{StaticResource ModeCardButton}" ToolTip="{DynamicResource str_tooltip_online}">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="🌐" FontSize="17" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Online" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                    <TextBlock Text="Live sources" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                                    <TextBlock Text="{DynamicResource str_src_online}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{DynamicResource str_src_online_sub}" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="ModeFolder" Style="{StaticResource ModeCardButton}" ToolTip="{DynamicResource str_tooltip_folder}">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="📁" FontSize="17" HorizontalAlignment="Center"/>
                                     <TextBlock Text="{DynamicResource str_mode_folder}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                    <TextBlock Text="Playlist folders" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                                    <TextBlock Text="{DynamicResource str_src_folder_sub}" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="ModeFile" Style="{StaticResource ModeCardButton}" ToolTip="{DynamicResource str_tooltip_file}">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="🎬" FontSize="17" HorizontalAlignment="Center"/>
                                     <TextBlock Text="{DynamicResource str_mode_file}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                    <TextBlock Text="Single clip" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                                    <TextBlock Text="{DynamicResource str_src_file_sub}" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="ModeCapture" Style="{StaticResource ModeCardButton}" ToolTip="{DynamicResource str_tooltip_capture}" Checked="ModeCapture_Checked" Margin="0">
@@ -317,12 +317,12 @@
                                     <!-- BETA badge -->
                                     <Border Background="{DynamicResource AccentYellow}" CornerRadius="4" Padding="3,1"
                                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0">
-                                        <TextBlock Text="BETA" FontSize="8" FontWeight="Bold" Foreground="Black"/>
+                                        <TextBlock Text="BETA" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource OnAccent}"/>
                                     </Border>
                                     <StackPanel HorizontalAlignment="Center" Margin="0,4,0,0">
                                         <TextBlock Text="🎮" FontSize="17" HorizontalAlignment="Center"/>
                                         <TextBlock Text="{DynamicResource str_mode_capture}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                        <TextBlock Text="Display capture" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                                        <TextBlock Text="{DynamicResource str_src_capture_sub}" FontSize="9.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
                                     </StackPanel>
                                 </Grid>
                             </RadioButton>
@@ -344,15 +344,15 @@
                                     </Style>
                                 </ComboBox.ItemContainerStyle>
                             </ComboBox>
-                            <Border Background="#0E1823" CornerRadius="12" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1" Padding="10,8" Margin="0,6,0,0" Visibility="{Binding IsChecked, Converter={StaticResource BoolToVis}, ElementName=ModeOnline}">
+                            <Border Background="{DynamicResource BgInset2}" CornerRadius="12" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1" Padding="10,8" Margin="0,6,0,0" Visibility="{Binding IsChecked, Converter={StaticResource BoolToVis}, ElementName=ModeOnline}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="8" Height="8" Fill="{StaticResource StatusGreen}" Margin="0,0,8,0"/>
-                                        <TextBlock x:Name="SourceStatusText" Text="{DynamicResource str_loading_sources}" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                                        <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusGreen}" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="SourceStatusText" Text="{DynamicResource str_loading_sources}" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                                         <Button x:Name="OpenSourcesButton" Content="{DynamicResource str_open_sources}" Style="{StaticResource SecondaryButton}" Margin="12,0,6,0" Padding="8,4" Click="OpenSourcesButton_Click"/>
@@ -371,25 +371,25 @@
                                     <TextBox x:Name="SelectedFolderText" Grid.Column="0" IsReadOnly="True" Style="{StaticResource TextBoxStyle}" Text="{Binding SelectedFolderPath, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     <Button x:Name="SelectFolderButton" Grid.Column="1" Content="{DynamicResource str_select_folder}" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" Click="SelectFolderButton_Click"/>
                                 </Grid>
-                                <TextBlock x:Name="HlPrimaryFolderHint" Text="{DynamicResource str_primary_folder_hint}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="2,4,0,0" Visibility="Collapsed"/>
+                                <TextBlock x:Name="HlPrimaryFolderHint" Text="{DynamicResource str_primary_folder_hint}" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="2,4,0,0" Visibility="Collapsed"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Left">
-                                    <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="6">
+                                    <Border Background="{DynamicResource BgCard}" CornerRadius="8" Padding="6">
                                         <CheckBox x:Name="FolderLoopCheck" Style="{StaticResource CheckBoxStyle}" ToolTip="{DynamicResource str_tooltip_loop}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="🔁" Margin="0,0,8,0" VerticalAlignment="Center" FontSize="14"/>
-                                                <TextBlock Text="Loop playlist" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{DynamicResource str_loop_playlist}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </CheckBox>
                                     </Border>
-                                    <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="6" Margin="8,0,0,0">
+                                    <Border Background="{DynamicResource BgCard}" CornerRadius="8" Padding="6" Margin="8,0,0,0">
                                         <CheckBox x:Name="FolderRandomCheck" Style="{StaticResource CheckBoxStyle}" ToolTip="{DynamicResource str_tooltip_random}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="🔀" Margin="0,0,8,0" VerticalAlignment="Center" FontSize="14"/>
-                                                <TextBlock Text="Randomize playlist" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{DynamicResource str_random_playlist}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </CheckBox>
                                     </Border>
-                                    <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="6" Margin="8,0,0,0">
+                                    <Border Background="{DynamicResource BgCard}" CornerRadius="8" Padding="6" Margin="8,0,0,0">
                                         <CheckBox x:Name="FolderWaitCheck" Style="{StaticResource CheckBoxStyle}" ToolTip="{DynamicResource str_tooltip_wait}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="⏳" Margin="0,0,8,0" VerticalAlignment="Center" FontSize="14"/>
@@ -397,7 +397,7 @@
                                             </StackPanel>
                                         </CheckBox>
                                     </Border>
-                                    <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="6" Margin="8,0,0,0">
+                                    <Border Background="{DynamicResource BgCard}" CornerRadius="8" Padding="6" Margin="8,0,0,0">
                                         <CheckBox x:Name="FolderHighlightsCheck" Style="{StaticResource CheckBoxStyle}" ToolTip="{DynamicResource str_tooltip_highlight}" Checked="FolderHighlightsCheck_Changed" Unchecked="FolderHighlightsCheck_Changed">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="⭐" Margin="0,0,8,0" VerticalAlignment="Center" FontSize="14"/>
@@ -407,9 +407,9 @@
                                     </Border>
                                 </StackPanel>
                                 <!-- Panel carpetas adicionales -->
-                                <Border x:Name="HlExtraFoldersPanel" Background="{StaticResource BgCard}" CornerRadius="8" Padding="10,8" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Border x:Name="HlExtraFoldersPanel" Background="{DynamicResource BgCard}" CornerRadius="8" Padding="10,8" Margin="0,8,0,0" Visibility="Collapsed">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource str_extra_folders}" Foreground="{StaticResource TextSecondary}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                        <TextBlock Text="{DynamicResource str_extra_folders}" Foreground="{DynamicResource TextSecondary}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                         <StackPanel x:Name="HlFoldersList"/>
                                         <Button x:Name="HlAddFolderButton" Content="{DynamicResource str_add_folder}" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Padding="8,4" FontSize="11" Margin="0,6,0,0" Click="HlAddFolderButton_Click"/>
                                     </StackPanel>
@@ -442,13 +442,13 @@
                                 </Grid>
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                     <TextBlock Text="FPS" Style="{StaticResource LabelStyle}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                    <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="6">
+                                    <Border Background="{DynamicResource BgCard}" CornerRadius="8" Padding="6">
                                         <StackPanel Orientation="Horizontal">
                                             <RadioButton x:Name="CaptureFps30" Content="30" GroupName="CaptureFps" Style="{StaticResource RadioButtonStyle}" Margin="0,0,12,0"/>
                                             <RadioButton x:Name="CaptureFps60" Content="60" GroupName="CaptureFps" IsChecked="True" Style="{StaticResource RadioButtonStyle}"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="6" Margin="10,0,0,0">
+                                    <Border Background="{DynamicResource BgCard}" CornerRadius="8" Padding="6" Margin="10,0,0,0">
                                         <StackPanel Orientation="Horizontal">
                                             <CheckBox x:Name="CaptureAudioCheck" IsChecked="True" Style="{StaticResource CheckBoxStyle}" ToolTip="{DynamicResource str_tooltip_audio}">
                                                 <TextBlock Text="🔊" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="13"/>
@@ -466,20 +466,20 @@
                 <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="15" Margin="0">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource str_section_advanced}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
-                        <TextBlock Text="Engine and runtime behavior for streams." Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,0,0,10"/>
+                        <TextBlock Text="{DynamicResource str_adv_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,0,0,10"/>
 
                         <!-- VIDEO -->
                         <TextBlock Text="VIDEO" Style="{StaticResource SectionLabel}" Margin="0,8,0,4"/>
-                        <Border Background="#0E1823" CornerRadius="12" Padding="9" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                        <Border Background="{DynamicResource BgInset2}" CornerRadius="12" Padding="9" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                             <StackPanel>
                                 <CheckBox x:Name="ForceYUV" Content="{DynamicResource str_force_yuv}" IsChecked="True" Style="{StaticResource CheckBoxStyle}"/>
-                                <CheckBox x:Name="HardwareAccel" Content="Hardware Acceleration" Style="{StaticResource CheckBoxStyle}"/>
+                                <CheckBox x:Name="HardwareAccel" Content="{DynamicResource str_hw_accel}" Style="{StaticResource CheckBoxStyle}"/>
                             </StackPanel>
                         </Border>
 
                         <!-- STREAM -->
                         <TextBlock Text="STREAM" Style="{StaticResource SectionLabel}"/>
-                        <Border Background="#0E1823" CornerRadius="12" Padding="9" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                        <Border Background="{DynamicResource BgInset2}" CornerRadius="12" Padding="9" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <CheckBox x:Name="LoopInfinite" Content="{DynamicResource str_loop_infinite}" IsChecked="True" Style="{StaticResource CheckBoxStyle}"/>
@@ -489,14 +489,14 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                     <TextBlock Text="{DynamicResource str_max_duration}" Style="{StaticResource LabelStyle}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBox x:Name="MaxDuration" Text="0" Style="{StaticResource TextBoxStyle}" Width="60" ToolTip="{DynamicResource str_tooltip_duration}"/>
-                                    <TextBlock Text="∞" Foreground="{StaticResource TextMuted}" FontSize="16" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                    <TextBlock Text="∞" Foreground="{DynamicResource TextMuted}" FontSize="16" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
 
                         <!-- DEPURACIÓN -->
                         <TextBlock Text="{DynamicResource str_label_debug}" Style="{StaticResource SectionLabel}"/>
-                        <Border Background="#0E1823" CornerRadius="12" Padding="9" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                        <Border Background="{DynamicResource BgInset2}" CornerRadius="12" Padding="9" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                             <StackPanel>
                                 <CheckBox x:Name="ShowFFmpegCommand" Content="{DynamicResource str_show_ffmpeg_cmd}" Style="{StaticResource CheckBoxStyle}"/>
                                 <CheckBox x:Name="SaveLogs" Content="{DynamicResource str_save_logs}" Style="{StaticResource CheckBoxStyle}"/>
@@ -518,7 +518,7 @@
                     <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="16" Margin="0">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource str_section_quality}" Style="{StaticResource SectionTitle}"/>
-                            <TextBlock Text="Choose a launch profile, then fine-tune the stream envelope below." Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,3,0,10"/>
+                            <TextBlock Text="{DynamicResource str_profiles_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,3,0,10"/>
                             <UniformGrid Columns="5" Margin="0,2,0,0" Rows="1">
                                 <Button x:Name="Profile480p" Style="{StaticResource ProfileCardButton}" Tag="480p" Click="ProfileButton_Click">
                                     <StackPanel HorizontalAlignment="Center">
@@ -546,13 +546,13 @@
                                 </Button>
                                 <Button x:Name="ProfileCustom" Style="{StaticResource ProfileCardButton}" Tag="custom" Click="ProfileButton_Click" Margin="0">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="Custom" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource str_profile_custom}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
                                         <TextBlock Text="{DynamicResource str_custom_sub}" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                                     </StackPanel>
                                 </Button>
                             </UniformGrid>
 
-                            <Border Background="#0E1823" CornerRadius="14" Padding="12" Margin="0,12,0,0" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                            <Border Background="{DynamicResource BgInset2}" CornerRadius="14" Padding="12" Margin="0,12,0,0" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -562,16 +562,16 @@
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Grid.Column="0" Style="{StaticResource FieldContainer}" Margin="0,0,10,0">
-                                        <TextBlock Text="Video Bitrate" Style="{StaticResource LabelStyle}"/>
+                                        <TextBlock Text="{DynamicResource str_video_bitrate}" Style="{StaticResource LabelStyle}"/>
                                         <TextBox x:Name="VideoBitrateManual" Text="4500k" Style="{StaticResource TextBoxStyle}" Width="112"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Style="{StaticResource FieldContainer}" Margin="10,0,10,0">
-                                        <TextBlock Text="Audio Bitrate" Style="{StaticResource LabelStyle}"/>
+                                        <TextBlock Text="{DynamicResource str_audio_bitrate}" Style="{StaticResource LabelStyle}"/>
                                         <TextBox x:Name="AudioBitrateManual" Text="160k" Style="{StaticResource TextBoxStyle}" Width="100"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Style="{StaticResource FieldContainer}" Margin="0,0,10,0">
                                         <TextBlock Text="Preset" Style="{StaticResource LabelStyle}"/>
-                                        <ComboBox x:Name="PresetCombo" Style="{StaticResource ComboBoxStyle}" SelectedIndex="4" Foreground="Black" Height="28">
+                                        <ComboBox x:Name="PresetCombo" Style="{StaticResource ComboBoxStyle}" SelectedIndex="4" Foreground="{DynamicResource OnAccent}" Height="28">
                                             <ComboBoxItem Content="ultrafast"/>
                                             <ComboBoxItem Content="superfast"/>
                                             <ComboBoxItem Content="veryfast"/>
@@ -589,17 +589,17 @@
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="ResolutionManual" Grid.Column="0" Text="1920x1080" Style="{StaticResource TextBoxStyle}" Grid.ColumnSpan="3" Margin="-2,4,44,4"/>
-                                            <TextBlock Grid.Column="2" Text="@" VerticalAlignment="Center" Margin="19,0,30,0" Foreground="{StaticResource TextSecondary}"/>
+                                            <TextBlock Grid.Column="2" Text="@" VerticalAlignment="Center" Margin="19,0,30,0" Foreground="{DynamicResource TextSecondary}"/>
                                             <TextBox x:Name="FPSManual" Grid.Column="2" Text="30" Style="{StaticResource TextBoxStyle}" Margin="20,4,-10,4"/>
                                         </Grid>
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
-                            <Border Background="#0E1823" CornerRadius="14" Padding="12" Margin="0,12,0,0" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                            <Border Background="{DynamicResource BgInset2}" CornerRadius="14" Padding="12" Margin="0,12,0,0" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                                 <StackPanel>
-                                    <TextBlock Text="{DynamicResource str_schedule_title}" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{DynamicResource str_schedule_hint}" Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,3,0,10" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource str_schedule_title}" Foreground="{DynamicResource TextPrimary}" FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{DynamicResource str_schedule_hint}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,3,0,10" TextWrapping="Wrap"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="180"/>
@@ -621,11 +621,11 @@
                                         </StackPanel>
                                         <Button Grid.Column="4" x:Name="ScheduleStartBtn" Style="{StaticResource SecondaryButton}" Content="{DynamicResource str_schedule_set}" Padding="10,6" Margin="0,20,0,0" Click="ScheduleStartBtn_Click"/>
                                         <Button Grid.Column="6" x:Name="ScheduleCancelBtn" Style="{StaticResource DangerButton}" Content="{DynamicResource str_schedule_cancel}" Padding="10,6" Margin="0,20,0,0" Click="ScheduleCancelBtn_Click"/>
-                                        <Border Grid.Column="7" Background="#101925" CornerRadius="12" Padding="10,8" Margin="14,0,0,0" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                                        <Border Grid.Column="7" Background="{DynamicResource BgInset2}" CornerRadius="12" Padding="10,8" Margin="14,0,0,0" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                                             <StackPanel>
-                                                <TextBlock Text="{DynamicResource str_schedule_state_label}" Foreground="{StaticResource TextMuted}" FontSize="9.5" FontFamily="{DynamicResource MonoFont}"/>
-                                                <TextBlock x:Name="ScheduleStatusText" Text="{DynamicResource str_schedule_none}" Foreground="{StaticResource TextSecondary}" FontSize="10.5" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                                                <TextBlock x:Name="ScheduleCountdownText" Text="" Foreground="{StaticResource AccentYellow}" FontSize="10.5" FontFamily="{DynamicResource MonoFont}" Margin="0,4,0,0"/>
+                                                <TextBlock Text="{DynamicResource str_schedule_state_label}" Foreground="{DynamicResource TextMuted}" FontSize="9.5" FontFamily="{DynamicResource MonoFont}"/>
+                                                <TextBlock x:Name="ScheduleStatusText" Text="{DynamicResource str_schedule_none}" Foreground="{DynamicResource TextSecondary}" FontSize="10.5" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                                                <TextBlock x:Name="ScheduleCountdownText" Text="" Foreground="{DynamicResource AccentYellow}" FontSize="10.5" FontFamily="{DynamicResource MonoFont}" Margin="0,4,0,0"/>
                                             </StackPanel>
                                         </Border>
                                     </Grid>
@@ -637,18 +637,18 @@
                     <!-- Action buttons column -->
                     <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="14" Margin="0">
                         <StackPanel>
-                            <TextBlock Text="Launch" Style="{StaticResource SectionTitle}"/>
-                            <TextBlock Text="Start the configured stream or stop the current session." Foreground="{StaticResource TextMuted}" FontSize="10" Margin="0,3,0,10" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource str_launch}" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="{DynamicResource str_launch_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10" Margin="0,3,0,10" TextWrapping="Wrap"/>
                             <Button x:Name="StartBig" Style="{StaticResource BigPrimaryButton}" Content="{DynamicResource str_start_stream}" Click="StartStream_Click" Width="Auto" Height="44" Margin="0,0,0,8"/>
                             <Button x:Name="StopBig" Style="{StaticResource BigDangerButton}" Content="{DynamicResource str_btn_stop}" Click="StopStream_Click" IsEnabled="False" Width="Auto" Height="44" Margin="0,0,0,10"/>
-                            <Border Background="#0E1823" CornerRadius="14" Padding="9" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
+                            <Border Background="{DynamicResource BgInset2}" CornerRadius="14" Padding="9" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                                 <StackPanel>
-                                    <TextBlock Text="Session" Foreground="{StaticResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}"/>
+                                    <TextBlock Text="{DynamicResource str_session}" Foreground="{DynamicResource TextMuted}" FontSize="10" FontFamily="{DynamicResource MonoFont}"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Left">
-                                        <TextBlock Text="⏱" Foreground="{StaticResource TextMuted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                        <TextBlock x:Name="StreamTimeCompact" Text="00:00:00" Foreground="{StaticResource TextSecondary}" FontFamily="{DynamicResource MonoFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                        <Ellipse x:Name="VideoHealthIndicator" Width="8" Height="8" Fill="{StaticResource StatusGreen}" Margin="0,0,6,0" Visibility="Hidden"/>
-                                        <TextBlock x:Name="VideoHealthText" Text="{DynamicResource str_status_live}" Foreground="{StaticResource StatusGreen}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <TextBlock Text="⏱" Foreground="{DynamicResource TextMuted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="StreamTimeCompact" Text="00:00:00" Foreground="{DynamicResource TextSecondary}" FontFamily="{DynamicResource MonoFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <Ellipse x:Name="VideoHealthIndicator" Width="8" Height="8" Fill="{DynamicResource StatusGreen}" Margin="0,0,6,0" Visibility="Hidden"/>
+                                        <TextBlock x:Name="VideoHealthText" Text="{DynamicResource str_status_live}" Foreground="{DynamicResource StatusGreen}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Hidden"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -668,7 +668,7 @@
                     <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="16">
                         <StackPanel>
                             <TextBlock Text="🖼️ Overlay / Logo" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
-                            <TextBlock Text="Brand the output with a logo and keep its placement predictable." Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,0,0,10"/>
+                            <TextBlock Text="{DynamicResource str_logo_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,0,0,10"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="60"/>
@@ -678,7 +678,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{DynamicResource str_label_image}" Style="{StaticResource LabelStyle}" VerticalAlignment="Center"/>
                                 <TextBox Grid.Column="1" x:Name="OverlayPathText" IsReadOnly="True" Style="{StaticResource TextBoxStyle}" ToolTip="{DynamicResource str_tooltip_png}"/>
-                                <Button Grid.Column="2" x:Name="OverlayBrowseBtn" Content="Select..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Padding="10,0" Height="34" Click="OverlayBrowseBtn_Click"/>
+                                <Button Grid.Column="2" x:Name="OverlayBrowseBtn" Content="{DynamicResource str_select}" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Padding="10,0" Height="34" Click="OverlayBrowseBtn_Click"/>
                                 <Button Grid.Column="3" x:Name="OverlayClearBtn" Content="✕" Style="{StaticResource DangerButton}" Width="34" Height="34" Margin="8,0,0,0" Click="OverlayClearBtn_Click" ToolTip="{DynamicResource str_tooltip_clear_overlay}" FontSize="13" FontWeight="SemiBold"/>
                             </Grid>
                             <Grid Margin="0,10,0,0">
@@ -701,7 +701,7 @@
                                         <ComboBoxItem Content="{DynamicResource str_size_large}" Tag="200"/>
                                     </ComboBox>
                                 </StackPanel>
-                                <Border Grid.Column="1" x:Name="OverlayPreviewBorder" Background="#0D1621" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1" CornerRadius="12" Width="76" Height="76" Margin="12,0,0,0" Visibility="Collapsed" ToolTip="{DynamicResource str_tooltip_logo_preview}">
+                                <Border Grid.Column="1" x:Name="OverlayPreviewBorder" Background="{DynamicResource BgInset}" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1" CornerRadius="12" Width="76" Height="76" Margin="12,0,0,0" Visibility="Collapsed" ToolTip="{DynamicResource str_tooltip_logo_preview}">
                                     <Image x:Name="OverlayPreviewImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="4"/>
                                 </Border>
                             </Grid>
@@ -722,8 +722,8 @@
                                     <Button x:Name="DeleteFavoriteButton" Style="{StaticResource DangerButton}" Content="{DynamicResource str_delete}" Padding="8,4" FontSize="12" Margin="6,0,0,0" Click="DeleteFavorite_Click"/>
                                 </StackPanel>
                             </Grid>
-                            <TextBlock Text="Store reusable stream setups and load them quickly before going live." Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,6,0,8"/>
-                            <ListBox x:Name="FavoritesList" Background="#0D1621" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1" Margin="0,10,0,0" SelectionChanged="FavoritesList_SelectionChanged" Foreground="{StaticResource TextPrimary}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionMode="Extended" MaxHeight="120" Padding="8"/>
+                            <TextBlock Text="{DynamicResource str_fav_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,6,0,8"/>
+                            <ListBox x:Name="FavoritesList" Background="{DynamicResource BgInset}" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1" Margin="0,10,0,0" SelectionChanged="FavoritesList_SelectionChanged" Foreground="{DynamicResource TextPrimary}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionMode="Extended" MaxHeight="120" Padding="8"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -732,8 +732,8 @@
                 <Border Style="{StaticResource CardStyle}" Padding="16" Margin="0">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource str_section_history}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
-                        <TextBlock Text="Recent sessions stay visible here for quick context and troubleshooting." Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,0,0,8"/>
-                        <ListBox x:Name="HistoryList" Background="#0D1621" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1" Foreground="{StaticResource TextPrimary}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" FontFamily="{DynamicResource MonoFont}" MaxHeight="120" FontSize="12" Padding="8"/>
+                        <TextBlock Text="{DynamicResource str_history_sub}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="0,0,0,8"/>
+                        <ListBox x:Name="HistoryList" Background="{DynamicResource BgInset}" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1" Foreground="{DynamicResource TextPrimary}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" FontFamily="{DynamicResource MonoFont}" MaxHeight="120" FontSize="12" Padding="8"/>
                     </StackPanel>
                 </Border>
 

@@ -17,12 +17,11 @@ namespace Streamer.Core
         internal static string CorregirRtmpCorillo(string url)
         {
             var limpio = (url ?? string.Empty).Trim();
-            if (limpio.StartsWith("rtmp://corillo.live/", StringComparison.OrdinalIgnoreCase) ||
-                limpio.StartsWith("rtmp://www.corillo.live/", StringComparison.OrdinalIgnoreCase))
-            {
-                var resto = limpio.Substring(limpio.IndexOf("corillo.live/", StringComparison.OrdinalIgnoreCase) + "corillo.live/".Length);
-                return "rtmp://media.corillo.live/" + resto;
-            }
+            // rtmp://corillo.live/..., rtmp://www.corillo.live/... and the same with an explicit port (":1935").
+            var m = System.Text.RegularExpressions.Regex.Match(limpio, @"^rtmp://(www\.)?corillo\.live(?=[:/]|$)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (m.Success)
+                return "rtmp://media.corillo.live" + limpio.Substring(m.Length);
             return url ?? string.Empty;
         }
 
@@ -42,7 +41,7 @@ namespace Streamer.Core
         internal static string Combine(string rtmpBase, string streamKey)
         {
             string normalizedBase = NormalizeBase(rtmpBase);
-            string key = streamKey.TrimStart('/');
+            string key = (streamKey ?? string.Empty).Trim().TrimStart('/');
             return $"{normalizedBase}/{key}";
         }
 

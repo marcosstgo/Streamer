@@ -11,13 +11,13 @@ namespace Streamer.Core
     internal static class FfmpegArgs
     {
         /// <summary>Logo size limits applied to the size chosen in the UI (pixels of width).</summary>
-        internal static int ClampOverlaySize(int overlaySize) => Math.Clamp(overlaySize, 48, 128);
+        internal static int ClampOverlaySize(int overlaySize) => Math.Clamp(overlaySize, 48, 220);
 
         /// <summary>
         /// Screen capture scale ("1920x1080" -> "1920:1080"), as passed to <see cref="BuildCaptureArgs"/>.
         /// </summary>
         internal static string CaptureScaleFromResolution(string resolution) =>
-            string.IsNullOrWhiteSpace(resolution) ? "" : resolution.Replace("x", ":");
+            string.IsNullOrWhiteSpace(resolution) ? "" : System.Text.RegularExpressions.Regex.Replace(resolution.Trim(), @"\s*[xX×]\s*", ":");
 
         // Refactored helper: returns encoding/output arguments only. Does NOT include -re, -i, or hwaccel.
         internal static IEnumerable<string> BuildEncodingArguments(
@@ -104,12 +104,12 @@ namespace Streamer.Core
                 args.Add(videoBitrate);
 
                 // Use a tighter VBV buffer for live streams so the encoder stays closer to target bitrate.
-                var numericPart = new string(videoBitrate.Where(c => char.IsDigit(c)).ToArray());
-                var suffix = new string(videoBitrate.Where(c => !char.IsDigit(c)).ToArray());
-                if (int.TryParse(numericPart, out var bitrateValue))
+                // bufsize = bitrate (accepts decimals like "2.5M"; before, the dot was lost and it came out 10x larger).
+                var bitrateTrim = videoBitrate.Trim();
+                if (System.Text.RegularExpressions.Regex.IsMatch(bitrateTrim, @"^\d+(\.\d+)?[kKmM]?$"))
                 {
                     args.Add("-bufsize");
-                    args.Add($"{bitrateValue}{suffix}");
+                    args.Add(bitrateTrim);
                 }
             }
 
