@@ -18,7 +18,8 @@ jobs:
         run: dotnet publish "Streamer/Streamer.csproj" /p:PublishProfile="Properties\PublishProfiles\Release-win-x64.pubxml"
       - name: FFmpeg junto al .exe (para que la app se vea como en una PC normal)
         shell: pwsh
-        env: { GH_TOKEN: ${{ github.token }} }
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           ./tools/ci-binarios.ps1
           $bin = (Get-Content $env:GITHUB_ENV | Where-Object { $_ -like 'STREAMER_FFMPEG_DIR=*' } | Select-Object -Last 1).Split('=',2)[1]
