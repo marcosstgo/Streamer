@@ -24,7 +24,7 @@
             </Grid.RowDefinitions>
 
             <!-- Header with gradient -->
-            <Border Grid.Row="0" Background="{StaticResource HeaderGradient}" Padding="24,22" CornerRadius="18,18,0,0">
+            <Border Grid.Row="0" Background="{DynamicResource HeaderGradient}" Padding="24,22" CornerRadius="18,18,0,0">
                 <StackPanel HorizontalAlignment="Center">
                     <Border Width="74" Height="74" CornerRadius="18" Background="#0D1621" BorderBrush="#324256" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,10">
                         <Grid>

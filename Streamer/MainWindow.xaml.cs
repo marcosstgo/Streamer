@@ -740,7 +740,7 @@ namespace Streamer
                         };
                         await Dispatcher.InvokeAsync(() =>
                         {
-                            HardwareAccel.Content = $"Hardware Acceleration ({gpuLabel})";
+                            HardwareAccel.Content = Str.G("str_hw_accel") + " (" + gpuLabel + ")";
                             HardwareAccel.IsChecked = true;
                             AddToHistory($"HW encoder detected: {_detectedHwEncoder} ({gpuLabel})");
                         });
@@ -748,7 +748,7 @@ namespace Streamer
                     else
                     {
                         await Dispatcher.InvokeAsync(() =>
-                            HardwareAccel.Content = "Hardware Acceleration (No GPU)");
+                            HardwareAccel.Content = Str.G("str_hw_accel") + " (" + Str.G("str_no_gpu") + ")");
                         Debug.WriteLine("No HW encoder available, will use libx264.");
                     }
                 }
@@ -3081,14 +3081,13 @@ folder_done:
                 sg.GradientStops[1].Color = Pick(C(0xFF,0xB0,0x00), C(0x00,0xCC,0xDD), C(0xFF,0x5A,0x2A));
             }
 
-            // HeaderGradient
-            if (res["HeaderGradient"] is LinearGradientBrush hg && !hg.IsFrozen)
+            // HeaderGradient (new brush each time: the one from App.xaml can be frozen, so editing it in place did nothing)
+            res["HeaderGradient"] = new LinearGradientBrush(new GradientStopCollection
             {
-                hg.GradientStops[0].Color = Pick(C(0x0F,0x13,0x17), C(0x14,0x12,0x1C), C(0x17,0x33,0x83));
-                hg.GradientStops[1].Color = Pick(C(0x14,0x17,0x1B), C(0x15,0x16,0x22), C(0x0C,0x1E,0x58));
-                if (hg.GradientStops.Count > 2)
-                    hg.GradientStops[2].Color = Pick(C(0x0E,0x15,0x20), C(0x10,0x10,0x18), C(0x08,0x16,0x46));
-            }
+                new GradientStop(Pick(C(0x17,0x28,0x3C), C(0x14,0x12,0x1C), C(0x17,0x33,0x83)), 0.0),
+                new GradientStop(Pick(C(0x12,0x1C,0x28), C(0x15,0x16,0x22), C(0x0C,0x1E,0x58)), 0.45),
+                new GradientStop(Pick(C(0x0E,0x15,0x20), C(0x10,0x10,0x18), C(0x08,0x16,0x46)), 1.0),
+            }, new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
 
             // Window background
             Background = new SolidColorBrush(Pick(C(0x0F,0x17,0x20), C(0x0E,0x0E,0x18), C(0x05,0x10,0x33)));

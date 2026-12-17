@@ -235,4 +235,5 @@ Detalle: {0}</sys:String>
     <sys:String x:Key="str_hw_accel">Aceleración por hardware</sys:String>
     <sys:String x:Key="str_tagline_sub">Transmite en vivo, archivos o tu pantalla a cualquier plataforma.</sys:String>
     <sys:String x:Key="str_brand_by">de Corillo</sys:String>
+    <sys:String x:Key="str_no_gpu">Sin GPU</sys:String>
 </ResourceDictionary>

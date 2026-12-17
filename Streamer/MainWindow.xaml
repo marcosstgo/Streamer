@@ -107,7 +107,7 @@
             <StackPanel>
 
                 <!-- Header / Topbar -->
-                <Border Background="{StaticResource HeaderGradient}" CornerRadius="18" Padding="18,16" Margin="0,0,0,16" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
+                <Border Background="{DynamicResource HeaderGradient}" CornerRadius="18" Padding="18,16" Margin="0,0,0,16" BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>

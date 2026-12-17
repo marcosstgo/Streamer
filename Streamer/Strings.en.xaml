@@ -235,4 +235,5 @@ Details: {0}</sys:String>
     <sys:String x:Key="str_hw_accel">Hardware Acceleration</sys:String>
     <sys:String x:Key="str_tagline_sub">Stream live sources, files or your screen to any platform.</sys:String>
     <sys:String x:Key="str_brand_by">by Corillo</sys:String>
+    <sys:String x:Key="str_no_gpu">No GPU</sys:String>
 </ResourceDictionary>
