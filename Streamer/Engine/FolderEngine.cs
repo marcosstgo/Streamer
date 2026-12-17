@@ -29,7 +29,8 @@ namespace Streamer.Engine
         /// <summary>Asked when the queue runs out (Loop checkbox).</summary>
         public Func<bool> ShouldLoop { get; init; } = () => false;
         public int[]? ReconnectDelaysMs { get; init; }
-        public int MaxReconnectAttempts { get; init; } = 5;
+        /// <summary>0 = no limit (streamer restarts never end the session).</summary>
+        public int MaxReconnectAttempts { get; init; } = 0;
         public int WaitPollMs { get; init; } = 5000;
         public ProgressWatchdog Watchdog { get; init; } = new ProgressWatchdog();
     }

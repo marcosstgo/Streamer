@@ -22,7 +22,8 @@ namespace Streamer.Engine
         /// <summary>Asked after each normal end ("Loop infinito").</summary>
         public Func<bool> ShouldLoop { get; init; } = () => false;
         public int[]? ReconnectDelaysMs { get; init; }
-        public int MaxReconnectAttempts { get; init; } = 5;
+        /// <summary>0 = no limit (A8).</summary>
+        public int MaxReconnectAttempts { get; init; } = 0;
         public ProgressWatchdog Watchdog { get; init; } = new ProgressWatchdog();
     }
 
@@ -63,7 +64,9 @@ namespace Streamer.Engine
             {
                 while (!ct.IsCancellationRequested)
                 {
-                    if (_o.Kind == SingleSourceKind.Capture) wd.Reset();
+                    // A7: every (re)attempt starts with a clean watchdog, otherwise the stale state of the
+                    // previous process makes the watchdog kill the new one as soon as it starts
+                    wd.Reset();
                     LastExitCode = -1;
                     var r = await FfmpegRunner.RunAsync(_o.FfmpegPath, _o.Args,
                         line =>
@@ -78,6 +81,7 @@ namespace Streamer.Engine
                     ReportExit(r, ct);
 
                     if (ct.IsCancellationRequested) break;
+                    // A8: a process that ran > 60 s or produced frames resets the attempt counter
                     policy.OnProcessEnded(r.Elapsed, r.ProducedFrames);
 
                     if (_o.Kind == SingleSourceKind.Online)

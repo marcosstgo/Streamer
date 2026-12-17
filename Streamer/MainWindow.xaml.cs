@@ -1920,6 +1920,9 @@ namespace Streamer
                             Stream? streamerStdin = null;
                             bool streamerStarted = false;
                             var supplierKillCts = new CancellationTokenSource();
+                            // Watchdog del streamer (antes lo hacía el timer de la interfaz)
+                            _ = WatchdogMonitor.RunAsync(_watchdog, () => streamerProc,
+                                stale => Dispatcher.BeginInvoke(() => AddToHistory("⚠ Watchdog: stream congelado — reiniciando FFmpeg...")), sessionToken);
 
                             // Scan inicial — todas las carpetas, ordenado por fecha de creación
                             var initialClips = capturedHlFolders

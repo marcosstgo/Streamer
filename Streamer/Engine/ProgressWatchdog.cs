@@ -22,13 +22,10 @@ namespace Streamer.Engine
     internal sealed class ProgressWatchdog
     {
         private static readonly Regex RegexFrame = new(@"frame=\s*(\d+)", RegexOptions.Compiled);
-        private static readonly Regex RegexSpeed = new(@"speed=\s*([\d.]+)x", RegexOptions.Compiled);
-        private static readonly Regex RegexFps = new(@"fps=\s*([\d.]+)", RegexOptions.Compiled);
 
         private readonly object _lock = new();
         private long _lastFrameCount = -1;
         private DateTime _lastFrameAdvancedUtc = DateTime.MinValue;
-        private DateTime _lastProgressUtc = DateTime.MinValue;
         private DateTime _killedAtUtc = DateTime.MinValue;
         private volatile bool _armed = true;
 
@@ -57,7 +54,6 @@ namespace Streamer.Engine
             {
                 _lastFrameCount = -1;
                 _lastFrameAdvancedUtc = DateTime.MinValue;
-                _lastProgressUtc = DateTime.MinValue;
                 _killedAtUtc = DateTime.MinValue;
             }
         }
@@ -67,15 +63,13 @@ namespace Streamer.Engine
             if (string.IsNullOrEmpty(line)) return;
             lock (_lock)
             {
-                if (RegexSpeed.IsMatch(line)) _lastProgressUtc = nowUtc;
-                if (RegexFps.IsMatch(line)) _lastProgressUtc = nowUtc;
-
+                // A2: only the frame counter counts. FFmpeg keeps printing fps=/speed= while stuck, so those
+                // lines must never refresh the watchdog.
                 var m = RegexFrame.Match(line);
-                if (m.Success && long.TryParse(m.Groups[1].Value, out var fc) && fc > _lastFrameCount)
+                if (m.Success && long.TryParse(m.Groups[1].Value, out var fc) && fc > 0 && fc > _lastFrameCount)
                 {
                     _lastFrameCount = fc;
                     _lastFrameAdvancedUtc = nowUtc;
-                    _lastProgressUtc = nowUtc;
                 }
             }
         }
@@ -94,9 +88,8 @@ namespace Streamer.Engine
                 bool everSeenFrames = _lastFrameAdvancedUtc != DateTime.MinValue;
                 if (!everSeenFrames) return StreamHealth.Connecting;
                 double staleSec = (nowUtc - _lastFrameAdvancedUtc).TotalSeconds;
-                bool recentProgress = _lastProgressUtc != DateTime.MinValue && (nowUtc - _lastProgressUtc).TotalSeconds < 12;
                 if (staleSec < 5) return StreamHealth.Live;
-                if (staleSec < StallSeconds || recentProgress) return StreamHealth.Unstable;
+                if (staleSec < StallSeconds) return StreamHealth.Unstable;
                 return StreamHealth.Frozen;
             }
         }
@@ -113,8 +106,7 @@ namespace Streamer.Engine
                 bool everSeenFrames = _lastFrameAdvancedUtc != DateTime.MinValue;
                 if (!everSeenFrames) return false;
                 double staleSec = (nowUtc - _lastFrameAdvancedUtc).TotalSeconds;
-                bool recentProgress = _lastProgressUtc != DateTime.MinValue && (nowUtc - _lastProgressUtc).TotalSeconds < 12;
-                if (staleSec >= StallSeconds && !recentProgress && (nowUtc - _killedAtUtc).TotalSeconds > CooldownSeconds)
+                if (staleSec >= StallSeconds && (nowUtc - _killedAtUtc).TotalSeconds > CooldownSeconds)
                 {
                     _killedAtUtc = nowUtc;
                     return true;
