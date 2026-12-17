@@ -73,3 +73,7 @@ Built with **Claude Code** by Anthropic · Powered by [FFmpeg](https://ffmpeg.or
 ---
 
 *Hecho con amor en Puerto Rico* 🇵🇷
+
+## Licencia
+
+Streamer Pro es software libre bajo **GPL-3.0-or-later** (ver [`LICENSE`](LICENSE)). Componentes de terceros (OBS Studio/libobs, FFmpeg, x264): [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). Los nombres y logos de Streamer Pro y Corillo no están cubiertos por la licencia.
