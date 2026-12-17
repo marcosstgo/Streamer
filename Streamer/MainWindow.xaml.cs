@@ -1926,6 +1926,7 @@ namespace Streamer
                             var clipQueue = new Queue<string>();
                             var queuedOrPendingClips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                             string? lastPlayed = null;
+                            var repeatGuard = new HighlightRepeatGuard(); // A14
                             bool isInRepeat = false;
                             var queueLock = new object();
                             Process? supplierProc = null;
@@ -2115,16 +2116,24 @@ namespace Streamer
                                             _ = HlRelayAsync(supplierProc.StandardOutput.BaseStream, streamerStdin!, sessionToken);
                                             await Dispatcher.InvokeAsync(() => UpdateStreamStatus(true));
 
-                                            // Esperar que el clip termine naturalmente — no interrumpible por clip nuevo
+                                            // Esperar que el clip termine naturalmente — no interrumpible por clip nuevo.
+                                            // A1: también se espera al streamer; si muere, se mata el supplier (si no, se queda
+                                            // bloqueado con la tubería llena) y arriba del bucle se reinicia el streamer.
                                             bool killed = false;
-                                            try { await supplierProc.WaitForExitAsync(sessionToken).ConfigureAwait(false); }
-                                            catch (OperationCanceledException) { killed = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
-                                            HlLogWrite("clip_end", new { file = Path.GetFileName(clip), elapsed_ms = (int)(DateTime.Now - clipStart).TotalMilliseconds, exit_code = supplierProc?.ExitCode, was_killed = killed });
+                                            var supplierDone = supplierProc.WaitForExitAsync(sessionToken);
+                                            var streamerGone = streamerProc!.WaitForExitAsync(sessionToken);
+                                            await Task.WhenAny(supplierDone, streamerGone).ConfigureAwait(false);
+                                            if (!supplierDone.IsCompletedSuccessfully) { killed = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
+                                            int clipExit = PipeProcesses.ExitCodeSafe(supplierProc);
+                                            repeatGuard.OnClipEnded(clip, DateTime.Now - clipStart, clipExit, killed);
+                                            HlLogWrite("clip_end", new { file = Path.GetFileName(clip), elapsed_ms = (int)(DateTime.Now - clipStart).TotalMilliseconds, exit_code = clipExit, was_killed = killed });
                                         }
                                         else if (lastPlayed != null)
                                         {
                                             isInRepeat = true;
-                                            HlLogWrite("repeat_start", new { file = Path.GetFileName(lastPlayed) });
+                                            // A14: repetir el último clip que sirvió
+                                            var repeatClip = repeatGuard.ClipToRepeat(lastPlayed)!;
+                                            HlLogWrite("repeat_start", new { file = Path.GetFileName(repeatClip) });
 
                                             // Matar supplier anterior
                                             try { supplierProc?.Kill(entireProcessTree: true); } catch { }
@@ -2133,18 +2142,32 @@ namespace Streamer
                                             var supArgs = new List<string>
                                             {
                                                 "-hide_banner", "-fflags", "+genpts", "-avoid_negative_ts", "make_zero",
-                                                "-stream_loop", "-1", "-re", "-i", lastPlayed,
+                                                "-stream_loop", "-1", "-re", "-i", repeatClip,
                                                 "-c", "copy", "-f", "mpegts", "pipe:1"
                                             };
                                             supplierProc = HlStartSupplier(supArgs);
                                             _ = HlRelayAsync(supplierProc.StandardOutput.BaseStream, streamerStdin!, sessionToken);
                                             await Dispatcher.InvokeAsync(() => UpdateStreamStatus(true));
 
-                                            // Esperar hasta que llegue clip nuevo (supplierKillCts) o el usuario pare
+                                            // Esperar hasta que llegue clip nuevo (supplierKillCts), el usuario pare o el streamer muera (A1)
+                                            var repeatStart = DateTime.Now;
                                             bool repeatKilled = false;
-                                            try { await supplierProc.WaitForExitAsync(killLinked.Token).ConfigureAwait(false); }
-                                            catch (OperationCanceledException) { repeatKilled = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
-                                            HlLogWrite("repeat_end", new { reason = sessionToken.IsCancellationRequested ? "stop" : "new_clip", was_killed = repeatKilled });
+                                            var repeatDone = supplierProc.WaitForExitAsync(killLinked.Token);
+                                            var streamerGoneR = streamerProc!.WaitForExitAsync(sessionToken);
+                                            await Task.WhenAny(repeatDone, streamerGoneR).ConfigureAwait(false);
+                                            if (!repeatDone.IsCompletedSuccessfully) { repeatKilled = true; try { supplierProc?.Kill(entireProcessTree: true); } catch { } }
+                                            var repeatLived = DateTime.Now - repeatStart;
+                                            HlLogWrite("repeat_end", new { reason = sessionToken.IsCancellationRequested ? "stop" : (repeatKilled ? "new_clip" : "supplier_exit"), was_killed = repeatKilled, lived_ms = (int)repeatLived.TotalMilliseconds });
+
+                                            // A14: si la repetición vivió menos de 2 s, esperar (cada vez más) antes de relanzarla
+                                            var pause = repeatGuard.OnRepeatEnded(repeatLived, interrupted: repeatKilled || PipeProcesses.HasExitedSafe(streamerProc));
+                                            if (pause > TimeSpan.Zero)
+                                            {
+                                                HlLogWrite("repeat_backoff", new { file = Path.GetFileName(repeatClip), pause_s = pause.TotalSeconds });
+                                                await Dispatcher.InvokeAsync(() => AddToHistory($"⚠ Highlights: la repetición de {Path.GetFileName(repeatClip)} falló — espera {pause.TotalSeconds:0}s"));
+                                                try { await Task.Delay(pause, killLinked.Token).ConfigureAwait(false); }
+                                                catch (OperationCanceledException) { }
+                                            }
                                         }
                                         else
                                         {
