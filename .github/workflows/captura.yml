@@ -1,0 +1,24 @@
+name: Capturas de la app
+
+# Compila, abre Streamer Pro en Windows y sube capturas de cada tema (artefacto "capturas").
+on:
+  push:
+    branches: ['marca-**']
+  workflow_dispatch: {}
+
+jobs:
+  capturas:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '8.0.x' }
+      - name: Compilar
+        shell: pwsh
+        run: dotnet publish "Streamer/Streamer.csproj" /p:PublishProfile="Properties\PublishProfiles\Release-win-x64.pubxml"
+      - name: Capturas
+        shell: pwsh
+        run: pwsh -File tools/captura.ps1 -Exe "Streamer\bin\Release\publish-selfcontained\Streamer Pro.exe" -Salida capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas }
