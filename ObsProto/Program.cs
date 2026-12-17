@@ -64,6 +64,7 @@ internal static unsafe class Program
         string encoderId = Arg(args, "--encoder", "obs_x264");
         string window = Arg(args, "--window", "");
         bool probeMonitor = args.Contains("--probe-monitor");
+        int monitorIdx = int.Parse(Arg(args, "--monitor", "0"));
         string secret = Environment.GetEnvironmentVariable("CORILLO_PRUEBAS_KEY") ?? "";
 
         Say($"OBS en {obsRoot}");
@@ -181,8 +182,41 @@ internal static unsafe class Program
         IntPtr src = obs_source_create(srcId, "principal", ss, IntPtr.Zero);
         obs_data_release(ss);
         if (src == IntPtr.Zero) { Say($"No se pudo crear la fuente {srcId}"); return 6; }
-        obs_set_output_source(0, src);
         Say($"fuente {srcId} creada");
+
+        if (sourceKind == "monitor")
+        {
+            // Sin "monitor_id" la fuente queda en DUMMY (0x0) y sale negro: escoger uno de la lista.
+            IntPtr props = obs_source_properties(src);
+            IntPtr plist = props == IntPtr.Zero ? IntPtr.Zero : obs_properties_get(props, "monitor_id");
+            int count = plist == IntPtr.Zero ? 0 : (int)obs_property_list_item_count(plist);
+            string? chosen = null;
+            for (int i = 0; i < count; i++)
+            {
+                string? n = Str(obs_property_list_item_name(plist, (nuint)i));
+                string? v = Str(obs_property_list_item_string(plist, (nuint)i));
+                Say($"monitor {i}: {n}");
+                if (i == monitorIdx) chosen = v;
+            }
+            if (props != IntPtr.Zero) obs_properties_destroy(props);
+            if (string.IsNullOrEmpty(chosen)) { Say($"No hay monitor {monitorIdx} ({count} en la lista)"); return 7; }
+            IntPtr upd = obs_data_create();
+            obs_data_set_string(upd, "monitor_id", chosen);
+            obs_data_set_bool(upd, "capture_cursor", true);
+            obs_source_update(src, upd);
+            obs_data_release(upd);
+            Thread.Sleep(1500);
+            Say($"monitor {monitorIdx} escogido: {obs_source_get_width(src)}x{obs_source_get_height(src)}");
+        }
+
+        // Escena con la fuente ajustada al lienzo, centrada y sin deformar.
+        IntPtr scene = obs_scene_create("escena");
+        IntPtr item = obs_scene_add(scene, src);
+        obs_sceneitem_set_bounds_type(item, 2);
+        obs_sceneitem_set_bounds_alignment(item, 0);
+        float* bounds = stackalloc float[2] { 1280f, 720f };
+        obs_sceneitem_set_bounds(item, bounds);
+        obs_set_output_source(0, obs_scene_get_source(scene));
 
         // Audio del sistema y micrófono como fuentes separadas (canales 1 y 2), si hay dispositivos.
         IntPtr desk = IntPtr.Zero, mic = IntPtr.Zero;
@@ -256,6 +290,7 @@ internal static unsafe class Program
         obs_set_output_source(0, IntPtr.Zero);
         obs_set_output_source(1, IntPtr.Zero);
         obs_set_output_source(2, IntPtr.Zero);
+        obs_scene_release(scene);
         obs_source_release(src);
         if (desk != IntPtr.Zero) obs_source_release(desk);
         if (mic != IntPtr.Zero) obs_source_release(mic);

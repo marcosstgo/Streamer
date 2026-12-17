@@ -70,6 +70,24 @@ internal static unsafe class Obs
     [DllImport(Lib)] public static extern uint obs_source_get_width(IntPtr source);
     [DllImport(Lib)] public static extern uint obs_source_get_height(IntPtr source);
     [DllImport(Lib)] public static extern void obs_set_output_source(uint channel, IntPtr source);
+    [DllImport(Lib)] public static extern void obs_source_update(IntPtr source, IntPtr settings);
+
+    // Propiedades (para escoger el monitor: la lista "monitor_id" de monitor_capture).
+    [DllImport(Lib)] public static extern IntPtr obs_source_properties(IntPtr source);
+    [DllImport(Lib)] public static extern void obs_properties_destroy(IntPtr props);
+    [DllImport(Lib)] public static extern IntPtr obs_properties_get(IntPtr props, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Lib)] public static extern nuint obs_property_list_item_count(IntPtr p);
+    [DllImport(Lib)] public static extern IntPtr obs_property_list_item_name(IntPtr p, nuint idx);
+    [DllImport(Lib)] public static extern IntPtr obs_property_list_item_string(IntPtr p, nuint idx);
+
+    // Escena: la fuente se escala al lienzo (si no, un monitor de 3440x1440 sale recortado en 1280x720).
+    [DllImport(Lib)] public static extern IntPtr obs_scene_create([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Lib)] public static extern void obs_scene_release(IntPtr scene);
+    [DllImport(Lib)] public static extern IntPtr obs_scene_get_source(IntPtr scene);
+    [DllImport(Lib)] public static extern IntPtr obs_scene_add(IntPtr scene, IntPtr source);
+    [DllImport(Lib)] public static extern void obs_sceneitem_set_bounds_type(IntPtr item, int type); // 2 = OBS_BOUNDS_SCALE_INNER
+    [DllImport(Lib)] public static extern void obs_sceneitem_set_bounds_alignment(IntPtr item, uint alignment); // 0 = centro
+    [DllImport(Lib)] public static extern void obs_sceneitem_set_bounds(IntPtr item, float* bounds); // struct vec2 { float x, y; }
 
     [DllImport(Lib)] public static extern IntPtr obs_video_encoder_create([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr settings, IntPtr hotkeyData);
     [DllImport(Lib)] public static extern IntPtr obs_audio_encoder_create([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr settings, nuint mixerIdx, IntPtr hotkeyData);
