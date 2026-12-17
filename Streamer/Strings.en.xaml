@@ -215,6 +215,13 @@ Details: {0}</sys:String>
     <sys:String x:Key="str_credits_license_text2">When using third-party components, make sure to comply with their respective licenses.</sys:String>
     <sys:String x:Key="str_credits_thanks_section">Acknowledgements</sys:String>
     <sys:String x:Key="str_credits_thanks_text">To the open source community, everyone who contributes to the open source ecosystem, and the streamers who make content creation possible.</sys:String>
+    <sys:String x:Key="str_credits_subtitle">Built with community tools, open tech and a lot of iteration.</sys:String>
+    <sys:String x:Key="str_credits_ai_claude">Stabilization, automated tests and Corillo theme</sys:String>
+    <sys:String x:Key="str_credits_x264_role">CPU H.264 encoder (bundled with FFmpeg)</sys:String>
+    <sys:String x:Key="str_credits_obs_role">Inspiration and foundation of Streamer Pro 4 (libobs core). Not affiliated with the OBS Project</sys:String>
+    <sys:String x:Key="str_credits_mediamtx_role">Streaming server for the automated tests and for Corillo</sys:String>
+    <sys:String x:Key="str_credits_corillo_role">Puerto Rico's streaming platform · corillo.live</sys:String>
+    <sys:String x:Key="str_credits_license_text3">Streamer Pro is free software under GPL-3.0-or-later. Source code and third-party notices: github.com/marcosstgo/Streamer. The Streamer Pro and Corillo names and logos are not covered by the license.</sys:String>
 
     <!-- 17-dic-2026: textos que estaban fijos en inglés + marca Corillo -->
     <sys:String x:Key="str_src_online">Online</sys:String>
