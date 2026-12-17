@@ -57,27 +57,21 @@ namespace Streamer.Engine
 
             var errorBuffer = new Queue<string>(MaxStderrBufferLines + 10);
             var bufferLock = new object();
-            var outputTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var errorTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            proc.OutputDataReceived += (s, e) =>
+            Task outputDone = Task.CompletedTask;
+            Task errorDone = Task.CompletedTask;
+            Action<string> onErrLine = line =>
             {
-                if (e.Data == null) { outputTcs.TrySetResult(true); return; }
-            };
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null) { errorTcs.TrySetResult(true); return; }
                 lock (bufferLock)
                 {
-                    errorBuffer.Enqueue(e.Data);
+                    errorBuffer.Enqueue(line);
                     while (errorBuffer.Count > MaxStderrBufferLines) errorBuffer.Dequeue();
                 }
                 if (!producedFrames)
                 {
-                    var m = RegexFrame.Match(e.Data);
+                    var m = RegexFrame.Match(line);
                     if (m.Success && long.TryParse(m.Groups[1].Value, out var fc) && fc > 0) producedFrames = true;
                 }
-                try { onStderr?.Invoke(e.Data); } catch { }
+                try { onStderr?.Invoke(line); } catch { }
             };
 
             int exitCode = -1;
@@ -101,8 +95,9 @@ namespace Streamer.Engine
                     }
                 }
                 try { onStarted?.Invoke(proc); } catch { }
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
+                // Readers on dedicated threads, not the pool (see PipeProcesses.StartLineReader)
+                outputDone = PipeProcesses.StartLineReader(proc.StandardOutput, null, "ffmpeg-stdout");
+                errorDone = PipeProcesses.StartLineReader(proc.StandardError, onErrLine, "ffmpeg-stderr");
 
                 using (ct.Register(() =>
                 {
@@ -122,7 +117,7 @@ namespace Streamer.Engine
                 }
 
                 // Ensure async readers finish (bounded: a killed tree can keep the pipe open a moment)
-                await Task.WhenAny(Task.WhenAll(outputTcs.Task, errorTcs.Task), Task.Delay(5000)).ConfigureAwait(false);
+                await Task.WhenAny(Task.WhenAll(outputDone, errorDone), Task.Delay(5000)).ConfigureAwait(false);
 
                 try { exitCode = proc.ExitCode; } catch { }
 

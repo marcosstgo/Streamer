@@ -38,14 +38,8 @@ namespace Streamer.Engine
             foreach (var a in args)
                 proc.StartInfo.ArgumentList.Add(a);
 
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null) return;
-                try { onStderr?.Invoke(e.Data); } catch { }
-            };
-
             proc.Start();
-            proc.BeginErrorReadLine();
+            StartLineReader(proc.StandardError, onStderr, "ffmpeg-streamer-stderr");
 
             // On stop: close stdin → FFmpeg gets EOF → exits cleanly
             ct.Register(() => { try { proc.StandardInput.Close(); } catch { } });
@@ -68,41 +62,74 @@ namespace Streamer.Engine
             foreach (var a in args)
                 proc.StartInfo.ArgumentList.Add(a);
 
-            // Drain stderr to avoid blocking
-            proc.ErrorDataReceived += (s, e) =>
-            {
-                if (e.Data == null) return;
-                try { onStderr?.Invoke(e.Data); } catch { }
-            };
-
             proc.Start();
-            proc.BeginErrorReadLine();
+            // Drain stderr to avoid blocking
+            StartLineReader(proc.StandardError, onStderr, "ffmpeg-supplier-stderr");
             return proc;
         }
 
-        /// <summary>Copies bytes from source to destination until EOF, cancellation or error.</summary>
-        public static async Task<RelayEnd> RelayAsync(Stream source, Stream destination, CancellationToken ct)
+        /// <summary>
+        /// Reads lines on a dedicated thread until EOF (FFmpeg's '\r' progress lines included) and returns when the
+        /// stream closes. Not on the thread pool: Process.BeginErrorReadLine and async reads of these synchronous
+        /// pipes each block a pool thread, and with several FFmpeg running the pool starved — the integration test saw
+        /// the relay (and so the stream) stand still for 20–45 s. A stalled stderr reader also blocks FFmpeg itself.
+        /// </summary>
+        public static Task StartLineReader(StreamReader reader, Action<string>? onLine, string name)
         {
-            var buf = new byte[65536];
-            try
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var t = new Thread(() =>
             {
-                while (!ct.IsCancellationRequested)
+                try
                 {
-                    int n;
-                    try { n = await source.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false); }
-                    catch (OperationCanceledException) { return RelayEnd.Cancelled; }
-                    catch { return RelayEnd.SourceEnded; }
-                    if (n == 0) return RelayEnd.SourceEnded; // supplier finished
-                    try
+                    string? line;
+                    while ((line = reader.ReadLine()) != null)
                     {
-                        await destination.WriteAsync(buf, 0, n, CancellationToken.None).ConfigureAwait(false);
-                        await destination.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+                        try { onLine?.Invoke(line); } catch { }
                     }
-                    catch { return RelayEnd.DestinationFailed; } // streamer closed
                 }
-            }
-            catch { }
-            return RelayEnd.Cancelled;
+                catch { }
+                finally { done.TrySetResult(true); }
+            })
+            { IsBackground = true, Name = name };
+            t.Start();
+            return done.Task;
+        }
+
+        /// <summary>
+        /// Copies bytes from source to destination until EOF or error, on a dedicated thread with blocking reads and
+        /// writes (see <see cref="StartLineReader"/>: the pool must not be able to stall the stream).
+        /// Ends when the supplier closes its output (clip over, or killed) or the streamer stops accepting data.
+        /// </summary>
+        public static Task<RelayEnd> RelayAsync(Stream source, Stream destination, CancellationToken ct)
+        {
+            var done = new TaskCompletionSource<RelayEnd>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var t = new Thread(() =>
+            {
+                var buf = new byte[65536];
+                var result = RelayEnd.Cancelled;
+                try
+                {
+                    while (true)
+                    {
+                        if (ct.IsCancellationRequested) { result = RelayEnd.Cancelled; break; }
+                        int n;
+                        try { n = source.Read(buf, 0, buf.Length); }
+                        catch { result = RelayEnd.SourceEnded; break; }
+                        if (n == 0) { result = RelayEnd.SourceEnded; break; } // supplier finished
+                        try
+                        {
+                            destination.Write(buf, 0, n);
+                            destination.Flush();
+                        }
+                        catch { result = RelayEnd.DestinationFailed; break; } // streamer closed
+                    }
+                }
+                catch { }
+                finally { done.TrySetResult(result); }
+            })
+            { IsBackground = true, Name = "ffmpeg-relay" };
+            t.Start();
+            return done.Task;
         }
 
         public static bool HasExitedSafe(Process? p)
