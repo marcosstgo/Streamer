@@ -16,7 +16,8 @@ transmite por RTMP durante N segundos, imprimiendo bytes, cuadros y cuadros perd
 
 - El runner no tiene GPU (adaptador «Microsoft Hyper-V Video»). libobs cargó D3D11 en **WARP**
   («Microsoft Basic Render Driver», nivel 11.0) en 1.7 s. Con WARP la composición va por CPU, pero alcanza para 720p30.
-- 60 s transmitidos desde el paquete mínimo: ~19.5 MB enviados, ~2600 kbps, 1747 cuadros, **0 perdidos**.
+- 60 s transmitidos **desde el paquete mínimo** (56 MB): 19.6 MB enviados, ~2600 kbps, 1757 cuadros, **0 perdidos**
+  ([corrida 50145496189](https://github.com/marcosstgo/Streamer/actions/runs/50145496189); artefacto ObsProto-pc: 24 MB en zip).
 - `ffprobe` leyendo el canal mientras transmitía: **video h264 Main 1280x720 30 fps, audio aac 48000 Hz estéreo**.
 - `monitor_capture` se crea pero da 0x0: el runner no tiene escritorio que duplicar (esperado).
 - NVENC no se registra (no hay NVIDIA); QSV y AMF cargan pero no registran codificador (no hay Intel/AMD). En una PC
@@ -94,7 +95,7 @@ Medido en el CI con OBS 33.0.3 (zip oficial: 225 MB comprimido, 588 MB descompri
 | `bin\64bit`: `obs.dll`, `libobs-d3d11`, `libobs-winrt` (captura WGC), FFmpeg (avcodec 38 MB), x264, srt, rist, curl, pruebas de NVENC/QSV/AMF | 52.6 MB |
 | `core\`: image-source, obs-ffmpeg (AAC, AMF, archivos), obs-x264, obs-nvenc, obs-qsv11, obs-outputs (RTMP), rtmp-services, win-capture (monitor, ventana, juego, `graphics-hook32/64.dll`, `inject-helper32/64.exe`, `get-graphics-offsets32/64.exe`), win-wasapi | 3.2 MB |
 | `data\libobs` (shaders) | 0.1 MB |
-| **Total** | **~56 MB** sin comprimir (~25 MB en zip) |
+| **Total** | **~56 MB** sin comprimir (24 MB en zip, medido) |
 
 Fuera quedan Qt, la interfaz de OBS, el navegador (obs-browser, 400 MB), scripting, websocket, decklink/aja y los `.pdb`.
 Streamer Pro hoy ya baja FFmpeg essentials de gyan.dev aparte (~100 MB en zip), así que en tamaño es parecido o menor.
