@@ -1,0 +1,122 @@
+name: Prototipo libobs
+
+# Compila ObsProto, baja el OBS portable oficial y transmite ~60 s al canal de pruebas de Corillo.
+# Una corrida a la vez: el destino es el servidor real.
+on:
+  push:
+    branches: [obs-prototipo]
+  workflow_dispatch: {}
+
+concurrency:
+  group: obs-prototipo
+  cancel-in-progress: false
+
+jobs:
+  libobs:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      OBS_DIR: C:\obs
+      STREAM_NAME: obs-ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Última versión estable de OBS
+        id: obs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh release view -R obsproject/obs-studio --json tagName -q .tagName
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "OBS $tag"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: obs.zip
+          key: obs-win-x64-${{ steps.obs.outputs.tag }}
+
+      - name: Bajar el zip portable oficial
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ steps.obs.outputs.tag }}" -R obsproject/obs-studio -p "OBS-Studio-*-Windows-x64.zip" -O obs.zip
+
+      - name: Descomprimir y medir lo mínimo
+        shell: pwsh
+        run: |
+          Expand-Archive obs.zip -DestinationPath $env:OBS_DIR
+          $all = (Get-ChildItem $env:OBS_DIR -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host ("Zip completo descomprimido: {0:N1} MB" -f ($all/1MB))
+          pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs $env:OBS_DIR
+
+      - name: GPU del runner
+        shell: pwsh
+        run: Get-CimInstance Win32_VideoController | Format-Table Name, DriverVersion, AdapterRAM -AutoSize
+
+      - name: FFmpeg (video de prueba y ffprobe)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=48000" -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
+          Get-Item prueba.mp4 | Format-Table Name, Length
+
+      - name: Compilar ObsProto
+        shell: pwsh
+        run: |
+          dotnet publish ObsProto/ObsProto.csproj -c Release -o proto-out
+          Copy-Item proto-out\* "$env:OBS_DIR\bin\64bit\" -Force
+
+      - name: Transmitir 60 s y verificar con ffprobe
+        shell: pwsh
+        env:
+          CORILLO_PRUEBAS_KEY: ${{ secrets.CORILLO_PRUEBAS_KEY }}
+        run: |
+          $exe = "$env:OBS_DIR\bin\64bit\ObsProto.exe"
+          $video = (Resolve-Path prueba.mp4).Path
+          $p = Start-Process $exe -ArgumentList @('--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','60','--source','video','--video',"`"$video`"",'--probe-monitor') `
+                 -RedirectStandardOutput proto.log -RedirectStandardError proto.err -PassThru -NoNewWindow
+          # Esperar a que conecte y leer el canal (lectura libre, sin clave)
+          $ok = $false
+          for ($i = 0; $i -lt 12 -and -not $p.HasExited; $i++) {
+            Start-Sleep 5
+            if (Select-String -Path proto.log -Pattern 'transmitiendo' -Quiet) { $ok = $true; break }
+          }
+          if ($ok) {
+            Start-Sleep 10
+            ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels:format=format_name" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Tee-Object probe.json
+          } else { Write-Host "No llegó a transmitir" }
+          $p.WaitForExit(150000) | Out-Null
+          # Por si alguna línea de libobs repite la clave: tacharla antes de mostrar o subir el registro.
+          foreach ($f in 'proto.log','proto.err') {
+            if ((Test-Path $f) -and $env:CORILLO_PRUEBAS_KEY) { (Get-Content $f -Raw).Replace($env:CORILLO_PRUEBAS_KEY, '***') | Set-Content $f }
+          }
+          Get-Content proto.log
+          Get-Content proto.err
+          Write-Host "Código de salida: $($p.ExitCode)"
+          if (-not (Test-Path probe.json)) { exit 1 }
+          $j = Get-Content probe.json -Raw | ConvertFrom-Json
+          $v = $j.streams | Where-Object codec_type -eq 'video'
+          $a = $j.streams | Where-Object codec_type -eq 'audio'
+          Write-Host "ffprobe: video=$($v.codec_name) $($v.profile) $($v.width)x$($v.height) $($v.r_frame_rate) | audio=$($a.codec_name) $($a.sample_rate) Hz $($a.channels) canales"
+          "## ffprobe`n video: $($v.codec_name) $($v.profile) $($v.width)x$($v.height) @ $($v.r_frame_rate)`n audio: $($a.codec_name) $($a.sample_rate) Hz, $($a.channels) canales" >> $env:GITHUB_STEP_SUMMARY
+          if ($v.codec_name -ne 'h264' -or $a.codec_name -ne 'aac') { Write-Host "Falta H264 o AAC"; exit 1 }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+
+      - name: Guardar registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsproto-logs
+          path: |
+            proto.log
+            proto.err
+            probe.json
+          if-no-files-found: ignore
