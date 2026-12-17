@@ -1,7 +1,7 @@
 # Streamer Pro — instrucciones para Claude
 
 - Hablarle a Marcos siempre en español. Él trabaja dictando: pasos cortos, uno a la vez.
-- Esta carpeta (`C:\Streamer Pro\Streamer`) la crea `tools/preparar-pc.ps1`. La app compilada queda en `C:\Streamer Pro\app\`
+- Esta carpeta (`C:\Streamer Pro\Streamer`) la crea `tools/preparar-pc.ps1` (si se clonó a mano, puede estar en otra ruta, p. ej. `C:\Proyectos\Streamer`). La app compilada queda en `C:\Streamer Pro\app\`
   (doble clic en `PROBAR STREAMER PRO.bat`). Para recompilar después de un cambio, volver a correr el script.
 - Todo cambio de código: rama, commit y push el mismo día (el repo es público: nada de claves, IPs ni datos personales).
   Nada de tags ni de publicar releases sin el sí de Marcos: un release publicado le llega a todos por el auto-update.
@@ -14,12 +14,13 @@ Contexto: la revisión de diciembre encontró 14 errores graves (`docs/REVISION-
 Ya están arreglados y probados en el CI: 221 unitarias, 8 de integración con MediaMTX y 4 contra el canal de pruebas de Corillo.
 Falta lo que el CI no puede probar: una PC de verdad, con GPU NVIDIA, escritorio real e internet de casa.
 
-### Tarea 1: la versión nueva (rama `marca-corillo`, = 3.1.0 beta 2 + créditos)
-1. Compilarla:
-   `git -C "C:\Streamer Pro\Streamer" fetch` y luego `git -C "C:\Streamer Pro\Streamer" checkout marca-corillo`, y después
+### Tarea 1: Streamer Pro 3.1.0 (ya publicado; `marca-corillo` está en master)
+1. Lo más fácil: bajar `Streamer.Pro.exe` del release v3.1.0 a `C:\Streamer Pro\app-nueva\` y comprobar su `.sha256` (no hace falta el SDK).
+   Si hay que compilar (necesita el SDK de .NET 8):
+   `git -C "C:\Streamer Pro\Streamer" fetch` y luego `git -C "C:\Streamer Pro\Streamer" checkout master`, y después
    `dotnet publish "C:\Streamer Pro\Streamer\Streamer\Streamer.csproj" -p:PublishProfile='Properties\PublishProfiles\Release-win-x64.pubxml' -p:PublishDir="C:\Streamer Pro\app-nueva\"`
-   (el mismo perfil que usa `tools/preparar-pc.ps1`). Atajo: bajar la beta 2 ya compilada de los releases.
-2. Abrirla. Revisar a ojo con Marcos:
+   (el mismo perfil que usa `tools/preparar-pc.ps1`).
+2. Cerrar la copia que Marcos usa a diario (si está abierta) y abrir la nueva. Revisar a ojo con Marcos:
    - el tema Corillo y el logo;
    - la ventana de Créditos (logo arriba; Claude, x264, OBS Studio, MediaMTX, Corillo; licencia GPL-3.0);
    - que el servidor de Corillo diga «En línea».
