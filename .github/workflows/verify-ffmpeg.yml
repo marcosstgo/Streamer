@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'release/**'
+      - master
     tags:
       - 'v*'
   workflow_dispatch: {}

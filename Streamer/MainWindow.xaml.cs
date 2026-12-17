@@ -479,7 +479,7 @@ namespace Streamer
 
                             if (root.TryGetProperty("RtmpBase", out var rtmpBase))
                             {
-                                RTMPBase.Text = rtmpBase.GetString() ?? string.Empty;
+                                RTMPBase.Text = CorregirRtmpCorillo(rtmpBase.GetString() ?? string.Empty);
                                 SyncPlatformComboFromUrl();
                             }
 
@@ -970,6 +970,22 @@ namespace Streamer
             win.ShowDialog();
         }
         // ──────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Corillo moved its RTMP ingest from corillo.live (now behind Cloudflare, port 1935 closed) to media.corillo.live.
+        /// Rewrites the old address saved in settings or favorites so existing users keep streaming.
+        /// </summary>
+        internal static string CorregirRtmpCorillo(string url)
+        {
+            var limpio = (url ?? string.Empty).Trim();
+            if (limpio.StartsWith("rtmp://corillo.live/", StringComparison.OrdinalIgnoreCase) ||
+                limpio.StartsWith("rtmp://www.corillo.live/", StringComparison.OrdinalIgnoreCase))
+            {
+                var resto = limpio.Substring(limpio.IndexOf("corillo.live/", StringComparison.OrdinalIgnoreCase) + "corillo.live/".Length);
+                return "rtmp://media.corillo.live/" + resto;
+            }
+            return url ?? string.Empty;
+        }
 
         private async Task CheckServerStatusAsync()
         {
@@ -4104,7 +4120,7 @@ folder_done:
                             {
                                 if (config.ContainsKey("RtmpBase"))
                                 {
-                                    RTMPBase.Text = config["RtmpBase"]?.ToString() ?? "";
+                                    RTMPBase.Text = CorregirRtmpCorillo(config["RtmpBase"]?.ToString() ?? "");
                                     SyncPlatformComboFromUrl();
                                 }
                                 if (config.ContainsKey("StreamKey"))

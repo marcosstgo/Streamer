@@ -264,7 +264,7 @@
 
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource str_label_platform}" Style="{StaticResource LabelStyle}" VerticalAlignment="Center"/>
                             <ComboBox Grid.Row="0" Grid.Column="1" x:Name="PlatformCombo" Style="{StaticResource ComboBoxStyle}" Height="34" SelectionChanged="PlatformCombo_SelectionChanged" ToolTip="{DynamicResource str_tooltip_platform_combo}">
-                                <ComboBoxItem Content="Corillo.live" Tag="rtmp://corillo.live/live/" IsSelected="True"/>
+                                <ComboBoxItem Content="Corillo.live" Tag="rtmp://media.corillo.live/live/" IsSelected="True"/>
                                 <ComboBoxItem Content="Twitch" Tag="rtmp://live.twitch.tv/app/"/>
                                 <ComboBoxItem Content="YouTube" Tag="rtmp://a.rtmp.youtube.com/live2/"/>
                                 <ComboBoxItem Content="Kick" Tag="" ToolTip="{DynamicResource str_tooltip_kick}"/>
@@ -284,7 +284,7 @@
                             </Grid>
 
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource str_label_rtmp}" Style="{StaticResource LabelStyle}" VerticalAlignment="Center"/>
-                            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="RTMPBase" Text="rtmp://corillo.live/live/" Style="{StaticResource TextBoxStyle}" LostFocus="RTMPBase_LostFocus" ToolTip="{DynamicResource str_tooltip_rtmp}"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="RTMPBase" Text="rtmp://media.corillo.live/live/" Style="{StaticResource TextBoxStyle}" LostFocus="RTMPBase_LostFocus" ToolTip="{DynamicResource str_tooltip_rtmp}"/>
                         </Grid>
 
                         <!-- FUENTE -->

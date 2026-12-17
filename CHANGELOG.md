@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.0.3] - 2026-12-17
+
+### Fixed
+- The Corillo.live preset now streams to `rtmp://media.corillo.live/live/`. The old address (`rtmp://corillo.live/live/`) stopped accepting RTMP after Corillo's infrastructure move.
+- Saved settings and favorites that still point to the old Corillo address are rewritten automatically on load.
+
 ## [3.0.2] - 2026-04-03
 
 ### Changed
