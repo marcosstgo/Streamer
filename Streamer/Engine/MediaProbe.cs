@@ -13,6 +13,10 @@ namespace Streamer.Engine
         public bool Ok { get; init; }
         public string? VideoCodec { get; init; }
         public bool HasAudio { get; init; }
+        /// <summary>Container duration in seconds (0 if unknown).</summary>
+        public double DurationSeconds { get; init; }
+        /// <summary>True when ffprobe is not available: nothing is known about the clip.</summary>
+        public bool Unknown { get; init; }
         public string? Error { get; init; }
     }
 
@@ -24,7 +28,7 @@ namespace Streamer.Engine
             try
             {
                 if (!File.Exists(ffprobePath))
-                    return new ClipInfo { Ok = true, VideoCodec = null, HasAudio = true }; // ffprobe not available, skip validation
+                    return new ClipInfo { Ok = true, Unknown = true, HasAudio = true }; // ffprobe not available, skip validation
                 if (!File.Exists(filePath))
                     return new ClipInfo { Ok = false, Error = "missing" };
 
@@ -36,7 +40,7 @@ namespace Streamer.Engine
                     RedirectStandardError = true,
                     CreateNoWindow = true
                 };
-                foreach (var a in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0", filePath })
+                foreach (var a in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name:format=duration", "-of", "csv=p=0", filePath })
                     psi.ArgumentList.Add(a);
 
                 using var proc = new Process { StartInfo = psi };
@@ -57,9 +61,15 @@ namespace Streamer.Engine
 
                 string? videoCodec = null;
                 bool hasAudio = false;
+                double duration = 0;
                 foreach (var raw in output.Split('\n'))
                 {
                     var parts = raw.Trim().Split(',');
+                    if (parts.Length == 1 && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dur))
+                    {
+                        duration = dur; // format=duration line
+                        continue;
+                    }
                     if (parts.Length < 2) continue;
                     // csv order follows -show_entries: codec_name,codec_type
                     var name = parts[0].Trim();
@@ -69,7 +79,7 @@ namespace Streamer.Engine
                 }
 
                 bool ok = proc.ExitCode == 0 && videoCodec != null;
-                return new ClipInfo { Ok = ok, VideoCodec = videoCodec, HasAudio = hasAudio, Error = ok ? null : "ffprobe" };
+                return new ClipInfo { Ok = ok, VideoCodec = videoCodec, HasAudio = hasAudio, DurationSeconds = duration, Error = ok ? null : "ffprobe" };
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -98,11 +108,20 @@ namespace Streamer.Engine
             return (valid, messages, map);
         }
 
-        /// <summary>Null when the clip can be played; otherwise the reason ("" = unreadable).</summary>
+        /// <summary>Video codecs the supplier can copy into MPEG-TS as-is.</summary>
+        internal static readonly string[] CopyableVideoCodecs = { "h264", "hevc" };
+
+        /// <summary>
+        /// Null when the clip can be played; otherwise the reason ("" = unreadable).
+        /// A6: only h264/hevc video is accepted (VP9, ProRes, AV1... cannot be copied to MPEG-TS).
+        /// </summary>
         internal static string? RejectReason(ClipInfo info)
         {
             if (!info.Ok) return "";
-            return null;
+            if (info.Unknown || info.VideoCodec == null) return null;
+            var codec = info.VideoCodec.Trim().ToLowerInvariant();
+            if (Array.IndexOf(CopyableVideoCodecs, codec) >= 0) return null;
+            return $"video {codec}: solo se aceptan H.264 y HEVC";
         }
     }
 }
