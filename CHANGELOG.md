@@ -1,5 +1,31 @@
 # Changelog
 
+## [v3.1.0-beta.2] - 2026-12-17
+
+**Beta de prueba.** No se instala sola por actualización automática; la versión oficial sigue siendo la 3.0.2.
+Todo lo de la beta 1 (tema Corillo, ícono, español) más los arreglos de estabilidad de la revisión de diciembre,
+cada uno con su prueba (221 unitarias, 8 de integración con un servidor de streaming real y 4 contra Corillo).
+
+### Arreglado
+- **Carpeta y Highlights no arrancaban con el FFmpeg actual (9.x).**
+- Carpeta: si se corta la conexión en medio de un video, se recupera solo (antes se quedaba colgado).
+- Un video dañado o borrado se salta en vez de tumbar la transmisión.
+- Si el primer video no tiene audio, la transmisión ya no sale muda.
+- El vigilante sí reinicia un FFmpeg congelado, y ya no mata las reconexiones.
+- Reconecta sin límite (espera máxima de 30 s); ya no se rinde tras 5 cortes en toda la sesión.
+- Sin ventanas de error que detengan la reconexión: los errores van al historial.
+- Un fallo interno ya no apaga la transmisión.
+- Iniciar a mano con algo programado ya funciona; lo programado no sale solo al terminar un vivo, y se puede cancelar en vivo.
+- Doble clic en Iniciar ya no lanza dos transmisiones; Stop + Start rápido ya no apaga la nueva.
+- Highlights: un clip que no se puede leer ya no causa un bucle sin pausa.
+- Actualización automática: sin .bat (funciona con acentos y ñ en el nombre de usuario) y verifica tamaño y SHA-256.
+
+### Cambios que notarás
+- La transmisión ya no se detiene sola por errores: hay que darle a Stop.
+- Se rechazan videos que no sean H.264 o HEVC (por ejemplo .webm), con su mensaje en el historial.
+- En Carpeta el audio se convierte siempre a AAC 48 kHz estéreo (un poco más de CPU).
+
+
 ## [3.0.3] - 2026-12-17
 
 ### Fixed
