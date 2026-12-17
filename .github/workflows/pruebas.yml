@@ -1,0 +1,35 @@
+name: Pruebas
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch: {}
+
+jobs:
+  pruebas:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Compilar la app
+        shell: pwsh
+        run: dotnet build "Streamer/Streamer.csproj" -c Release
+
+      - name: Correr las pruebas
+        shell: pwsh
+        run: dotnet test "Streamer.Tests/Streamer.Tests.csproj" -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=pruebas.trx" --results-directory TestResults
+
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: TestResults/

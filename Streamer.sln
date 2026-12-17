@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36930.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Streamer", "Streamer\Streamer.csproj", "{9E5FFC4E-2379-4BB6-BFAF-7B5152702D7B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Streamer.Tests", "Streamer.Tests\Streamer.Tests.csproj", "{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{9E5FFC4E-2379-4BB6-BFAF-7B5152702D7B}.Debug|Any CPU.Build.0 = Release|Any CPU
 		{9E5FFC4E-2379-4BB6-BFAF-7B5152702D7B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9E5FFC4E-2379-4BB6-BFAF-7B5152702D7B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1F3A2C-4D5E-4F60-8A71-92B3C4D5E6F7}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

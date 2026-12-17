@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net.Http;
 using System.Net.NetworkInformation;
+using Streamer.Core;
 using Streamer.Models;
 using Streamer.Services;
 using System.Diagnostics;
@@ -282,7 +283,7 @@ namespace Streamer
 
             try
             {
-                overlaySize = Math.Clamp(overlaySize, 48, 128);
+                overlaySize = FfmpegArgs.ClampOverlaySize(overlaySize);
                 var fileInfo = new FileInfo(overlayPath);
                 var stamp = fileInfo.LastWriteTimeUtc.Ticks;
                 var cacheKey = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes($"{overlayPath}|{stamp}|{overlaySize}")));
@@ -479,7 +480,7 @@ namespace Streamer
 
                             if (root.TryGetProperty("RtmpBase", out var rtmpBase))
                             {
-                                RTMPBase.Text = CorregirRtmpCorillo(rtmpBase.GetString() ?? string.Empty);
+                                RTMPBase.Text = RtmpUrl.CorregirRtmpCorillo(rtmpBase.GetString() ?? string.Empty);
                                 SyncPlatformComboFromUrl();
                             }
 
@@ -924,7 +925,7 @@ namespace Streamer
                 var root = doc.RootElement;
 
                 var tagName = root.GetProperty("tag_name").GetString() ?? "";
-                var latestVersion = tagName.TrimStart('v');
+                var latestVersion = UpdateVersion.FromTag(tagName);
                 var currentVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
                 // Find exe asset
@@ -942,9 +943,7 @@ namespace Streamer
                     }
                 }
 
-                if (Version.TryParse(latestVersion, out var latest) &&
-                    Version.TryParse(currentVersion, out var current) &&
-                    latest > current &&
+                if (UpdateVersion.IsNewer(latestVersion, currentVersion) &&
                     downloadUrl != null)
                 {
                     _latestVersion = latestVersion;
@@ -971,22 +970,6 @@ namespace Streamer
         }
         // ──────────────────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Corillo moved its RTMP ingest from corillo.live (now behind Cloudflare, port 1935 closed) to media.corillo.live.
-        /// Rewrites the old address saved in settings or favorites so existing users keep streaming.
-        /// </summary>
-        internal static string CorregirRtmpCorillo(string url)
-        {
-            var limpio = (url ?? string.Empty).Trim();
-            if (limpio.StartsWith("rtmp://corillo.live/", StringComparison.OrdinalIgnoreCase) ||
-                limpio.StartsWith("rtmp://www.corillo.live/", StringComparison.OrdinalIgnoreCase))
-            {
-                var resto = limpio.Substring(limpio.IndexOf("corillo.live/", StringComparison.OrdinalIgnoreCase) + "corillo.live/".Length);
-                return "rtmp://media.corillo.live/" + resto;
-            }
-            return url ?? string.Empty;
-        }
-
         private async Task CheckServerStatusAsync()
         {
             try
@@ -996,20 +979,7 @@ namespace Streamer
 
                 try
                 {
-                    if (!string.IsNullOrWhiteSpace(rtmpUrl))
-                    {
-                        var cleaned = rtmpUrl.Trim().TrimEnd('/');
-                        // Extract hostname from rtmp://host/path or similar
-                        if (cleaned.Contains("://"))
-                        {
-                            var afterScheme = cleaned.Substring(cleaned.IndexOf("://") + 3);
-                            host = afterScheme.Split('/', ':', '?')[0];
-                        }
-                        else
-                        {
-                            host = cleaned.Split('/', ':', '?')[0];
-                        }
-                    }
+                    host = RtmpUrl.ExtractHost(rtmpUrl);
                 }
                 catch { }
 
@@ -1125,11 +1095,8 @@ namespace Streamer
                 return false;
             }
 
-            string rtmpBase = RTMPBase.Text.Trim().TrimEnd('/');
-            if (string.IsNullOrWhiteSpace(rtmpBase) ||
-                !Uri.TryCreate(rtmpBase, UriKind.Absolute, out var rtmpBaseUri) ||
-                (!string.Equals(rtmpBaseUri.Scheme, "rtmp", StringComparison.OrdinalIgnoreCase) &&
-                 !string.Equals(rtmpBaseUri.Scheme, "rtmps", StringComparison.OrdinalIgnoreCase)))
+            string rtmpBase = RtmpUrl.NormalizeBase(RTMPBase.Text);
+            if (!RtmpUrl.IsValidBase(rtmpBase))
             {
                 System.Windows.MessageBox.Show(Str.G("str_msg_invalid_rtmp"), Str.G("str_msg_error"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1143,8 +1110,7 @@ namespace Streamer
                 return false;
             }
 
-            string streamKey = GetStreamKeyText().TrimStart('/');
-            rtmpUrl = $"{rtmpBase}/{streamKey}";
+            rtmpUrl = RtmpUrl.Combine(rtmpBase, GetStreamKeyText());
             return true;
         }
 
@@ -1265,7 +1231,7 @@ namespace Streamer
             UpdateScheduledStartUi();
 
             bool isStreaming = Interlocked.CompareExchange(ref isStreamingInt, 0, 0) != 0;
-            if (!isStreaming && _scheduledStartAtLocal.HasValue && !_scheduledStartLaunching && DateTime.Now >= _scheduledStartAtLocal.Value)
+            if (ScheduledStart.ShouldTrigger(isStreaming, _scheduledStartAtLocal, _scheduledStartLaunching, DateTime.Now))
                 _ = TriggerScheduledStartAsync();
         }
 
@@ -1273,7 +1239,7 @@ namespace Streamer
         {
             try
             {
-                var suggested = DateTime.Now.AddMinutes(10);
+                var suggested = ScheduledStart.Suggested(DateTime.Now);
                 ScheduleDateText.Text = suggested.ToString("yyyy-MM-dd");
                 ScheduleTimeText.Text = suggested.ToString("HH:mm");
                 UpdateScheduledStartUi();
@@ -1283,17 +1249,15 @@ namespace Streamer
 
         private bool TryGetScheduledStartFromInputs(out DateTime scheduledLocal)
         {
-            scheduledLocal = default;
-            var datePart = ScheduleDateText.Text.Trim();
-            var timePart = ScheduleTimeText.Text.Trim();
+            var parse = ScheduledStart.TryParse(ScheduleDateText.Text, ScheduleTimeText.Text, DateTime.Now, out scheduledLocal);
 
-            if (!DateTime.TryParse($"{datePart} {timePart}", out scheduledLocal))
+            if (parse == ScheduleParseResult.Invalid)
             {
                 MessageBox.Show(Str.G("str_schedule_invalid"), Str.G("str_msg_error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
 
-            if (scheduledLocal <= DateTime.Now.AddSeconds(5))
+            if (parse == ScheduleParseResult.TooSoon)
             {
                 MessageBox.Show(Str.G("str_schedule_past"), Str.G("str_msg_error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
@@ -1315,9 +1279,7 @@ namespace Streamer
                     var scheduled = _scheduledStartAtLocal.Value;
                     ScheduleStatusText.Text = overrideStatus ?? string.Format(Str.G("str_schedule_active_fmt"), scheduled.ToString("yyyy-MM-dd HH:mm"));
 
-                    var remaining = scheduled - DateTime.Now;
-                    if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
-                    ScheduleCountdownText.Text = string.Format(Str.G("str_schedule_countdown_fmt"), $"{remaining:dd\\:hh\\:mm\\:ss}");
+                    ScheduleCountdownText.Text = string.Format(Str.G("str_schedule_countdown_fmt"), ScheduledStart.Countdown(scheduled, DateTime.Now));
                 }
                 else
                 {
@@ -1813,7 +1775,7 @@ namespace Streamer
 
                     args.AddRange(new[] { "-hide_banner", "-re", "-i", sourceUrl });
                     if (overlayActive) AddOverlayInputArguments(args, overlayPath, overlaySize);
-                    args.AddRange(BuildEncodingArguments(
+                    args.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
                         preset: preset,
                         videoBitrate: vBitrate,
@@ -1910,7 +1872,7 @@ namespace Streamer
 
                     args.AddRange(new[] { "-hide_banner", "-fflags", "+genpts+discardcorrupt", "-avoid_negative_ts", "make_zero", "-re", "-i", selectedFilePath });
                     if (overlayActive) AddOverlayInputArguments(args, overlayPath, overlaySize);
-                    args.AddRange(BuildEncodingArguments(
+                    args.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
                         preset: preset,
                         videoBitrate: vBitrate,
@@ -2022,8 +1984,8 @@ namespace Streamer
                     bool captureHw = HardwareAccel.IsChecked == true && _detectedHwEncoder != null;
                     string captureEncoder = captureHw ? _detectedHwEncoder! : "libx264";
                     // Downscale to profile resolution (e.g. 1920x1080) — same as OBS canvas output
-                    string captureScale = string.IsNullOrWhiteSpace(resolution) ? "" : resolution.Replace("x", ":");
-                    var captureArgs = BuildCaptureArgs(captureMonitorIdx, captureFps, captureAudio, captureAudioDevice, captureScale, rtmpUrl, vBitrate, aBitrate, captureEncoder);
+                    string captureScale = FfmpegArgs.CaptureScaleFromResolution(resolution);
+                    var captureArgs = FfmpegArgs.BuildCaptureArgs(captureMonitorIdx, captureFps, captureAudio, captureAudioDevice, captureScale, rtmpUrl, vBitrate, aBitrate, captureEncoder);
                     var capturedCaptureCts = ffmpegCts!;
 
                     _ = Task.Run(async () =>
@@ -2087,9 +2049,8 @@ namespace Streamer
                     var folderPath = SelectedFolderPath!;
 
                     // gather files
-                    var exts = new[] { ".mp4", ".mkv", ".mov", ".avi", ".webm" };
                     var vids = Directory.EnumerateFiles(folderPath)
-                                .Where(f => exts.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                                .Where(FolderPlaylist.IsVideoFile)
                                 .ToList();
 
                     // Capture UI flags that will be needed after awaits to avoid cross-thread access
@@ -2119,7 +2080,7 @@ namespace Streamer
                             "-f", "mpegts", "-i", "pipe:0"
                         };
                         if (overlayActive) AddOverlayInputArguments(streamerArgs, overlayPath, overlaySize);
-                        streamerArgs.AddRange(BuildEncodingArguments(
+                        streamerArgs.AddRange(FfmpegArgs.BuildEncodingArguments(
                             rtmpUrl: rtmpUrl,
                             preset: preset,
                             videoBitrate: vBitrate,
@@ -2440,7 +2401,7 @@ namespace Streamer
                         "-f", "mpegts", "-i", "pipe:0"
                     };
                     if (overlayActive) AddOverlayInputArguments(folderStreamerArgs, overlayPath, overlaySize);
-                    folderStreamerArgs.AddRange(BuildEncodingArguments(
+                    folderStreamerArgs.AddRange(FfmpegArgs.BuildEncodingArguments(
                         rtmpUrl: rtmpUrl,
                         preset: preset,
                         videoBitrate: vBitrate,
@@ -2469,7 +2430,7 @@ namespace Streamer
                         bool streamerStarted = false;
                         int errorAttempt = 0;
                         bool commandShown = false;
-                        var pendingClips = new Queue<string>(capturedRandom ? initialValidation.validFiles.OrderBy(_ => Random.Shared.Next()) : initialValidation.validFiles);
+                        var pendingClips = new Queue<string>(FolderPlaylist.Order(initialValidation.validFiles, capturedRandom));
 
                         try
                         {
@@ -2501,7 +2462,7 @@ namespace Streamer
                                             .ToList();
 
                                         if (capturedRandom && freshCandidates.Count > 0)
-                                            freshCandidates = freshCandidates.OrderBy(_ => Random.Shared.Next()).ToList();
+                                            freshCandidates = FolderPlaylist.Order(freshCandidates, random: true);
 
                                         if (freshCandidates.Count > 0)
                                         {
@@ -3451,252 +3412,6 @@ folder_done:
             }
         }
 
-        // Refactored helper: returns encoding/output arguments only. Does NOT include -re, -i, or hwaccel.
-        private IEnumerable<string> BuildEncodingArguments(
-            string rtmpUrl,
-            string preset,
-            string videoBitrate,
-            string audioBitrate,
-            string resolution,
-            string fps,
-            bool forceYuv,
-            bool isFolderMode,
-            string? hwEncoder = null,
-            bool hasOverlay = false,
-            bool overlayPreScaled = false,
-            string overlayPos = "W-w-10:H-h-10",
-            int overlaySize = 130)
-        {
-            var args = new List<string>(24);
-            bool isHw = !string.IsNullOrEmpty(hwEncoder);
-            var videoFilters = new List<string>();
-
-            // video encoding - select encoder based on detected HW encoder
-            args.Add("-c:v");
-            if (isHw)
-            {
-                args.Add(hwEncoder!);
-                args.Add("-preset");
-
-                if (hwEncoder!.Contains("nvenc"))
-                {
-                    // NVENC presets: p1 (fastest) to p7 (slowest)
-                    var nvPreset = preset switch
-                    {
-                        "ultrafast" or "superfast" or "veryfast" => "p1",
-                        "faster" => "p3",
-                        "fast" => "p4",
-                        "medium" => "p5",
-                        _ => "p4"
-                    };
-                    args.Add(nvPreset);
-                }
-                else if (hwEncoder.Contains("qsv"))
-                {
-                    // QSV presets: veryfast, faster, fast, medium, slow, veryslow
-                    args.Add(string.IsNullOrWhiteSpace(preset) ? "fast" : preset);
-                }
-                else if (hwEncoder.Contains("amf"))
-                {
-                    // AMF uses -quality instead of -preset
-                    args.RemoveAt(args.Count - 1); // remove "-preset" we just added
-                    args.Add("-quality");
-                    var amfQuality = preset switch
-                    {
-                        "ultrafast" or "superfast" or "veryfast" => "speed",
-                        "faster" or "fast" => "balanced",
-                        "medium" => "quality",
-                        _ => "balanced"
-                    };
-                    args.Add(amfQuality);
-                }
-                else
-                {
-                    args.Add(string.IsNullOrWhiteSpace(preset) ? "fast" : preset);
-                }
-            }
-            else
-            {
-                args.Add("libx264");
-                args.Add("-preset");
-                args.Add(string.IsNullOrWhiteSpace(preset) ? "veryfast" : preset);
-                args.Add("-tune");
-                args.Add("zerolatency");
-            }
-
-            if (!string.IsNullOrWhiteSpace(videoBitrate))
-            {
-                args.Add("-b:v");
-                args.Add(videoBitrate);
-
-                // Constrain bitrate peaks for stable RTMP delivery
-                args.Add("-minrate");
-                args.Add(videoBitrate);
-                args.Add("-maxrate");
-                args.Add(videoBitrate);
-
-                // Use a tighter VBV buffer for live streams so the encoder stays closer to target bitrate.
-                var numericPart = new string(videoBitrate.Where(c => char.IsDigit(c)).ToArray());
-                var suffix = new string(videoBitrate.Where(c => !char.IsDigit(c)).ToArray());
-                if (int.TryParse(numericPart, out var bitrateValue))
-                {
-                    args.Add("-bufsize");
-                    args.Add($"{bitrateValue}{suffix}");
-                }
-            }
-
-            // Build video filter: scale/FPS normalization + overlay (if logo set)
-
-            if (!string.IsNullOrWhiteSpace(resolution))
-            {
-                var sep = resolution.Contains('x') ? 'x' : (resolution.Contains('X') ? 'X' : '\0');
-                int w = 0, h = 0;
-                if (sep != '\0')
-                {
-                    var parts = resolution.Split(sep);
-                    if (parts.Length == 2 && int.TryParse(parts[0].Trim(), out w) && int.TryParse(parts[1].Trim(), out h))
-                        videoFilters.Add($"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1");
-                    else
-                    {
-                        args.Add("-s");
-                        args.Add(resolution);
-                    }
-                }
-                else
-                {
-                    args.Add("-s");
-                    args.Add(resolution);
-                }
-            }
-
-            int normalizedFps = 0;
-            if (!string.IsNullOrWhiteSpace(fps) && int.TryParse(fps, out var fpsValue) && fpsValue > 0)
-            {
-                normalizedFps = fpsValue;
-                videoFilters.Add($"fps={fpsValue}");
-            }
-
-            overlaySize = Math.Clamp(overlaySize, 48, 128);
-            if (hasOverlay)
-            {
-                // Static overlays are pre-scaled before FFmpeg starts so the filter only composites frames.
-                string overlayFilter = overlayPreScaled
-                    ? "[1:v]format=rgba[_logo]"
-                    : $"[1:v]format=rgba,scale={overlaySize}:-1:flags=fast_bilinear[_logo]";
-                string baseFilter = videoFilters.Count > 0 ? string.Join(",", videoFilters) : "null";
-                string fc = $"[0:v]{baseFilter}[_base];{overlayFilter};[_base][_logo]overlay={overlayPos}:eval=init:repeatlast=1:format=auto[_out]";
-
-                args.Add("-filter_complex");
-                args.Add(fc);
-                args.Add("-map");
-                args.Add("[_out]");
-                args.Add("-map");
-                args.Add("0:a:0?");
-            }
-            else if (videoFilters.Count > 0)
-            {
-                args.Add("-vf");
-                args.Add(string.Join(",", videoFilters));
-            }
-
-            if (!hasOverlay)
-            {
-                args.Add("-map");
-                args.Add("0:v:0");
-                args.Add("-map");
-                args.Add("0:a:0?");
-            }
-
-            args.Add("-fps_mode");
-            args.Add("cfr");
-
-            // Keyframe interval = 2s (required by RTMP/HLS servers)
-            int gopSize = 60; // default for 30fps
-            if (normalizedFps > 0)
-                gopSize = normalizedFps * 2;
-            args.Add("-g");
-            args.Add(gopSize.ToString());
-            if (!isHw)
-            {
-                // Keep GOP cadence deterministic so live platforms receive regular keyframes.
-                var x264Params = $"keyint={gopSize}:min-keyint={gopSize}:scenecut=0:force-cfr=1";
-                if (!string.IsNullOrWhiteSpace(videoBitrate))
-                    x264Params += ":nal-hrd=cbr";
-                args.Add("-x264-params");
-                args.Add(x264Params);
-            }
-            else if (hwEncoder!.Contains("nvenc"))
-            {
-                args.Add("-tune");
-                args.Add("ll");
-                args.Add("-rc");
-                args.Add("cbr");
-                args.Add("-rc-lookahead");
-                args.Add("0");
-                args.Add("-forced-idr");
-                args.Add("1");
-            }
-            else if (hwEncoder.Contains("amf"))
-            {
-                // AMF: enforce CBR mode explicitly (default is VBR)
-                args.Add("-rc");
-                args.Add("cbr");
-            }
-            else if (hwEncoder.Contains("qsv"))
-            {
-                // QSV: disable look-ahead for low-latency live streaming
-                args.Add("-look_ahead");
-                args.Add("0");
-            }
-
-            // Force keyframes at exact 2s intervals (critical for concat/playlist mode)
-            if (isFolderMode)
-            {
-                args.Add("-force_key_frames");
-                args.Add("expr:gte(t,n_forced*2)");
-            }
-
-            if (forceYuv)
-            {
-                args.Add("-pix_fmt");
-                args.Add("yuv420p");
-            }
-
-            // audio encoding
-            args.Add("-af");
-            args.Add("aresample=async=1:first_pts=0");
-            args.Add("-c:a");
-            args.Add("aac");
-            if (!string.IsNullOrWhiteSpace(audioBitrate))
-            {
-                args.Add("-b:a");
-                args.Add(audioBitrate);
-            }
-
-            // In folder (concat) mode, force common audio layout/samplerate for robustness
-            if (isFolderMode)
-            {
-                args.Add("-ac"); args.Add("2");
-                args.Add("-ar"); args.Add("48000");
-            }
-
-            args.Add("-max_interleave_delta");
-            args.Add("0");
-            args.Add("-muxdelay");
-            args.Add("0");
-            args.Add("-muxpreload");
-            args.Add("0");
-            args.Add("-f");
-            args.Add("flv");
-            args.Add("-flvflags");
-            args.Add("no_duration_filesize");
-            args.Add("-rtmp_live");
-            args.Add("live");
-            args.Add(rtmpUrl);
-
-            return args;
-        }
-
         // ── Highlights helpers ──────────────────────────────────────────────
 
         /// <summary>Inicia el proceso FFmpeg permanente del streamer. Lee MPEG-TS de stdin, empuja a RTMP.</summary>
@@ -3873,60 +3588,21 @@ folder_done:
             // Make profile buttons mutually exclusive and update related fields
             if (sender is Button button && button.Tag is string profile)
             {
-                // Update fields based on profile (maintain existing behavior)
-                switch (profile)
+                // Update fields based on profile (maintain existing behavior); "custom" leaves them as they are
+                bool knownProfile = StreamProfiles.TryGet(profile, out var profileSettings);
+                if (knownProfile)
                 {
-                    case "480p":
-                        VideoBitrateManual.Text = "1000k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "854x480";
-                        FPSManual.Text = "30";
-                        break;
-                    case "720p":
-                        VideoBitrateManual.Text = "2500k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "1280x720";
-                        FPSManual.Text = "30";
-                        break;
-                    case "1080p":
-                        VideoBitrateManual.Text = "4500k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "1920x1080";
-                        FPSManual.Text = "30";
-                        break;
-                    case "1080p60":
-                        VideoBitrateManual.Text = "5000k";
-                        AudioBitrateManual.Text = "160k";
-                        ResolutionManual.Text = "1920x1080";
-                        FPSManual.Text = "60";
-                        break;
+                    VideoBitrateManual.Text = profileSettings.VideoBitrate;
+                    AudioBitrateManual.Text = profileSettings.AudioBitrate;
+                    ResolutionManual.Text = profileSettings.Resolution;
+                    FPSManual.Text = profileSettings.Fps;
                 }
 
                 // Maintain x264 preset selection if buttons correlate to presets
-                // Map profile tags to preset choices when applicable
                 try
                 {
-                    if (PresetCombo != null)
-                    {
-                        // heuristic: 720p and others likely want 'veryfast' or similar preset
-                        switch (profile)
-                        {
-                            case "480p":
-                                SelectPreset("veryfast");
-                                break;
-                            case "720p":
-                                SelectPreset("veryfast");
-                                break;
-                            case "1080p":
-                                SelectPreset("fast");
-                                break;
-                            case "1080p60":
-                                SelectPreset("faster");
-                                break;
-                            default:
-                                break;
-                        }
-                    }
+                    if (PresetCombo != null && knownProfile)
+                        SelectPreset(profileSettings.Preset);
                 }
                 catch { }
 
@@ -4120,7 +3796,7 @@ folder_done:
                             {
                                 if (config.ContainsKey("RtmpBase"))
                                 {
-                                    RTMPBase.Text = CorregirRtmpCorillo(config["RtmpBase"]?.ToString() ?? "");
+                                    RTMPBase.Text = RtmpUrl.CorregirRtmpCorillo(config["RtmpBase"]?.ToString() ?? "");
                                     SyncPlatformComboFromUrl();
                                 }
                                 if (config.ContainsKey("StreamKey"))
@@ -4420,73 +4096,6 @@ folder_done:
             {
                 return (false, ex.Message);
             }
-        }
-
-        private List<string> BuildCaptureArgs(int monitorIdx, int fps, bool captureAudio, string captureAudioDevice, string scale, string rtmpUrl, string vBitrate, string aBitrate, string hwEncoder)
-        {
-            var args = new List<string> { "-hide_banner" };
-            bool isHwEnc = hwEncoder.Contains("nvenc") || hwEncoder.Contains("amf") || hwEncoder.Contains("qsv");
-            // scale filter: fit dentro del profile resolution manteniendo aspect ratio, pad con negro
-            string scaleFilter = "";
-            if (!string.IsNullOrWhiteSpace(scale))
-            {
-                var sp = scale.Split(':');
-                if (sp.Length == 2 && int.TryParse(sp[0], out int sw) && int.TryParse(sp[1], out int sh))
-                    scaleFilter = $",scale={sw}:{sh}:force_original_aspect_ratio=decrease,pad={sw}:{sh}:(ow-iw)/2:(oh-ih)/2,setsar=1";
-                else
-                    scaleFilter = $",scale={scale}";
-            }
-
-            // Init D3D11 device required by ddagrab
-            args.AddRange(new[] { "-init_hw_device", "d3d11va=dda:0" });
-
-            // Audio input via dshow (wasapi not available in this build)
-            if (captureAudio)
-                args.AddRange(new[] { "-f", "dshow", "-i", $"audio={captureAudioDevice}" });
-
-            // Video: ddagrab → hwdownload → optional scale → encode
-            // NVENC without scale: stay in D3D11 GPU memory (most efficient)
-            // NVENC with scale + x264: download to CPU (bgra), scale, then encode
-            // NVENC can encode from CPU frames; x264 always needs CPU frames
-            if (isHwEnc && string.IsNullOrWhiteSpace(scale))
-            {
-                // Pure GPU path — no download, no scale
-                args.AddRange(new[] {
-                    "-filter_complex", $"ddagrab=output_idx={monitorIdx}:framerate={fps}:draw_mouse=1[cap]",
-                    "-map", "[cap]"
-                });
-            }
-            else
-            {
-                // CPU path: hwdownload → format → optional scale → encode (NVENC or x264)
-                args.AddRange(new[] {
-                    "-filter_complex", $"ddagrab=output_idx={monitorIdx}:framerate={fps}:draw_mouse=1[cap];[cap]hwdownload,format=bgra{scaleFilter}[out]",
-                    "-map", "[out]"
-                });
-            }
-
-            if (captureAudio)
-                args.AddRange(new[] { "-map", "0:a" });
-
-            // Video encode — encoder-specific params (preset names differ per vendor)
-            if (hwEncoder.Contains("nvenc"))
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate, "-preset", "p4", "-rc", "cbr" });
-            else if (hwEncoder.Contains("amf"))
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate, "-quality", "balanced", "-rc", "cbr" });
-            else if (hwEncoder.Contains("qsv"))
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate, "-preset", "fast" });
-            else if (isHwEnc)
-                args.AddRange(new[] { "-c:v", hwEncoder, "-b:v", vBitrate, "-maxrate", vBitrate });
-            else
-                args.AddRange(new[] { "-c:v", "libx264", "-b:v", vBitrate, "-preset", "veryfast", "-tune", "zerolatency" });
-
-            // Audio encode
-            if (captureAudio)
-                args.AddRange(new[] { "-c:a", "aac", "-b:a", aBitrate });
-
-            // Output
-            args.AddRange(new[] { "-f", "flv", rtmpUrl });
-            return args;
         }
 
         private async void CapturePreviewBtn_Click(object sender, RoutedEventArgs e)
