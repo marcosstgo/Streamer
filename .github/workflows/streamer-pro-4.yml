@@ -89,7 +89,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force $env:OUT | Out-Null
           $video = (Resolve-Path prueba.mp4).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','45','--video',"`"$video`"",'--out',"`"$env:OUT`"")
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','45','--x264-preset','superfast','--video',"`"$video`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false

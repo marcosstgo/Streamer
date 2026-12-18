@@ -16,6 +16,8 @@ public sealed record StreamRequest
     public int AudioBitrateKbps { get; init; } = 160;
     /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
     public string EncoderPreference { get; init; } = "auto";
+    /// <summary>Preset de x264 (CPU). veryfast por defecto; la prueba en CI usa uno más liviano porque el runner no tiene GPU.</summary>
+    public string X264Preset { get; init; } = "veryfast";
     public bool Reconnect { get; init; } = true;
     public int ReconnectRetries { get; init; } = 20;
     public int ReconnectDelaySec { get; init; } = 3;
@@ -118,7 +120,7 @@ public sealed unsafe class ObsStream : IDisposable
         }
         else
         {
-            vs["preset"] = "veryfast";
+            vs["preset"] = string.IsNullOrWhiteSpace(req.X264Preset) ? "veryfast" : req.X264Preset;
             vs["profile"] = "main";
         }
         IntPtr vd = vs.ToData();

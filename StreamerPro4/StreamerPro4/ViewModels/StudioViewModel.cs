@@ -529,6 +529,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             Reconnect = Settings.Reconnect,
             ReconnectRetries = Settings.ReconnectRetries,
             ReconnectDelaySec = Settings.ReconnectDelaySec,
+            X264Preset = Options.X264Preset ?? "veryfast",
         };
         _stream ??= new ObsStream(Engine);
         while (_stream.Events.TryDequeue(out _)) { }

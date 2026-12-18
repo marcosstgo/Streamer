@@ -19,6 +19,8 @@ public sealed class AppOptions
     public string StreamName { get; private set; } = "sp4-prueba";
     public int Seconds { get; private set; } = 45;
     public string? VideoPath { get; private set; }
+    /// <summary>Solo para pruebas: preset de x264 (p. ej. superfast en el runner sin GPU).</summary>
+    public string? X264Preset { get; private set; }
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
 
     public static AppOptions Parse(string[] args)
@@ -36,6 +38,7 @@ public sealed class AppOptions
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
                 case "--video": o.VideoPath = Next(ref i); break;
+                case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
             }
         }
