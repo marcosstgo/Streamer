@@ -28,6 +28,22 @@ Si un archivo ya no está o no se puede tocar, se salta con un solo aviso; una c
 **La música que suena en una transmisión tiene que tener licencia para usarse en vivo** (si no, la plataforma puede
 silenciar o bajar el video, o reclamar derechos).
 
+## Mezcla de audio
+
+- **Niveles de fábrica (solo fuentes nuevas; lo guardado no se toca):** micrófono 0 dB; audio del sistema (juego, apps)
+  y música −12 dB; video o archivo −6 dB. Los dispositivos de **SteelSeries Sonar** (nombre con «Sonar») entran a 0 dB,
+  porque Sonar ya pone sus niveles. El deslizador se mueve igual que siempre.
+- **Quitar ruido** (interruptor en cada micrófono): filtro `noise_suppress_filter_v2` de OBS con RNNoise. Apagado de
+  fábrica: nunca se prende solo (Sonar ya trae ClearCast).
+- **Bajar el juego cuando hablo** (interruptor arriba del mezclador, apagado de fábrica): un `compressor_filter` de OBS
+  en todo lo que no es micrófono, con sidechain en el micrófono escogido (el primero si no se escoge). En ⚙: el
+  micrófono, **Cuánto baja** (6–20 dB, 15 de fábrica) y **Qué tan rápido vuelve** (0.1–1.5 s, 0.4 de fábrica).
+  Compresión 10:1, ataque 10 ms; el umbral sale de «Cuánto baja» para una voz normal (pico −15 dBFS):
+  umbral = −15 − baja/0.9 (con 15 dB, −31.7 dB). Con voz más fuerte baja un poco más. Todo cambia en vivo.
+- Se guarda en `escenas.json` (`Ducking` y `NoiseSuppression` de cada fuente); escenas viejas abren con todo apagado.
+- El autotest (`--audio CARPETA`) lo mide transmitiendo: ruido blanco con y sin RNNoise, y un «juego» que baja cuando
+  suena la «voz» (apagado, 15 dB, 8 dB y apagado otra vez).
+
 Por dentro no usa VLC: es una sola `ffmpeg_source` con `looping=false`. Cuando termina una canción libobs emite
 `media_ended` (desde el hilo de FFmpeg); el aviso solo se pasa al hilo de la interfaz y desde ahí se cambia `local_file`
 con `obs_source_update`, que reinicia la fuente con el archivo nuevo (no se llama a libobs dentro del aviso: cambiar el
@@ -46,7 +62,7 @@ StreamerPro4/
 **El motor (`StreamerPro4.Obs`)**
 
 - `ObsEngine`: libobs vive en su propio hilo **MTA** con una cola; todo cambio de estado pasa por `Invoke`/`InvokeAsync`.
-  Arranca D3D11, audio 48 kHz estéreo y carga 9 módulos uno a uno de `obs\core\<módulo>\` (`obs_open_module` +
+  Arranca D3D11, audio 48 kHz estéreo y carga 10 módulos uno a uno (incluido `obs-filters`: compresor y RNNoise) de `obs\core\<módulo>\` (`obs_open_module` +
   `obs_init_module`; en OBS 33 `obs_load_all_modules` no hace nada). El registro de libobs va a `sp4.log`.
 - `ObsSource`, `ObsScene`/`ObsSceneItem`: fuentes y escenas; cada fuente se ajusta al lienzo sin deformar (bounds
   SCALE_INNER, centrada).

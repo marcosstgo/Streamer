@@ -112,6 +112,13 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_muted(IntPtr source);
     [DllImport(Lib)] public static extern void obs_set_output_source(uint channel, IntPtr source);
 
+    // --- Filtros (obs.h 33.0.3): el padre toma su propia referencia al agregar y la suelta al quitar o al destruirse. ---
+    [DllImport(Lib)] public static extern void obs_source_filter_add(IntPtr source, IntPtr filter);
+    [DllImport(Lib)] public static extern void obs_source_filter_remove(IntPtr source, IntPtr filter);
+    [DllImport(Lib)] public static extern nuint obs_source_filter_count(IntPtr source);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_enabled(IntPtr source);
+    [DllImport(Lib)] public static extern void obs_source_set_enabled(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool enabled);
+
     // --- Control de medios (obs.h 33.0.3, «Media controls») y señales de la fuente ---
     // enum obs_media_state (obs-source.h): NONE, PLAYING, OPENING, BUFFERING, PAUSED, STOPPED, ENDED, ERROR.
     public const int OBS_MEDIA_STATE_NONE = 0, OBS_MEDIA_STATE_PLAYING = 1, OBS_MEDIA_STATE_OPENING = 2, OBS_MEDIA_STATE_BUFFERING = 3,

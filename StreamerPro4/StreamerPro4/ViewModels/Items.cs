@@ -116,6 +116,24 @@ public sealed class AudioChannelVM : ObservableObject
     /// <summary>Solo en las fuentes «Música»: la lista y los botones anterior / pausa / siguiente.</summary>
     public MusicPlayer? Music { get; set; }
     public bool IsMusic => Config.Kind == SourceKind.Music;
+    /// <summary>Micrófono: lleva el interruptor del filtro de ruido.</summary>
+    public bool IsMic => Config.Kind == SourceKind.AudioInput;
+    /// <summary>Lo llama el estudio para prender o apagar el filtro en libobs.</summary>
+    public Action<AudioChannelVM>? NoiseChanged { get; set; }
+
+    /// <summary>Filtro de ruido RNNoise (se prende y se apaga en vivo).</summary>
+    public bool NoiseSuppression
+    {
+        get => Config.NoiseSuppression;
+        set
+        {
+            if (Config.NoiseSuppression == value) return;
+            Config.NoiseSuppression = value;
+            NoiseChanged?.Invoke(this);
+            Raise();
+            _changed();
+        }
+    }
     /// <summary>Audio global (escritorio/micrófono) o de una fuente de la escena (video).</summary>
     public bool IsGlobal { get; }
     readonly Action _changed;
@@ -127,6 +145,8 @@ public sealed class AudioChannelVM : ObservableObject
     }
 
     public string Name => Config.Name;
+    /// <summary>Nombre completo del dispositivo (p. ej. «SteelSeries Sonar - Microphone»), para distinguir los virtuales.</summary>
+    public string DeviceText => Config.Settings.TryGetValue("label", out var l) && l != "" && l != Config.Name ? $"{Config.Name} — {l}" : Config.Name;
     public string Glyph => Config.Muted ? Glyphs.Muted : Glyphs.For(Config.Kind);
     public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
 

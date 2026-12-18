@@ -85,6 +85,15 @@
     <sys:String x:Key="s.vista.envivo">● LIVE</sys:String>
     <sys:String x:Key="s.mezclador">AUDIO MIXER</sys:String>
     <sys:String x:Key="s.mezcla.silenciar">Mute</sys:String>
+    <sys:String x:Key="s.mezcla.ruido">Remove noise</sys:String>
+    <sys:String x:Key="s.mezcla.ruido.ayuda">Noise filter (RNNoise): removes fan, keyboard and background noise from the mic</sys:String>
+    <sys:String x:Key="s.mezcla.bajar">Lower the game when I talk</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.ayuda">When you talk, everything else (game, music, videos) goes down. When you stop, it comes back on its own.</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.ajustes">“Lower when I talk” settings</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.mic">Mic that triggers it</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.cuanto">How much it lowers</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.vuelve">How fast it comes back</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.sinmic">Add a mic for this to work</sys:String>
     <sys:String x:Key="s.transmision">STREAM</sys:String>
     <sys:String x:Key="s.destino.personalizado">Custom server</sys:String>
     <sys:String x:Key="s.vivo.salir">GO LIVE</sys:String>
@@ -103,6 +112,9 @@
     <sys:String x:Key="s.act.escenanueva">Scene “{0}” created</sys:String>
     <sys:String x:Key="s.act.fuentenueva">Source “{0}” added</sys:String>
     <sys:String x:Key="s.act.audionuevo">Audio “{0}” added to the mixer</sys:String>
+    <sys:String x:Key="s.act.bajar.on">Lower the game when I talk: on ({0} dB)</sys:String>
+    <sys:String x:Key="s.act.bajar.off">Lower the game when I talk: off</sys:String>
+    <sys:String x:Key="s.act.filtrofalta">Couldn't add the audio filter to “{0}”</sys:String>
     <sys:String x:Key="s.act.audiodoble">Heads up: “{0}” uses the same device as another audio source; it will sound doubled. Mute or remove one.</sys:String>
     <sys:String x:Key="s.act.lienzo">Canvas changed to {0}×{1} at {2} fps</sys:String>
     <sys:String x:Key="s.act.conectando">Connecting to {0}</sys:String>

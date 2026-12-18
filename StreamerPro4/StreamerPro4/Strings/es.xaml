@@ -85,6 +85,15 @@
     <sys:String x:Key="s.vista.envivo">● EN VIVO</sys:String>
     <sys:String x:Key="s.mezclador">MEZCLADOR DE AUDIO</sys:String>
     <sys:String x:Key="s.mezcla.silenciar">Silenciar</sys:String>
+    <sys:String x:Key="s.mezcla.ruido">Quitar ruido</sys:String>
+    <sys:String x:Key="s.mezcla.ruido.ayuda">Filtro de ruido (RNNoise): quita abanico, teclado y ruido de fondo del micrófono</sys:String>
+    <sys:String x:Key="s.mezcla.bajar">Bajar el juego cuando hablo</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.ayuda">Cuando hablas, baja todo lo demás (juego, música, videos). Cuando te callas, vuelve solo.</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.ajustes">Ajustes de «bajar cuando hablo»</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.mic">Micrófono que lo activa</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.cuanto">Cuánto baja</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.vuelve">Qué tan rápido vuelve</sys:String>
+    <sys:String x:Key="s.mezcla.bajar.sinmic">Agrega un micrófono para que funcione</sys:String>
     <sys:String x:Key="s.transmision">TRANSMISIÓN</sys:String>
     <sys:String x:Key="s.destino.personalizado">Servidor propio</sys:String>
     <sys:String x:Key="s.vivo.salir">SALIR EN VIVO</sys:String>
@@ -103,6 +112,9 @@
     <sys:String x:Key="s.act.escenanueva">Escena «{0}» creada</sys:String>
     <sys:String x:Key="s.act.fuentenueva">Fuente «{0}» agregada</sys:String>
     <sys:String x:Key="s.act.audionuevo">Audio «{0}» agregado al mezclador</sys:String>
+    <sys:String x:Key="s.act.bajar.on">Bajar el juego cuando hablo: prendido ({0} dB)</sys:String>
+    <sys:String x:Key="s.act.bajar.off">Bajar el juego cuando hablo: apagado</sys:String>
+    <sys:String x:Key="s.act.filtrofalta">No se pudo poner el filtro de audio en «{0}»</sys:String>
     <sys:String x:Key="s.act.audiodoble">Ojo: «{0}» usa el mismo dispositivo que otro audio; se va a oír doble. Silencia o quita uno.</sys:String>
     <sys:String x:Key="s.act.lienzo">Lienzo cambiado a {0}×{1} a {2} fps</sys:String>
     <sys:String x:Key="s.act.conectando">Conectando a {0}</sys:String>

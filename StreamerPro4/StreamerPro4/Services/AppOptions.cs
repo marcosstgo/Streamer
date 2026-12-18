@@ -7,7 +7,7 @@ namespace StreamerPro4.Services;
 ///   --data-dir DIR       carpeta de ajustes y registro (por defecto %APPDATA%\StreamerPro4)
 ///   --obs DIR            carpeta del runtime de OBS (por defecto «obs» junto a la app)
 ///   --autotest           prueba sin manos (CI): transmite, mide, toma capturas y sale con código 0 si todo bien
-///   --server URL --name CANAL --seconds N --video ARCHIVO --music CARPETA --out DIR   (para --autotest)
+///   --server URL --name CANAL --seconds N --video ARCHIVO --music CARPETA --audio CARPETA --out DIR   (para --autotest)
 /// La clave del autotest va por la variable de entorno CORILLO_PRUEBAS_KEY, nunca por argumento.
 /// </summary>
 public sealed class AppOptions
@@ -21,6 +21,8 @@ public sealed class AppOptions
     public string? VideoPath { get; private set; }
     /// <summary>Solo para pruebas: carpeta con canciones para una fuente «Música».</summary>
     public string? MusicDir { get; private set; }
+    /// <summary>Solo para pruebas: carpeta con juego.wav, voz.wav y ruido.wav (bajar al hablar y filtro de ruido).</summary>
+    public string? AudioTestDir { get; private set; }
     /// <summary>Solo para pruebas: preset de x264 (p. ej. superfast en el runner sin GPU).</summary>
     public string? X264Preset { get; private set; }
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
@@ -41,6 +43,7 @@ public sealed class AppOptions
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
                 case "--video": o.VideoPath = Next(ref i); break;
                 case "--music": o.MusicDir = Next(ref i); break;
+                case "--audio": o.AudioTestDir = Next(ref i); break;
                 case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
             }

@@ -30,6 +30,7 @@ public sealed unsafe class ObsEngine : IDisposable
     {
         "image-source",   // color_source, imagen
         "obs-ffmpeg",     // ffmpeg_source, ffmpeg_aac, AMF
+        "obs-filters",    // compressor_filter (bajar el juego al hablar), noise_suppress_filter_v2 (RNNoise)
         "obs-x264",       // obs_x264
         "obs-nvenc",      // NVENC
         "obs-qsv11",      // Intel QuickSync

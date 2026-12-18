@@ -6,6 +6,12 @@ using StreamerPro4.ViewModels;
 
 namespace StreamerPro4.Services;
 
+/// <summary>Nombres de las fuentes de la prueba de mezcla (--audio).</summary>
+public static class AutoTestNames
+{
+    public const string Game = "Juego de prueba", Voice = "Voz de prueba", Noise = "Ruido de prueba";
+}
+
 /// <summary>
 /// Prueba sin manos para el CI (--autotest): usa la app real de punta a punta.
 /// 1) arranca el motor y la interfaz, 2) captura la ventana, 3) sale en vivo con el mismo botón que usa Marcos,
@@ -108,6 +114,9 @@ public sealed class AutoTest
 
         long meterStart = _vm.Mixer.Sum(m => m.Meter?.Updates ?? 0);
         var liveStart = DateTime.Now;
+
+        // Mezcla en vivo (mientras transmite): filtro de ruido y «bajar el juego cuando hablo».
+        if (!string.IsNullOrEmpty(_o.AudioTestDir)) await CheckAudioMix();
         bool shotTaken = false;
         while ((DateTime.Now - liveStart).TotalSeconds < _o.Seconds)
         {
@@ -173,6 +182,127 @@ public sealed class AutoTest
         _result["escenas_despues"] = _vm.Scenes.Count;
 
         return _failures.Count == 0 ? 0 : 10;
+    }
+
+    // ================================================================ mezcla
+
+    /// <summary>Mediana del nivel (RMS, dB, ya con el volumen del canal) durante unos segundos.</summary>
+    static async Task<double> Level(AudioChannelVM ch, double seconds)
+    {
+        var vals = new List<double>();
+        var end = DateTime.Now.AddSeconds(seconds);
+        while (DateTime.Now < end) { vals.Add(ch.Meter?.MagnitudeLeft ?? -100); await Task.Delay(50); }
+        vals.Sort();
+        return vals.Count == 0 ? -100 : Math.Round(vals[vals.Count / 2], 1);
+    }
+
+    /// <summary>
+    /// Toca la «voz» (4 s de tono a −15 dBFS) y mide el «juego»: antes, durante (de 1 a 3 s) y después.
+    /// Devuelve cuánto bajó y en cuánto tiempo volvió a menos de 3 dB de donde estaba.
+    /// </summary>
+    async Task<Dictionary<string, object>> Burst(AudioChannelVM game, AudioChannelVM voice, string label)
+    {
+        double before = await Level(game, 1.5);
+        var t0 = DateTime.Now;
+        voice.Obs?.MediaRestart();
+        await Task.Delay(1000);
+        double during = await Level(game, 2.0);
+        while ((DateTime.Now - t0).TotalSeconds < 4.0) await Task.Delay(20);
+        // La voz se acabó: cuánto tarda el juego en volver (a menos de 3 dB de antes), hasta 4 s.
+        var tEnd = DateTime.Now;
+        double recoverMs = -1;
+        while ((DateTime.Now - tEnd).TotalSeconds < 4.0)
+        {
+            if ((game.Meter?.MagnitudeLeft ?? -100) >= before - 3) { recoverMs = (DateTime.Now - tEnd).TotalMilliseconds; break; }
+            await Task.Delay(20);
+        }
+        await Task.Delay(500);
+        double after = await Level(game, 1.0);
+        double drop = Math.Round(before - during, 1);
+        AppLog.Info($"Autotest mezcla [{label}]: juego antes {before} dB, con voz {during} dB (bajó {drop} dB), después {after} dB, volvió en {recoverMs:0} ms");
+        return new() { ["antes_db"] = before, ["con_voz_db"] = during, ["bajo_db"] = drop, ["despues_db"] = after, ["volvio_ms"] = Math.Round(recoverMs) };
+    }
+
+    async Task CheckAudioMix()
+    {
+        var mix = new Dictionary<string, object>();
+        _result["mezcla"] = mix;
+        AudioChannelVM? Ch(string name) => _vm.Mixer.FirstOrDefault(m => m.IsGlobal && m.Name == name);
+        var game = Ch(AutoTestNames.Game);
+        var voice = Ch(AutoTestNames.Voice);
+        var noise = Ch(AutoTestNames.Noise);
+        var mic = _vm.Mixer.FirstOrDefault(m => m.IsMic);
+        if (game?.Obs == null || voice?.Obs == null || noise?.Obs == null) { _failures.Add("mezcla: faltan las fuentes de prueba (juego, voz, ruido)"); return; }
+
+        // Niveles de fábrica de fuentes nuevas.
+        mix["volumen_microfono_db"] = mic == null ? "sin micrófono" : mic.DbText;
+        mix["volumen_escritorio_db"] = _vm.Mixer.FirstOrDefault(m => m.Config.Kind == SourceKind.AudioOutput)?.DbText ?? "-";
+        mix["volumen_musica_db"] = _vm.Mixer.FirstOrDefault(m => m.IsMusic)?.DbText ?? "-";
+        mix["volumen_video_db"] = game.DbText;
+
+        // 1. Filtro de ruido: apagado de fábrica en el micrófono (nunca se prende solo); prenderlo en vivo lo pone
+        //    sin errores en la fuente WASAPI real; y de verdad baja el ruido blanco.
+        mix["filtro_ruido_microfono_de_fabrica"] = mic != null && (mic.NoiseSuppression || _vm.HasNoiseFilter(mic.Config.Id));
+        if (mic != null && (mic.NoiseSuppression || _vm.HasNoiseFilter(mic.Config.Id))) _failures.Add("mezcla: el filtro de ruido se prendió solo en el micrófono");
+        if (mic?.Obs != null)
+        {
+            int before = Obs.ObsFilter.CountOn(_vm.Engine!, mic.Obs);
+            mic.NoiseSuppression = true;
+            int on = Obs.ObsFilter.CountOn(_vm.Engine!, mic.Obs);
+            mix["filtro_ruido_microfono_prendido"] = _vm.HasNoiseFilter(mic.Config.Id);
+            mix["filtros_en_microfono"] = $"{before} -> {on}";
+            if (!_vm.HasNoiseFilter(mic.Config.Id) || on != before + 1) _failures.Add("mezcla: el filtro de ruido no se puso en el micrófono");
+            mic.NoiseSuppression = false;
+        }
+        if (!_vm.HasNoiseFilter(noise.Config.Id)) { _failures.Add("mezcla: el filtro de ruido no se puso en la fuente de ruido"); return; }
+        await Task.Delay(500);
+        double withFilter = await Level(noise, 2.0);
+        noise.NoiseSuppression = false; // en vivo
+        await Task.Delay(500);
+        double without = await Level(noise, 2.0);
+        noise.NoiseSuppression = true;
+        double noiseCut = Math.Round(without - withFilter, 1);
+        mix["ruido_sin_filtro_db"] = without;
+        mix["ruido_con_filtro_db"] = withFilter;
+        mix["ruido_quitado_db"] = noiseCut;
+        AppLog.Info($"Autotest mezcla: ruido blanco sin filtro {without} dB, con RNNoise {withFilter} dB (quitó {noiseCut} dB)");
+        if (noiseCut < 6) _failures.Add($"mezcla: el filtro de ruido solo quitó {noiseCut} dB");
+
+        // 2. Bajar al hablar: apagado no baja nada (escenas viejas = apagado, sin filtro).
+        mix["compresor_antes_de_prender"] = _vm.HasDuckFilter(game.Config.Id);
+        var off = await Burst(game, voice, "apagado");
+        mix["apagado"] = off;
+        if (Math.Abs((double)off["bajo_db"]) > 2) _failures.Add($"mezcla: apagado, el juego bajó {off["bajo_db"]} dB");
+
+        // 3. Prendido en vivo (15 dB, de fábrica): baja más o menos 15 dB y vuelve.
+        _vm.DuckingEnabled = true;
+        mix["compresor_en_juego"] = _vm.HasDuckFilter(game.Config.Id);
+        mix["compresor_en_voz"] = _vm.HasDuckFilter(voice.Config.Id);
+        if (!_vm.HasDuckFilter(game.Config.Id)) _failures.Add("mezcla: no se puso el compresor en el juego");
+        if (_vm.HasDuckFilter(voice.Config.Id)) _failures.Add("mezcla: se le puso compresor a la voz que dispara");
+        mix["umbral_db"] = Math.Round(_vm.Collection.Ducking.ThresholdDb, 1);
+        await Task.Delay(500);
+        var d15 = await Burst(game, voice, $"prendido {_vm.DuckingReductionDb:0} dB");
+        mix["prendido_15"] = d15;
+        double drop15 = (double)d15["bajo_db"];
+        if (Math.Abs(drop15 - _vm.DuckingReductionDb) > 4) _failures.Add($"mezcla: con {_vm.DuckingReductionDb:0} dB el juego bajó {drop15} dB");
+        if ((double)d15["despues_db"] < (double)d15["antes_db"] - 2) _failures.Add("mezcla: el juego no volvió a su nivel");
+
+        // 4. Menos reducción en vivo (8 dB).
+        _vm.DuckingReductionDb = 8;
+        await Task.Delay(300);
+        var d8 = await Burst(game, voice, "prendido 8 dB");
+        mix["prendido_8"] = d8;
+        double drop8 = (double)d8["bajo_db"];
+        if (Math.Abs(drop8 - 8) > 4 || drop8 > drop15 - 3) _failures.Add($"mezcla: con 8 dB el juego bajó {drop8} dB");
+
+        // 5. Apagar en vivo y dejar los ajustes de fábrica.
+        _vm.DuckingReductionDb = 15;
+        _vm.DuckingEnabled = false;
+        await Task.Delay(300);
+        var off2 = await Burst(game, voice, "apagado otra vez");
+        mix["apagado_otra_vez"] = off2;
+        if (Math.Abs((double)off2["bajo_db"]) > 2) _failures.Add($"mezcla: apagado otra vez, el juego bajó {off2["bajo_db"]} dB");
     }
 
     void CheckMusic()

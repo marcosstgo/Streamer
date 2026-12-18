@@ -55,6 +55,8 @@ public sealed class SourceConfig
     /// <summary>Volumen lineal (1 = 0 dB).</summary>
     public double Volume { get; set; } = 1.0;
     public bool Muted { get; set; }
+    /// <summary>Filtro de ruido RNNoise (micrófonos). Falta en escenas viejas = apagado.</summary>
+    public bool NoiseSuppression { get; set; }
     public Dictionary<string, string> Settings { get; set; } = new();
 
     /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
@@ -75,6 +77,8 @@ public sealed class SceneCollection
     public string CurrentScene { get; set; } = "";
     /// <summary>Audio global (escritorio, micrófono): suena en todas las escenas.</summary>
     public List<SourceConfig> Audio { get; set; } = new();
+    /// <summary>«Bajar el juego cuando hablo». Falta en escenas viejas = apagado.</summary>
+    public DuckingConfig Ducking { get; set; } = new();
 
     /// <summary>
     /// Primera vez: una escena «Principal» con la pantalla principal, el audio del escritorio y el micrófono.
@@ -90,8 +94,8 @@ public sealed class SceneCollection
             CurrentScene = "Principal",
             Audio =
             {
-                new SourceConfig { Kind = SourceKind.AudioOutput, Name = "Audio del escritorio", Settings = { ["device_id"] = "default" } },
-                new SourceConfig { Kind = SourceKind.AudioInput, Name = "Micrófono", Settings = { ["device_id"] = "default" } },
+                AudioDefaults.ApplyFactory(new SourceConfig { Kind = SourceKind.AudioOutput, Name = "Audio del escritorio", Settings = { ["device_id"] = "default" } }),
+                AudioDefaults.ApplyFactory(new SourceConfig { Kind = SourceKind.AudioInput, Name = "Micrófono", Settings = { ["device_id"] = "default" } }),
             },
         };
     }
@@ -101,6 +105,7 @@ public sealed class SceneCollection
     {
         Scenes ??= new();
         Audio ??= new();
+        Ducking = (Ducking ?? new()).Normalize();
         if (Scenes.Count == 0) Scenes.Add(new SceneConfig { Name = "Principal" });
         foreach (var s in Scenes) s.Sources ??= new();
         if (!Scenes.Any(s => s.Name == CurrentScene)) CurrentScene = Scenes[0].Name;

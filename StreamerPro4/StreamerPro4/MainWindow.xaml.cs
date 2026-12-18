@@ -256,6 +256,8 @@ public partial class MainWindow : Window
             _vm.RemoveAudio(ch);
     }
 
+    void BajarAjustes_Closed(object? s, EventArgs e) => BajarAjustes.IsChecked = false;
+
     static MusicPlayer? MusicOf(object s) => ((s as FrameworkElement)?.DataContext as AudioChannelVM)?.Music;
     void MusicaAnterior_Click(object s, RoutedEventArgs e) => MusicOf(s)?.Previous();
     void MusicaPausa_Click(object s, RoutedEventArgs e) => MusicOf(s)?.TogglePause();

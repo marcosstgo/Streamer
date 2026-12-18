@@ -86,7 +86,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Texto2}" FontSize="14" Margin="0,0,9,0"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding DeviceText}"/>
                         <TextBlock Grid.Column="2" Text="{Binding DbText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center" Margin="8,0,4,0"
                                    Typography.NumeralAlignment="Tabular"/>
                         <ToggleButton Grid.Column="3" IsChecked="{Binding Muted}" ToolTip="{DynamicResource s.mezcla.silenciar}">
@@ -129,6 +130,14 @@
                         <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="{Binding Music.PlayPauseGlyph}" Click="MusicaPausa_Click" ToolTip="{DynamicResource s.musica.pausa}"/>
                         <Button Grid.Column="3" Style="{StaticResource BotonIcono}" Content="&#xE893;" Click="MusicaSiguiente_Click" ToolTip="{DynamicResource s.musica.siguiente}"/>
                     </Grid>
+                    <!-- Micrófono: filtro de ruido (RNNoise) -->
+                    <CheckBox Grid.Row="1" Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding NoiseSuppression}"
+                              ToolTip="{DynamicResource s.mezcla.ruido.ayuda}">
+                        <CheckBox.Visibility>
+                            <Binding Path="IsMic"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                        </CheckBox.Visibility>
+                        <TextBlock Text="{DynamicResource s.mezcla.ruido}" FontSize="12" Foreground="{StaticResource B.Texto2}"/>
+                    </CheckBox>
                     <c:LevelMeter Grid.Row="2" Height="11" Margin="0,8,4,8"
                                   LeftDb="{Binding LeftDb}" RightDb="{Binding RightDb}"
                                   LeftPeakDb="{Binding LeftPeakDb}" RightPeakDb="{Binding RightPeakDb}" IsMuted="{Binding Muted}"/>
@@ -386,7 +395,41 @@
                                     <TextBlock Text="{DynamicResource s.mezclador}" Style="{StaticResource T.Seccion}"/>
                                     <TextBlock Text="{Binding Mixer.Count}" Style="{StaticResource T.Tenue}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <TextBlock Text="−60     −40     −20     −9     0 dB" Style="{StaticResource T.Tenue}" FontSize="10" HorizontalAlignment="Right" Opacity="0.7"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock Text="−60     −40     −20     −9     0 dB" Style="{StaticResource T.Tenue}" FontSize="10" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,18,0"/>
+                                    <!-- Bajar el juego cuando hablo (compresor con sidechain en el micrófono) -->
+                                    <CheckBox Style="{StaticResource Interruptor}" IsChecked="{Binding DuckingEnabled}" ToolTip="{DynamicResource s.mezcla.bajar.ayuda}" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource s.mezcla.bajar}" FontSize="12.5" FontWeight="Medium"/>
+                                    </CheckBox>
+                                    <ToggleButton x:Name="BajarAjustes" Style="{StaticResource IconoAlternar}" Content="&#xE713;" Margin="6,0,0,0"
+                                                  ToolTip="{DynamicResource s.mezcla.bajar.ajustes}"/>
+                                    <Popup IsOpen="{Binding IsChecked, ElementName=BajarAjustes}" PlacementTarget="{Binding ElementName=BajarAjustes}"
+                                           Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                                           Closed="BajarAjustes_Closed">
+                                        <Border Width="300" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1"
+                                                CornerRadius="12" Padding="16,14">
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource s.mezcla.bajar}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{DynamicResource s.mezcla.bajar.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,3,0,12"/>
+                                                <TextBlock Text="{DynamicResource s.mezcla.bajar.mic}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
+                                                <ComboBox ItemsSource="{Binding DuckingTriggers}" SelectedItem="{Binding DuckingTrigger}" DisplayMemberPath="DeviceText"/>
+                                                <TextBlock Text="{Binding DuckingHint}" Foreground="{StaticResource B.Aviso}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                <Grid Margin="0,12,0,2">
+                                                    <TextBlock Text="{DynamicResource s.mezcla.bajar.cuanto}" Style="{StaticResource T.Tenue}"/>
+                                                    <TextBlock Text="{Binding DuckingReductionText}" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                </Grid>
+                                                <Slider Style="{StaticResource Deslizador}" Minimum="6" Maximum="20" SmallChange="1" LargeChange="2"
+                                                        IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding DuckingReductionDb}"/>
+                                                <Grid Margin="0,10,0,2">
+                                                    <TextBlock Text="{DynamicResource s.mezcla.bajar.vuelve}" Style="{StaticResource T.Tenue}"/>
+                                                    <TextBlock Text="{Binding DuckingReleaseText}" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                </Grid>
+                                                <Slider Style="{StaticResource Deslizador}" Minimum="100" Maximum="1500" SmallChange="50" LargeChange="100"
+                                                        IsSnapToTickEnabled="True" TickFrequency="50" Value="{Binding DuckingReleaseMs}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Popup>
+                                </StackPanel>
                             </Grid>
                             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding Mixer}" ItemTemplate="{StaticResource PlantillaCanal}">

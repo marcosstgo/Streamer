@@ -21,7 +21,7 @@ public sealed record StreamTotals(ulong Bytes, int Frames, int Dropped, TimeSpan
 /// El estudio: arranca el motor, arma escenas y fuentes en libobs desde lo guardado, maneja el mezclador
 /// y la transmisión, y expone todo lo que la ventana principal muestra.
 /// </summary>
-public sealed class StudioViewModel : ObservableObject, IDisposable
+public sealed partial class StudioViewModel : ObservableObject, IDisposable
 {
     public AppOptions Options { get; }
     public ConfigStore Store { get; private set; } = null!;
@@ -200,6 +200,8 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         foreach (var s in built) Scenes.Add(s);
         foreach (var a in audio) _channels[a.Config.Id] = a;
         AssignAudioChannels();
+        RefreshDuckingTriggers();
+        ApplyDucking();
 
         EngineState = EngineState.Ready;
         Raise(nameof(StatusText));
@@ -216,11 +218,28 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         if (!string.IsNullOrEmpty(Options.VideoPath))
             principal.Sources.Insert(0, new SourceConfig { Kind = SourceKind.Media, Name = "Video de prueba", Settings = { ["local_file"] = Path.GetFullPath(Options.VideoPath) } });
         if (!string.IsNullOrEmpty(Options.MusicDir))
-            c.Audio.Add(new SourceConfig
+            c.Audio.Add(AudioDefaults.ApplyFactory(new SourceConfig
             {
                 Kind = SourceKind.Music, Name = "Música de prueba",
                 Settings = { [MusicKeys.Folder] = Path.GetFullPath(Options.MusicDir), [MusicKeys.Repeat] = "true", [MusicKeys.Shuffle] = "false" },
+            }));
+        if (!string.IsNullOrEmpty(Options.AudioTestDir))
+        {
+            // Mezcla: un «juego» con un tono seguido, una «voz» (tono de 4 s que el autotest vuelve a tocar cuando quiere)
+            // y ruido blanco con el filtro de ruido. El runner no tiene micrófono: la voz es un archivo y es la que dispara.
+            string dir = Path.GetFullPath(Options.AudioTestDir);
+            SourceConfig File(string name, string file, bool loop) => AudioDefaults.ApplyFactory(new SourceConfig
+            {
+                Kind = SourceKind.Media, Name = name,
+                Settings = { ["local_file"] = Path.Combine(dir, file), ["looping"] = loop ? "true" : "false" },
             });
+            var juego = File(AutoTestNames.Game, "juego.wav", true);
+            var voz = File(AutoTestNames.Voice, "voz.wav", false);
+            var ruido = File(AutoTestNames.Noise, "ruido.wav", true);
+            ruido.NoiseSuppression = true;
+            c.Audio.Add(juego); c.Audio.Add(voz); c.Audio.Add(ruido);
+            c.Ducking = new DuckingConfig { Enabled = false, TriggerId = voz.Id };
+        }
     }
 
     SceneVM BuildScene(SceneConfig cfg)
@@ -255,7 +274,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
 
     AudioChannelVM BuildChannel(SourceConfig cfg, bool global)
     {
-        var ch = new AudioChannelVM(cfg, global, Save);
+        var ch = new AudioChannelVM(cfg, global, Save) { NoiseChanged = ApplyNoise };
         if (cfg.Kind == SourceKind.Music)
         {
             // Escoge la canción (la última que sonó, saltando las que faltan) antes de crear la fuente.
@@ -269,6 +288,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             ch.Obs.Volume = (float)cfg.Volume;
             ch.Obs.Muted = cfg.Muted;
             ch.Meter = ObsVolMeter.Attach(Engine!, ch.Obs);
+            ApplyNoise(ch);
         }
         return ch;
     }
@@ -350,6 +370,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
     public void AddSource(SourceConfig cfg)
     {
         if (Engine == null) return;
+        AudioDefaults.ApplyFactory(cfg); // fuente nueva: niveles de fábrica (las guardadas no se tocan)
         if (cfg.IsAudioOnly)
         {
             // Dos fuentes del mismo tipo y el mismo dispositivo = el audio sale doble: avisar.
@@ -361,6 +382,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             _channels[cfg.Id] = ch;
             AssignAudioChannels();
             RebuildMixer();
+            ApplyDucking();
             Save();
             AddActivity(L.F("s.act.audionuevo", cfg.Name), "info");
             return;
@@ -373,6 +395,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         scene.Sources.Insert(0, vm);
         SelectedSource = vm;
         RebuildMixer();
+        ApplyDucking();
         RefreshDetails();
         Save();
         AddActivity(L.F("s.act.fuentenueva", cfg.Name), "info");
@@ -394,6 +417,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
     void DisposeSource(SourceVM s)
     {
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
+        RemoveFilters(s.Config.Id);
         s.Item?.Remove();
         s.Obs?.Remove();
         s.Item = null; s.Obs = null;
@@ -420,9 +444,11 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         Collection.Audio.Remove(ch.Config);
         ch.Music?.Dispose();
         ch.Meter?.Dispose();
+        RemoveFilters(ch.Config.Id);
         ch.Obs?.Remove();
         AssignAudioChannels();
         RebuildMixer();
+        ApplyDucking(); // si era el micrófono que disparaba, pasa al siguiente
         Save();
     }
 
@@ -449,6 +475,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             if (!ch.IsGlobal && !wanted.Contains(ch)) { ch.Meter?.Dispose(); _channels.Remove(id); }
         Mixer.Clear();
         foreach (var ch in wanted) Mixer.Add(ch);
+        RefreshDuckingTriggers();
     }
 
     /// <summary>Animación del mezclador: se llama en cada cuadro de la interfaz.</summary>
@@ -703,6 +730,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         {
             _stream?.Dispose();
             DetachPreview();
+            ReleaseFilters();
             foreach (var ch in _channels.Values)
             {
                 ch.Music?.Dispose();

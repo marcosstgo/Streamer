@@ -49,7 +49,7 @@
                                     <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Texto2}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" ToolTip="{Binding Title}"/>
                                     <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Grid>

@@ -13,6 +13,15 @@ public static class SourceTypes
     public const string Image = "image_source";
 }
 
+/// <summary>Filtros de audio de obs-filters (OBS 33.0.3) y los nombres de sus ajustes.</summary>
+public static class FilterTypes
+{
+    /// <summary>compressor-filter.c: ratio, threshold (double, dB), attack_time / release_time (int, ms), output_gain, sidechain_source (nombre).</summary>
+    public const string Compressor = "compressor_filter";
+    /// <summary>noise-suppress-filter.c: method = "rnnoise" | "speex", suppress_level (solo speex).</summary>
+    public const string NoiseSuppress = "noise_suppress_filter_v2";
+}
+
 /// <summary>
 /// Listas para escoger (monitores, ventanas, dispositivos de audio). libobs las arma en las propiedades de cada tipo
 /// de fuente; se crea una fuente privada temporal, se lee la lista y se suelta.

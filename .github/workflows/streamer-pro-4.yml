@@ -55,10 +55,13 @@ jobs:
         run: |
           Expand-Archive obs.zip -DestinationPath $env:OBS_FULL
           pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs $env:OBS_FULL -Destino "$env:PKG\obs"
-          foreach ($f in 'core\win-capture\data\graphics-hook64.dll','core\win-capture\data\inject-helper64.exe','core\win-capture\data\get-graphics-offsets64.exe','bin\64bit\libobs-winrt.dll','bin\64bit\obs.dll') {
+          foreach ($f in 'core\win-capture\data\graphics-hook64.dll','core\win-capture\data\inject-helper64.exe','core\win-capture\data\get-graphics-offsets64.exe','bin\64bit\libobs-winrt.dll','bin\64bit\obs.dll','core\obs-filters\obs-filters.dll') {
             $p = Join-Path "$env:PKG\obs" $f
             if (Test-Path $p) { Write-Host "ok  $f" } else { Write-Host "FALTA $f"; Get-ChildItem "$env:PKG\obs\core\win-capture" -Recurse | Select-Object -First 30 FullName }
           }
+          # obs-filters trae el compresor (bajar el juego al hablar) y RNNoise (filtro de ruido): sin él no hay mezcla.
+          if (-not (Test-Path "$env:PKG\obs\core\obs-filters\obs-filters.dll")) { Write-Host "FALTA obs-filters en el paquete"; exit 1 }
+          Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -File | Select-Object -First 15 | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
 
       - name: Publicar Streamer Pro 4 (autocontenido, junto a obs\)
         id: publish
@@ -96,6 +99,13 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=880:sample_rate=48000:duration=5" -ac 2 "musica\02 Tono 880.wav"
           "no es audio" | Out-File musica\notas.txt
           Get-ChildItem musica | Format-Table Name, Length
+          # Mezcla: «juego» = tono seguido de 440 Hz a −12 dBFS de pico (en bucle); «voz» = 4 s de 1 kHz a −15 dBFS de pico
+          # (la voz normal con la que se calibra «Cuánto baja»); ruido blanco para el filtro RNNoise. WAV para que el nivel sea exacto.
+          New-Item -ItemType Directory -Force mezcla | Out-Null
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "aevalsrc=0.2512*sin(2*PI*440*t):s=48000:d=10" -ac 2 -c:a pcm_s16le mezcla\juego.wav
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "aevalsrc=0.1778*sin(2*PI*1000*t):s=48000:d=4" -ac 2 -c:a pcm_s16le mezcla\voz.wav
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "anoisesrc=color=white:amplitude=0.1:r=48000:d=10" -ac 2 -c:a pcm_s16le mezcla\ruido.wav
+          Get-ChildItem mezcla | Format-Table Name, Length
 
       - name: Prueba de humo — la app real transmite al canal de pruebas
         shell: pwsh
@@ -105,7 +115,8 @@ jobs:
           New-Item -ItemType Directory -Force $env:OUT | Out-Null
           $video = (Resolve-Path prueba.mp4).Path
           $musica = (Resolve-Path musica).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','45','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--out',"`"$env:OUT`"")
+          $mezcla = (Resolve-Path mezcla).Path
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','70','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -130,12 +141,18 @@ jobs:
           Get-Content "$env:OUT\sp4.log" -ErrorAction SilentlyContinue | Select-Object -Last 150
           Write-Host "---- música (sp4.log)"
           Select-String -Path "$env:OUT\sp4.log" -Pattern 'Tocando:|Música|música' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+          Write-Host "---- mezcla (sp4.log)"
+          Select-String -Path "$env:OUT\sp4.log" -Pattern 'mezcla|Bajar al hablar|Filtro de ruido|obs-filters' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
           Write-Host "---- autotest.json"
           Get-Content "$env:OUT\autotest.json" -ErrorAction SilentlyContinue
           Write-Host "Código de salida: $code"
           $summary = "## Prueba de humo`n- código de salida: $code`n"
           if (Test-Path "$env:OUT\autotest.json") {
             $j = Get-Content "$env:OUT\autotest.json" -Raw | ConvertFrom-Json
+            if ($j.mezcla) {
+              $m = $j.mezcla
+              $summary += "- mezcla: ruido quitado por RNNoise $($m.ruido_quitado_db) dB; bajar al hablar apagado $($m.apagado.bajo_db) dB, a 15 dB → bajó $($m.prendido_15.bajo_db) dB (volvió en $($m.prendido_15.volvio_ms) ms), a 8 dB → bajó $($m.prendido_8.bajo_db) dB, apagado otra vez $($m.apagado_otra_vez.bajo_db) dB`n"
+            }
             if ($j.musica) { $summary += "- música: $($j.musica.canciones) canciones, $($j.musica.empezadas) empezadas, $($j.musica.avances_por_fin) avances por media_ended, tocadas [$($j.musica.tocadas -join ',')]`n" }
             $summary += "- bytes: $($j.bytes), cuadros: $($j.cuadros), perdidos: $($j.perdidos), ~$($j.kbps_promedio) kbps, $($j.codificador)`n- vista previa: $($j.vista_previa), medidores: $($j.medidores_actualizaciones) actualizaciones`n- fallas: $($j.fallas -join '; ')`n"
           }
