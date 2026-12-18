@@ -220,10 +220,6 @@ internal static unsafe class Program
             obs_source_update(src, upd);
             obs_data_release(upd);
             Thread.Sleep(1500);
-            uint mw = obs_source_get_width(src), mh = obs_source_get_height(src);
-            for (int t = 0; t < 10 && mw == 0; t++) { Thread.Sleep(500); mw = obs_source_get_width(src); mh = obs_source_get_height(src); }
-            Say($"monitor {monitorIdx} escogido: {mw}x{mh}");
-            if (mw == 0 || mh == 0) { Say("La captura de monitor da 0x0: no se transmite (saldría negro)"); return 8; }
         }
 
         // Escena con la fuente ajustada al lienzo, centrada y sin deformar.
@@ -234,6 +230,14 @@ internal static unsafe class Program
         float* bounds = stackalloc float[2] { outW, outH };
         obs_sceneitem_set_bounds(item, bounds);
         obs_set_output_source(0, obs_scene_get_source(scene));
+        if (sourceKind == "monitor")
+        {
+            // La captura solo arranca cuando la fuente se muestra (duplicator_capture_tick): medir después de ponerla en la salida.
+            uint mw = 0, mh = 0;
+            for (int t = 0; t < 16 && mw == 0; t++) { Thread.Sleep(500); mw = obs_source_get_width(src); mh = obs_source_get_height(src); }
+            Say($"monitor {monitorIdx} escogido: {mw}x{mh}");
+            if (mw == 0 || mh == 0) { Say("La captura de monitor da 0x0: no se transmite (saldría negro)"); return 8; }
+        }
 
         // Audio del sistema y micrófono como fuentes separadas (canales 1 y 2), si hay dispositivos.
         IntPtr desk = IntPtr.Zero, mic = IntPtr.Zero;
@@ -290,7 +294,7 @@ internal static unsafe class Program
                 if (!obs_output_active(output)) { Say($"la salida se cayó: {Str(obs_output_get_last_error(output))}"); exit = 9; break; }
                 double secs = (Clock.Elapsed - start).TotalSeconds;
                 ulong bytes = obs_output_get_total_bytes(output);
-                Say($"t={secs,5:0}s  bytes={bytes,10}  ~{bytes * 8 / 1000.0 / secs,6:0} kbps  cuadros={obs_output_get_total_frames(output)}  perdidos={obs_output_get_frames_dropped(output)}");
+                Say($"t={secs,5:0}s  bytes={bytes,10}  ~{bytes * 8 / 1000.0 / secs,6:0} kbps  cuadros={obs_output_get_total_frames(output)}  perdidos={obs_output_get_frames_dropped(output)}  fuente={obs_source_get_width(src)}x{obs_source_get_height(src)}");
             }
             ulong total = obs_output_get_total_bytes(output);
             int frames = obs_output_get_total_frames(output), dropped = obs_output_get_frames_dropped(output);
