@@ -63,6 +63,11 @@ jobs:
           dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md "$env:PKG\" -Force
           Copy-Item StreamerPro4\README.md "$env:PKG\LEEME.md" -Force
+          # libobs lanza sus ayudantes (prueba de NVENC/AMF/QSV, grabación) desde la carpeta del .exe principal,
+          # no desde la de obs.dll: sin esto NVENC no carga en la PC («CreateProcessW failed: 2»).
+          $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
+          foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force; Write-Host "ayudante junto al exe: $($a.Name)" }
+          if (-not (Test-Path "$env:PKG\obs-nvenc-test.exe")) { Write-Host "FALTA obs-nvenc-test.exe en el paquete"; exit 1 }
           $mb = (Get-ChildItem $env:PKG -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
           Write-Host ("Paquete: {0:N1} MB" -f $mb)
           "Paquete StreamerPro4-pc: $([math]::Round($mb,1)) MB sin comprimir" >> $env:GITHUB_STEP_SUMMARY

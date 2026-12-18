@@ -32,7 +32,7 @@
     <sys:String x:Key="str_schedule_skipped_active">Scheduled start ignored because a stream is already active.</sys:String>
 
     <!-- Header -->
-    <sys:String x:Key="str_tagline">Professional streaming simplified</sys:String>
+    <sys:String x:Key="str_tagline">Corillo's streamer · professional streaming simplified</sys:String>
     <sys:String x:Key="str_server_prefix">Server:</sys:String>
     <sys:String x:Key="str_server_default">Server: --</sys:String>
     <sys:String x:Key="str_server_error">Server: Error</sys:String>
@@ -193,6 +193,9 @@ Details: {0}</sys:String>
     <sys:String x:Key="str_update_connecting">Connecting to GitHub...</sys:String>
     <sys:String x:Key="str_update_downloading_fmt">Downloading... {0:F1} MB / {1:F1} MB</sys:String>
     <sys:String x:Key="str_update_cancelled">Update cancelled.</sys:String>
+    <sys:String x:Key="str_update_no_sha">This version has no checksum (.sha256). For safety, it will not be installed.</sys:String>
+    <sys:String x:Key="str_update_verify_failed_fmt">The download failed verification ({0}). Nothing was installed.</sys:String>
+    <sys:String x:Key="str_update_install_failed_fmt">Could not replace the program ({0}). The current version is unchanged.</sys:String>
 
     <!-- Credits Window -->
     <sys:String x:Key="str_credits_tagline">Professional streaming simplified</sys:String>
@@ -212,5 +215,35 @@ Details: {0}</sys:String>
     <sys:String x:Key="str_credits_license_text2">When using third-party components, make sure to comply with their respective licenses.</sys:String>
     <sys:String x:Key="str_credits_thanks_section">Acknowledgements</sys:String>
     <sys:String x:Key="str_credits_thanks_text">To the open source community, everyone who contributes to the open source ecosystem, and the streamers who make content creation possible.</sys:String>
+    <sys:String x:Key="str_credits_subtitle">Built with community tools, open tech and a lot of iteration.</sys:String>
+    <sys:String x:Key="str_credits_ai_claude">Stabilization, automated tests and Corillo theme</sys:String>
+    <sys:String x:Key="str_credits_x264_role">CPU H.264 encoder (bundled with FFmpeg)</sys:String>
+    <sys:String x:Key="str_credits_obs_role">Inspiration and foundation of Streamer Pro 4 (libobs core). Not affiliated with the OBS Project</sys:String>
+    <sys:String x:Key="str_credits_mediamtx_role">Streaming server for the automated tests and for Corillo</sys:String>
+    <sys:String x:Key="str_credits_corillo_role">Puerto Rico's streaming platform · corillo.live</sys:String>
+    <sys:String x:Key="str_credits_license_text3">Streamer Pro is free software under GPL-3.0-or-later. Source code and third-party notices: github.com/marcosstgo/Streamer. The Streamer Pro and Corillo names and logos are not covered by the license.</sys:String>
 
+    <!-- 17-dic-2026: textos que estaban fijos en inglés + marca Corillo -->
+    <sys:String x:Key="str_src_online">Online</sys:String>
+    <sys:String x:Key="str_src_online_sub">Live sources</sys:String>
+    <sys:String x:Key="str_src_folder_sub">Playlist folders</sys:String>
+    <sys:String x:Key="str_src_file_sub">Single clip</sys:String>
+    <sys:String x:Key="str_src_capture_sub">Display capture</sys:String>
+    <sys:String x:Key="str_loop_playlist">Loop playlist</sys:String>
+    <sys:String x:Key="str_random_playlist">Randomize playlist</sys:String>
+    <sys:String x:Key="str_adv_sub">Engine and runtime behavior for streams.</sys:String>
+    <sys:String x:Key="str_profiles_sub">Choose a launch profile, then fine-tune the stream envelope below.</sys:String>
+    <sys:String x:Key="str_profile_custom">Custom</sys:String>
+    <sys:String x:Key="str_video_bitrate">Video Bitrate</sys:String>
+    <sys:String x:Key="str_audio_bitrate">Audio Bitrate</sys:String>
+    <sys:String x:Key="str_launch">Launch</sys:String>
+    <sys:String x:Key="str_launch_sub">Start the configured stream or stop the current session.</sys:String>
+    <sys:String x:Key="str_session">Session</sys:String>
+    <sys:String x:Key="str_logo_sub">Brand the output with a logo and keep its placement predictable.</sys:String>
+    <sys:String x:Key="str_fav_sub">Store reusable stream setups and load them quickly before going live.</sys:String>
+    <sys:String x:Key="str_history_sub">Recent sessions stay visible here for quick context and troubleshooting.</sys:String>
+    <sys:String x:Key="str_hw_accel">Hardware Acceleration</sys:String>
+    <sys:String x:Key="str_tagline_sub">Stream live sources, files or your screen to any platform.</sys:String>
+    <sys:String x:Key="str_brand_by">by Corillo</sys:String>
+    <sys:String x:Key="str_no_gpu">No GPU</sys:String>
 </ResourceDictionary>

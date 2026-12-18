@@ -95,7 +95,8 @@ public sealed class SourceVM : ObservableObject
         if (w > 0 && h > 0)
         {
             NoSignal = false;
-            Detail = string.IsNullOrEmpty(label) ? $"{KindText}  ·  {w}×{h}" : $"{label}  ·  {w}×{h}";
+            // La resolución va primero: si el texto no cabe, se corta el nombre y no los números.
+            Detail = string.IsNullOrEmpty(label) ? $"{KindText}  ·  {w}×{h}" : $"{w}×{h}  ·  {label}";
         }
         else
         {

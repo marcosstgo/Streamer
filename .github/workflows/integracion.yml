@@ -1,0 +1,47 @@
+name: Integración
+
+# Transmisión real: el motor de la app publica a un MediaMTX local (rtmp://localhost/live/...)
+# y las pruebas miden del lado del servidor (API de MediaMTX y ffprobe del stream).
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch: {}
+
+jobs:
+  integracion:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '8.0.x' }
+
+      - name: Bajar FFmpeg y MediaMTX
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/ci-binarios.ps1 -MediaMtx
+
+      - name: Compilar
+        shell: pwsh
+        run: dotnet build "Streamer.IntegrationTests/Streamer.IntegrationTests.csproj" -c Release
+
+      - name: Pruebas de integración (MediaMTX local)
+        shell: pwsh
+        env:
+          STREAMER_TARGET: local
+          STREAMER_TEST_LOGS: ${{ runner.temp }}\integracion-logs
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:STREAMER_TEST_LOGS | Out-Null
+          dotnet test "Streamer.IntegrationTests/Streamer.IntegrationTests.csproj" -c Release --no-build `
+            --logger "console;verbosity=normal" --logger "trx;LogFileName=integracion.trx" --results-directory TestResults
+
+      - name: Guardar registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integracion
+          path: |
+            TestResults/
+            ${{ runner.temp }}\integracion-logs

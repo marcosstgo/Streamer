@@ -32,7 +32,7 @@
     <sys:String x:Key="str_schedule_skipped_active">El inicio programado se ignoró porque ya hay un stream activo.</sys:String>
 
     <!-- Header -->
-    <sys:String x:Key="str_tagline">Streaming profesional simplificado</sys:String>
+    <sys:String x:Key="str_tagline">El streamer de Corillo · streaming profesional simplificado</sys:String>
     <sys:String x:Key="str_server_prefix">Servidor:</sys:String>
     <sys:String x:Key="str_server_default">Servidor: --</sys:String>
     <sys:String x:Key="str_server_error">Servidor: Error</sys:String>
@@ -193,6 +193,9 @@ Detalle: {0}</sys:String>
     <sys:String x:Key="str_update_connecting">Conectando con GitHub...</sys:String>
     <sys:String x:Key="str_update_downloading_fmt">Descargando... {0:F1} MB / {1:F1} MB</sys:String>
     <sys:String x:Key="str_update_cancelled">Actualización cancelada.</sys:String>
+    <sys:String x:Key="str_update_no_sha">Esta versión no trae su verificación (.sha256). Por seguridad no se actualiza.</sys:String>
+    <sys:String x:Key="str_update_verify_failed_fmt">La descarga no pasó la verificación ({0}). No se instaló nada.</sys:String>
+    <sys:String x:Key="str_update_install_failed_fmt">No se pudo reemplazar el programa ({0}). La versión actual sigue igual.</sys:String>
 
     <!-- Credits Window -->
     <sys:String x:Key="str_credits_tagline">Streaming profesional simplificado</sys:String>
@@ -208,9 +211,39 @@ Detalle: {0}</sys:String>
     <sys:String x:Key="str_credits_vs_role">Entorno de desarrollo (Community Edition)</sys:String>
     <sys:String x:Key="str_credits_libs_section">Librerías</sys:String>
     <sys:String x:Key="str_credits_license_section">Licencias</sys:String>
-    <sys:String x:Key="str_credits_license_text">FFmpeg es software independiente distribuido bajo su propia licencia (LGPL/GPL). Consulta ffmpeg.org para detalles.</sys:String>
+    <sys:String x:Key="str_credits_license_text">FFmpeg y x264 son software independiente bajo sus propias licencias (GPL). Consulta ffmpeg.org y videolan.org para detalles.</sys:String>
     <sys:String x:Key="str_credits_license_text2">Al usar componentes de terceros, asegúrate de cumplir sus respectivas licencias.</sys:String>
     <sys:String x:Key="str_credits_thanks_section">Agradecimientos</sys:String>
     <sys:String x:Key="str_credits_thanks_text">A la comunidad de software libre, a todos los que contribuyen al ecosistema open source, y a los streamers que hacen posible la creación de contenido.</sys:String>
+    <sys:String x:Key="str_credits_subtitle">Hecho con herramientas de la comunidad, tecnología abierta y mucha iteración.</sys:String>
+    <sys:String x:Key="str_credits_ai_claude">Estabilización, pruebas automáticas y tema Corillo</sys:String>
+    <sys:String x:Key="str_credits_x264_role">Codificador H.264 por CPU (incluido en FFmpeg)</sys:String>
+    <sys:String x:Key="str_credits_obs_role">Inspiración y base de Streamer Pro 4 (núcleo libobs). Sin afiliación con el proyecto OBS</sys:String>
+    <sys:String x:Key="str_credits_mediamtx_role">Servidor de streaming de las pruebas automáticas y de Corillo</sys:String>
+    <sys:String x:Key="str_credits_corillo_role">La plataforma de streaming de Puerto Rico · corillo.live</sys:String>
+    <sys:String x:Key="str_credits_license_text3">Streamer Pro es software libre bajo GPL-3.0-or-later. Código fuente y avisos de terceros: github.com/marcosstgo/Streamer. Los nombres y logos de Streamer Pro y Corillo no están cubiertos por la licencia.</sys:String>
 
+    <!-- 17-dic-2026: textos que estaban fijos en inglés + marca Corillo -->
+    <sys:String x:Key="str_src_online">En línea</sys:String>
+    <sys:String x:Key="str_src_online_sub">Fuentes en vivo</sys:String>
+    <sys:String x:Key="str_src_folder_sub">Carpetas de videos</sys:String>
+    <sys:String x:Key="str_src_file_sub">Un solo video</sys:String>
+    <sys:String x:Key="str_src_capture_sub">Tu pantalla</sys:String>
+    <sys:String x:Key="str_loop_playlist">Repetir la lista</sys:String>
+    <sys:String x:Key="str_random_playlist">Orden al azar</sys:String>
+    <sys:String x:Key="str_adv_sub">Cómo trabaja el motor durante la transmisión.</sys:String>
+    <sys:String x:Key="str_profiles_sub">Escoge un perfil y ajusta los detalles abajo.</sys:String>
+    <sys:String x:Key="str_profile_custom">A tu medida</sys:String>
+    <sys:String x:Key="str_video_bitrate">Bitrate de video</sys:String>
+    <sys:String x:Key="str_audio_bitrate">Bitrate de audio</sys:String>
+    <sys:String x:Key="str_launch">Salir al aire</sys:String>
+    <sys:String x:Key="str_launch_sub">Empieza la transmisión o detén la que está corriendo.</sys:String>
+    <sys:String x:Key="str_session">Sesión</sys:String>
+    <sys:String x:Key="str_logo_sub">Pon tu logo encima del video, en la esquina que escojas.</sys:String>
+    <sys:String x:Key="str_fav_sub">Guarda tus ajustes y cárgalos rápido antes de salir al aire.</sys:String>
+    <sys:String x:Key="str_history_sub">Lo último que pasó, para entender rápido cualquier problema.</sys:String>
+    <sys:String x:Key="str_hw_accel">Aceleración por hardware</sys:String>
+    <sys:String x:Key="str_tagline_sub">Transmite en vivo, archivos o tu pantalla a cualquier plataforma.</sys:String>
+    <sys:String x:Key="str_brand_by">de Corillo</sys:String>
+    <sys:String x:Key="str_no_gpu">Sin GPU</sys:String>
 </ResourceDictionary>

@@ -55,6 +55,7 @@ namespace Streamer
             // --- Development section ---
             AddSectionHeader("\U0001F468\u200D\U0001F4BB", Str.G("str_credits_dev_section"), accentBrush);
             AddCreditCard("Marcos Santiago", Str.G("str_credits_dev_arch"), "\U0001F9D1\u200D\U0001F4BB", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
+            AddCreditCard("Claude (Anthropic)", Str.G("str_credits_ai_claude"), "\u2728", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
             AddCreditCard("GitHub Copilot", Str.G("str_credits_ai_code"), "\U0001F916", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
             AddCreditCard("ChatGPT", Str.G("str_credits_ai_design"), "\U0001F4AC", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
             AddCreditCard("DeepSeek", Str.G("str_credits_ai_research"), "\U0001F50D", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
@@ -63,6 +64,10 @@ namespace Streamer
             // --- Technology section ---
             AddSectionHeader("\u26A1", Str.G("str_credits_tech_section"), accentBrush);
             AddCreditCard("FFmpeg", Str.G("str_credits_ffmpeg_role"), "\U0001F3A5", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
+            AddCreditCard("x264 (VideoLAN)", Str.G("str_credits_x264_role"), "\U0001F39E\uFE0F", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
+            AddCreditCard("OBS Studio", Str.G("str_credits_obs_role"), "\u23FA\uFE0F", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
+            AddCreditCard("MediaMTX", Str.G("str_credits_mediamtx_role"), "\U0001F4E1", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
+            AddCreditCard("Corillo", Str.G("str_credits_corillo_role"), "\U0001F7E0", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
             AddCreditCard(".NET 8 / WPF", Str.G("str_credits_dotnet_role"), "\U0001F3D7\uFE0F", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
             AddCreditCard("Visual Studio 2022", Str.G("str_credits_vs_role"), "\U0001F4BB", cardBg, borderBrush, textPrimary, textSecondary, successBrush);
             AddSpacer();
@@ -76,6 +81,7 @@ namespace Streamer
             AddSectionHeader("\U0001F4C4", Str.G("str_credits_license_section"), accentBrush);
             AddWrappedText(Str.G("str_credits_license_text"), textMuted);
             AddWrappedText(Str.G("str_credits_license_text2"), textMuted);
+            AddWrappedText(Str.G("str_credits_license_text3"), textMuted);
             AddSpacer();
 
             // --- Thanks section ---
