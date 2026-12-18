@@ -1,0 +1,161 @@
+<Window x:Class="StreamerPro4.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource s.ajustes}" Width="680" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource B.Panel}" Foreground="{StaticResource B.Texto}"
+        FontFamily="{StaticResource FuenteUI}" FontSize="13" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="64" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Etiqueta" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="Ayuda" TargetType="TextBlock" BasedOn="{StaticResource T.Tenue}">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Encabezado -->
+        <Grid Height="76" Margin="24,0,10,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource B.AcentoSuave}">
+                    <TextBlock Text="&#xE713;" Style="{StaticResource T.Icono}" FontSize="18" Foreground="{StaticResource B.AcentoClaro}"/>
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource s.ajustes}" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource s.ajustes.sub}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </StackPanel>
+            <Button Style="{StaticResource BotonCerrar}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Click="Cancelar_Click"/>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Margin="24,0,24,8">
+            <!-- Destino -->
+            <Border Style="{StaticResource Tarjeta}" Padding="18,16">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.destino}" Style="{StaticResource T.Seccion}" Margin="0,0,0,14"/>
+                    <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="Servidor"/>
+                        <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Margin="8,0,0,0" Click="Corillo_Click" Content="Corillo"/>
+                    </Grid>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.canal}" Style="{StaticResource Etiqueta}"/>
+                            <TextBox x:Name="Canal"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource s.aj.clave}" Style="{StaticResource Etiqueta}"/>
+                            <PasswordBox x:Name="Clave"/>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="&#xE72E;" Style="{StaticResource T.Icono}" FontSize="11" Foreground="{StaticResource B.Bien}" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="EstadoClave" Style="{StaticResource T.Tenue}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Video -->
+            <Border x:Name="SeccionVideo" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,14">
+                        <TextBlock Text="{DynamicResource s.aj.video}" Style="{StaticResource T.Seccion}"/>
+                        <TextBlock x:Name="AvisoVivo" Text="{DynamicResource s.aj.envivo}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" HorizontalAlignment="Right" Visibility="Collapsed"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.resolucion}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="Resolucion"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource s.aj.fps}" Style="{StaticResource Etiqueta}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="Fps30" Style="{StaticResource Pastilla}" GroupName="fps" Content="30"/>
+                                <RadioButton x:Name="Fps60" Style="{StaticResource Pastilla}" GroupName="fps" Content="60"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="{DynamicResource s.aj.bitrate}" Style="{StaticResource Etiqueta}"/>
+                            <TextBox x:Name="Bitrate"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.video.ayuda}" Style="{StaticResource Ayuda}"/>
+
+                    <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}"/>
+                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="NVENC"/>
+                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="x264"/>
+                    </StackPanel>
+                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Conexión e idioma -->
+            <Border Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.general}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
+                    <CheckBox x:Name="Reconectar" Style="{StaticResource Interruptor}">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.reconectar}" FontWeight="Medium"/>
+                            <TextBlock Text="{DynamicResource s.aj.reconectar.ayuda}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </CheckBox>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="200"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource s.aj.idioma}" FontWeight="Medium"/>
+                        </StackPanel>
+                        <ComboBox x:Name="Idioma" Grid.Column="1">
+                            <ComboBoxItem Content="Español" Tag="es"/>
+                            <ComboBoxItem Content="English" Tag="en"/>
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="Error" Foreground="{StaticResource B.Vivo}" Margin="2,10,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+        </StackPanel>
+
+        <!-- Pie -->
+        <Border Grid.Row="2" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.cancelar}" Click="Cancelar_Click" MinWidth="110"/>
+                <Button Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.guardar}" Click="Guardar_Click" MinWidth="130" Margin="10,0,0,0" IsDefault="True"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

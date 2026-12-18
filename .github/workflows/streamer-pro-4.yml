@@ -1,0 +1,147 @@
+name: Streamer Pro 4
+
+# Compila Streamer Pro 4 (WPF + libobs), corre las pruebas, arma el paquete para la PC con el OBS oficial recortado,
+# y hace una prueba de humo real: abre la app, transmite al canal de pruebas de Corillo, toma capturas y sale.
+# Una corrida a la vez: el destino es el servidor real.
+on:
+  push:
+    branches: [streamer-pro-4]
+  workflow_dispatch: {}
+
+concurrency:
+  group: streamer-pro-4
+  cancel-in-progress: false
+
+jobs:
+  sp4:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      OBS_TAG: '33.0.3'
+      OBS_FULL: C:\obs-completo
+      PKG: C:\sp4
+      OUT: C:\sp4-autotest
+      STREAM_NAME: sp4-ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Pruebas de la lógica (ajustes, clave DPAPI, listas de monitores)
+        shell: pwsh
+        run: dotnet test StreamerPro4/StreamerPro4.Tests/StreamerPro4.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: obs.zip
+          key: obs-win-x64-${{ env.OBS_TAG }}
+
+      - name: Bajar OBS ${{ env.OBS_TAG }} (zip portable oficial)
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$env:OBS_TAG" -R obsproject/obs-studio -p "OBS-Studio-*-Windows-x64.zip" -O obs.zip
+
+      - name: Recortar OBS a lo que usa Streamer Pro 4
+        shell: pwsh
+        run: |
+          Expand-Archive obs.zip -DestinationPath $env:OBS_FULL
+          pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs $env:OBS_FULL -Destino "$env:PKG\obs"
+          foreach ($f in 'core\win-capture\data\graphics-hook64.dll','core\win-capture\data\inject-helper64.exe','core\win-capture\data\get-graphics-offsets64.exe','bin\64bit\libobs-winrt.dll','bin\64bit\obs.dll') {
+            $p = Join-Path "$env:PKG\obs" $f
+            if (Test-Path $p) { Write-Host "ok  $f" } else { Write-Host "FALTA $f"; Get-ChildItem "$env:PKG\obs\core\win-capture" -Recurse | Select-Object -First 30 FullName }
+          }
+
+      - name: Publicar Streamer Pro 4 (autocontenido, junto a obs\)
+        id: publish
+        shell: pwsh
+        run: |
+          dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md "$env:PKG\" -Force
+          Copy-Item StreamerPro4\README.md "$env:PKG\LEEME.md" -Force
+          $mb = (Get-ChildItem $env:PKG -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+          Write-Host ("Paquete: {0:N1} MB" -f $mb)
+          "Paquete StreamerPro4-pc: $([math]::Round($mb,1)) MB sin comprimir" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Pantalla del runner a 1920x1080 (para las capturas)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; Write-Host "Resolución cambiada" } catch { Write-Host "No se pudo cambiar la resolución: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { Write-Host "Pantalla: $($_.Bounds)" }
+
+      - name: Video de prueba (FFmpeg)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
+          Get-Item prueba.mp4 | Format-Table Name, Length
+
+      - name: Prueba de humo — la app real transmite al canal de pruebas
+        shell: pwsh
+        env:
+          CORILLO_PRUEBAS_KEY: ${{ secrets.CORILLO_PRUEBAS_KEY }}
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          $video = (Resolve-Path prueba.mp4).Path
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','45','--video',"`"$video`"",'--out',"`"$env:OUT`"")
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
+          # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $p.HasExited; $i++) {
+            Start-Sleep 3
+            if ((Test-Path "$env:OUT\sp4.log") -and (Select-String -Path "$env:OUT\sp4.log" -Pattern 'Autotest: EN VIVO' -Quiet)) { $ok = $true; break }
+          }
+          if ($ok) {
+            Start-Sleep 8
+            ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe.json"
+          } else { Write-Host "La app no llegó a EN VIVO" }
+          $p.WaitForExit(240000) | Out-Null
+          if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
+          # El repo es público: tachar la clave y las IP antes de mostrar o subir nada.
+          foreach ($f in Get-ChildItem $env:OUT -File -Include *.log,*.json -Recurse) {
+            $t = Get-Content $f.FullName -Raw
+            if ($t -and $env:CORILLO_PRUEBAS_KEY) { $t = $t.Replace($env:CORILLO_PRUEBAS_KEY, '***') }
+            if ($t) { $t = $t -replace '\(\d{1,3}(\.\d{1,3}){3}\)', '(IP oculta)' -replace '\b\d{1,3}(\.\d{1,3}){3}\b', 'IP-oculta' }
+            Set-Content $f.FullName $t -Encoding utf8
+          }
+          Remove-Item -Recurse -Force "$env:OUT\datos" -ErrorAction SilentlyContinue
+          Get-Content "$env:OUT\sp4.log" -ErrorAction SilentlyContinue | Select-Object -Last 150
+          Write-Host "---- autotest.json"
+          Get-Content "$env:OUT\autotest.json" -ErrorAction SilentlyContinue
+          Write-Host "Código de salida: $code"
+          $summary = "## Prueba de humo`n- código de salida: $code`n"
+          if (Test-Path "$env:OUT\autotest.json") {
+            $j = Get-Content "$env:OUT\autotest.json" -Raw | ConvertFrom-Json
+            $summary += "- bytes: $($j.bytes), cuadros: $($j.cuadros), perdidos: $($j.perdidos), ~$($j.kbps_promedio) kbps, $($j.codificador)`n- vista previa: $($j.vista_previa), medidores: $($j.medidores_actualizaciones) actualizaciones`n- fallas: $($j.fallas -join '; ')`n"
+          }
+          if (Test-Path "$env:OUT\probe.json") {
+            $pj = Get-Content "$env:OUT\probe.json" -Raw | ConvertFrom-Json
+            $v = $pj.streams | Where-Object codec_type -eq 'video'
+            $a = $pj.streams | Where-Object codec_type -eq 'audio'
+            $summary += "- ffprobe: video $($v.codec_name) $($v.profile) $($v.width)x$($v.height) $($v.r_frame_rate) · audio $($a.codec_name) $($a.sample_rate) Hz $($a.channels) canales`n"
+            if ($v.codec_name -ne 'h264' -or $a.codec_name -ne 'aac') { Write-Host "ffprobe no vio H264 + AAC"; $code = 40 }
+          } else { Write-Host "Sin ffprobe"; if ($code -eq 0) { $code = 41 } }
+          $summary >> $env:GITHUB_STEP_SUMMARY
+          exit $code
+
+      - name: Guardar capturas y registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp4-autotest
+          path: C:\sp4-autotest
+          if-no-files-found: ignore
+
+      - name: Paquete para la PC (descomprimir en C:\StreamerPro4 y abrir StreamerPro4.exe)
+        if: always() && steps.publish.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamerPro4-pc
+          path: C:\sp4
+          retention-days: 14

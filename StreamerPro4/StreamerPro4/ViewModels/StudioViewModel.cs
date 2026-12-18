@@ -1,0 +1,697 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+using StreamerPro4.Services;
+
+namespace StreamerPro4.ViewModels;
+
+public enum EngineState { Starting, Ready, Failed }
+public enum LiveState { Idle, Connecting, Live, Reconnecting, Stopping }
+
+public sealed record ActivityItem(string Time, string Text, string Kind);
+
+/// <summary>Totales de la última transmisión (para el resumen y el autotest).</summary>
+public sealed record StreamTotals(ulong Bytes, int Frames, int Dropped, TimeSpan Duration, string Encoder);
+
+/// <summary>
+/// El estudio: arranca el motor, arma escenas y fuentes en libobs desde lo guardado, maneja el mezclador
+/// y la transmisión, y expone todo lo que la ventana principal muestra.
+/// </summary>
+public sealed class StudioViewModel : ObservableObject, IDisposable
+{
+    public AppOptions Options { get; }
+    public ConfigStore Store { get; private set; } = null!;
+    public AppSettings Settings { get; private set; } = new();
+    public SceneCollection Collection { get; private set; } = new();
+    public ObsEngine? Engine { get; private set; }
+
+    public ObservableCollection<SceneVM> Scenes { get; } = new();
+    public ObservableCollection<AudioChannelVM> Mixer { get; } = new();
+    public ObservableCollection<ActivityItem> Activity { get; } = new();
+
+    /// <summary>Clave para el autotest (variable de entorno); nunca se guarda en disco en texto plano.</summary>
+    public string? KeyOverride { get; set; }
+
+    ObsStream? _stream;
+    ObsDisplay? _display;
+    readonly Dictionary<string, AudioChannelVM> _channels = new();
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    DateTime? _liveSince;
+    ulong _lastBytes;
+    double _lastBytesAt;
+    TimeSpan _lastCpu;
+    double _lastCpuAt;
+    bool _ticking;
+
+    public event Action<double>? BitrateSample;
+
+    public StudioViewModel(AppOptions options)
+    {
+        Options = options;
+        _timer.Tick += async (_, _) => await TickAsync();
+    }
+
+    // ================================================================ estado para la interfaz
+
+    EngineState _engineState = EngineState.Starting;
+    public EngineState EngineState { get => _engineState; private set { if (Set(ref _engineState, value)) Raise(nameof(EngineText)); } }
+
+    LiveState _liveState = LiveState.Idle;
+    public LiveState LiveState
+    {
+        get => _liveState;
+        private set
+        {
+            if (!Set(ref _liveState, value)) return;
+            Raise(nameof(IsLive)); Raise(nameof(IsBusy)); Raise(nameof(CanEditVideo)); Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
+        }
+    }
+    public bool IsLive => LiveState is LiveState.Live or LiveState.Reconnecting;
+    public bool IsBusy => LiveState is LiveState.Connecting or LiveState.Stopping;
+    public bool CanEditVideo => LiveState == LiveState.Idle;
+
+    public string StatusText => LiveState switch
+    {
+        LiveState.Connecting => L.T("s.estado.conectando"),
+        LiveState.Live => L.T("s.estado.envivo"),
+        LiveState.Reconnecting => L.T("s.estado.reconectando"),
+        LiveState.Stopping => L.T("s.estado.terminando"),
+        _ => EngineState == EngineState.Ready ? L.T("s.estado.listo") : EngineState == EngineState.Failed ? L.T("s.estado.sinmotor") : L.T("s.estado.arrancando"),
+    };
+
+    public string LiveButtonText => LiveState switch
+    {
+        LiveState.Connecting => L.T("s.vivo.conectando"),
+        LiveState.Stopping => L.T("s.vivo.terminando"),
+        LiveState.Live or LiveState.Reconnecting => L.T("s.vivo.terminar"),
+        _ => L.T("s.vivo.salir"),
+    };
+
+    string _timeText = "00:00:00";
+    public string TimeText { get => _timeText; private set => Set(ref _timeText, value); }
+    string _kbpsText = "0";
+    public string KbpsText { get => _kbpsText; private set => Set(ref _kbpsText, value); }
+    string _droppedText = "0";
+    public string DroppedText { get => _droppedText; private set => Set(ref _droppedText, value); }
+    string _droppedPctText = "0.0 %";
+    public string DroppedPctText { get => _droppedPctText; private set => Set(ref _droppedPctText, value); }
+    string _cpuText = "—";
+    public string CpuText { get => _cpuText; private set => Set(ref _cpuText, value); }
+    string _fpsText = "—";
+    public string FpsText { get => _fpsText; private set => Set(ref _fpsText, value); }
+    string _encoderText = "—";
+    public string EncoderText { get => _encoderText; private set => Set(ref _encoderText, value); }
+    string _lagText = "";
+    public string LagText { get => _lagText; private set => Set(ref _lagText, value); }
+    string? _banner;
+    /// <summary>Mensaje de error visible (null = oculto).</summary>
+    public string? Banner { get => _banner; set => Set(ref _banner, value); }
+
+    public string DestinationText => StreamTarget.Describe(Settings.ServerUrl, Settings.Channel);
+    public string PlatformText => Settings.ServerUrl.Contains("corillo.live", StringComparison.OrdinalIgnoreCase) ? "Corillo" : L.T("s.destino.personalizado");
+    public string CanvasText => $"{Settings.Width}×{Settings.Height} · {Settings.Fps} fps · {Settings.BitrateKbps} kbps";
+    public string EngineText => EngineState switch
+    {
+        EngineState.Ready => $"libobs {Engine?.Version} · Direct3D 11 · {EncoderChoice.Friendly(EncoderChoice.Pick(Engine?.EncoderTypes ?? Array.Empty<string>(), Settings.Encoder))}",
+        EngineState.Failed => L.T("s.estado.sinmotor"),
+        _ => L.T("s.estado.arrancando"),
+    };
+
+    public StreamTotals? LastTotals { get; private set; }
+    public bool PreviewCreated => _display != null;
+
+    SceneVM? _selectedScene;
+    public SceneVM? SelectedScene
+    {
+        get => _selectedScene;
+        set
+        {
+            if (value == null || value == _selectedScene) return;
+            _selectedScene = value;
+            Raise();
+            Raise(nameof(Sources));
+            ActivateScene(value);
+        }
+    }
+
+    public ObservableCollection<SourceVM> Sources => _selectedScene?.Sources ?? new();
+
+    SourceVM? _selectedSource;
+    public SourceVM? SelectedSource { get => _selectedSource; set => Set(ref _selectedSource, value); }
+
+    // ================================================================ arranque
+
+    public async Task InitializeAsync()
+    {
+        Store = new ConfigStore(Options.DataDir);
+        Settings = Store.LoadSettings();
+        RaiseSettingsTexts();
+        AddActivity(L.T("s.act.iniciando"), "info");
+
+        string? root = Options.ObsRoot ?? ObsEngine.FindObsRoot(AppContext.BaseDirectory);
+        if (root == null)
+        {
+            EngineState = EngineState.Failed;
+            Banner = L.T("s.error.sinobs");
+            AppLog.Error("No encuentro el runtime de OBS (carpeta «obs» junto a la app)");
+            return;
+        }
+
+        try
+        {
+            Engine = new ObsEngine(root);
+            var sw = Stopwatch.StartNew();
+            await Engine.StartAsync(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps));
+            AppLog.Info($"Motor listo en {sw.ElapsedMilliseconds} ms; módulos: {string.Join(", ", Engine.LoadedModules)}");
+        }
+        catch (Exception ex)
+        {
+            EngineState = EngineState.Failed;
+            Banner = L.F("s.error.motor", ex.Message);
+            AppLog.Error("El motor no arrancó", ex);
+            return;
+        }
+
+        var engine = Engine;
+        var loaded = Options.AutoTest ? null : Store.LoadScenes();
+        if (loaded == null)
+        {
+            var monitors = await Task.Run(() => ObsCatalog.Monitors(engine));
+            foreach (var m in monitors) AppLog.Info($"Monitor: {m.Label}{(m.IsPrimary ? " (principal)" : "")}");
+            var primary = MonitorInfo.PickPrimary(monitors);
+            loaded = SceneCollection.CreateDefault(primary?.Id, primary?.Display);
+            if (Options.AutoTest) AddAutoTestSources(loaded);
+            Store.SaveScenes(loaded);
+            AppLog.Info($"Primera vez: escena «Principal» con {(primary == null ? "pantalla sin monitor (no se encontró ninguno)" : primary.Display)}, audio del escritorio y micrófono");
+        }
+        Collection = loaded;
+
+        // Crear todo en libobs fuera del hilo de la interfaz; luego llenar las listas.
+        var built = await Task.Run(() => Collection.Scenes.Select(BuildScene).ToList());
+        var audio = await Task.Run(() => Collection.Audio.Select(c => BuildChannel(c, true)).ToList());
+        foreach (var s in built) Scenes.Add(s);
+        foreach (var a in audio) _channels[a.Config.Id] = a;
+        AssignAudioChannels();
+
+        EngineState = EngineState.Ready;
+        Raise(nameof(StatusText));
+        Raise(nameof(EngineText));
+        SelectedScene = Scenes.FirstOrDefault(s => s.Name == Collection.CurrentScene) ?? Scenes.FirstOrDefault();
+        AddActivity(L.F("s.act.listo", Engine.Version), "ok");
+        _timer.Start();
+    }
+
+    void AddAutoTestSources(SceneCollection c)
+    {
+        var principal = c.Scenes[0];
+        principal.Sources.Add(new SourceConfig { Kind = SourceKind.Color, Name = "Fondo", Settings = { ["color"] = "4280687124" } });
+        if (!string.IsNullOrEmpty(Options.VideoPath))
+            principal.Sources.Insert(0, new SourceConfig { Kind = SourceKind.Media, Name = "Video de prueba", Settings = { ["local_file"] = Path.GetFullPath(Options.VideoPath) } });
+    }
+
+    SceneVM BuildScene(SceneConfig cfg)
+    {
+        var vm = new SceneVM(cfg) { Obs = ObsScene.Create(Engine!, cfg.Name) };
+        // La lista va de arriba hacia abajo; libobs pone encima lo último que se agrega: se agrega al revés.
+        var items = cfg.Sources.Select(c => new SourceVM(c, Save)).ToList();
+        for (int i = items.Count - 1; i >= 0; i--) CreateInScene(vm, items[i]);
+        foreach (var it in items) vm.Sources.Add(it);
+        vm.Sources.CollectionChanged += (_, _) => vm.RefreshSummary();
+        return vm;
+    }
+
+    void CreateInScene(SceneVM scene, SourceVM src)
+    {
+        src.Obs = SourceFactory.Create(Engine!, src.Config);
+        if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
+        src.Item = scene.Obs?.Add(src.Obs, fit: true);
+        if (!src.Config.Visible) src.Item?.SetVisible(false);
+        if (src.Config.Kind == SourceKind.Monitor && !src.Config.Settings.ContainsKey("monitor_id"))
+        {
+            // Sin monitor escogido la captura queda negra: usar el principal.
+            var primary = MonitorInfo.PickPrimary(MonitorInfo.Parse(src.Obs.GetListItems("monitor_id")));
+            if (primary != null)
+            {
+                src.Config.Settings["monitor_id"] = primary.Id;
+                src.Config.Settings["label"] = primary.Display;
+                src.Obs.Update(new ObsSettings { ["monitor_id"] = primary.Id });
+            }
+        }
+    }
+
+    AudioChannelVM BuildChannel(SourceConfig cfg, bool global)
+    {
+        var ch = new AudioChannelVM(cfg, global, Save);
+        ch.Obs = SourceFactory.Create(Engine!, cfg);
+        if (ch.Obs != null)
+        {
+            ch.Obs.Volume = (float)cfg.Volume;
+            ch.Obs.Muted = cfg.Muted;
+            ch.Meter = ObsVolMeter.Attach(Engine!, ch.Obs);
+        }
+        return ch;
+    }
+
+    /// <summary>Audio global en los canales de salida 1, 2, 3... (el 0 es el programa).</summary>
+    void AssignAudioChannels()
+    {
+        if (Engine == null) return;
+        for (int i = 1; i <= 8; i++) Engine.SetOutputSource(i, null);
+        int n = 1;
+        foreach (var cfg in Collection.Audio)
+            if (_channels.TryGetValue(cfg.Id, out var ch) && ch.Obs != null && n <= 8)
+                Engine.SetOutputSource(n++, ch.Obs);
+    }
+
+    // ================================================================ escenas
+
+    void ActivateScene(SceneVM scene)
+    {
+        if (Engine == null || scene.Obs == null) return;
+        scene.Obs.SetAsProgram();
+        foreach (var s in Scenes) s.IsProgram = s == scene;
+        Collection.CurrentScene = scene.Name;
+        SelectedSource = scene.Sources.FirstOrDefault();
+        RebuildMixer();
+        RefreshDetails();
+        Save();
+        AppLog.Info($"Escena en programa: {scene.Name}");
+    }
+
+    public void AddScene()
+    {
+        if (Engine == null) return;
+        var cfg = new SceneConfig { Name = Collection.NextSceneName(L.T("s.escena")) };
+        Collection.Scenes.Add(cfg);
+        var vm = BuildScene(cfg);
+        Scenes.Add(vm);
+        SelectedScene = vm;
+        AddActivity(L.F("s.act.escenanueva", cfg.Name), "info");
+    }
+
+    public bool RemoveScene(SceneVM scene)
+    {
+        if (Scenes.Count <= 1) { Banner = L.T("s.error.ultimaescena"); return false; }
+        int idx = Scenes.IndexOf(scene);
+        var next = Scenes[idx == 0 ? 1 : idx - 1];
+        if (SelectedScene == scene) SelectedScene = next;
+        foreach (var s in scene.Sources) DisposeSource(s);
+        scene.Obs?.Dispose();
+        Scenes.Remove(scene);
+        Collection.Scenes.Remove(scene.Config);
+        Save();
+        return true;
+    }
+
+    public void RenameScene(SceneVM scene, string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0 || Scenes.Any(s => s != scene && s.Name == name)) return;
+        bool current = Collection.CurrentScene == scene.Name;
+        scene.Name = name;
+        if (current) Collection.CurrentScene = name;
+        Save();
+    }
+
+    public void MoveScene(SceneVM scene, int delta)
+    {
+        int i = Scenes.IndexOf(scene), j = i + delta;
+        if (i < 0 || j < 0 || j >= Scenes.Count) return;
+        Scenes.Move(i, j);
+        Collection.Scenes.RemoveAt(i);
+        Collection.Scenes.Insert(j, scene.Config);
+        Save();
+    }
+
+    // ================================================================ fuentes
+
+    /// <summary>Agrega una fuente: las de audio van al mezclador global; las de imagen, encima en la escena actual.</summary>
+    public void AddSource(SourceConfig cfg)
+    {
+        if (Engine == null) return;
+        if (cfg.IsAudioOnly)
+        {
+            Collection.Audio.Add(cfg);
+            var ch = BuildChannel(cfg, true);
+            _channels[cfg.Id] = ch;
+            AssignAudioChannels();
+            RebuildMixer();
+            Save();
+            AddActivity(L.F("s.act.audionuevo", cfg.Name), "info");
+            return;
+        }
+        var scene = SelectedScene;
+        if (scene == null) return;
+        var vm = new SourceVM(cfg, Save);
+        scene.Config.Sources.Insert(0, cfg);
+        CreateInScene(scene, vm);
+        scene.Sources.Insert(0, vm);
+        SelectedSource = vm;
+        RebuildMixer();
+        RefreshDetails();
+        Save();
+        AddActivity(L.F("s.act.fuentenueva", cfg.Name), "info");
+    }
+
+    public void RemoveSource(SourceVM src)
+    {
+        var scene = SelectedScene;
+        if (scene == null) return;
+        int idx = scene.Sources.IndexOf(src);
+        DisposeSource(src);
+        scene.Sources.Remove(src);
+        scene.Config.Sources.Remove(src.Config);
+        SelectedSource = scene.Sources.Count == 0 ? null : scene.Sources[Math.Clamp(idx, 0, scene.Sources.Count - 1)];
+        RebuildMixer();
+        Save();
+    }
+
+    void DisposeSource(SourceVM s)
+    {
+        if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
+        s.Item?.Remove();
+        s.Obs?.Remove();
+        s.Item = null; s.Obs = null;
+    }
+
+    /// <summary>-1 sube (queda encima), +1 baja.</summary>
+    public void MoveSource(SourceVM src, int delta)
+    {
+        var scene = SelectedScene;
+        if (scene == null) return;
+        int i = scene.Sources.IndexOf(src), j = i + delta;
+        if (i < 0 || j < 0 || j >= scene.Sources.Count) return;
+        scene.Sources.Move(i, j);
+        scene.Config.Sources.RemoveAt(i);
+        scene.Config.Sources.Insert(j, src.Config);
+        src.Item?.Move(delta < 0 ? +1 : -1);
+        Save();
+    }
+
+    public void RemoveAudio(AudioChannelVM ch)
+    {
+        if (!ch.IsGlobal) return;
+        _channels.Remove(ch.Config.Id);
+        Collection.Audio.Remove(ch.Config);
+        ch.Meter?.Dispose();
+        ch.Obs?.Remove();
+        AssignAudioChannels();
+        RebuildMixer();
+        Save();
+    }
+
+    /// <summary>Mezclador = audio global + fuentes de la escena actual que tienen audio (videos).</summary>
+    void RebuildMixer()
+    {
+        var wanted = new List<AudioChannelVM>();
+        foreach (var cfg in Collection.Audio)
+            if (_channels.TryGetValue(cfg.Id, out var ch)) wanted.Add(ch);
+        foreach (var s in SelectedScene?.Sources ?? new())
+        {
+            if (s.Obs == null || s.Config.Kind != SourceKind.Media) continue;
+            if (!_channels.TryGetValue(s.Config.Id, out var ch))
+            {
+                ch = new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs) };
+                s.Obs.Volume = (float)s.Config.Volume;
+                s.Obs.Muted = s.Config.Muted;
+                _channels[s.Config.Id] = ch;
+            }
+            wanted.Add(ch);
+        }
+        // Soltar medidores de videos que ya no están en la escena actual.
+        foreach (var (id, ch) in _channels.ToList())
+            if (!ch.IsGlobal && !wanted.Contains(ch)) { ch.Meter?.Dispose(); _channels.Remove(id); }
+        Mixer.Clear();
+        foreach (var ch in wanted) Mixer.Add(ch);
+    }
+
+    /// <summary>Animación del mezclador: se llama en cada cuadro de la interfaz.</summary>
+    public void TickMeters(double dt)
+    {
+        foreach (var ch in Mixer) ch.Tick(dt);
+    }
+
+    void RefreshDetails()
+    {
+        foreach (var s in SelectedScene?.Sources ?? new()) s.RefreshDetail();
+    }
+
+    // ================================================================ vista previa
+
+    public void AttachPreview(IntPtr hwnd, int width, int height)
+    {
+        if (Engine == null || EngineState != EngineState.Ready || _display != null) return;
+        _display = ObsDisplay.Create(Engine, hwnd, width, height, Controls.PreviewHost.BackgroundRgb);
+        if (_display != null) AppLog.Info($"Vista previa conectada ({width}x{height} px)");
+    }
+
+    public void ResizePreview(int width, int height) => _display?.Resize(width, height);
+
+    public void DetachPreview()
+    {
+        _display?.Dispose();
+        _display = null;
+    }
+
+    // ================================================================ ajustes
+
+    public string CurrentKey() => KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.ProtectedKey) : "");
+
+    /// <summary>Guarda los ajustes nuevos. Si cambió el lienzo o los fps, reinicia el video de libobs y reajusta las fuentes.</summary>
+    public void ApplySettings(AppSettings updated, string? newKey)
+    {
+        bool videoChanged = updated.Width != Settings.Width || updated.Height != Settings.Height || updated.Fps != Settings.Fps;
+        if (newKey != null && OperatingSystem.IsWindows())
+        {
+            updated.ProtectedKey = SecretProtector.Protect(newKey);
+            AppLog.Redactor.AddSecret(newKey);
+        }
+        else updated.ProtectedKey = Settings.ProtectedKey;
+        string oldLang = Settings.Language;
+        Settings = updated.Normalize();
+        Store.SaveSettings(Settings);
+        if (Settings.Language != oldLang) L.Apply(Settings.Language);
+        if (videoChanged && Engine != null && CanEditVideo)
+        {
+            if (Engine.ResetVideo(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps)))
+            {
+                foreach (var sc in Scenes)
+                    foreach (var s in sc.Sources) s.Item?.FitToCanvas();
+                AddActivity(L.F("s.act.lienzo", Settings.Width, Settings.Height, Settings.Fps), "info");
+            }
+            else Banner = L.T("s.error.lienzo");
+        }
+        RaiseSettingsTexts();
+        AppLog.Info($"Ajustes guardados: {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave {(string.IsNullOrEmpty(Settings.ProtectedKey) ? "no" : "sí (cifrada)")}");
+    }
+
+    void RaiseSettingsTexts()
+    {
+        Raise(nameof(DestinationText)); Raise(nameof(PlatformText)); Raise(nameof(CanvasText)); Raise(nameof(EngineText));
+        Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
+    }
+
+    public void Save()
+    {
+        try { Store?.SaveScenes(Collection); }
+        catch (Exception ex) { AppLog.Error("No se pudieron guardar las escenas", ex); }
+    }
+
+    // ================================================================ transmisión
+
+    public async Task ToggleLiveAsync()
+    {
+        if (LiveState == LiveState.Idle) await StartLiveAsync();
+        else if (LiveState is LiveState.Live or LiveState.Reconnecting or LiveState.Connecting) await StopLiveAsync();
+    }
+
+    public async Task<bool> StartLiveAsync()
+    {
+        if (Engine == null || EngineState != EngineState.Ready || LiveState != LiveState.Idle) return false;
+        Banner = null;
+        string key = CurrentKey();
+        if (!StreamTarget.IsValidServer(Settings.ServerUrl)) { Banner = L.T("s.error.servidor"); return false; }
+        if (string.IsNullOrWhiteSpace(Settings.Channel) && string.IsNullOrWhiteSpace(key)) { Banner = L.T("s.error.faltaclave"); return false; }
+        AppLog.Redactor.AddSecret(key);
+        var (server, streamKey) = StreamTarget.Build(Settings.ServerUrl, Settings.Channel, key);
+        var req = new StreamRequest
+        {
+            Server = server,
+            StreamKey = streamKey,
+            VideoBitrateKbps = Settings.BitrateKbps,
+            AudioBitrateKbps = Settings.AudioBitrateKbps,
+            EncoderPreference = Settings.Encoder,
+            Reconnect = Settings.Reconnect,
+            ReconnectRetries = Settings.ReconnectRetries,
+            ReconnectDelaySec = Settings.ReconnectDelaySec,
+        };
+        _stream ??= new ObsStream(Engine);
+        while (_stream.Events.TryDequeue(out _)) { }
+        LiveState = LiveState.Connecting;
+        AddActivity(L.F("s.act.conectando", DestinationText), "info");
+        AppLog.Info($"Saliendo en vivo a {DestinationText} (clave {(key.Length > 0 ? "sí" : "no")})");
+        var stream = _stream;
+        bool ok = await Task.Run(() => stream.Start(req));
+        if (!ok)
+        {
+            LiveState = LiveState.Idle;
+            Banner = L.F("s.error.nosalio", stream.LastError ?? "?");
+            AddActivity(Banner, "error");
+            AppLog.Error($"No arrancó la salida: {stream.LastError}");
+            return false;
+        }
+        EncoderText = EncoderChoice.Friendly(stream.EncoderId);
+        _lastBytes = 0;
+        _lastBytesAt = _clock.Elapsed.TotalSeconds;
+        LastTotals = null;
+        return true;
+    }
+
+    public async Task StopLiveAsync()
+    {
+        if (_stream == null || LiveState is LiveState.Idle or LiveState.Stopping) return;
+        LiveState = LiveState.Stopping;
+        var stream = _stream;
+        var stats = await Task.Run(stream.GetStats);
+        var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
+        await Task.Run(stream.Stop);
+        LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration, stream.EncoderId);
+        _liveSince = null;
+        LiveState = LiveState.Idle;
+        TimeText = "00:00:00";
+        KbpsText = "0";
+        string summary = L.F("s.act.terminada", FormatDuration(duration), stats.TotalBytes / 1048576.0, stats.DroppedFrames);
+        AddActivity(summary, "ok");
+        AppLog.Info($"Transmisión terminada: {duration.TotalSeconds:0} s, {stats.TotalBytes} bytes, {stats.TotalFrames} cuadros, {stats.DroppedFrames} perdidos, {stream.EncoderId}");
+    }
+
+    static string FormatDuration(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    async Task TickAsync()
+    {
+        if (_ticking || Engine == null || EngineState != EngineState.Ready) return;
+        _ticking = true;
+        try
+        {
+            double now = _clock.Elapsed.TotalSeconds;
+            // CPU del proceso (todos los núcleos = 100 %).
+            var cpu = Process.GetCurrentProcess().TotalProcessorTime;
+            if (_lastCpuAt > 0)
+            {
+                double pct = (cpu - _lastCpu).TotalSeconds / Math.Max(0.001, now - _lastCpuAt) / Environment.ProcessorCount * 100;
+                CpuText = $"{pct:0.0} %";
+            }
+            _lastCpu = cpu; _lastCpuAt = now;
+
+            var render = await Task.Run(Engine.GetRenderStats);
+            FpsText = $"{render.ActiveFps:0.0}";
+            LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
+
+            RefreshDetails();
+
+            if (_stream == null || LiveState == LiveState.Idle) return;
+            var stream = _stream;
+            while (stream.Events.TryDequeue(out var ev)) HandleStreamEvent(ev, stream);
+            if (LiveState is LiveState.Idle or LiveState.Stopping) return;
+
+            var s = await Task.Run(stream.GetStats);
+            if (s.Active && LiveState == LiveState.Connecting && s.TotalBytes > 0) MarkLive();
+            double dt = Math.Max(0.2, now - _lastBytesAt);
+            double kbps = s.TotalBytes >= _lastBytes ? (s.TotalBytes - _lastBytes) * 8 / 1000.0 / dt : 0;
+            _lastBytes = s.TotalBytes; _lastBytesAt = now;
+            if (IsLive)
+            {
+                KbpsText = $"{kbps:0}";
+                BitrateSample?.Invoke(kbps);
+            }
+            DroppedText = $"{s.DroppedFrames}";
+            DroppedPctText = $"{(s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0):0.0} %";
+            if (_liveSince.HasValue) TimeText = (DateTime.Now - _liveSince.Value).ToString(@"hh\:mm\:ss");
+        }
+        catch (Exception ex) { AppLog.Error("tick", ex); }
+        finally { _ticking = false; }
+    }
+
+    void MarkLive()
+    {
+        if (LiveState == LiveState.Live) return;
+        LiveState = LiveState.Live;
+        _liveSince ??= DateTime.Now;
+        AddActivity(L.F("s.act.envivo", DestinationText), "live");
+    }
+
+    void HandleStreamEvent(StreamEvent ev, ObsStream stream)
+    {
+        AppLog.Info($"Salida: {ev.Kind} (código {ev.Code})");
+        switch (ev.Kind)
+        {
+            case StreamEventKind.Started:
+                MarkLive();
+                break;
+            case StreamEventKind.Reconnecting:
+                LiveState = LiveState.Reconnecting;
+                AddActivity(L.T("s.act.reconectando"), "warn");
+                break;
+            case StreamEventKind.Reconnected:
+                LiveState = LiveState.Live;
+                AddActivity(L.T("s.act.reconectado"), "ok");
+                break;
+            case StreamEventKind.Stopped when LiveState != LiveState.Stopping:
+                // Se cayó sola (no la paramos nosotros).
+                var stats = stream.GetStats();
+                LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames,
+                    _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero, stream.EncoderId);
+                string why = StreamEvent.DescribeStopCode(ev.Code);
+                string? detail = stream.ReadLastError();
+                Banner = L.F("s.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})");
+                AddActivity(Banner, "error");
+                stream.Stop();
+                _liveSince = null;
+                LiveState = LiveState.Idle;
+                TimeText = "00:00:00";
+                KbpsText = "0";
+                break;
+        }
+    }
+
+    public void AddActivity(string text, string kind)
+    {
+        void Add()
+        {
+            Activity.Insert(0, new ActivityItem(DateTime.Now.ToString("HH:mm:ss"), text, kind));
+            while (Activity.Count > 40) Activity.RemoveAt(Activity.Count - 1);
+        }
+        if (Application.Current?.Dispatcher.CheckAccess() == false) Application.Current.Dispatcher.BeginInvoke(Add);
+        else Add();
+    }
+
+    // ================================================================ apagado
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        try
+        {
+            _stream?.Dispose();
+            DetachPreview();
+            foreach (var ch in _channels.Values)
+            {
+                ch.Meter?.Dispose();
+                if (ch.IsGlobal) ch.Obs?.Dispose(); // las de escena se sueltan abajo con su fuente
+            }
+            _channels.Clear();
+            foreach (var sc in Scenes)
+            {
+                foreach (var s in sc.Sources) { s.Item?.Dispose(); s.Obs?.Dispose(); }
+                sc.Obs?.Dispose();
+            }
+            Engine?.Shutdown();
+        }
+        catch (Exception ex) { AppLog.Error("al cerrar", ex); }
+    }
+}

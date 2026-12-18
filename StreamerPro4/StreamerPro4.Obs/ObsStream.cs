@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using static StreamerPro4.Obs.Interop.Native;
 
 namespace StreamerPro4.Obs;
@@ -20,6 +23,26 @@ public sealed record StreamRequest
 
 /// <summary>Estado de la salida en un momento.</summary>
 public readonly record struct StreamStats(bool Active, bool Reconnecting, ulong TotalBytes, int TotalFrames, int DroppedFrames, int ConnectTimeMs);
+
+/// <summary>Lo que avisa libobs por las señales de la salida.</summary>
+public enum StreamEventKind { Started, Stopped, Reconnecting, Reconnected }
+
+/// <summary>Un aviso de la salida. Code es el código de parada de libobs (0 = normal, -2 no conectó, -5 se desconectó...).</summary>
+public readonly record struct StreamEvent(StreamEventKind Kind, int Code, DateTime At)
+{
+    public static string DescribeStopCode(int code) => code switch
+    {
+        0 => "terminó normal",
+        -1 => "la dirección del servidor no es válida",
+        -2 => "no se pudo conectar al servidor",
+        -3 => "el servidor rechazó la transmisión (¿clave o canal?)",
+        -4 => "error en la salida",
+        -5 => "se perdió la conexión",
+        -6 => "el servidor no acepta este formato",
+        -8 => "el codificador falló",
+        _ => $"código {code}",
+    };
+}
 
 /// <summary>Escoge el codificador de video según lo que libobs registró en esta máquina.</summary>
 public static class EncoderChoice
@@ -44,10 +67,14 @@ public static class EncoderChoice
 }
 
 /// <summary>Transmisión RTMP: codificador de video (NVENC o x264) + AAC, servicio rtmp_custom y salida rtmp_output.</summary>
-public sealed class ObsStream : IDisposable
+public sealed unsafe class ObsStream : IDisposable
 {
     readonly ObsEngine _engine;
-    IntPtr _output, _service, _venc, _aenc;
+    IntPtr _output, _service, _venc, _aenc, _signals;
+    GCHandle _self;
+
+    /// <summary>Avisos de libobs (llegan desde sus hilos); la interfaz los saca con TryDequeue.</summary>
+    public ConcurrentQueue<StreamEvent> Events { get; } = new();
     public string EncoderId { get; private set; } = "";
     public string? LastError { get; private set; }
 
@@ -119,6 +146,7 @@ public sealed class ObsStream : IDisposable
         obs_output_set_audio_encoder(_output, _aenc, 0);
         obs_output_set_service(_output, _service);
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
+        ConnectSignals();
 
         ObsEngine.Emit(ObsLogLevel.Info, $"[salida] conectando con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
         if (!obs_output_start(_output))
@@ -146,21 +174,78 @@ public sealed class ObsStream : IDisposable
 
     void StopCore()
     {
-        if (_output != IntPtr.Zero && obs_output_active(_output))
+        if (_output != IntPtr.Zero)
         {
+            // También si aún está conectando: obs_output_stop no hace daño si no está activa.
             obs_output_stop(_output);
             for (int i = 0; i < 60 && obs_output_active(_output); i++) Thread.Sleep(100);
         }
         ReleaseAll();
     }
 
+    // ---- señales: un callback estático por señal; el GCHandle lleva a este objeto ----
+
+    void ConnectSignals()
+    {
+        if (!_self.IsAllocated) _self = GCHandle.Alloc(this);
+        _signals = obs_output_get_signal_handler(_output);
+        if (_signals == IntPtr.Zero) return;
+        IntPtr me = GCHandle.ToIntPtr(_self);
+        signal_handler_connect(_signals, "start", &OnStart, me);
+        signal_handler_connect(_signals, "stop", &OnStop, me);
+        signal_handler_connect(_signals, "reconnect", &OnReconnect, me);
+        signal_handler_connect(_signals, "reconnect_success", &OnReconnected, me);
+    }
+
+    void DisconnectSignals()
+    {
+        if (_signals == IntPtr.Zero || !_self.IsAllocated) return;
+        IntPtr me = GCHandle.ToIntPtr(_self);
+        signal_handler_disconnect(_signals, "start", &OnStart, me);
+        signal_handler_disconnect(_signals, "stop", &OnStop, me);
+        signal_handler_disconnect(_signals, "reconnect", &OnReconnect, me);
+        signal_handler_disconnect(_signals, "reconnect_success", &OnReconnected, me);
+        _signals = IntPtr.Zero;
+    }
+
+    static void Push(IntPtr param, StreamEventKind kind, int code)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(param).Target is ObsStream s) s.Events.Enqueue(new StreamEvent(kind, code, DateTime.Now));
+        }
+        catch { }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static void OnStart(IntPtr param, IntPtr cd) => Push(param, StreamEventKind.Started, 0);
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static void OnStop(IntPtr param, IntPtr cd)
+    {
+        long code = 0;
+        if (cd != IntPtr.Zero) calldata_get_data(cd, "code", &code, (nuint)sizeof(long));
+        Push(param, StreamEventKind.Stopped, (int)code);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static void OnReconnect(IntPtr param, IntPtr cd) => Push(param, StreamEventKind.Reconnecting, 0);
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static void OnReconnected(IntPtr param, IntPtr cd) => Push(param, StreamEventKind.Reconnected, 0);
+
     void ReleaseAll()
     {
+        DisconnectSignals();
         if (_output != IntPtr.Zero) { obs_output_release(_output); _output = IntPtr.Zero; }
         if (_service != IntPtr.Zero) { obs_service_release(_service); _service = IntPtr.Zero; }
         if (_venc != IntPtr.Zero) { obs_encoder_release(_venc); _venc = IntPtr.Zero; }
         if (_aenc != IntPtr.Zero) { obs_encoder_release(_aenc); _aenc = IntPtr.Zero; }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        if (_self.IsAllocated) _self.Free();
+    }
 }

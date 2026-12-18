@@ -1,0 +1,76 @@
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+
+namespace StreamerPro4.Services;
+
+/// <summary>Convierte una fuente guardada (SourceConfig) en una fuente de libobs con sus ajustes.</summary>
+public static class SourceFactory
+{
+    public static string TypeFor(SourceKind k) => k switch
+    {
+        SourceKind.Monitor => SourceTypes.Monitor,
+        SourceKind.Window => SourceTypes.Window,
+        SourceKind.Game => SourceTypes.Game,
+        SourceKind.AudioOutput => SourceTypes.AudioOutput,
+        SourceKind.AudioInput => SourceTypes.AudioInput,
+        SourceKind.Media => SourceTypes.Media,
+        SourceKind.Color => SourceTypes.Color,
+        SourceKind.Image => SourceTypes.Image,
+        _ => SourceTypes.Color,
+    };
+
+    public static ObsSettings SettingsFor(SourceConfig c)
+    {
+        string Get(string k, string def = "") => c.Settings.TryGetValue(k, out var v) ? v : def;
+        var s = new ObsSettings();
+        switch (c.Kind)
+        {
+            case SourceKind.Monitor:
+                if (Get("monitor_id") != "") s["monitor_id"] = Get("monitor_id");
+                s["capture_cursor"] = Get("cursor", "true") == "true";
+                s["method"] = 0; // automático (DXGI o WGC)
+                break;
+            case SourceKind.Window:
+                s["window"] = Get("window");
+                s["method"] = 0;
+                s["cursor"] = Get("cursor", "true") == "true";
+                break;
+            case SourceKind.Game:
+                // Lección del prototipo: modo ventana con «Título:Clase:exe» y anti_cheat_hook.
+                if (Get("window") == "") s["capture_mode"] = "any_fullscreen";
+                else { s["capture_mode"] = "window"; s["window"] = Get("window"); }
+                s["anti_cheat_hook"] = true;
+                s["capture_cursor"] = Get("cursor", "false") == "true";
+                break;
+            case SourceKind.AudioOutput:
+            case SourceKind.AudioInput:
+                s["device_id"] = Get("device_id", "default");
+                break;
+            case SourceKind.Media:
+                s["is_local_file"] = true;
+                s["local_file"] = Get("local_file");
+                s["looping"] = Get("looping", "true") == "true";
+                s["restart_on_activate"] = false;
+                s["hw_decode"] = Get("hw_decode", "false") == "true";
+                break;
+            case SourceKind.Color:
+                s["color"] = long.TryParse(Get("color", "4280687124"), out long col) ? col : 4280687124L; // 0xAABBGGRR
+                s["width"] = 1920;
+                s["height"] = 1080;
+                break;
+            case SourceKind.Image:
+                s["file"] = Get("file");
+                break;
+        }
+        return s;
+    }
+
+    public static ObsSource? Create(ObsEngine engine, SourceConfig c)
+    {
+        // Nombre interno único (en libobs dos fuentes con el mismo nombre se confunden).
+        string name = $"{c.Name} [{c.Id[..Math.Min(6, c.Id.Length)]}]";
+        var src = ObsSource.Create(engine, TypeFor(c.Kind), name, SettingsFor(c));
+        AppLog.Info(src == null ? $"Fuente NO creada: {c.Kind} «{c.Name}»" : $"Fuente creada: {c.Kind} «{c.Name}»");
+        return src;
+    }
+}

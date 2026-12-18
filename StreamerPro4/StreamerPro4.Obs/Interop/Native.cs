@@ -181,6 +181,13 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern int obs_output_get_connect_time_ms(IntPtr output);
     [DllImport(Lib)] public static extern void obs_output_release(IntPtr output);
 
+    // --- Señales de la salida (start, stop, reconnect...) ---
+    [DllImport(Lib)] public static extern IntPtr obs_output_get_signal_handler(IntPtr output);
+    [DllImport(Lib)] public static extern void signal_handler_connect(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string signal, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr data);
+    [DllImport(Lib)] public static extern void signal_handler_disconnect(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string signal, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr data);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool calldata_get_data(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* output, nuint size);
+
     // --- Registro: base_set_log_handler(handler, param). El mensaje llega como printf + va_list. ---
     [DllImport(Lib)] public static extern void base_set_log_handler(delegate* unmanaged[Cdecl]<int, byte*, IntPtr, IntPtr, void> handler, IntPtr param);
 

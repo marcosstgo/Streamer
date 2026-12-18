@@ -1,0 +1,192 @@
+using System.Collections.ObjectModel;
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+using StreamerPro4.Services;
+
+namespace StreamerPro4.ViewModels;
+
+/// <summary>Iconos (Segoe Fluent Icons / MDL2) por tipo de fuente.</summary>
+public static class Glyphs
+{
+    public const string Monitor = "", Window = "", Game = "", Speaker = "", Mic = "",
+        Media = "", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+
+    public static string For(SourceKind k) => k switch
+    {
+        SourceKind.Monitor => Monitor,
+        SourceKind.Window => Window,
+        SourceKind.Game => Game,
+        SourceKind.AudioOutput => Speaker,
+        SourceKind.AudioInput => Mic,
+        SourceKind.Media => Media,
+        SourceKind.Color => Color,
+        SourceKind.Image => Image,
+        _ => Monitor,
+    };
+}
+
+public sealed class SceneVM : ObservableObject
+{
+    public SceneConfig Config { get; }
+    public ObsScene? Obs { get; set; }
+    public ObservableCollection<SourceVM> Sources { get; } = new();
+
+    public SceneVM(SceneConfig config) { Config = config; }
+
+    public string Name
+    {
+        get => Config.Name;
+        set { if (Config.Name != value) { Config.Name = value; Raise(); } }
+    }
+
+    bool _isProgram;
+    /// <summary>Es la escena que está saliendo (programa).</summary>
+    public bool IsProgram { get => _isProgram; set => Set(ref _isProgram, value); }
+
+    public string Summary => Sources.Count switch { 0 => L.T("s.escena.vacia"), 1 => L.T("s.escena.una"), var n => string.Format(L.T("s.escena.n"), n) };
+    public void RefreshSummary() => Raise(nameof(Summary));
+}
+
+public sealed class SourceVM : ObservableObject
+{
+    public SourceConfig Config { get; }
+    public ObsSource? Obs { get; set; }
+    public ObsSceneItem? Item { get; set; }
+    readonly Action _changed;
+
+    public SourceVM(SourceConfig config, Action changed) { Config = config; _changed = changed; }
+
+    public string Glyph => Glyphs.For(Config.Kind);
+    public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
+
+    public string Name
+    {
+        get => Config.Name;
+        set { if (Config.Name != value) { Config.Name = value; Raise(); _changed(); } }
+    }
+
+    public bool Visible
+    {
+        get => Config.Visible;
+        set
+        {
+            if (Config.Visible == value) return;
+            Config.Visible = value;
+            Item?.SetVisible(value);
+            Raise(); Raise(nameof(VisibleGlyph));
+            _changed();
+        }
+    }
+
+    public string VisibleGlyph => Config.Visible ? Glyphs.Eye : Glyphs.EyeOff;
+
+    string _detail = "";
+    /// <summary>Tamaño real que da la captura (o «sin imagen»).</summary>
+    public string Detail { get => _detail; private set => Set(ref _detail, value); }
+
+    bool _noSignal;
+    public bool NoSignal { get => _noSignal; private set => Set(ref _noSignal, value); }
+
+    public void RefreshDetail()
+    {
+        if (Obs == null) { Detail = L.T("s.fuente.nocreada"); NoSignal = true; return; }
+        int w = Obs.Width, h = Obs.Height;
+        string label = Config.Settings.TryGetValue("label", out var l) ? l : "";
+        if (w > 0 && h > 0)
+        {
+            NoSignal = false;
+            Detail = string.IsNullOrEmpty(label) ? $"{KindText} · {w}×{h}" : $"{label} · {w}×{h}";
+        }
+        else
+        {
+            NoSignal = Config.Visible;
+            Detail = string.IsNullOrEmpty(label) ? $"{KindText} · {L.T("s.fuente.sinimagen")}" : $"{label} · {L.T("s.fuente.sinimagen")}";
+        }
+    }
+}
+
+/// <summary>Un canal del mezclador: volumen, silencio y el medidor animado.</summary>
+public sealed class AudioChannelVM : ObservableObject
+{
+    public SourceConfig Config { get; }
+    public ObsSource? Obs { get; set; }
+    public ObsVolMeter? Meter { get; set; }
+    /// <summary>Audio global (escritorio/micrófono) o de una fuente de la escena (video).</summary>
+    public bool IsGlobal { get; }
+    readonly Action _changed;
+
+    public AudioChannelVM(SourceConfig config, bool isGlobal, Action changed)
+    {
+        Config = config; IsGlobal = isGlobal; _changed = changed;
+        _fader = Math.Cbrt(Math.Clamp(config.Volume, 0, 1));
+    }
+
+    public string Name => Config.Name;
+    public string Glyph => Config.Muted ? Glyphs.Muted : Glyphs.For(Config.Kind);
+    public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
+
+    double _fader;
+    /// <summary>Posición del deslizador 0..1. Volumen = posición³ (curva parecida a la del oído, como el fader de OBS).</summary>
+    public double Fader
+    {
+        get => _fader;
+        set
+        {
+            value = Math.Clamp(value, 0, 1);
+            if (!Set(ref _fader, value)) return;
+            double mul = value * value * value;
+            Config.Volume = mul;
+            if (Obs != null) Obs.Volume = (float)mul;
+            Raise(nameof(DbText));
+            _changed();
+        }
+    }
+
+    public string DbText
+    {
+        get
+        {
+            double mul = _fader * _fader * _fader;
+            return mul <= 0.000001 ? "−∞ dB" : $"{20 * Math.Log10(mul):0.0} dB".Replace('-', '−');
+        }
+    }
+
+    public bool Muted
+    {
+        get => Config.Muted;
+        set
+        {
+            if (Config.Muted == value) return;
+            Config.Muted = value;
+            if (Obs != null) Obs.Muted = value;
+            Raise(); Raise(nameof(Glyph));
+            _changed();
+        }
+    }
+
+    // Lo que se dibuja (dB), con caída suave y pico retenido.
+    double _l = -60, _r = -60, _pl = -60, _pr = -60, _holdL, _holdR;
+    public double LeftDb { get => _l; private set => Set(ref _l, value); }
+    public double RightDb { get => _r; private set => Set(ref _r, value); }
+    public double LeftPeakDb { get => _pl; private set => Set(ref _pl, value); }
+    public double RightPeakDb { get => _pr; private set => Set(ref _pr, value); }
+
+    /// <summary>Se llama en cada cuadro de la interfaz con el tiempo transcurrido.</summary>
+    public void Tick(double dt)
+    {
+        double inL = Meter?.PeakLeft ?? -100, inR = Meter?.PeakRight ?? -100;
+        const double fall = 26; // dB por segundo
+        LeftDb = Math.Max(Math.Max(inL, -60), LeftDb - fall * dt);
+        RightDb = Math.Max(Math.Max(inR, -60), RightDb - fall * dt);
+        (LeftPeakDb, _holdL) = Hold(LeftPeakDb, _holdL, inL, dt);
+        (RightPeakDb, _holdR) = Hold(RightPeakDb, _holdR, inR, dt);
+    }
+
+    static (double peak, double hold) Hold(double peak, double hold, double input, double dt)
+    {
+        if (input >= peak) return (Math.Max(input, -60), 1.2);
+        hold -= dt;
+        if (hold > 0) return (peak, hold);
+        return (Math.Max(-60, peak - 20 * dt), 0);
+    }
+}

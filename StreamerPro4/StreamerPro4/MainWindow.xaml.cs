@@ -1,0 +1,294 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using StreamerPro4.Core;
+using StreamerPro4.Services;
+using StreamerPro4.ViewModels;
+using StreamerPro4.Windows;
+
+namespace StreamerPro4;
+
+public partial class MainWindow : Window
+{
+    readonly StudioViewModel _vm;
+    IntPtr _previewHwnd;
+    int _previewW, _previewH;
+    readonly Stopwatch _frameClock = Stopwatch.StartNew();
+    double _lastFrame;
+    bool _closingDone;
+
+    public StudioViewModel Studio => _vm;
+
+    public MainWindow(StudioViewModel vm)
+    {
+        InitializeComponent();
+        _vm = vm;
+        DataContext = vm;
+
+        Vista.Ready += (hwnd, w, h) =>
+        {
+            _previewHwnd = hwnd; _previewW = w; _previewH = h;
+            TryAttachPreview();
+        };
+        Vista.Resized += (w, h) => { _previewW = w; _previewH = h; _vm.ResizePreview(w, h); };
+        Vista.Destroying += () => _vm.DetachPreview();
+
+        _vm.PropertyChanged += OnStudioChanged;
+        _vm.BitrateSample += kbps => Grafica.Push(kbps);
+        _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
+
+        SourceInitialized += (_, _) =>
+        {
+            WindowStyling.ApplyDark(this);
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndHook);
+        };
+        Loaded += async (_, _) =>
+        {
+            UpdateLiveVisuals();
+            await _vm.InitializeAsync();
+            CargandoMotor.Visibility = _vm.EngineState == EngineState.Ready ? Visibility.Collapsed : Visibility.Visible;
+            Grafica.Reference = _vm.Settings.BitrateKbps;
+            TryAttachPreview();
+            UpdateEmptyHint();
+            UpdateLiveVisuals();
+        };
+        StateChanged += (_, _) =>
+        {
+            // Con WindowChrome, una ventana maximizada se sale unos píxeles de la pantalla: se compensa.
+            Raiz.Padding = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+            BotonMaximizar.Content = WindowState == WindowState.Maximized ? "" : "";
+        };
+        CompositionTarget.Rendering += OnFrame;
+        Closing += OnClosing;
+    }
+
+    void TryAttachPreview()
+    {
+        if (_previewHwnd == IntPtr.Zero || _vm.EngineState != EngineState.Ready) return;
+        var (w, h) = Vista.ClientSize();
+        _vm.AttachPreview(_previewHwnd, w > 0 ? w : _previewW, h > 0 ? h : _previewH);
+    }
+
+    void OnFrame(object? sender, EventArgs e)
+    {
+        double now = _frameClock.Elapsed.TotalSeconds;
+        double dt = Math.Clamp(now - _lastFrame, 0, 0.1);
+        _lastFrame = now;
+        _vm.TickMeters(dt);
+    }
+
+    void OnStudioChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(StudioViewModel.Banner):
+                Aviso.Visibility = string.IsNullOrEmpty(_vm.Banner) ? Visibility.Collapsed : Visibility.Visible;
+                break;
+            case nameof(StudioViewModel.LiveState):
+            case nameof(StudioViewModel.EngineState):
+                UpdateLiveVisuals();
+                if (_vm.LiveState == LiveState.Connecting) Grafica.Clear();
+                break;
+            case nameof(StudioViewModel.SelectedScene):
+            case nameof(StudioViewModel.Sources):
+                UpdateEmptyHint();
+                break;
+        }
+    }
+
+    void UpdateEmptyHint()
+    {
+        var src = _vm.SelectedScene?.Sources;
+        if (src != null)
+        {
+            src.CollectionChanged -= SourcesChanged;
+            src.CollectionChanged += SourcesChanged;
+        }
+        SinFuentes.Visibility = src == null || src.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void SourcesChanged(object? s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => UpdateEmptyHint();
+
+    /// <summary>Colores de la pastilla de estado y de la etiqueta del programa según el estado de la transmisión.</summary>
+    void UpdateLiveVisuals()
+    {
+        Brush Res(string k) => (Brush)FindResource(k);
+        PuntoEstado.BeginAnimation(OpacityProperty, null);
+        TiempoEstado.Visibility = _vm.IsLive ? Visibility.Visible : Visibility.Collapsed;
+        switch (_vm.LiveState)
+        {
+            case LiveState.Live:
+                PastillaEstado.Background = Res("B.VivoSuave");
+                PastillaEstado.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0xF2, 0x38, 0x4A));
+                PuntoEstado.Fill = Res("B.Vivo");
+                Pulse();
+                EtiquetaPrograma.Background = Res("B.Vivo");
+                TextoPrograma.Foreground = Brushes.White;
+                TextoPrograma.Text = L.T("s.vista.envivo");
+                break;
+            case LiveState.Connecting:
+            case LiveState.Reconnecting:
+            case LiveState.Stopping:
+                PastillaEstado.Background = Res("B.AvisoSuave");
+                PastillaEstado.BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xF7, 0xB2, 0x3B));
+                PuntoEstado.Fill = Res("B.Aviso");
+                Pulse();
+                EtiquetaPrograma.Background = Res("B.Elevado");
+                TextoPrograma.Foreground = Res("B.Texto2");
+                TextoPrograma.Text = L.T("s.vista.programa");
+                break;
+            default:
+                PastillaEstado.Background = Res("B.Elevado");
+                PastillaEstado.BorderBrush = Res("B.Borde");
+                PuntoEstado.Fill = _vm.EngineState switch
+                {
+                    EngineState.Ready => Res("B.Bien"),
+                    EngineState.Failed => Res("B.Vivo"),
+                    _ => Res("B.Aviso"),
+                };
+                EtiquetaPrograma.Background = Res("B.Elevado");
+                TextoPrograma.Foreground = Res("B.Texto2");
+                TextoPrograma.Text = L.T("s.vista.programa");
+                break;
+        }
+        PuntoMotor.Fill = PuntoEstado.Fill is SolidColorBrush && _vm.EngineState == EngineState.Ready ? Res("B.Bien") : _vm.EngineState == EngineState.Failed ? Res("B.Vivo") : Res("B.Aviso");
+        BotonVivo.IsEnabled = _vm.EngineState == EngineState.Ready && !_vm.IsBusy;
+    }
+
+    void Pulse() => PuntoEstado.BeginAnimation(OpacityProperty,
+        new DoubleAnimation(1, 0.25, TimeSpan.FromMilliseconds(800)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() });
+
+    // ================================================================ barra de título
+
+    void Minimizar_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Maximizar_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void Cerrar_Click(object s, RoutedEventArgs e) => Close();
+
+    public void Ajustes_Click(object s, RoutedEventArgs e) => OpenSettings(modal: true);
+
+    public SettingsWindow OpenSettings(bool modal)
+    {
+        var w = new SettingsWindow(_vm) { Owner = this };
+        if (modal)
+        {
+            if (w.ShowDialog() == true) Grafica.Reference = _vm.Settings.BitrateKbps;
+        }
+        else w.Show();
+        return w;
+    }
+
+    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow { Owner = this }.ShowDialog();
+
+    void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
+
+    // ================================================================ escenas
+
+    void EscenaAgregar_Click(object s, RoutedEventArgs e) => _vm.AddScene();
+
+    void EscenaQuitar_Click(object s, RoutedEventArgs e)
+    {
+        if (_vm.SelectedScene is { } sc && Confirm(L.F("s.confirmar.quitarescena", sc.Name))) _vm.RemoveScene(sc);
+    }
+
+    void EscenaRenombrar_Click(object s, RoutedEventArgs e)
+    {
+        if (_vm.SelectedScene is not { } sc) return;
+        var p = new PromptWindow(L.T("s.renombrar.escena"), sc.Name) { Owner = this };
+        if (p.ShowDialog() == true) _vm.RenameScene(sc, p.Value);
+    }
+
+    void EscenaSubir_Click(object s, RoutedEventArgs e) { if (_vm.SelectedScene is { } sc) _vm.MoveScene(sc, -1); }
+    void EscenaBajar_Click(object s, RoutedEventArgs e) { if (_vm.SelectedScene is { } sc) _vm.MoveScene(sc, +1); }
+
+    // ================================================================ fuentes
+
+    void AgregarFuente_Click(object s, RoutedEventArgs e)
+    {
+        if (_vm.EngineState != EngineState.Ready) return;
+        MenuFuentes.PlacementTarget = BotonAgregarFuente;
+        MenuFuentes.IsOpen = true;
+    }
+
+    void MenuFuente_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<SourceKind>(tag, out var kind)) AddSourceOfKind(kind);
+    }
+
+    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true)
+    {
+        if (_vm.Engine == null) return null;
+        if (kind == SourceKind.Media)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = L.T("s.archivo.filtro"), Title = L.T("s.tipo.media") };
+            if (dlg.ShowDialog(this) != true) return null;
+            _vm.AddSource(new SourceConfig
+            {
+                Kind = SourceKind.Media,
+                Name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName),
+                Settings = { ["local_file"] = dlg.FileName, ["label"] = System.IO.Path.GetFileName(dlg.FileName) },
+            });
+            return null;
+        }
+        var w = new AddSourceWindow(_vm.Engine, kind) { Owner = this };
+        if (!modal) { w.Show(); return w; }
+        if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result);
+        return null;
+    }
+
+    void FuenteQuitar_Click(object s, RoutedEventArgs e)
+    {
+        if (_vm.SelectedSource is { } src && Confirm(L.F("s.confirmar.quitarfuente", src.Name))) _vm.RemoveSource(src);
+    }
+
+    void FuenteSubir_Click(object s, RoutedEventArgs e) { if (_vm.SelectedSource is { } src) _vm.MoveSource(src, -1); }
+    void FuenteBajar_Click(object s, RoutedEventArgs e) { if (_vm.SelectedSource is { } src) _vm.MoveSource(src, +1); }
+
+    bool Confirm(string text) => new PromptWindow(text, null) { Owner = this }.ShowDialog() == true;
+
+    // ================================================================ en vivo
+
+    async void Vivo_Click(object s, RoutedEventArgs e)
+    {
+        if (_vm.IsLive && !_vm.Options.AutoTest && !Confirm(L.T("s.confirmar.terminar"))) return;
+        await _vm.ToggleLiveAsync();
+    }
+
+    // ================================================================ cierre
+
+    async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_closingDone) return;
+        if (_vm.IsLive && !_vm.Options.AutoTest && !Confirm(L.T("s.confirmar.cerrarenvivo"))) { e.Cancel = true; return; }
+        e.Cancel = true;
+        IsEnabled = false;
+        CompositionTarget.Rendering -= OnFrame;
+        if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
+        _vm.Dispose();
+        _closingDone = true;
+        Close();
+    }
+
+    // ================================================================ mensajes de Windows
+
+    IntPtr WndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_GETMINMAXINFO = 0x0024;
+        if (msg == WM_GETMINMAXINFO && _vm.Options.AutoTest)
+        {
+            // En el runner la pantalla es pequeña: dejar que la ventana sea más grande que la pantalla para la captura.
+            var mmi = System.Runtime.InteropServices.Marshal.PtrToStructure<MINMAXINFO>(lParam);
+            mmi.ptMaxTrackSize = new POINT { X = 4000, Y = 3000 };
+            System.Runtime.InteropServices.Marshal.StructureToPtr(mmi, lParam, true);
+        }
+        return IntPtr.Zero;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct POINT { public int X, Y; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct MINMAXINFO { public POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize; }
+}

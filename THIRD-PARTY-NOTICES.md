@@ -7,9 +7,10 @@ Streamer Pro usa o distribuye estos componentes de terceros:
 
 | Componente | Licencia | Dónde |
 |---|---|---|
-| **OBS Studio / libobs** (núcleo de captura y transmisión) — https://github.com/obsproject/obs-studio | GPL-2.0-or-later | Streamer Pro 4 (en desarrollo, rama `obs-prototipo`). Se usa el paquete oficial sin modificar. Streamer Pro no está afiliado con el proyecto OBS. |
+| **OBS Studio / libobs** (núcleo de captura y transmisión) — https://github.com/obsproject/obs-studio | GPL-2.0-or-later | Streamer Pro 4 (en desarrollo, rama `streamer-pro-4`): se distribuye un subconjunto del paquete oficial de OBS 33.0.3 sin modificar, en la carpeta `obs\`. Código fuente de esa versión: https://github.com/obsproject/obs-studio/tree/33.0.3. Streamer Pro no está afiliado con el proyecto OBS. |
 | **FFmpeg** — https://ffmpeg.org | GPL (compilación con x264) | La app lo descarga (compilación de gyan.dev); ver `LICENSE-FFMPEG.txt`. |
 | **x264** — https://www.videolan.org/developers/x264.html | GPL-2.0-or-later | Incluido en las compilaciones de FFmpeg y OBS. |
+| **Outfit** (tipografía) — https://github.com/Outfitio/Outfit-Fonts — © 2021 The Outfit Project Authors | SIL Open Font License 1.1 | Streamer Pro 4 (incluida en la app; texto de la licencia en `licencias\Outfit-OFL.txt`). |
 | **MediaMTX** — https://github.com/bluenviron/mediamtx | MIT | Solo en las pruebas automáticas (CI), no se distribuye con la app. |
 
 El código fuente completo de Streamer Pro está en https://github.com/marcosstgo/Streamer.
