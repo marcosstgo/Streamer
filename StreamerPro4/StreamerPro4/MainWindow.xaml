@@ -421,7 +421,11 @@
                                                 <TextBlock Text="{DynamicResource s.mezcla.bajar}" FontWeight="SemiBold"/>
                                                 <TextBlock Text="{DynamicResource s.mezcla.bajar.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,3,0,12"/>
                                                 <TextBlock Text="{DynamicResource s.mezcla.bajar.mic}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
-                                                <ComboBox ItemsSource="{Binding DuckingTriggers}" SelectedItem="{Binding DuckingTrigger}" DisplayMemberPath="DeviceText"/>
+                                                <ComboBox ItemsSource="{Binding DuckingTriggers}" SelectedItem="{Binding DuckingTrigger}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate><TextBlock Text="{Binding DeviceText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceText}"/></DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
                                                 <TextBlock Text="{Binding DuckingHint}" Foreground="{StaticResource B.Aviso}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                 <Grid Margin="0,12,0,2">
                                                     <TextBlock Text="{DynamicResource s.mezcla.bajar.cuanto}" Style="{StaticResource T.Tenue}"/>

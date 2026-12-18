@@ -147,6 +147,9 @@ public sealed class AudioChannelVM : ObservableObject
     public string Name => Config.Name;
     /// <summary>Nombre completo del dispositivo (p. ej. «SteelSeries Sonar - Microphone»), para distinguir los virtuales.</summary>
     public string DeviceText => Config.Settings.TryGetValue("label", out var l) && l != "" && l != Config.Name ? $"{Config.Name} — {l}" : Config.Name;
+
+    /// <summary>Por si algún control muestra el objeto directo: que salga el nombre, no la clase.</summary>
+    public override string ToString() => DeviceText;
     public string Glyph => Config.Muted ? Glyphs.Muted : Glyphs.For(Config.Kind);
     public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
 
