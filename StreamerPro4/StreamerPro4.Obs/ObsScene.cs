@@ -35,7 +35,13 @@ public sealed class ObsScene : IDisposable
     {
         var s = _scene;
         _scene = IntPtr.Zero;
-        if (s != IntPtr.Zero) _engine.InvokeIfAlive(() => obs_scene_release(s));
+        // El lienzo principal de libobs (OBS 31+) guarda su propia referencia a cada escena pública:
+        // sin obs_source_remove la escena nunca se destruye y obs_shutdown termina en «Double destroy».
+        if (s != IntPtr.Zero) _engine.InvokeIfAlive(() =>
+        {
+            obs_source_remove(obs_scene_get_source(s));
+            obs_scene_release(s);
+        });
     }
 }
 
