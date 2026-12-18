@@ -43,7 +43,7 @@ public sealed class AppSettings
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image }
+public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image, Music }
 
 /// <summary>Una fuente guardada. Settings son los ajustes de libobs que importan (monitor_id, window, device_id...).</summary>
 public sealed class SourceConfig
@@ -57,7 +57,8 @@ public sealed class SourceConfig
     public bool Muted { get; set; }
     public Dictionary<string, string> Settings { get; set; } = new();
 
-    public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput;
+    /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
+    public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput or SourceKind.Music;
 }
 
 public sealed class SceneConfig

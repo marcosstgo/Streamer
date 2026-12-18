@@ -139,6 +139,9 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Fuentes «Música» del mezclador (para el autotest).</summary>
+    public IEnumerable<AudioChannelVM> MusicChannels => _channels.Values.Where(c => c.Music != null);
+
     public ObservableCollection<SourceVM> Sources => _selectedScene?.Sources ?? new();
 
     SourceVM? _selectedSource;
@@ -212,6 +215,12 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         principal.Sources.Add(new SourceConfig { Kind = SourceKind.Color, Name = "Fondo", Settings = { ["color"] = "4280687124" } });
         if (!string.IsNullOrEmpty(Options.VideoPath))
             principal.Sources.Insert(0, new SourceConfig { Kind = SourceKind.Media, Name = "Video de prueba", Settings = { ["local_file"] = Path.GetFullPath(Options.VideoPath) } });
+        if (!string.IsNullOrEmpty(Options.MusicDir))
+            c.Audio.Add(new SourceConfig
+            {
+                Kind = SourceKind.Music, Name = "Música de prueba",
+                Settings = { [MusicKeys.Folder] = Path.GetFullPath(Options.MusicDir), [MusicKeys.Repeat] = "true", [MusicKeys.Shuffle] = "false" },
+            });
     }
 
     SceneVM BuildScene(SceneConfig cfg)
@@ -247,7 +256,14 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
     AudioChannelVM BuildChannel(SourceConfig cfg, bool global)
     {
         var ch = new AudioChannelVM(cfg, global, Save);
+        if (cfg.Kind == SourceKind.Music)
+        {
+            // Escoge la canción (la última que sonó, saltando las que faltan) antes de crear la fuente.
+            ch.Music = new MusicPlayer(cfg, Save, AddActivity);
+            ch.Music.Prepare();
+        }
         ch.Obs = SourceFactory.Create(Engine!, cfg);
+        ch.Music?.Attach(ch.Obs);
         if (ch.Obs != null)
         {
             ch.Obs.Volume = (float)cfg.Volume;
@@ -338,7 +354,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         {
             // Dos fuentes del mismo tipo y el mismo dispositivo = el audio sale doble: avisar.
             string dev(SourceConfig c) => c.Settings.TryGetValue("device_id", out var d) && d != "" ? d : "default";
-            if (Collection.Audio.Any(a => a.Kind == cfg.Kind && dev(a) == dev(cfg)))
+            if (cfg.Kind != SourceKind.Music && Collection.Audio.Any(a => a.Kind == cfg.Kind && dev(a) == dev(cfg)))
                 AddActivity(L.F("s.act.audiodoble", cfg.Name), "warn");
             Collection.Audio.Add(cfg);
             var ch = BuildChannel(cfg, true);
@@ -402,6 +418,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         if (!ch.IsGlobal) return;
         _channels.Remove(ch.Config.Id);
         Collection.Audio.Remove(ch.Config);
+        ch.Music?.Dispose();
         ch.Meter?.Dispose();
         ch.Obs?.Remove();
         AssignAudioChannels();
@@ -599,6 +616,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
 
             RefreshDetails();
+            foreach (var ch in _channels.Values.ToList()) ch.Music?.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;
             var stream = _stream;
@@ -687,6 +705,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             DetachPreview();
             foreach (var ch in _channels.Values)
             {
+                ch.Music?.Dispose();
                 ch.Meter?.Dispose();
                 if (ch.IsGlobal) ch.Obs?.Dispose(); // las de escena se sueltan abajo con su fuente
             }

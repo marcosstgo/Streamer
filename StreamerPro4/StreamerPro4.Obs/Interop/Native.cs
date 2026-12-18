@@ -112,6 +112,18 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_muted(IntPtr source);
     [DllImport(Lib)] public static extern void obs_set_output_source(uint channel, IntPtr source);
 
+    // --- Control de medios (obs.h 33.0.3, «Media controls») y señales de la fuente ---
+    // enum obs_media_state (obs-source.h): NONE, PLAYING, OPENING, BUFFERING, PAUSED, STOPPED, ENDED, ERROR.
+    public const int OBS_MEDIA_STATE_NONE = 0, OBS_MEDIA_STATE_PLAYING = 1, OBS_MEDIA_STATE_OPENING = 2, OBS_MEDIA_STATE_BUFFERING = 3,
+        OBS_MEDIA_STATE_PAUSED = 4, OBS_MEDIA_STATE_STOPPED = 5, OBS_MEDIA_STATE_ENDED = 6, OBS_MEDIA_STATE_ERROR = 7;
+    [DllImport(Lib)] public static extern void obs_source_media_play_pause(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool pause);
+    [DllImport(Lib)] public static extern void obs_source_media_restart(IntPtr source);
+    [DllImport(Lib)] public static extern void obs_source_media_stop(IntPtr source);
+    [DllImport(Lib)] public static extern long obs_source_media_get_duration(IntPtr source);
+    [DllImport(Lib)] public static extern long obs_source_media_get_time(IntPtr source);
+    [DllImport(Lib)] public static extern int obs_source_media_get_state(IntPtr source);
+    [DllImport(Lib)] public static extern IntPtr obs_source_get_signal_handler(IntPtr source);
+
     // --- Propiedades (listas de monitores, ventanas y dispositivos de audio) ---
     [DllImport(Lib)] public static extern IntPtr obs_source_properties(IntPtr source);
     [DllImport(Lib)] public static extern void obs_properties_destroy(IntPtr props);

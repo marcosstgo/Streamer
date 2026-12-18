@@ -75,6 +75,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -109,10 +110,29 @@
                             </Button.Visibility>
                         </Button>
                     </Grid>
-                    <c:LevelMeter Grid.Row="1" Height="11" Margin="0,8,4,8"
+                    <!-- Música: la canción que suena y anterior / pausa / siguiente -->
+                    <Grid Grid.Row="1" Margin="0,6,0,0">
+                        <Grid.Visibility>
+                            <Binding Path="IsMusic"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                        </Grid.Visibility>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                            <TextBlock Text="{Binding Music.Title}" ToolTip="{Binding Music.Title}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Music.PositionText}" Style="{StaticResource T.Tenue}" FontSize="11" Typography.NumeralAlignment="Tabular"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource BotonIcono}" Content="&#xE892;" Click="MusicaAnterior_Click" ToolTip="{DynamicResource s.musica.anterior}"/>
+                        <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="{Binding Music.PlayPauseGlyph}" Click="MusicaPausa_Click" ToolTip="{DynamicResource s.musica.pausa}"/>
+                        <Button Grid.Column="3" Style="{StaticResource BotonIcono}" Content="&#xE893;" Click="MusicaSiguiente_Click" ToolTip="{DynamicResource s.musica.siguiente}"/>
+                    </Grid>
+                    <c:LevelMeter Grid.Row="2" Height="11" Margin="0,8,4,8"
                                   LeftDb="{Binding LeftDb}" RightDb="{Binding RightDb}"
                                   LeftPeakDb="{Binding LeftPeakDb}" RightPeakDb="{Binding RightPeakDb}" IsMuted="{Binding Muted}"/>
-                    <Slider Grid.Row="2" Style="{StaticResource Deslizador}" Value="{Binding Fader}" Margin="-4,0,0,0"/>
+                    <Slider Grid.Row="3" Style="{StaticResource Deslizador}" Value="{Binding Fader}" Margin="-4,0,0,0"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -285,6 +305,9 @@
                                         </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.media}" InputGestureText="{DynamicResource s.menu.video.desc}" Tag="Media" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE714;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.tipo.music}" InputGestureText="{DynamicResource s.menu.musica.desc}" Tag="Music" Click="MenuFuente_Click">
+                                            <MenuItem.Icon><TextBlock Text="&#xE8D6;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
                                     </ContextMenu>
                                 </Button.ContextMenu>

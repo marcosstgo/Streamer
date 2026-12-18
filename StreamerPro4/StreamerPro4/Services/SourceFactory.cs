@@ -14,6 +14,7 @@ public static class SourceFactory
         SourceKind.AudioOutput => SourceTypes.AudioOutput,
         SourceKind.AudioInput => SourceTypes.AudioInput,
         SourceKind.Media => SourceTypes.Media,
+        SourceKind.Music => SourceTypes.Media, // la misma fuente de FFmpeg, un archivo a la vez
         SourceKind.Color => SourceTypes.Color,
         SourceKind.Image => SourceTypes.Image,
         _ => SourceTypes.Color,
@@ -52,6 +53,16 @@ public static class SourceFactory
                 s["looping"] = Get("looping", "true") == "true";
                 s["restart_on_activate"] = false;
                 s["hw_decode"] = Get("hw_decode", "false") == "true";
+                break;
+            case SourceKind.Music:
+                // Un archivo a la vez y sin bucle: al terminar, libobs avisa «media_ended» y MusicPlayer pone el siguiente.
+                s["is_local_file"] = true;
+                s["local_file"] = Get(MusicKeys.TrackFile);
+                s["looping"] = false;
+                s["restart_on_activate"] = false;
+                s["close_when_inactive"] = false;
+                s["clear_on_media_end"] = false;
+                s["hw_decode"] = false;
                 break;
             case SourceKind.Color:
                 s["color"] = long.TryParse(Get("color", "4280687124"), out long col) ? col : 4280687124L; // 0xAABBGGRR

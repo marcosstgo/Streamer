@@ -233,6 +233,12 @@ public partial class MainWindow : Window
             });
             return null;
         }
+        if (kind == SourceKind.Music)
+        {
+            var m = new MusicWindow { Owner = this };
+            if (m.ShowDialog() == true && m.Result != null) _vm.AddSource(m.Result);
+            return null;
+        }
         var w = new AddSourceWindow(_vm.Engine, kind) { Owner = this };
         if (!modal) { w.Show(); return w; }
         if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result);
@@ -249,6 +255,11 @@ public partial class MainWindow : Window
         if ((s as FrameworkElement)?.DataContext is AudioChannelVM ch && Confirm(L.F("s.confirmar.quitarfuente", ch.Name)))
             _vm.RemoveAudio(ch);
     }
+
+    static MusicPlayer? MusicOf(object s) => ((s as FrameworkElement)?.DataContext as AudioChannelVM)?.Music;
+    void MusicaAnterior_Click(object s, RoutedEventArgs e) => MusicOf(s)?.Previous();
+    void MusicaPausa_Click(object s, RoutedEventArgs e) => MusicOf(s)?.TogglePause();
+    void MusicaSiguiente_Click(object s, RoutedEventArgs e) => MusicOf(s)?.Next();
 
     void FuenteSubir_Click(object s, RoutedEventArgs e) { if (_vm.SelectedSource is { } src) _vm.MoveSource(src, -1); }
     void FuenteBajar_Click(object s, RoutedEventArgs e) { if (_vm.SelectedSource is { } src) _vm.MoveSource(src, +1); }

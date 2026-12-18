@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using StreamerPro4.Obs.Interop;
 using static StreamerPro4.Obs.Interop.Native;
 
@@ -26,6 +28,9 @@ public sealed class ObsSettings : Dictionary<string, object>
         return d;
     }
 }
+
+/// <summary>Estado de una fuente de medios (enum obs_media_state de libobs).</summary>
+public enum MediaState { None, Playing, Opening, Buffering, Paused, Stopped, Ended, Error }
 
 /// <summary>Una fuente de libobs (captura, audio, color, archivo). Se suelta con Dispose; Remove la quita del todo.</summary>
 public sealed class ObsSource : IDisposable
@@ -83,6 +88,27 @@ public sealed class ObsSource : IDisposable
         set { var h = Handle; if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_muted(h, value)); }
     }
 
+    // ---- control de medios (ffmpeg_source) ----
+
+    /// <summary>Estado del archivo que toca la fuente (Playing, Paused, Ended...).</summary>
+    public MediaState MediaState => Handle == IntPtr.Zero ? MediaState.None : _engine.Invoke(() => Handle == IntPtr.Zero ? MediaState.None : (MediaState)obs_source_media_get_state(Handle));
+
+    /// <summary>Duración del archivo actual en ms (0 si no abrió).</summary>
+    public long MediaDurationMs => Handle == IntPtr.Zero ? 0 : _engine.Invoke(() => Handle == IntPtr.Zero ? 0 : obs_source_media_get_duration(Handle));
+
+    /// <summary>Pausa (true) o sigue (false).</summary>
+    public void MediaPlayPause(bool pause) => _engine.Invoke(() => { if (Handle != IntPtr.Zero) obs_source_media_play_pause(Handle, pause); });
+
+    public void MediaRestart() => _engine.Invoke(() => { if (Handle != IntPtr.Zero) obs_source_media_restart(Handle); });
+
+    /// <summary>
+    /// Avisa cuando la fuente termina de tocar su archivo (señal «media_ended»). OJO: el aviso llega desde el hilo
+    /// de FFmpeg de libobs, con el mutex de las señales tomado; <paramref name="callback"/> no puede llamar a libobs
+    /// ahí mismo (cambiar el archivo destruye ese hilo y se trancaría): solo debe pasar el aviso a otro hilo.
+    /// Se suelta con Dispose antes de soltar la fuente.
+    /// </summary>
+    public IDisposable? OnMediaEnded(Action callback) => ObsSourceSignal.Connect(_engine, this, "media_ended", callback);
+
     /// <summary>Lee una propiedad de tipo lista (monitor_id, window, device_id...) tal como la da libobs.</summary>
     public IReadOnlyList<PropertyItem> GetListItems(string property) => _engine.Invoke(() =>
     {
@@ -117,4 +143,58 @@ public sealed class ObsSource : IDisposable
     }
 
     public override string ToString() => $"{Name} ({TypeId})";
+}
+
+/// <summary>
+/// Una señal de una fuente (signal_handler_connect sobre obs_source_get_signal_handler). El callback nativo es un
+/// puntero estático (UnmanagedCallersOnly, no lo recoge el GC) y un GCHandle mantiene vivo este objeto mientras
+/// libobs tenga el puntero.
+/// </summary>
+internal sealed unsafe class ObsSourceSignal : IDisposable
+{
+    readonly ObsEngine _engine;
+    readonly string _signal;
+    readonly Action _callback;
+    IntPtr _handler;
+    GCHandle _self;
+
+    ObsSourceSignal(ObsEngine engine, string signal, Action callback) { _engine = engine; _signal = signal; _callback = callback; }
+
+    public static ObsSourceSignal? Connect(ObsEngine engine, ObsSource source, string signal, Action callback)
+    {
+        var sig = new ObsSourceSignal(engine, signal, callback);
+        bool ok = engine.Invoke(() =>
+        {
+            if (!source.IsAlive) return false;
+            sig._handler = obs_source_get_signal_handler(source.Handle);
+            if (sig._handler == IntPtr.Zero) return false;
+            sig._self = GCHandle.Alloc(sig);
+            signal_handler_connect(sig._handler, signal, &OnSignal, GCHandle.ToIntPtr(sig._self));
+            return true;
+        });
+        return ok ? sig : null;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static void OnSignal(IntPtr param, IntPtr cd)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(param).Target is ObsSourceSignal s) s._callback();
+        }
+        catch (Exception ex) { ObsEngine.Emit(ObsLogLevel.Warning, $"[señal] {ex.Message}"); }
+    }
+
+    public void Dispose()
+    {
+        var h = _handler;
+        _handler = IntPtr.Zero;
+        if (h != IntPtr.Zero && _self.IsAllocated)
+        {
+            IntPtr me = GCHandle.ToIntPtr(_self);
+            // Desconectar toma el mutex de las señales: si el aviso está corriendo, espera a que termine.
+            _engine.InvokeIfAlive(() => signal_handler_disconnect(h, _signal, &OnSignal, me));
+        }
+        if (_self.IsAllocated) _self.Free();
+    }
 }

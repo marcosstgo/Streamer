@@ -121,6 +121,9 @@ public sealed class AutoTest
         _result["medidores"] = _vm.Mixer.Select(m => new { m.Name, actualizaciones = m.Meter?.Updates ?? 0, pico_db = Math.Round(m.LeftPeakDb, 1) }).ToList();
         if (meterUpdates <= 0) _failures.Add("los medidores de audio no se movieron");
 
+        // Música: con dos canciones de 5 s, en los segundos en vivo tuvo que pasar sola a la segunda (aviso media_ended).
+        if (!string.IsNullOrEmpty(_o.MusicDir)) CheckMusic();
+
         // 3. Parar con el mismo camino que el botón
         await _vm.StopLiveAsync();
         var t = _vm.LastTotals;
@@ -157,6 +160,12 @@ public sealed class AutoTest
             add.Close();
         }
 
+        var music = new Windows.MusicWindow { Owner = _window };
+        music.Show();
+        await Task.Delay(1500);
+        Shot(music, "07-agregar-musica.png");
+        music.Close();
+
         // 5. Escena nueva y quitarla: ejercita crear/soltar escenas en libobs.
         _vm.AddScene();
         await Task.Delay(800);
@@ -164,6 +173,36 @@ public sealed class AutoTest
         _result["escenas_despues"] = _vm.Scenes.Count;
 
         return _failures.Count == 0 ? 0 : 10;
+    }
+
+    void CheckMusic()
+    {
+        var ch = _vm.MusicChannels.FirstOrDefault();
+        var m = ch?.Music;
+        if (m == null) { _failures.Add("no se creó la fuente Música"); return; }
+        _result["musica"] = new
+        {
+            canciones = m.Count,
+            empezadas = m.TracksStarted,
+            avances_por_fin = m.EndedAdvances,
+            tocadas = m.PlayedIndices.OrderBy(i => i).ToList(),
+            actual = m.Title,
+            medidor = ch!.Meter?.Updates ?? 0,
+        };
+        AppLog.Info($"Autotest: música {m.Count} canciones, {m.TracksStarted} empezadas, {m.EndedAdvances} avances por media_ended, tocadas [{string.Join(",", m.PlayedIndices.OrderBy(i => i))}]");
+        if (m.Count < 2) _failures.Add($"la música encontró {m.Count} canciones (esperaba 2)");
+        if (m.EndedAdvances < 1 || !m.PlayedIndices.Contains(1)) _failures.Add("la música no pasó sola a la segunda canción");
+        if ((ch.Meter?.Updates ?? 0) <= 0) _failures.Add("el medidor de la música no se movió");
+
+        // Botones del mezclador: siguiente, anterior, pausa y seguir (no deben trancar nada).
+        int before = m.TracksStarted;
+        m.Next();
+        m.Previous();
+        m.TogglePause();
+        bool paused = m.IsPaused;
+        m.TogglePause();
+        AppLog.Info($"Autotest: botones de música: {m.TracksStarted - before} cambios, pausa={(paused ? "sí" : "no")}, sigue={(!m.IsPaused ? "sí" : "no")}");
+        if (m.TracksStarted - before != 2 || !paused || m.IsPaused) _failures.Add("los botones de la música no respondieron");
     }
 
     void Shot(string file) => Shot(_window, file);

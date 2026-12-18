@@ -15,6 +15,24 @@ En desarrollo en la rama `streamer-pro-4` (no hay release todavía).
 
 Datos y registro: `%APPDATA%\StreamerPro4\` (`ajustes.json`, `escenas.json`, `sp4.log`).
 
+## Música
+
+**+ Agregar fuente → Música** toca las canciones de una carpeta (con o sin subcarpetas) o de varios archivos escogidos,
+una tras otra: mp3, wav, flac, m4a, aac, ogg y opus. Opciones: en orden o **aleatorio** (no repite una canción hasta que
+hayan sonado todas) y **repetir la lista**. Es audio solamente: va al mezclador como el micrófono (suena en todas las
+escenas) y su tira muestra la canción que suena con ⏮ anterior, ⏯ pausa/seguir y ⏭ siguiente, además de silencio,
+volumen, medidor y quitar. Cada canción nueva sale en Actividad y en `sp4.log` como «Tocando: …».
+En `escenas.json` se guarda la carpeta o los archivos, las opciones y la última canción, y al reabrir sigue por ahí.
+Si un archivo ya no está o no se puede tocar, se salta con un solo aviso; una carpeta sin canciones da un mensaje claro.
+
+**La música que suena en una transmisión tiene que tener licencia para usarse en vivo** (si no, la plataforma puede
+silenciar o bajar el video, o reclamar derechos).
+
+Por dentro no usa VLC: es una sola `ffmpeg_source` con `looping=false`. Cuando termina una canción libobs emite
+`media_ended` (desde el hilo de FFmpeg); el aviso solo se pasa al hilo de la interfaz y desde ahí se cambia `local_file`
+con `obs_source_update`, que reinicia la fuente con el archivo nuevo (no se llama a libobs dentro del aviso: cambiar el
+archivo destruye ese hilo y se trancaría). Un vigilante salta un archivo que nunca arrancó.
+
 ## Cómo está armado
 
 ```
@@ -38,6 +56,8 @@ StreamerPro4/
   `GCHandle` mantiene vivo el objeto.
 - `ObsDisplay`: la vista previa. `obs_display_create` sobre una ventana Win32 hija (`PreviewHost`, un `HwndHost`) y un
   callback de dibujo que pinta la textura principal ajustada a la ventana.
+- `ObsSource.OnMediaEnded` y `obs_source_media_*` (pausa, reinicio, estado, duración): señales de una fuente con
+  `signal_handler_connect` sobre `obs_source_get_signal_handler`, callback estático + `GCHandle` (lo usa la Música).
 - `ObsStream`: NVENC (`obs_nvenc_h264_tex`) si hay, si no x264, ambos sin cuadros B (el HLS de MediaMTX y WebRTC los rechazan); AAC; `rtmp_custom` + `rtmp_output`; reconexión;
   señales `start/stop/reconnect` de libobs; si NVENC no arranca, prueba con x264.
 
@@ -56,12 +76,14 @@ lienzo 1920×1080 a 6000 kbps por defecto, y la captura de juego usa `capture_mo
 `StreamerPro4.exe --autotest` abre la app de verdad, sale en vivo con el mismo código del botón a
 `rtmp://media.corillo.live/pruebas/sp4-ci-<run_id>` (clave del secreto `CORILLO_PRUEBAS_KEY`, guardada con DPAPI como en
 la PC), transmite 45 s, exige bytes > 0, 0 cuadros perdidos, vista previa creada y medidores moviéndose, y guarda
-capturas de la ventana, Ajustes, Créditos y Agregar fuente (artefacto **sp4-autotest**). `ffprobe` lee el canal desde
+capturas de la ventana, Ajustes, Créditos, Agregar fuente y Agregar música (artefacto **sp4-autotest**). También agrega
+una fuente **Música** con dos tonos de 5 s generados con FFmpeg (mp3 y wav, más un .txt que se debe ignorar) y exige que
+haya pasado sola a la segunda canción por `media_ended`, que su medidor se mueva y que respondan anterior/siguiente/pausa. `ffprobe` lee el canal desde
 fuera mientras transmite. En el runner no hay GPU: libobs dibuja con WARP (por CPU), la pantalla virtual es de 1920×1080 y se usa x264 a 720p
 con preset `superfast` (con `veryfast` la CPU llegaba al 95 % y se perdían cuadros; en la PC se usa `veryfast` o NVENC).
 
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
---seconds N --video ARCHIVO --out DIR --x264-preset P`.
+--seconds N --video ARCHIVO --music CARPETA --out DIR --x264-preset P`.
 
 ## Lo que falta (primera versión)
 

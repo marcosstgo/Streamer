@@ -9,7 +9,7 @@ namespace StreamerPro4.ViewModels;
 public static class Glyphs
 {
     public const string Monitor = "", Window = "", Game = "", Speaker = "", Mic = "",
-        Media = "", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+        Media = "", Music = "\uE8D6", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
 
     public static string For(SourceKind k) => k switch
     {
@@ -21,6 +21,7 @@ public static class Glyphs
         SourceKind.Media => Media,
         SourceKind.Color => Color,
         SourceKind.Image => Image,
+        SourceKind.Music => Music,
         _ => Monitor,
     };
 }
@@ -112,6 +113,9 @@ public sealed class AudioChannelVM : ObservableObject
     public SourceConfig Config { get; }
     public ObsSource? Obs { get; set; }
     public ObsVolMeter? Meter { get; set; }
+    /// <summary>Solo en las fuentes «Música»: la lista y los botones anterior / pausa / siguiente.</summary>
+    public MusicPlayer? Music { get; set; }
+    public bool IsMusic => Config.Kind == SourceKind.Music;
     /// <summary>Audio global (escritorio/micrófono) o de una fuente de la escena (video).</summary>
     public bool IsGlobal { get; }
     readonly Action _changed;

@@ -80,12 +80,18 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { Write-Host "Pantalla: $($_.Bounds)" }
 
-      - name: Video de prueba (FFmpeg)
+      - name: Video y música de prueba (FFmpeg)
         shell: pwsh
         run: |
           if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
           Get-Item prueba.mp4 | Format-Table Name, Length
+          # Música: dos tonos de 5 s (mp3 y wav) y un archivo que no es audio (se debe ignorar).
+          New-Item -ItemType Directory -Force musica | Out-Null
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=5" -ac 2 -c:a libmp3lame -b:a 128k "musica\01 Tono 440.mp3"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=880:sample_rate=48000:duration=5" -ac 2 "musica\02 Tono 880.wav"
+          "no es audio" | Out-File musica\notas.txt
+          Get-ChildItem musica | Format-Table Name, Length
 
       - name: Prueba de humo — la app real transmite al canal de pruebas
         shell: pwsh
@@ -94,7 +100,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force $env:OUT | Out-Null
           $video = (Resolve-Path prueba.mp4).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','45','--x264-preset','superfast','--video',"`"$video`"",'--out',"`"$env:OUT`"")
+          $musica = (Resolve-Path musica).Path
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','45','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -117,12 +124,15 @@ jobs:
           }
           Remove-Item -Recurse -Force "$env:OUT\datos" -ErrorAction SilentlyContinue
           Get-Content "$env:OUT\sp4.log" -ErrorAction SilentlyContinue | Select-Object -Last 150
+          Write-Host "---- música (sp4.log)"
+          Select-String -Path "$env:OUT\sp4.log" -Pattern 'Tocando:|Música|música' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
           Write-Host "---- autotest.json"
           Get-Content "$env:OUT\autotest.json" -ErrorAction SilentlyContinue
           Write-Host "Código de salida: $code"
           $summary = "## Prueba de humo`n- código de salida: $code`n"
           if (Test-Path "$env:OUT\autotest.json") {
             $j = Get-Content "$env:OUT\autotest.json" -Raw | ConvertFrom-Json
+            if ($j.musica) { $summary += "- música: $($j.musica.canciones) canciones, $($j.musica.empezadas) empezadas, $($j.musica.avances_por_fin) avances por media_ended, tocadas [$($j.musica.tocadas -join ',')]`n" }
             $summary += "- bytes: $($j.bytes), cuadros: $($j.cuadros), perdidos: $($j.perdidos), ~$($j.kbps_promedio) kbps, $($j.codificador)`n- vista previa: $($j.vista_previa), medidores: $($j.medidores_actualizaciones) actualizaciones`n- fallas: $($j.fallas -join '; ')`n"
           }
           if (Test-Path "$env:OUT\probe.json") {
