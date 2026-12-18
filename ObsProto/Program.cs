@@ -194,14 +194,19 @@ internal static unsafe class Program
             IntPtr props = obs_source_properties(src);
             IntPtr plist = props == IntPtr.Zero ? IntPtr.Zero : obs_properties_get(props, "monitor_id");
             int count = plist == IntPtr.Zero ? 0 : (int)obs_property_list_item_count(plist);
+            // La lista puede traer primero «[Seleccionar pantalla…]» con valor vacío: se salta y no cuenta.
             string? chosen = null;
+            int real = 0;
             for (int i = 0; i < count; i++)
             {
                 string? n = Str(obs_property_list_item_name(plist, (nuint)i));
                 string? v = Str(obs_property_list_item_string(plist, (nuint)i));
-                Say($"monitor {i}: {n}");
-                if (i == monitorIdx) chosen = v;
+                if (string.IsNullOrEmpty(v) || v == "DUMMY") continue;
+                Say($"monitor {real}: {n}");
+                if (real == monitorIdx) chosen = v;
+                real++;
             }
+            count = real;
             if (props != IntPtr.Zero) obs_properties_destroy(props);
             if (string.IsNullOrEmpty(chosen)) { Say($"No hay monitor {monitorIdx} ({count} en la lista)"); return 7; }
             IntPtr upd = obs_data_create();
@@ -210,7 +215,10 @@ internal static unsafe class Program
             obs_source_update(src, upd);
             obs_data_release(upd);
             Thread.Sleep(1500);
-            Say($"monitor {monitorIdx} escogido: {obs_source_get_width(src)}x{obs_source_get_height(src)}");
+            uint mw = obs_source_get_width(src), mh = obs_source_get_height(src);
+            for (int t = 0; t < 10 && mw == 0; t++) { Thread.Sleep(500); mw = obs_source_get_width(src); mh = obs_source_get_height(src); }
+            Say($"monitor {monitorIdx} escogido: {mw}x{mh}");
+            if (mw == 0 || mh == 0) { Say("La captura de monitor da 0x0: no se transmite (saldría negro)"); return 8; }
         }
 
         // Escena con la fuente ajustada al lienzo, centrada y sin deformar.
