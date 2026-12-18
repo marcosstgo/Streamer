@@ -60,6 +60,9 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool obs_startup([MarshalAs(UnmanagedType.LPUTF8Str)] string locale, IntPtr moduleConfigPath, IntPtr store);
     [DllImport(Lib)] public static extern void obs_shutdown();
+    [DllImport(Lib)] public static extern void obs_enum_sources(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, byte> proc, IntPtr param);
+    [DllImport(Lib)] public static extern void obs_enum_scenes(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, byte> proc, IntPtr param);
+    [DllImport(Lib)] public static extern IntPtr obs_source_get_name(IntPtr source);
     // Desde OBS 28 las fuentes se destruyen en un hilo aparte: hay que esperar esa cola antes de obs_shutdown.
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_wait_for_destroy_queue();
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_initialized();

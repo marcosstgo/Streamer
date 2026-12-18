@@ -268,7 +268,16 @@ public sealed unsafe class ObsEngine : IDisposable
                 {
                     for (uint ch = 0; ch < 64; ch++) obs_set_output_source(ch, IntPtr.Zero);
                     // Esperar a que libobs termine de destruir lo que ya se soltó (si no: «Double destroy»).
-                    for (int i = 0; i < 20 && obs_wait_for_destroy_queue(); i++) { }
+                    // Destruir una escena suelta sus fuentes, que se destruyen en otra vuelta: se repite hasta que no quede nada.
+                    var sw = Stopwatch.StartNew();
+                    List<string> left;
+                    do
+                    {
+                        obs_wait_for_destroy_queue();
+                        left = LiveSourceNames();
+                        if (left.Count > 0) Thread.Sleep(50);
+                    } while (left.Count > 0 && sw.ElapsedMilliseconds < 3000);
+                    if (left.Count > 0) Emit(ObsLogLevel.Warning, "[motor] fuentes sin soltar al apagar: " + string.Join(", ", left));
                     obs_shutdown();
                     Emit(ObsLogLevel.Info, "[motor] libobs apagado");
                 }
@@ -285,6 +294,31 @@ public sealed unsafe class ObsEngine : IDisposable
     }
 
     public void Dispose() => Shutdown();
+
+    /// <summary>Nombres de las fuentes y escenas públicas que libobs todavía tiene vivas.</summary>
+    public static List<string> LiveSourceNames()
+    {
+        var list = new List<string>();
+        var h = GCHandle.Alloc(list);
+        try
+        {
+            obs_enum_sources(&CollectName, GCHandle.ToIntPtr(h));
+            obs_enum_scenes(&CollectName, GCHandle.ToIntPtr(h));
+        }
+        finally { h.Free(); }
+        return list;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static byte CollectName(IntPtr param, IntPtr source)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(param).Target is List<string> l) l.Add(Str(obs_source_get_name(source)) ?? "?");
+        }
+        catch { }
+        return 1;
+    }
 }
 
 public readonly record struct RenderStats(double ActiveFps, uint LaggedFrames, uint TotalRendered, uint SkippedFrames, uint TotalEncoded);
