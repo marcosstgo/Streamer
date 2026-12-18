@@ -15,6 +15,41 @@ En desarrollo en la rama `streamer-pro-4` (no hay release todavía).
 
 Datos y registro: `%APPDATA%\StreamerPro4\` (`ajustes.json`, `escenas.json`, `sp4.log`).
 
+## Actualizaciones
+
+Al abrir, la app busca en segundo plano (unos segundos después de arrancar el motor, con 8 s de límite y callada si no
+hay red) la versión más nueva en `api.github.com/repos/marcosstgo/Streamer/releases`: la más alta que no sea borrador,
+con etiqueta `v4…` y el asset `StreamerPro4-<versión>-win-x64.zip` (las betas también; la 3.x lee `releases/latest`, que
+no ve los prerelease). Compara con semver completo (`4.0.0-beta.10` > `beta.9`; `4.0.0` > cualquier beta).
+También está **Buscar actualizaciones** en Créditos.
+
+**Nunca actualiza sola**: pregunta «Hay una versión nueva de Streamer Pro 4: X. ¿Actualizar ahora?» con las notas,
+**Actualizar** / **Ahora no**. Si está en vivo no pregunta: sale un aviso pequeño («Versión nueva») en la barra de título
+y lo ofrece al terminar de transmitir. Con «Ahora no» el aviso se queda para actualizar más tarde.
+
+Cómo actualiza:
+1. Baja el zip a `%TEMP%\StreamerPro4-actualizacion\` con progreso y Cancelar, calculando el SHA-256 mientras baja;
+   lo compara con el `.zip.sha256` del release y con el tamaño. Si no cuadra: mensaje y **no se cambia nada**.
+2. Lo descomprime ahí mismo y comprueba que trae `StreamerPro4.exe`.
+3. Abre ese `StreamerPro4.exe` nuevo como actualizador (`--apply-update`) y la app se cierra. El actualizador espera a que
+   cierre (por PID), mueve los archivos del paquete viejo a `sp4-anterior.old` **dentro de la misma carpeta** (es un
+   renombre, instantáneo), copia los nuevos y abre la app. Si algo falla a medias, borra lo copiado, devuelve lo viejo y
+   abre la versión anterior con un aviso. Si la versión nueva se cierra antes de avisar que arrancó, también vuelve atrás.
+4. La versión nueva, ya arrancada, avisa al actualizador y borra `sp4-anterior.old` y lo de `%TEMP%`.
+
+Solo se mueven las entradas del paquete (las que trae la versión nueva y las que anotó la anterior en `sp4-paquete.txt`):
+si la carpeta tiene otras cosas tuyas, se quedan. `%APPDATA%\StreamerPro4` (escenas, ajustes, clave, registro) nunca se toca.
+Si la carpeta no deja escribir (p. ej. en Archivos de programa sin administrador), lo dice y ofrece abrir la página de descarga.
+Cada paso queda en `sp4.log`.
+
+**Contrato entre versiones**: la versión vieja abre el exe de la nueva con
+`--apply-update --pid N --target CARPETA --marker ARCHIVO --log-dir CARPETA [--relaunch-arg X]…`, y el actualizador abre la
+instalada con `--update-started ARCHIVO` o `--update-failed MOTIVO`. Una versión publicada usa los nombres de la siguiente:
+**no cambiarlos**.
+
+Pruebas sin publicar nada: `--update-feed URL|ARCHIVO` cambia la lista de versiones y `--autotest-update` acepta solo y
+escribe `actualizacion.json` en `--out` (la app reabierta escribe `actualizacion-nueva.json`).
+
 ## Música
 
 **+ Agregar fuente → Música** toca las canciones de una carpeta (con o sin subcarpetas) o de varios archivos escogidos,

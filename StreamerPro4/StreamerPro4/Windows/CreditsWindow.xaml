@@ -46,7 +46,13 @@
                         <TextBlock Text="4" FontSize="18" FontWeight="Bold" Foreground="White"/>
                     </Border>
                 </StackPanel>
-                <TextBlock x:Name="Version" Style="{StaticResource T.Tenue}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                    <TextBlock x:Name="Version" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
+                    <Button x:Name="BotonBuscar" Style="{StaticResource BotonBase}" Padding="8,2" Margin="8,0,0,0" FontSize="12"
+                            Foreground="{StaticResource B.AcentoClaro}" Content="{DynamicResource s.upd.buscar}" Click="Buscar_Click"
+                            WindowChrome.IsHitTestVisibleInChrome="True"/>
+                </StackPanel>
+                <TextBlock x:Name="EstadoBuscar" Style="{StaticResource T.Tenue}" HorizontalAlignment="Center" Margin="0,2,0,0" Visibility="Collapsed"/>
                 <TextBlock Text="{DynamicResource s.cred.lema}" Style="{StaticResource T.Suave}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
             </StackPanel>
         </Grid>

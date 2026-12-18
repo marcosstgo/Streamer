@@ -10,10 +10,18 @@ public partial class CreditsWindow : Window
     {
         InitializeComponent();
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
-        string v = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "4.0";
-        int plus = v.IndexOf('+');
-        Version.Text = L.F("s.cred.version", plus > 0 ? v[..plus] : v);
+        Version.Text = L.F("s.cred.version", Updater.CurrentVersion);
     }
 
     void Cerrar_Click(object sender, RoutedEventArgs e) => Close();
+
+    async void Buscar_Click(object sender, RoutedEventArgs e)
+    {
+        if (UpdateCoordinator.Current is not { } updates) return;
+        BotonBuscar.IsEnabled = false;
+        EstadoBuscar.Text = L.T("s.upd.buscando");
+        EstadoBuscar.Visibility = Visibility.Visible;
+        try { EstadoBuscar.Text = await updates.CheckAsync(manual: true, owner: this); }
+        finally { if (IsLoaded) BotonBuscar.IsEnabled = true; }
+    }
 }

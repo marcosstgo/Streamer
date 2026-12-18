@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     readonly Stopwatch _frameClock = Stopwatch.StartNew();
     double _lastFrame;
     bool _closingDone;
+    readonly UpdateCoordinator _updates;
 
     public StudioViewModel Studio => _vm;
 
@@ -38,6 +39,8 @@ public partial class MainWindow : Window
         Vista.Destroying += () => _vm.DetachPreview();
 
         _vm.PropertyChanged += OnStudioChanged;
+        _updates = new UpdateCoordinator(this, vm, vm.Options);
+        _updates.PendingChanged += OnUpdatePending;
         _vm.BitrateSample += kbps => Grafica.Push(kbps);
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
 
@@ -55,6 +58,7 @@ public partial class MainWindow : Window
             TryAttachPreview();
             UpdateEmptyHint();
             UpdateLiveVisuals();
+            _ = _updates.OnStartedAsync();
         };
         StateChanged += (_, _) =>
         {
@@ -184,6 +188,18 @@ public partial class MainWindow : Window
     public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow { Owner = this }.ShowDialog();
 
     void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
+
+    // ================================================================ actualización
+
+    /// <summary>El aviso pequeño de la barra de título: hay versión nueva (si está en vivo, se ofrece al terminar).</summary>
+    void OnUpdatePending(ReleaseInfo? release, bool waitingForLive)
+    {
+        AvisoActualizacion.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
+        if (release != null)
+            AvisoActualizacion.ToolTip = L.F(waitingForLive ? "s.upd.envivo.tip" : "s.upd.pill.tip", release.Version);
+    }
+
+    void AvisoActualizacion_Click(object s, RoutedEventArgs e) => _updates.Offer();
 
     // ================================================================ escenas
 

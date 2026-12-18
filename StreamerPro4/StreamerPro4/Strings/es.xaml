@@ -201,4 +201,35 @@
     <sys:String x:Key="s.cred.licencia">LICENCIA</sys:String>
     <sys:String x:Key="s.cred.licencia.texto">Streamer Pro es software libre bajo GPL-3.0-or-later. Los nombres y logos de Streamer Pro y Corillo no están cubiertos por la licencia. Código fuente:</sys:String>
     <sys:String x:Key="s.cred.pie">Hecho con cariño en Puerto Rico</sys:String>
+    <!-- Actualizaciones -->
+    <sys:String x:Key="s.upd.titulo">Actualización</sys:String>
+    <sys:String x:Key="s.upd.hay">Hay una versión nueva de Streamer Pro 4: {0}. ¿Actualizar ahora?</sys:String>
+    <sys:String x:Key="s.upd.hay.corto">Hay una versión nueva: {0}.</sys:String>
+    <sys:String x:Key="s.upd.actual">TIENES</sys:String>
+    <sys:String x:Key="s.upd.nueva">NUEVA</sys:String>
+    <sys:String x:Key="s.upd.notas">QUÉ TRAE</sys:String>
+    <sys:String x:Key="s.upd.nota">Tus escenas y ajustes se quedan como están. La app se cierra y vuelve a abrir sola.</sys:String>
+    <sys:String x:Key="s.upd.actualizar">Actualizar</sys:String>
+    <sys:String x:Key="s.upd.ahorano">Ahora no</sys:String>
+    <sys:String x:Key="s.upd.conectando">Conectando…</sys:String>
+    <sys:String x:Key="s.upd.bajando">Bajando… {0:0} MB de {1:0} MB</sys:String>
+    <sys:String x:Key="s.upd.bajando.sintotal">Bajando… {0:0} MB</sys:String>
+    <sys:String x:Key="s.upd.verificando">Verificando la descarga…</sys:String>
+    <sys:String x:Key="s.upd.descomprimiendo">Preparando los archivos…</sys:String>
+    <sys:String x:Key="s.upd.reiniciando">Listo. Cerrando para actualizar…</sys:String>
+    <sys:String x:Key="s.upd.cancelada">Actualización cancelada. No se cambió nada.</sys:String>
+    <sys:String x:Key="s.upd.sinsha">Esta versión no trae su verificación (.sha256). Por seguridad no se instala.</sys:String>
+    <sys:String x:Key="s.upd.verificacion">La descarga no pasó la verificación ({0}). No se cambió nada.</sys:String>
+    <sys:String x:Key="s.upd.error">No se pudo actualizar: {0}. No se cambió nada.</sys:String>
+    <sys:String x:Key="s.upd.noescribe">No se puede escribir en la carpeta de la app ({0}). Baja la versión nueva desde la página, o mueve la app a una carpeta tuya (por ejemplo C:\StreamerPro4).</sys:String>
+    <sys:String x:Key="s.upd.pagina">Abrir la página de descarga</sys:String>
+    <sys:String x:Key="s.upd.pill">Versión nueva</sys:String>
+    <sys:String x:Key="s.upd.pill.tip">Hay una versión nueva ({0}). Haz clic para actualizar.</sys:String>
+    <sys:String x:Key="s.upd.envivo.tip">Hay una versión nueva ({0}). Te la ofrezco cuando termines de transmitir.</sys:String>
+    <sys:String x:Key="s.upd.fallo">No se pudo actualizar ({0}). Sigues con la versión {1}.</sys:String>
+    <sys:String x:Key="s.upd.listo">Actualizado a la versión {0}</sys:String>
+    <sys:String x:Key="s.upd.buscar">Buscar actualizaciones</sys:String>
+    <sys:String x:Key="s.upd.buscando">Buscando…</sys:String>
+    <sys:String x:Key="s.upd.aldia">Tienes la versión más nueva ({0}).</sys:String>
+    <sys:String x:Key="s.upd.nopudo">No se pudo comprobar. Revisa la conexión.</sys:String>
 </ResourceDictionary>

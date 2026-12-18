@@ -201,4 +201,35 @@
     <sys:String x:Key="s.cred.licencia">LICENSE</sys:String>
     <sys:String x:Key="s.cred.licencia.texto">Streamer Pro is free software under GPL-3.0-or-later. The Streamer Pro and Corillo names and logos are not covered by the license. Source code:</sys:String>
     <sys:String x:Key="s.cred.pie">Made with love in Puerto Rico</sys:String>
+    <!-- Actualizaciones -->
+    <sys:String x:Key="s.upd.titulo">Update</sys:String>
+    <sys:String x:Key="s.upd.hay">There's a new version of Streamer Pro 4: {0}. Update now?</sys:String>
+    <sys:String x:Key="s.upd.hay.corto">New version available: {0}.</sys:String>
+    <sys:String x:Key="s.upd.actual">YOU HAVE</sys:String>
+    <sys:String x:Key="s.upd.nueva">NEW</sys:String>
+    <sys:String x:Key="s.upd.notas">WHAT'S NEW</sys:String>
+    <sys:String x:Key="s.upd.nota">Your scenes and settings stay as they are. The app closes and reopens by itself.</sys:String>
+    <sys:String x:Key="s.upd.actualizar">Update</sys:String>
+    <sys:String x:Key="s.upd.ahorano">Not now</sys:String>
+    <sys:String x:Key="s.upd.conectando">Connecting…</sys:String>
+    <sys:String x:Key="s.upd.bajando">Downloading… {0:0} MB of {1:0} MB</sys:String>
+    <sys:String x:Key="s.upd.bajando.sintotal">Downloading… {0:0} MB</sys:String>
+    <sys:String x:Key="s.upd.verificando">Checking the download…</sys:String>
+    <sys:String x:Key="s.upd.descomprimiendo">Preparing the files…</sys:String>
+    <sys:String x:Key="s.upd.reiniciando">Done. Closing to update…</sys:String>
+    <sys:String x:Key="s.upd.cancelada">Update cancelled. Nothing was changed.</sys:String>
+    <sys:String x:Key="s.upd.sinsha">This version has no checksum (.sha256). For safety it won't be installed.</sys:String>
+    <sys:String x:Key="s.upd.verificacion">The download failed verification ({0}). Nothing was changed.</sys:String>
+    <sys:String x:Key="s.upd.error">Couldn't update: {0}. Nothing was changed.</sys:String>
+    <sys:String x:Key="s.upd.noescribe">Can't write to the app folder ({0}). Download the new version from the page, or move the app to a folder of yours (for example C:\StreamerPro4).</sys:String>
+    <sys:String x:Key="s.upd.pagina">Open download page</sys:String>
+    <sys:String x:Key="s.upd.pill">New version</sys:String>
+    <sys:String x:Key="s.upd.pill.tip">A new version ({0}) is available. Click to update.</sys:String>
+    <sys:String x:Key="s.upd.envivo.tip">A new version ({0}) is available. I'll offer it when you finish streaming.</sys:String>
+    <sys:String x:Key="s.upd.fallo">Update failed ({0}). You're still on version {1}.</sys:String>
+    <sys:String x:Key="s.upd.listo">Updated to version {0}</sys:String>
+    <sys:String x:Key="s.upd.buscar">Check for updates</sys:String>
+    <sys:String x:Key="s.upd.buscando">Checking…</sys:String>
+    <sys:String x:Key="s.upd.aldia">You have the latest version ({0}).</sys:String>
+    <sys:String x:Key="s.upd.nopudo">Couldn't check. Check your connection.</sys:String>
 </ResourceDictionary>

@@ -9,6 +9,15 @@ namespace StreamerPro4.Services;
 ///   --autotest           prueba sin manos (CI): transmite, mide, toma capturas y sale con código 0 si todo bien
 ///   --server URL --name CANAL --seconds N --video ARCHIVO --music CARPETA --audio CARPETA --out DIR   (para --autotest)
 /// La clave del autotest va por la variable de entorno CORILLO_PRUEBAS_KEY, nunca por argumento.
+///
+/// Actualizaciones:
+///   --update-feed URL|ARCHIVO   otra lista de versiones en vez de la API de GitHub (pruebas sin publicar nada)
+///   --autotest-update           prueba sin manos: busca, acepta sola, baja, verifica y actualiza; escribe actualizacion.json en --out
+///   --autotest-update-done      (la pone el actualizador al reabrir en la prueba) escribe actualizacion-nueva.json y sale
+/// Contrato entre versiones (la versión vieja abre el StreamerPro4.exe de la nueva, ya descomprimida en %TEMP%):
+///   --apply-update --pid N --target CARPETA --marker ARCHIVO --log-dir CARPETA [--relaunch-arg X]...
+/// y el actualizador abre la app instalada con --update-started ARCHIVO (o --update-failed MOTIVO si volvió atrás).
+/// No cambiar estos nombres: una versión publicada usa los de la siguiente.
 /// </summary>
 public sealed class AppOptions
 {
@@ -26,6 +35,23 @@ public sealed class AppOptions
     /// <summary>Solo para pruebas: preset de x264 (p. ej. superfast en el runner sin GPU).</summary>
     public string? X264Preset { get; private set; }
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
+
+    public string? UpdateFeed { get; private set; }
+    public bool AutoTestUpdate { get; private set; }
+    public bool AutoTestUpdateDone { get; private set; }
+    public bool ApplyUpdate { get; private set; }
+    public int UpdatePid { get; private set; }
+    public string? UpdateTarget { get; private set; }
+    public string? UpdateMarker { get; private set; }
+    public string? LogDir { get; private set; }
+    public List<string> RelaunchArgs { get; } = new();
+    /// <summary>La puso el actualizador: escribir aquí cuando la app ya arrancó (si no, vuelve a la versión anterior).</summary>
+    public string? UpdateStarted { get; private set; }
+    /// <summary>La puso el actualizador al volver atrás: por qué no se pudo.</summary>
+    public string? UpdateFailed { get; private set; }
+
+    /// <summary>Corre una de las pruebas sin manos (el registro va a --out, no a %APPDATA%).</summary>
+    public bool AnyAutoTest => AutoTest || AutoTestUpdate || AutoTestUpdateDone;
 
     public static AppOptions Parse(string[] args)
     {
@@ -46,6 +72,17 @@ public sealed class AppOptions
                 case "--audio": o.AudioTestDir = Next(ref i); break;
                 case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
+                case "--update-feed": o.UpdateFeed = Next(ref i); break;
+                case "--autotest-update": o.AutoTestUpdate = true; break;
+                case "--autotest-update-done": o.AutoTestUpdateDone = true; break;
+                case "--apply-update": o.ApplyUpdate = true; break;
+                case "--pid": if (int.TryParse(Next(ref i), out int pid)) o.UpdatePid = pid; break;
+                case "--target": o.UpdateTarget = Next(ref i); break;
+                case "--marker": o.UpdateMarker = Next(ref i); break;
+                case "--log-dir": o.LogDir = Next(ref i); break;
+                case "--relaunch-arg": if (Next(ref i) is { } ra) o.RelaunchArgs.Add(ra); break;
+                case "--update-started": o.UpdateStarted = Next(ref i); break;
+                case "--update-failed": o.UpdateFailed = Next(ref i); break;
             }
         }
         if (o.AutoTest && o.DataDir == null) o.DataDir = Path.Combine(o.OutDir, "datos");

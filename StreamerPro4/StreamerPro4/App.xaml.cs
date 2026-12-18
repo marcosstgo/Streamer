@@ -16,9 +16,30 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var options = AppOptions.Parse(e.Args);
+
+        // El actualizador: esta copia (la versión nueva, en %TEMP%) cambia los archivos de la instalada. Sin ventana.
+        if (options.ApplyUpdate)
+        {
+            int code;
+            try { code = UpdateApplier.Run(options); }
+            catch (Exception ex) { AppLog.Error("Actualizador: error", ex); code = 9; }
+            ExitCode = code;
+            Shutdown(code);
+            return;
+        }
+
         string dataDir = options.DataDir ?? ConfigStore.DefaultDirectory();
-        AppLog.Open(options.AutoTest ? options.OutDir : dataDir);
-        AppLog.Info($"Streamer Pro 4 arrancando (Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} núcleos){(options.AutoTest ? " — AUTOTEST" : "")}");
+        AppLog.Open(options.AnyAutoTest ? options.OutDir : dataDir);
+        AppLog.Info($"Streamer Pro 4 {Updater.CurrentVersion} arrancando desde {Updater.InstallDir} (Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} núcleos){(options.AutoTest ? " — AUTOTEST" : options.AutoTestUpdate ? " — AUTOTEST DE ACTUALIZACIÓN" : "")}");
+
+        // Solo para la prueba de «la versión nueva no arranca» del CI: esta versión se cierra enseguida.
+        if (Environment.GetEnvironmentVariable("SP4_PRUEBA_FALLA_VERSION") is { Length: > 0 } fail && fail == Updater.CurrentVersion)
+        {
+            AppLog.Error($"Prueba: la versión {fail} se cierra al arrancar (SP4_PRUEBA_FALLA_VERSION)");
+            ExitCode = 3;
+            Shutdown(3);
+            return;
+        }
 
         DispatcherUnhandledException += (_, ev) =>
         {

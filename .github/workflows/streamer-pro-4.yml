@@ -166,6 +166,137 @@ jobs:
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
 
+      - name: Actualizador de punta a punta (versión «nueva» falsa servida desde el runner; no se publica nada)
+        id: update_e2e
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = "4.99.0-ci.${{ github.run_number }}"
+          $root = 'C:\sp4-upd'
+          $feed = "$root\feed"; $outs = "$root\out"
+          New-Item -ItemType Directory -Force $feed, $outs | Out-Null
+          $viejaVer = ((Get-Item "$env:PKG\StreamerPro4.dll").VersionInfo.ProductVersion -split '\+')[0]
+          Write-Host "Versión instalada: $viejaVer · versión «nueva» de prueba: $ver"
+
+          # 1. La «versión nueva»: el mismo paquete con la app recompilada con otra InformationalVersion.
+          dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o "$root\app-nueva" "-p:InformationalVersion=$ver" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish de la versión nueva falló" }
+          Copy-Item $env:PKG "$root\pkg-nueva" -Recurse
+          Copy-Item "$root\app-nueva\*" "$root\pkg-nueva\" -Recurse -Force
+          $nuevaDll = ((Get-Item "$root\pkg-nueva\StreamerPro4.dll").VersionInfo.ProductVersion -split '\+')[0]
+          if ($nuevaDll -ne $ver) { throw "La versión nueva salió como $nuevaDll" }
+          $zipName = "StreamerPro4-$ver-win-x64.zip"
+          Compress-Archive -Path "$root\pkg-nueva\*" -DestinationPath "$feed\$zipName" -CompressionLevel Fastest
+          $h = (Get-FileHash "$feed\$zipName" -Algorithm SHA256).Hash.ToLower()
+          "$h  $zipName" | Out-File "$feed\$zipName.sha256" -Encoding ascii -NoNewline
+          (('0' * 64) + "  $zipName") | Out-File "$feed\malo.sha256" -Encoding ascii -NoNewline
+          Write-Host ("Zip de prueba: {0:N1} MB, SHA-256 {1}" -f ((Get-Item "$feed\$zipName").Length / 1MB), $h)
+
+          # 2. Lista de versiones con el formato de la API de GitHub, con señuelos que se deben ignorar.
+          $base = 'http://127.0.0.1:8765'
+          function A($name, $file) { [ordered]@{ name = $name; size = (Get-Item "$feed\$file").Length; browser_download_url = "$base/$file" } }
+          function Rel($tag, $assets, $draft = $false) {
+            [ordered]@{ tag_name = $tag; name = "Streamer Pro 4 — $tag"; draft = $draft; prerelease = $true
+                        html_url = 'https://github.com/marcosstgo/Streamer/releases'; body = "Prueba del CI:`n- **Arreglo** de prueba`n- Otra línea"; assets = @($assets) } }
+          $zipA = A $zipName $zipName; $shaA = A "$zipName.sha256" "$zipName.sha256"
+          $senuelos = @(
+            (Rel 'v4.999.0' @($zipA, $shaA) $true),                                                        # borrador
+            (Rel 'v3.9.9' @([ordered]@{ name = 'Streamer.Pro.exe'; size = 1; browser_download_url = "$base/nada" })),   # la 3.x
+            (Rel 'v4.200.0' @([ordered]@{ name = 'otra-cosa.zip'; size = 1; browser_download_url = "$base/nada" })))    # sin el zip
+          $bueno = @((Rel "v$ver" @($zipA, $shaA))) + $senuelos
+          $malo = @((Rel "v$ver" @($zipA, [ordered]@{ name = "$zipName.sha256"; size = 100; browser_download_url = "$base/malo.sha256" }))) + $senuelos
+          ConvertTo-Json -InputObject $bueno -Depth 8 | Out-File "$feed\releases.json" -Encoding utf8
+          ConvertTo-Json -InputObject $malo -Depth 8 | Out-File "$feed\releases-malo.json" -Encoding utf8
+
+          # 3. Servidor HTTP local (como GitHub, pero en el runner).
+          $srv = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',$feed -PassThru -WindowStyle Hidden -RedirectStandardError "$root\http.log"
+          for ($i = 0; $i -lt 30; $i++) { try { Invoke-WebRequest "$base/releases.json" -UseBasicParsing | Out-Null; break } catch { Start-Sleep 1 } }
+
+          # 4. Instalación con espacios en la ruta, un archivo del usuario al lado y datos en %APPDATA%.
+          $inst = 'C:\Prueba SP4\Streamer Pro 4'
+          Copy-Item $env:PKG $inst -Recurse
+          'del usuario' | Out-File "$inst\mis notas.txt" -Encoding utf8
+          $datos = "$env:APPDATA\StreamerPro4"
+          New-Item -ItemType Directory -Force $datos | Out-Null
+          'no tocar' | Out-File "$datos\centinela.txt" -Encoding utf8
+          function Huella($dir) { (Get-ChildItem $dir -Recurse -File | Where-Object { $_.FullName -notmatch '\\sp4-anterior' } | ForEach-Object { '{0}|{1}' -f $_.FullName.Substring($dir.Length), $_.Length } | Sort-Object) -join "`n" }
+          function HuellaDatos { (Get-ChildItem $datos -Recurse -File | Where-Object Name -notlike 'sp4*.log' | ForEach-Object { '{0}|{1}' -f $_.Name, (Get-FileHash $_.FullName).Hash } | Sort-Object) -join "`n" }
+          function Version { ((Get-Item "$inst\StreamerPro4.dll").VersionInfo.ProductVersion -split '\+')[0] }
+          $huellaOriginal = Huella $inst
+          $fallas = @()
+          function Falla($t) { Write-Host "FALLA: $t"; $script:fallas += $t }
+          function Correr($lista, $out) {
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $p = Start-Process "$inst\StreamerPro4.exe" -ArgumentList @('--update-feed', "$base/$lista", '--autotest-update', '--out', "`"$out`"") -PassThru -WorkingDirectory $inst
+            $null = $p.Handle
+            if (-not $p.WaitForExit(240000)) { $p.Kill(); Falla "${out}: la app no cerró" }
+            return $p.ExitCode
+          }
+          function EsperarReabierta($out) {
+            $f = "$out\actualizacion-nueva.json"
+            for ($i = 0; $i -lt 180 -and -not (Test-Path $f); $i++) { Start-Sleep 1 }
+            for ($i = 0; $i -lt 60 -and (Get-Process StreamerPro4 -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+            if (Get-Process StreamerPro4 -ErrorAction SilentlyContinue) { Falla "${out}: quedó StreamerPro4 abierto"; Get-Process StreamerPro4 | Stop-Process -Force }
+            if (Test-Path $f) { return Get-Content $f -Raw | ConvertFrom-Json } else { Falla "${out}: la app no se reabrió (sin actualizacion-nueva.json)"; return $null }
+          }
+          function Informe($out) { if (Test-Path "$out\actualizacion.json") { Get-Content "$out\actualizacion.json" -Raw | ConvertFrom-Json } else { Falla "${out}: sin actualizacion.json"; $null } }
+          function Respaldos { @(Get-ChildItem $inst -Directory -Filter 'sp4-anterior*.old' -ErrorAction SilentlyContinue).Count }
+          $resumen = "## Actualizador (de $viejaVer a $ver, en «$inst»)`n"
+
+          # A. Hash malo: no cambia nada y la app sigue viva.
+          $codigo = Correr 'releases-malo.json' "$outs\1-hash-malo"
+          $r = Informe "$outs\1-hash-malo"
+          Write-Host "A. hash malo: código $codigo, $($r | ConvertTo-Json -Compress)"
+          if ($r.resultado -ne 'fallo' -or "$($r.detalle)" -notmatch 'SHA-256') { Falla "A: esperaba fallo por SHA-256" }
+          if (-not $r.sigue_corriendo) { Falla 'A: la app no siguió viva' }
+          if ((Huella $inst) -ne $huellaOriginal -or (Version) -ne $viejaVer -or (Respaldos) -ne 0) { Falla 'A: la instalación cambió' }
+          $huellaDatos = HuellaDatos
+          $resumen += "- A. SHA-256 malo: $($r.resultado) ($($r.detalle)); instalación igual; app viva: $($r.sigue_corriendo)`n"
+
+          # B. La versión nueva no arranca: vuelve sola a la anterior y la abre.
+          $env:SP4_PRUEBA_FALLA_VERSION = $ver
+          $codigo = Correr 'releases.json' "$outs\2-vuelve-atras"
+          $r = Informe "$outs\2-vuelve-atras"
+          $n = EsperarReabierta "$outs\2-vuelve-atras"
+          Remove-Item Env:SP4_PRUEBA_FALLA_VERSION
+          Write-Host "B. vuelve atrás: código $codigo, $($r | ConvertTo-Json -Compress) → reabierta: $($n | ConvertTo-Json -Compress)"
+          if ($r.resultado -ne 'aplicando') { Falla 'B: no llegó a aplicar' }
+          if ($n.version -ne $viejaVer -or -not $n.fallo_actualizacion) { Falla "B: se reabrió $($n.version) sin el aviso de fallo" }
+          if ((Huella $inst) -ne $huellaOriginal -or (Version) -ne $viejaVer -or (Respaldos) -ne 0) { Falla 'B: la instalación no quedó como antes' }
+          if (-not (Select-String -Path "$outs\2-vuelve-atras\sp4.log" -Pattern 'se vuelve a la versión anterior' -Quiet)) { Falla 'B: el registro no dice que volvió atrás' }
+          $resumen += "- B. la nueva no arranca: se reabrió $($n.version) con «$($n.fallo_actualizacion)»; instalación igual que antes`n"
+
+          # C. La buena: baja, verifica, cierra, cambia, reabre la nueva y borra el respaldo.
+          $codigo = Correr 'releases.json' "$outs\3-actualiza"
+          $r = Informe "$outs\3-actualiza"
+          $n = EsperarReabierta "$outs\3-actualiza"
+          Write-Host "C. actualiza: código $codigo, $($r | ConvertTo-Json -Compress) → reabierta: $($n | ConvertTo-Json -Compress)"
+          if ($r.resultado -ne 'aplicando' -or $r.version_nueva -ne $ver) { Falla "C: no escogió $ver de la lista" }
+          if ($n.version -ne $ver -or -not $n.vino_de_actualizacion) { Falla "C: se reabrió $($n.version)" }
+          if ($n.motor -ne 'Ready') { Falla "C: el motor de la nueva quedó $($n.motor)" }
+          if ($n.respaldos_quedan -or (Respaldos) -ne 0) { Falla 'C: quedó el respaldo sp4-anterior.old' }
+          if ((Version) -ne $ver) { Falla "C: StreamerPro4.dll dice $(Version)" }
+          if (-not (Test-Path "$inst\mis notas.txt")) { Falla 'C: se borró el archivo del usuario' }
+          if ((HuellaDatos) -ne $huellaDatos -or -not (Test-Path "$datos\centinela.txt")) { Falla 'C: cambiaron los datos de %APPDATA%' }
+          $resumen += "- C. actualiza: se reabrió $($n.version) (motor $($n.motor)); respaldo borrado: $(-not $n.respaldos_quedan); archivo del usuario y %APPDATA% intactos`n"
+
+          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
+          foreach ($o in Get-ChildItem $outs -Directory) {
+            Write-Host "---- $($o.Name)\sp4.log (actualización)"
+            Select-String -Path "$($o.FullName)\sp4.log" -Pattern 'ctualiz|Respaldo|Volver atrás|Buscar|arranc' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+          }
+          $resumen += if ($fallas.Count) { "- **FALLAS:** $($fallas -join '; ')`n" } else { "- todo bien`n" }
+          $resumen >> $env:GITHUB_STEP_SUMMARY
+          if ($fallas.Count) { exit 1 }
+
+      - name: Guardar registros del actualizador
+        if: always() && steps.update_e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp4-actualizador
+          path: C:\sp4-upd\out
+          if-no-files-found: ignore
+
       - name: Guardar capturas y registros
         if: always()
         uses: actions/upload-artifact@v4
