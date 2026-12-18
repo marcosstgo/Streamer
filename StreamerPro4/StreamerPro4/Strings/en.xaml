@@ -174,7 +174,7 @@
     <sys:String x:Key="s.agregar.sub.audioinput">Your voice on stream</sys:String>
     <sys:String x:Key="s.agregar.lista.audioinput">Microphone</sys:String>
     <sys:String x:Key="s.creditos">Credits</sys:String>
-    <sys:String x:Key="s.cred.version">Version {0} · in development</sys:String>
+    <sys:String x:Key="s.cred.version">Version {0} · beta</sys:String>
     <sys:String x:Key="s.cred.lema">Corillo's streamer, powered by the OBS engine</sys:String>
     <sys:String x:Key="s.cred.equipo">TEAM</sys:String>
     <sys:String x:Key="s.cred.marcos">Idea, direction, design and live testing</sys:String>

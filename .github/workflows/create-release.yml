@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - '!v4*'   # Streamer Pro 4 tiene su propio release (streamer-pro-4.yml)
 
 permissions:
   contents: write

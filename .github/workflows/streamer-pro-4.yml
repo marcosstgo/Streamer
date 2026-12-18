@@ -6,7 +6,11 @@ name: Streamer Pro 4
 on:
   push:
     branches: [streamer-pro-4]
+    tags: ['v4*']   # una etiqueta v4.x crea la beta (prerelease) con el zip y su .sha256
   workflow_dispatch: {}
+
+permissions:
+  contents: write
 
 concurrency:
   group: streamer-pro-4
@@ -160,3 +164,27 @@ jobs:
           name: StreamerPro4-pc
           path: C:\sp4
           retention-days: 14
+
+      - name: Beta en GitHub (solo con etiqueta v4*; prerelease, no la ve el auto-update de la 3.x)
+        if: startsWith(github.ref, 'refs/tags/v4') && success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zip = "StreamerPro4-$($tag.TrimStart('v'))-win-x64.zip"
+          Compress-Archive -Path "$env:PKG\*" -DestinationPath $zip -CompressionLevel Optimal
+          $h = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$h  $zip" | Out-File "$zip.sha256" -Encoding ascii -NoNewline
+          $notas = @"
+          Beta de **Streamer Pro 4**: la interfaz nueva de Streamer Pro con el motor de OBS Studio 33 (libobs).
+
+          - Descomprimir en una carpeta (por ejemplo C:\StreamerPro4) y abrir StreamerPro4.exe. No se instala ni toca Streamer Pro 3.
+          - Pantalla, ventana, juego, video, audio y música; NVENC si hay NVIDIA; 1080p por defecto.
+          - Es una beta: probada en la PC del equipo, pero puede tener errores. Windows puede avisar porque el programa no está firmado.
+          - SHA-256: $h
+
+          Código: rama streamer-pro-4. Licencia GPL-3.0; incluye partes de OBS Studio (GPL-2.0-or-later).
+          "@
+          gh release create $tag $zip "$zip.sha256" --prerelease --title "Streamer Pro 4 — beta ($tag)" --notes $notas
+
