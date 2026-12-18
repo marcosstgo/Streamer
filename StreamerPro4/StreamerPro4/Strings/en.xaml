@@ -72,6 +72,7 @@
     <sys:String x:Key="s.act.escenanueva">Scene “{0}” created</sys:String>
     <sys:String x:Key="s.act.fuentenueva">Source “{0}” added</sys:String>
     <sys:String x:Key="s.act.audionuevo">Audio “{0}” added to the mixer</sys:String>
+    <sys:String x:Key="s.act.audiodoble">Heads up: “{0}” uses the same device as another audio source; it will sound doubled. Mute or remove one.</sys:String>
     <sys:String x:Key="s.act.lienzo">Canvas changed to {0}×{1} at {2} fps</sys:String>
     <sys:String x:Key="s.act.conectando">Connecting to {0}</sys:String>
     <sys:String x:Key="s.act.envivo">Live on {0}</sys:String>

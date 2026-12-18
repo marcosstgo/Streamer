@@ -72,6 +72,7 @@
     <sys:String x:Key="s.act.escenanueva">Escena «{0}» creada</sys:String>
     <sys:String x:Key="s.act.fuentenueva">Fuente «{0}» agregada</sys:String>
     <sys:String x:Key="s.act.audionuevo">Audio «{0}» agregado al mezclador</sys:String>
+    <sys:String x:Key="s.act.audiodoble">Ojo: «{0}» usa el mismo dispositivo que otro audio; se va a oír doble. Silencia o quita uno.</sys:String>
     <sys:String x:Key="s.act.lienzo">Lienzo cambiado a {0}×{1} a {2} fps</sys:String>
     <sys:String x:Key="s.act.conectando">Conectando a {0}</sys:String>
     <sys:String x:Key="s.act.envivo">En vivo en {0}</sys:String>

@@ -336,6 +336,10 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
         if (Engine == null) return;
         if (cfg.IsAudioOnly)
         {
+            // Dos fuentes del mismo tipo y el mismo dispositivo = el audio sale doble: avisar.
+            string dev(SourceConfig c) => c.Settings.TryGetValue("device_id", out var d) && d != "" ? d : "default";
+            if (Collection.Audio.Any(a => a.Kind == cfg.Kind && dev(a) == dev(cfg)))
+                AddActivity(L.F("s.act.audiodoble", cfg.Name), "warn");
             Collection.Audio.Add(cfg);
             var ch = BuildChannel(cfg, true);
             _channels[cfg.Id] = ch;

@@ -244,6 +244,12 @@ public partial class MainWindow : Window
         if (_vm.SelectedSource is { } src && Confirm(L.F("s.confirmar.quitarfuente", src.Name))) _vm.RemoveSource(src);
     }
 
+    void AudioQuitar_Click(object s, RoutedEventArgs e)
+    {
+        if ((s as FrameworkElement)?.DataContext is AudioChannelVM ch && Confirm(L.F("s.confirmar.quitarfuente", ch.Name)))
+            _vm.RemoveAudio(ch);
+    }
+
     void FuenteSubir_Click(object s, RoutedEventArgs e) { if (_vm.SelectedSource is { } src) _vm.MoveSource(src, -1); }
     void FuenteBajar_Click(object s, RoutedEventArgs e) { if (_vm.SelectedSource is { } src) _vm.MoveSource(src, +1); }
 
