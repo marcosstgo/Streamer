@@ -1,0 +1,288 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using StreamerPro4.Obs.Interop;
+using static StreamerPro4.Obs.Interop.Native;
+
+namespace StreamerPro4.Obs;
+
+/// <summary>Resolución del lienzo y de la salida, y cuadros por segundo.</summary>
+public sealed record VideoSettings(int Width = 1920, int Height = 1080, int Fps = 30)
+{
+    public int OutputWidth { get; init; } = Width;
+    public int OutputHeight { get; init; } = Height;
+}
+
+/// <summary>Nivel de un mensaje del registro de libobs (util/base.h).</summary>
+public enum ObsLogLevel { Error = 100, Warning = 200, Info = 300, Debug = 400 }
+
+/// <summary>
+/// El motor: libobs vive en su propio hilo MTA (la interfaz WPF es STA). Todo lo que cambia el estado de libobs
+/// pasa por la cola de ese hilo con <see cref="Invoke{T}"/> o <see cref="InvokeAsync{T}"/>.
+/// La vista previa y los medidores de audio llegan por callbacks desde hilos de libobs (gráficos y audio).
+/// </summary>
+public sealed unsafe class ObsEngine : IDisposable
+{
+    /// <summary>Módulos de OBS que Streamer Pro necesita (en OBS 33 viven en core\&lt;módulo&gt;\).</summary>
+    public static readonly string[] Modules =
+    {
+        "image-source",   // color_source, imagen
+        "obs-ffmpeg",     // ffmpeg_source, ffmpeg_aac, AMF
+        "obs-x264",       // obs_x264
+        "obs-nvenc",      // NVENC
+        "obs-qsv11",      // Intel QuickSync
+        "obs-outputs",    // rtmp_output
+        "rtmp-services",  // rtmp_custom
+        "win-capture",    // monitor_capture, window_capture, game_capture
+        "win-wasapi",     // audio del sistema y micrófono
+    };
+
+    readonly BlockingCollection<Action> _queue = new();
+    readonly Thread _thread;
+    readonly string _obsRoot;
+    IntPtr _graphicsModule;
+    bool _started, _disposed;
+
+    // El lienzo actual, para el callback de la vista previa (hilo de gráficos).
+    internal static volatile int CanvasWidth = 1920, CanvasHeight = 1080;
+
+    /// <summary>Mensajes del registro de libobs (cualquier hilo).</summary>
+    public static event Action<ObsLogLevel, string>? Log;
+
+    public string ObsRoot => _obsRoot;
+    public string BinDir => Path.Combine(_obsRoot, "bin", "64bit");
+    public string Version { get; private set; } = "";
+    public VideoSettings Video { get; private set; } = new();
+    public IReadOnlyList<string> SourceTypes { get; private set; } = Array.Empty<string>();
+    public IReadOnlyList<string> EncoderTypes { get; private set; } = Array.Empty<string>();
+    public IReadOnlyList<string> LoadedModules { get; private set; } = Array.Empty<string>();
+    public bool IsStarted => _started;
+
+    public ObsEngine(string obsRoot)
+    {
+        _obsRoot = Path.GetFullPath(obsRoot);
+        _thread = new Thread(Loop) { IsBackground = true, Name = "libobs" };
+        if (OperatingSystem.IsWindows()) _thread.SetApartmentState(ApartmentState.MTA);
+        _thread.Start();
+    }
+
+    /// <summary>Busca el runtime de OBS: carpeta «obs» junto a la app, o la propia carpeta si la app vive en bin\64bit.</summary>
+    public static string? FindObsRoot(string appDir)
+    {
+        foreach (var candidate in new[] { Path.Combine(appDir, "obs"), Path.GetFullPath(Path.Combine(appDir, "..", "..")) })
+            if (File.Exists(Path.Combine(candidate, "bin", "64bit", "obs.dll"))) return candidate;
+        return null;
+    }
+
+    void Loop()
+    {
+        foreach (var work in _queue.GetConsumingEnumerable())
+        {
+            try { work(); }
+            catch (Exception ex) { Emit(ObsLogLevel.Error, $"[motor] {ex.GetType().Name}: {ex.Message}"); }
+        }
+    }
+
+    public bool IsOnEngineThread => Thread.CurrentThread == _thread;
+
+    /// <summary>Corre en el hilo de libobs y espera el resultado.</summary>
+    public T Invoke<T>(Func<T> f)
+    {
+        if (IsOnEngineThread) return f();
+        return InvokeAsync(f).GetAwaiter().GetResult();
+    }
+
+    public void Invoke(Action a) => Invoke(() => { a(); return true; });
+
+    /// <summary>Para soltar recursos: si el motor ya se apagó no hace nada (libobs ya liberó todo).</summary>
+    internal void InvokeIfAlive(Action a)
+    {
+        if (_disposed) return;
+        try { Invoke(a); } catch (ObjectDisposedException) { }
+    }
+
+    public Task<T> InvokeAsync<T>(Func<T> f)
+    {
+        if (IsOnEngineThread) return Task.FromResult(f());
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            _queue.Add(() =>
+            {
+                try { tcs.SetResult(f()); }
+                catch (Exception ex) { tcs.SetException(ex); }
+            });
+        }
+        catch (InvalidOperationException) { tcs.SetException(new ObjectDisposedException(nameof(ObsEngine))); }
+        return tcs.Task;
+    }
+
+    public Task InvokeAsync(Action a) => InvokeAsync(() => { a(); return true; });
+
+    // ------------------------------------------------------------------ arranque
+
+    static int _resolverSet;
+
+    /// <summary>Arranca libobs con D3D11, el audio a 48 kHz estéreo y carga los módulos.</summary>
+    public Task StartAsync(VideoSettings video) => InvokeAsync(() => Start(video));
+
+    void Start(VideoSettings video)
+    {
+        if (_started) return;
+        string bin = BinDir;
+        if (!File.Exists(Path.Combine(bin, "obs.dll")))
+            throw new FileNotFoundException($"No encuentro el motor de OBS en {bin}\\obs.dll");
+
+        // libobs busca data\libobs y sus DLL (libobs-d3d11, libobs-winrt) relativo a la carpeta actual y al PATH de DLL.
+        Directory.SetCurrentDirectory(bin);
+        Win32.SetDllDirectoryW(bin);
+        Win32.AddDllDirectory(bin);
+        if (Interlocked.Exchange(ref _resolverSet, 1) == 0)
+            NativeLibrary.SetDllImportResolver(typeof(ObsEngine).Assembly, (lib, _, _) =>
+                lib == Lib ? NativeLibrary.Load(Path.Combine(bin, "obs.dll")) : IntPtr.Zero);
+
+        base_set_log_handler(&LogHandler, IntPtr.Zero);
+        Version = Str(obs_get_version_string()) ?? "?";
+        Emit(ObsLogLevel.Info, $"[motor] libobs {Version} desde {_obsRoot}");
+
+        if (!obs_startup("es-ES", IntPtr.Zero, IntPtr.Zero)) throw new InvalidOperationException("obs_startup falló");
+        obs_add_data_path(Path.Combine(_obsRoot, "data", "libobs").Replace('\\', '/') + "/");
+
+        var oai = new obs_audio_info { samples_per_sec = 48000, speakers = 2 };
+        if (!obs_reset_audio(ref oai)) throw new InvalidOperationException("obs_reset_audio falló");
+
+        _graphicsModule = Marshal.StringToCoTaskMemUTF8("libobs-d3d11");
+        int rv = ResetVideoCore(video);
+        if (rv != OBS_VIDEO_SUCCESS)
+            throw new InvalidOperationException($"obs_reset_video(D3D11) = {rv} (-1 falló, -2 no soportado, -3 parámetro, -5 falta el módulo)");
+
+        var loaded = new List<string>();
+        foreach (var m in Modules)
+        {
+            var (dll, data) = ModulePaths(m);
+            if (dll == null) { Emit(ObsLogLevel.Warning, $"[motor] módulo {m}: no está en el paquete"); continue; }
+            int code = obs_open_module(out IntPtr mod, dll, data!);
+            bool ok = code == 0 && obs_init_module(mod);
+            Emit(ok ? ObsLogLevel.Info : ObsLogLevel.Warning, $"[motor] módulo {m}: {(ok ? "cargado" : $"falló (open={code})")}");
+            if (ok) loaded.Add(m);
+        }
+        obs_post_load_modules();
+        LoadedModules = loaded;
+        SourceTypes = EnumTypes(obs_enum_source_types);
+        EncoderTypes = EnumTypes(obs_enum_encoder_types);
+        Emit(ObsLogLevel.Info, "[motor] codificadores: " + string.Join(", ", EncoderTypes));
+        _started = true;
+    }
+
+    (string? dll, string? data) ModulePaths(string m)
+    {
+        // OBS 33: core\<m>\<m>.dll y core\<m>\data. Versiones anteriores: obs-plugins\64bit + data\obs-plugins\<m>.
+        string a = Path.Combine(_obsRoot, "core", m, m + ".dll");
+        if (File.Exists(a)) return (a.Replace('\\', '/'), Path.Combine(_obsRoot, "core", m, "data").Replace('\\', '/'));
+        string b = Path.Combine(_obsRoot, "obs-plugins", "64bit", m + ".dll");
+        if (File.Exists(b)) return (b.Replace('\\', '/'), Path.Combine(_obsRoot, "data", "obs-plugins", m).Replace('\\', '/'));
+        return (null, null);
+    }
+
+    delegate bool EnumFn(nuint idx, out IntPtr id);
+    static List<string> EnumTypes(EnumFn f)
+    {
+        var list = new List<string>();
+        for (nuint i = 0; f(i, out IntPtr id); i++) list.Add(Str(id) ?? "?");
+        return list;
+    }
+
+    /// <summary>Cambia lienzo y fps. Falla (false) si hay una transmisión activa.</summary>
+    public bool ResetVideo(VideoSettings video) => Invoke(() => ResetVideoCore(video) == OBS_VIDEO_SUCCESS);
+
+    int ResetVideoCore(VideoSettings v)
+    {
+        var ovi = new obs_video_info
+        {
+            graphics_module = _graphicsModule,
+            fps_num = (uint)v.Fps, fps_den = 1,
+            base_width = (uint)v.Width, base_height = (uint)v.Height,
+            output_width = (uint)v.OutputWidth, output_height = (uint)v.OutputHeight,
+            output_format = 2, adapter = 0, gpu_conversion = true, colorspace = 2, range = 1, scale_type = 2,
+        };
+        var sw = Stopwatch.StartNew();
+        int rv = obs_reset_video(ref ovi);
+        Emit(ObsLogLevel.Info, $"[motor] video {v.Width}x{v.Height} → {v.OutputWidth}x{v.OutputHeight} @ {v.Fps} fps: {(rv == 0 ? "ok" : rv.ToString())} ({sw.ElapsedMilliseconds} ms)");
+        if (rv == OBS_VIDEO_SUCCESS)
+        {
+            Video = v;
+            CanvasWidth = v.Width;
+            CanvasHeight = v.Height;
+        }
+        return rv;
+    }
+
+    /// <summary>Rendimiento del render: fps activos, cuadros con retraso y cuadros saltados del codificador.</summary>
+    public RenderStats GetRenderStats() => Invoke(() =>
+    {
+        IntPtr video = obs_get_video();
+        return new RenderStats(obs_get_active_fps(), obs_get_lagged_frames(), obs_get_total_frames(),
+            video == IntPtr.Zero ? 0 : video_output_get_skipped_frames(video),
+            video == IntPtr.Zero ? 0 : video_output_get_total_frames(video));
+    });
+
+    /// <summary>Pone una fuente (o escena) en un canal de salida: 0 = programa, 1..5 = audio global.</summary>
+    public void SetOutputSource(int channel, ObsSource? source) =>
+        Invoke(() => obs_set_output_source((uint)channel, source?.Handle ?? IntPtr.Zero));
+
+    internal void SetOutputSourceRaw(int channel, IntPtr source) =>
+        Invoke(() => obs_set_output_source((uint)channel, source));
+
+    // ------------------------------------------------------------------ registro
+
+    internal static void Emit(ObsLogLevel level, string text) => Log?.Invoke(level, text);
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static void LogHandler(int level, byte* fmt, IntPtr args, IntPtr param)
+    {
+        if (level >= (int)ObsLogLevel.Debug) return;
+        try
+        {
+            byte* buf = stackalloc byte[4096];
+            int n = Win32._vsnprintf(buf, 4095, fmt, args);
+            if (n < 0 || n > 4095) n = 4095;
+            buf[n] = 0;
+            Emit((ObsLogLevel)level, Encoding.UTF8.GetString(buf, n));
+        }
+        catch { /* nunca lanzar hacia código nativo */ }
+    }
+
+    // ------------------------------------------------------------------ apagado
+
+    /// <summary>Apaga libobs. Antes hay que soltar fuentes, escenas, salidas y la vista previa.</summary>
+    public void Shutdown()
+    {
+        if (_disposed) return;
+        try
+        {
+            Invoke(() =>
+            {
+                if (_started)
+                {
+                    for (uint ch = 0; ch < 6; ch++) obs_set_output_source(ch, IntPtr.Zero);
+                    obs_shutdown();
+                    Emit(ObsLogLevel.Info, "[motor] libobs apagado");
+                }
+                _started = false;
+                if (_graphicsModule != IntPtr.Zero) { Marshal.FreeCoTaskMem(_graphicsModule); _graphicsModule = IntPtr.Zero; }
+            });
+        }
+        finally
+        {
+            _disposed = true;
+            _queue.CompleteAdding();
+            if (!IsOnEngineThread) _thread.Join(5000);
+        }
+    }
+
+    public void Dispose() => Shutdown();
+}
+
+public readonly record struct RenderStats(double ActiveFps, uint LaggedFrames, uint TotalRendered, uint SkippedFrames, uint TotalEncoded);

@@ -1,0 +1,118 @@
+using System.Text.Json.Serialization;
+
+namespace StreamerPro4.Core;
+
+/// <summary>Ajustes de la app (se guardan en %APPDATA%\StreamerPro4\ajustes.json). La clave va cifrada con DPAPI.</summary>
+public sealed class AppSettings
+{
+    public const string CorilloServer = "rtmp://media.corillo.live/live";
+
+    public string ServerUrl { get; set; } = CorilloServer;
+    public string Channel { get; set; } = "";
+    /// <summary>Clave del canal cifrada con DPAPI (CurrentUser), en base64. Nunca en texto plano.</summary>
+    public string ProtectedKey { get; set; } = "";
+    public int Width { get; set; } = 1920;
+    public int Height { get; set; } = 1080;
+    public int Fps { get; set; } = 30;
+    public int BitrateKbps { get; set; } = 6000;
+    public int AudioBitrateKbps { get; set; } = 160;
+    /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
+    public string Encoder { get; set; } = "auto";
+    public bool Reconnect { get; set; } = true;
+    public int ReconnectRetries { get; set; } = 20;
+    public int ReconnectDelaySec { get; set; } = 3;
+    /// <summary>es o en.</summary>
+    public string Language { get; set; } = "es";
+
+    /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
+    public AppSettings Normalize()
+    {
+        if (Width < 320 || Width > 7680) Width = 1920;
+        if (Height < 240 || Height > 4320) Height = 1080;
+        Width -= Width % 2; Height -= Height % 2;
+        if (Fps is not (24 or 25 or 30 or 48 or 50 or 60)) Fps = 30;
+        if (BitrateKbps < 500 || BitrateKbps > 50000) BitrateKbps = 6000;
+        if (AudioBitrateKbps is < 64 or > 320) AudioBitrateKbps = 160;
+        if (Encoder is not ("auto" or "nvenc" or "x264")) Encoder = "auto";
+        if (ReconnectRetries is < 0 or > 100) ReconnectRetries = 20;
+        if (ReconnectDelaySec is < 1 or > 60) ReconnectDelaySec = 3;
+        if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;
+        if (Language is not ("es" or "en")) Language = "es";
+        return this;
+    }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image }
+
+/// <summary>Una fuente guardada. Settings son los ajustes de libobs que importan (monitor_id, window, device_id...).</summary>
+public sealed class SourceConfig
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public SourceKind Kind { get; set; }
+    public string Name { get; set; } = "";
+    public bool Visible { get; set; } = true;
+    /// <summary>Volumen lineal (1 = 0 dB).</summary>
+    public double Volume { get; set; } = 1.0;
+    public bool Muted { get; set; }
+    public Dictionary<string, string> Settings { get; set; } = new();
+
+    public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput;
+}
+
+public sealed class SceneConfig
+{
+    public string Name { get; set; } = "";
+    /// <summary>Fuentes de arriba (se ve encima) hacia abajo, como en la lista de la interfaz.</summary>
+    public List<SourceConfig> Sources { get; set; } = new();
+}
+
+/// <summary>Escenas y audio global (se guarda en %APPDATA%\StreamerPro4\escenas.json).</summary>
+public sealed class SceneCollection
+{
+    public List<SceneConfig> Scenes { get; set; } = new();
+    public string CurrentScene { get; set; } = "";
+    /// <summary>Audio global (escritorio, micrófono): suena en todas las escenas.</summary>
+    public List<SourceConfig> Audio { get; set; } = new();
+
+    /// <summary>
+    /// Primera vez: una escena «Principal» con la pantalla principal, el audio del escritorio y el micrófono.
+    /// </summary>
+    public static SceneCollection CreateDefault(string? primaryMonitorId, string? primaryMonitorName = null)
+    {
+        var screen = new SourceConfig { Kind = SourceKind.Monitor, Name = "Pantalla" };
+        if (!string.IsNullOrEmpty(primaryMonitorId)) screen.Settings["monitor_id"] = primaryMonitorId;
+        if (!string.IsNullOrEmpty(primaryMonitorName)) screen.Settings["label"] = primaryMonitorName;
+        return new SceneCollection
+        {
+            Scenes = { new SceneConfig { Name = "Principal", Sources = { screen } } },
+            CurrentScene = "Principal",
+            Audio =
+            {
+                new SourceConfig { Kind = SourceKind.AudioOutput, Name = "Audio del escritorio", Settings = { ["device_id"] = "default" } },
+                new SourceConfig { Kind = SourceKind.AudioInput, Name = "Micrófono", Settings = { ["device_id"] = "default" } },
+            },
+        };
+    }
+
+    /// <summary>Arregla una colección vacía o incoherente para que siempre haya al menos una escena y una escogida.</summary>
+    public SceneCollection Normalize()
+    {
+        Scenes ??= new();
+        Audio ??= new();
+        if (Scenes.Count == 0) Scenes.Add(new SceneConfig { Name = "Principal" });
+        foreach (var s in Scenes) s.Sources ??= new();
+        if (!Scenes.Any(s => s.Name == CurrentScene)) CurrentScene = Scenes[0].Name;
+        return this;
+    }
+
+    /// <summary>Nombre libre: «Escena 2», «Escena 3»...</summary>
+    public string NextSceneName(string prefix = "Escena")
+    {
+        for (int i = Scenes.Count + 1; ; i++)
+        {
+            string n = $"{prefix} {i}";
+            if (!Scenes.Any(s => s.Name == n)) return n;
+        }
+    }
+}

@@ -1,0 +1,166 @@
+using static StreamerPro4.Obs.Interop.Native;
+
+namespace StreamerPro4.Obs;
+
+/// <summary>Lo que hace falta para salir en vivo.</summary>
+public sealed record StreamRequest
+{
+    /// <summary>Servidor RTMP, p. ej. rtmp://media.corillo.live/live</summary>
+    public required string Server { get; init; }
+    /// <summary>Lo que va después del servidor: «canal?secret=clave» en Corillo, o la clave sola en otras plataformas.</summary>
+    public required string StreamKey { get; init; }
+    public int VideoBitrateKbps { get; init; } = 6000;
+    public int AudioBitrateKbps { get; init; } = 160;
+    /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
+    public string EncoderPreference { get; init; } = "auto";
+    public bool Reconnect { get; init; } = true;
+    public int ReconnectRetries { get; init; } = 20;
+    public int ReconnectDelaySec { get; init; } = 3;
+}
+
+/// <summary>Estado de la salida en un momento.</summary>
+public readonly record struct StreamStats(bool Active, bool Reconnecting, ulong TotalBytes, int TotalFrames, int DroppedFrames, int ConnectTimeMs);
+
+/// <summary>Escoge el codificador de video según lo que libobs registró en esta máquina.</summary>
+public static class EncoderChoice
+{
+    /// <summary>NVENC de OBS 31+ (por textura), luego el NVENC viejo, luego x264.</summary>
+    public static readonly string[] NvencIds = { "obs_nvenc_h264_tex", "jim_nvenc", "obs_nvenc_h264_soft" };
+    public const string X264 = "obs_x264";
+
+    public static string Pick(IEnumerable<string> available, string preference)
+    {
+        var set = new HashSet<string>(available, StringComparer.OrdinalIgnoreCase);
+        if (!string.Equals(preference, "x264", StringComparison.OrdinalIgnoreCase))
+            foreach (var id in NvencIds)
+                if (set.Contains(id)) return id;
+        return X264;
+    }
+
+    public static bool IsNvenc(string id) => NvencIds.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Nombre corto para la interfaz.</summary>
+    public static string Friendly(string id) => IsNvenc(id) ? "NVENC H.264" : id == X264 ? "x264" : id;
+}
+
+/// <summary>Transmisión RTMP: codificador de video (NVENC o x264) + AAC, servicio rtmp_custom y salida rtmp_output.</summary>
+public sealed class ObsStream : IDisposable
+{
+    readonly ObsEngine _engine;
+    IntPtr _output, _service, _venc, _aenc;
+    public string EncoderId { get; private set; } = "";
+    public string? LastError { get; private set; }
+
+    public ObsStream(ObsEngine engine) { _engine = engine; }
+
+    public bool IsActive => _output != IntPtr.Zero && obs_output_active(_output);
+
+    /// <summary>Arranca la transmisión. Si NVENC no arranca, prueba una vez con x264.</summary>
+    public bool Start(StreamRequest req) => _engine.Invoke(() =>
+    {
+        StopCore();
+        string id = EncoderChoice.Pick(_engine.EncoderTypes, req.EncoderPreference);
+        if (StartCore(req, id)) return true;
+        if (EncoderChoice.IsNvenc(id))
+        {
+            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida] {id} no arrancó ({LastError}); pruebo con x264");
+            ReleaseAll();
+            return StartCore(req, EncoderChoice.X264);
+        }
+        return false;
+    });
+
+    bool StartCore(StreamRequest req, string encoderId)
+    {
+        EncoderId = encoderId;
+        LastError = null;
+
+        var vs = new ObsSettings
+        {
+            ["rate_control"] = "CBR",
+            ["bitrate"] = req.VideoBitrateKbps,
+            ["keyint_sec"] = 2,
+        };
+        if (EncoderChoice.IsNvenc(encoderId))
+        {
+            vs["preset"] = "p5";        // calidad alta sin pasarse de carga
+            vs["tune"] = "hq";
+            vs["multipass"] = "qres";
+            vs["profile"] = "high";
+            vs["bf"] = 2;
+        }
+        else
+        {
+            vs["preset"] = "veryfast";
+            vs["profile"] = "main";
+        }
+        IntPtr vd = vs.ToData();
+        _venc = obs_video_encoder_create(encoderId, "sp4-video", vd, IntPtr.Zero);
+        obs_data_release(vd);
+
+        IntPtr ad = new ObsSettings { ["bitrate"] = req.AudioBitrateKbps }.ToData();
+        _aenc = obs_audio_encoder_create("ffmpeg_aac", "sp4-audio", ad, 0, IntPtr.Zero);
+        obs_data_release(ad);
+        if (_venc == IntPtr.Zero || _aenc == IntPtr.Zero)
+        {
+            LastError = $"no se pudo crear el codificador ({(_venc == IntPtr.Zero ? encoderId : "AAC")})";
+            return false;
+        }
+        obs_encoder_set_video(_venc, obs_get_video());
+        obs_encoder_set_audio(_aenc, obs_get_audio());
+
+        IntPtr sd = new ObsSettings { ["server"] = req.Server, ["key"] = req.StreamKey }.ToData();
+        _service = obs_service_create("rtmp_custom", "sp4-servicio", sd, IntPtr.Zero);
+        obs_data_release(sd);
+
+        _output = obs_output_create("rtmp_output", "sp4-salida", IntPtr.Zero, IntPtr.Zero);
+        if (_service == IntPtr.Zero || _output == IntPtr.Zero) { LastError = "no se pudo crear la salida RTMP"; return false; }
+        obs_output_set_video_encoder(_output, _venc);
+        obs_output_set_audio_encoder(_output, _aenc, 0);
+        obs_output_set_service(_output, _service);
+        obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
+
+        ObsEngine.Emit(ObsLogLevel.Info, $"[salida] conectando con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
+        if (!obs_output_start(_output))
+        {
+            LastError = Str(obs_output_get_last_error(_output)) ?? "obs_output_start falló";
+            return false;
+        }
+        return true;
+    }
+
+    public StreamStats GetStats()
+    {
+        var o = _output;
+        if (o == IntPtr.Zero) return default;
+        return _engine.Invoke(() => _output == IntPtr.Zero ? default : new StreamStats(
+            obs_output_active(o), obs_output_reconnecting(o), obs_output_get_total_bytes(o),
+            obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o)));
+    }
+
+    /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>
+    public string? ReadLastError() => _output == IntPtr.Zero ? LastError : _engine.Invoke(() => Str(obs_output_get_last_error(_output)) ?? LastError);
+
+    /// <summary>Para la transmisión y espera (hasta 6 s) a que libobs vacíe y cierre.</summary>
+    public void Stop() => _engine.InvokeIfAlive(StopCore);
+
+    void StopCore()
+    {
+        if (_output != IntPtr.Zero && obs_output_active(_output))
+        {
+            obs_output_stop(_output);
+            for (int i = 0; i < 60 && obs_output_active(_output); i++) Thread.Sleep(100);
+        }
+        ReleaseAll();
+    }
+
+    void ReleaseAll()
+    {
+        if (_output != IntPtr.Zero) { obs_output_release(_output); _output = IntPtr.Zero; }
+        if (_service != IntPtr.Zero) { obs_service_release(_service); _service = IntPtr.Zero; }
+        if (_venc != IntPtr.Zero) { obs_encoder_release(_venc); _venc = IntPtr.Zero; }
+        if (_aenc != IntPtr.Zero) { obs_encoder_release(_aenc); _aenc = IntPtr.Zero; }
+    }
+
+    public void Dispose() => Stop();
+}

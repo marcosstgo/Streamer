@@ -1,0 +1,305 @@
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+using Xunit;
+
+namespace StreamerPro4.Tests;
+
+/// <summary>Prueba que solo corre en Windows (DPAPI no existe en Linux).</summary>
+public sealed class WindowsFactAttribute : FactAttribute
+{
+    public WindowsFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows()) Skip = "Solo en Windows (DPAPI)";
+    }
+}
+
+public sealed class TempDir : IDisposable
+{
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sp4-pruebas-" + Guid.NewGuid().ToString("N"));
+    public TempDir() => Directory.CreateDirectory(Path);
+    public void Dispose() { try { Directory.Delete(Path, true); } catch { } }
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void Defaults_are_Marcos_decisions()
+    {
+        var s = new AppSettings();
+        Assert.Equal("rtmp://media.corillo.live/live", s.ServerUrl);
+        Assert.Equal(1920, s.Width);
+        Assert.Equal(1080, s.Height);
+        Assert.Equal(30, s.Fps);
+        Assert.Equal(6000, s.BitrateKbps);
+        Assert.Equal("auto", s.Encoder);
+    }
+
+    [Fact]
+    public void Settings_round_trip_through_json()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        var s = new AppSettings { Channel = "marcos", Width = 1280, Height = 720, Fps = 60, BitrateKbps = 4500, Encoder = "x264", ProtectedKey = "QUJD" };
+        store.SaveSettings(s);
+        var back = new ConfigStore(dir.Path).LoadSettings();
+        Assert.Equal("marcos", back.Channel);
+        Assert.Equal(1280, back.Width);
+        Assert.Equal(720, back.Height);
+        Assert.Equal(60, back.Fps);
+        Assert.Equal(4500, back.BitrateKbps);
+        Assert.Equal("x264", back.Encoder);
+        Assert.Equal("QUJD", back.ProtectedKey);
+        Assert.False(File.Exists(store.SettingsPath + ".tmp"));
+    }
+
+    [Fact]
+    public void Missing_settings_file_gives_defaults()
+    {
+        using var dir = new TempDir();
+        var s = new ConfigStore(dir.Path).LoadSettings();
+        Assert.Equal(6000, s.BitrateKbps);
+    }
+
+    [Fact]
+    public void Corrupt_settings_file_is_set_aside_and_defaults_used()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        File.WriteAllText(store.SettingsPath, "{ esto no es json");
+        var s = store.LoadSettings();
+        Assert.Equal(1920, s.Width);
+        Assert.True(File.Exists(store.SettingsPath + ".danado"));
+    }
+
+    [Fact]
+    public void Normalize_fixes_out_of_range_values()
+    {
+        var s = new AppSettings { Width = 5, Height = 99999, Fps = 31, BitrateKbps = 1, Encoder = "raro", Language = "fr" }.Normalize();
+        Assert.Equal(1920, s.Width);
+        Assert.Equal(1080, s.Height);
+        Assert.Equal(30, s.Fps);
+        Assert.Equal(6000, s.BitrateKbps);
+        Assert.Equal("auto", s.Encoder);
+        Assert.Equal("es", s.Language);
+    }
+
+    [Fact]
+    public void Settings_file_never_contains_plain_key()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        store.SaveSettings(new AppSettings { ProtectedKey = "cifrado-en-base64" });
+        string json = File.ReadAllText(store.SettingsPath);
+        Assert.DoesNotContain("\"Key\"", json);
+        Assert.Contains("ProtectedKey", json);
+    }
+}
+
+public class SceneTests
+{
+    [Fact]
+    public void Default_collection_has_principal_with_screen_desktop_audio_and_mic()
+    {
+        var c = SceneCollection.CreateDefault(@"\\?\DISPLAY#MSI#1", "MSI · 3440×1440");
+        var scene = Assert.Single(c.Scenes);
+        Assert.Equal("Principal", scene.Name);
+        Assert.Equal("Principal", c.CurrentScene);
+        var screen = Assert.Single(scene.Sources);
+        Assert.Equal(SourceKind.Monitor, screen.Kind);
+        Assert.Equal(@"\\?\DISPLAY#MSI#1", screen.Settings["monitor_id"]);
+        Assert.Collection(c.Audio,
+            a => Assert.Equal(SourceKind.AudioOutput, a.Kind),
+            a => Assert.Equal(SourceKind.AudioInput, a.Kind));
+    }
+
+    [Fact]
+    public void Scenes_round_trip_with_order_and_audio_state()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        Assert.Null(store.LoadScenes());
+        var c = SceneCollection.CreateDefault("mon-1");
+        c.Scenes[0].Sources.Insert(0, new SourceConfig { Kind = SourceKind.Game, Name = "Juego", Settings = { ["window"] = "BF6:Clase:bf6.exe" } });
+        c.Audio[1].Muted = true;
+        c.Audio[1].Volume = 0.5;
+        store.SaveScenes(c);
+        var back = store.LoadScenes()!;
+        Assert.Equal(new[] { "Juego", "Pantalla" }, back.Scenes[0].Sources.Select(s => s.Name));
+        Assert.Equal(SourceKind.Game, back.Scenes[0].Sources[0].Kind);
+        Assert.True(back.Audio[1].Muted);
+        Assert.Equal(0.5, back.Audio[1].Volume);
+        Assert.Contains("\"Game\"", File.ReadAllText(store.ScenesPath)); // el tipo se guarda como texto, legible
+    }
+
+    [Fact]
+    public void Normalize_always_leaves_a_current_scene()
+    {
+        var c = new SceneCollection { CurrentScene = "no existe" }.Normalize();
+        Assert.Single(c.Scenes);
+        Assert.Equal(c.Scenes[0].Name, c.CurrentScene);
+    }
+
+    [Fact]
+    public void Next_scene_name_skips_taken_names()
+    {
+        var c = SceneCollection.CreateDefault(null);
+        c.Scenes.Add(new SceneConfig { Name = "Escena 2" });
+        Assert.Equal("Escena 3", c.NextSceneName());
+    }
+}
+
+public class SecretTests
+{
+    [WindowsFact]
+    public void Key_round_trips_with_dpapi_and_is_not_plain()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        const string key = "clave-de-prueba-ñ-123";
+        string prot = SecretProtector.Protect(key);
+        Assert.NotEqual(key, prot);
+        Assert.DoesNotContain(key, prot);
+        Assert.Equal(key, SecretProtector.Unprotect(prot));
+    }
+
+    [WindowsFact]
+    public void Garbage_or_empty_unprotects_to_empty()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Assert.Equal("", SecretProtector.Unprotect(""));
+        Assert.Equal("", SecretProtector.Unprotect("no-es-base64!!"));
+        Assert.Equal("", SecretProtector.Unprotect(Convert.ToBase64String(new byte[] { 1, 2, 3 })));
+        Assert.Equal("", SecretProtector.Protect(""));
+    }
+
+    [Fact]
+    public void Redactor_hides_key_plain_and_escaped()
+    {
+        var r = new LogRedactor();
+        r.AddSecret("a b+c/123");
+        Assert.Equal("url live/marcos?secret=*** y ***", r.Redact("url live/marcos?secret=a%20b%2Bc%2F123 y a b+c/123"));
+    }
+}
+
+public class StreamTargetTests
+{
+    [Fact]
+    public void Corillo_channel_and_key_become_secret_query()
+    {
+        var (server, key) = StreamTarget.Build("rtmp://media.corillo.live/live/", "marcos", "abc123");
+        Assert.Equal("rtmp://media.corillo.live/live", server);
+        Assert.Equal("marcos?secret=abc123", key);
+    }
+
+    [Fact]
+    public void Without_channel_the_key_goes_alone()
+    {
+        Assert.Equal(("rtmp://live.twitch.tv/app", "live_123"), StreamTarget.Build("rtmp://live.twitch.tv/app", "", "live_123"));
+    }
+
+    [Fact]
+    public void Old_corillo_address_is_corrected()
+    {
+        Assert.Equal("rtmp://media.corillo.live/live", StreamTarget.NormalizeServer("rtmp://corillo.live/live/"));
+    }
+
+    [Fact]
+    public void Describe_never_includes_the_key()
+    {
+        Assert.Equal("rtmp://media.corillo.live/live/marcos", StreamTarget.Describe("rtmp://media.corillo.live/live", "marcos"));
+    }
+
+    [Theory]
+    [InlineData("rtmp://media.corillo.live/live", true)]
+    [InlineData("rtmps://a.rtmp.youtube.com/live2", true)]
+    [InlineData("http://x", false)]
+    [InlineData("", false)]
+    public void Server_validation(string url, bool ok) => Assert.Equal(ok, StreamTarget.IsValidServer(url));
+}
+
+public class ObsParsingTests
+{
+    // Así llega la lista «monitor_id» de monitor_capture en la PC de Marcos (nombres reales, ids inventados).
+    static readonly PropertyItem[] MarcosMonitors =
+    {
+        new("[Seleccionar pantalla…]", ""),
+        new("XENEON EDGE: 2560x720 @ 3440,360", @"\\?\DISPLAY#CRS#2"),
+        new("MSI MAG341CQ: 3440x1440 @ 0,0", @"\\?\DISPLAY#MSI#1"),
+    };
+
+    [Fact]
+    public void Monitor_list_skips_the_placeholder()
+    {
+        var list = MonitorInfo.Parse(MarcosMonitors);
+        Assert.Equal(2, list.Count);
+        Assert.DoesNotContain(list, m => m.Id == "");
+        Assert.Equal("XENEON EDGE", list[0].FriendlyName);
+        Assert.Equal(2560, list[0].Width);
+        Assert.Equal(720, list[0].Height);
+    }
+
+    [Fact]
+    public void Primary_monitor_is_the_one_at_origin()
+    {
+        var list = MonitorInfo.Parse(MarcosMonitors);
+        var p = MonitorInfo.PickPrimary(list)!;
+        Assert.Equal(@"\\?\DISPLAY#MSI#1", p.Id);
+        Assert.True(p.IsPrimary);
+        Assert.Equal("MSI MAG341CQ · 3440×1440 · principal", p.Display);
+    }
+
+    [Fact]
+    public void Dummy_and_empty_lists_give_no_monitor()
+    {
+        var list = MonitorInfo.Parse(new[] { new PropertyItem("[Select]", ""), new PropertyItem("x", "DUMMY") });
+        Assert.Empty(list);
+        Assert.Null(MonitorInfo.PickPrimary(list));
+    }
+
+    [Fact]
+    public void Without_geometry_first_monitor_is_used()
+    {
+        var list = MonitorInfo.Parse(new[] { new PropertyItem("Monitor raro", "id-a"), new PropertyItem("Otro", "id-b") });
+        Assert.Equal("id-a", MonitorInfo.PickPrimary(list)!.Id);
+    }
+
+    [Fact]
+    public void Window_list_parses_exe_and_title()
+    {
+        var list = WindowInfo.Parse(new[]
+        {
+            new PropertyItem("", ""),
+            new PropertyItem("[bf6.exe]: Battlefield™ 6", "Battlefield™ 6:BF6Class:bf6.exe"),
+            new PropertyItem("Algo sin formato", "Título#3A con dos puntos:Clase:app.exe"),
+        });
+        Assert.Equal(2, list.Count);
+        Assert.Equal("bf6.exe", list[0].Executable);
+        Assert.Equal("Battlefield™ 6", list[0].Title);
+        Assert.Equal("Título: con dos puntos", list[1].Title);
+        Assert.Equal("app.exe", list[1].Executable);
+    }
+
+    [Fact]
+    public void Audio_devices_keep_default()
+    {
+        var list = AudioDeviceInfo.Parse(new[] { new PropertyItem("Predeterminado", "default"), new PropertyItem("Micro USB", "{0.0.1}.{abc}") });
+        Assert.True(list[0].IsDefault);
+        Assert.Equal(2, list.Count);
+    }
+
+    [Theory]
+    [InlineData(new[] { "obs_x264", "obs_nvenc_h264_tex", "ffmpeg_aac" }, "auto", "obs_nvenc_h264_tex")]
+    [InlineData(new[] { "obs_x264", "ffmpeg_aac" }, "auto", "obs_x264")]
+    [InlineData(new[] { "obs_x264", "ffmpeg_aac" }, "nvenc", "obs_x264")]
+    [InlineData(new[] { "obs_x264", "jim_nvenc" }, "nvenc", "jim_nvenc")]
+    [InlineData(new[] { "obs_x264", "obs_nvenc_h264_tex" }, "x264", "obs_x264")]
+    public void Encoder_choice(string[] available, string pref, string expected) =>
+        Assert.Equal(expected, EncoderChoice.Pick(available, pref));
+
+    [Theory]
+    [InlineData(1920, 1080, 1600, 900, 0, 0, 1600, 900)]
+    [InlineData(1920, 1080, 1000, 1000, 0, 219, 1000, 562)]
+    [InlineData(1920, 1080, 2000, 500, 555, 0, 889, 500)]
+    [InlineData(0, 1080, 100, 100, 0, 0, 0, 0)]
+    public void Preview_letterbox(int cw, int ch, int ww, int wh, int x, int y, int w, int h) =>
+        Assert.Equal((x, y, w, h), ObsDisplay.Letterbox(cw, ch, ww, wh));
+}
