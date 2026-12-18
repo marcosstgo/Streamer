@@ -38,7 +38,7 @@ StreamerPro4/
   `GCHandle` mantiene vivo el objeto.
 - `ObsDisplay`: la vista previa. `obs_display_create` sobre una ventana Win32 hija (`PreviewHost`, un `HwndHost`) y un
   callback de dibujo que pinta la textura principal ajustada a la ventana.
-- `ObsStream`: NVENC (`obs_nvenc_h264_tex`) si hay, si no x264; AAC; `rtmp_custom` + `rtmp_output`; reconexión;
+- `ObsStream`: NVENC (`obs_nvenc_h264_tex`) si hay, si no x264, ambos sin cuadros B (el HLS de MediaMTX y WebRTC los rechazan); AAC; `rtmp_custom` + `rtmp_output`; reconexión;
   señales `start/stop/reconnect` de libobs; si NVENC no arranca, prueba con x264.
 
 **La app**: `StudioViewModel` arma escenas, fuentes y mezclador desde `escenas.json`, maneja la transmisión y las
@@ -57,7 +57,16 @@ lienzo 1920×1080 a 6000 kbps por defecto, y la captura de juego usa `capture_mo
 `rtmp://media.corillo.live/pruebas/sp4-ci-<run_id>` (clave del secreto `CORILLO_PRUEBAS_KEY`, guardada con DPAPI como en
 la PC), transmite 45 s, exige bytes > 0, 0 cuadros perdidos, vista previa creada y medidores moviéndose, y guarda
 capturas de la ventana, Ajustes, Créditos y Agregar fuente (artefacto **sp4-autotest**). `ffprobe` lee el canal desde
-fuera mientras transmite. En el runner no hay GPU: libobs usa WARP, la captura de monitor da 0x0 y se usa x264 a 720p.
+fuera mientras transmite. En el runner no hay GPU: libobs dibuja con WARP (por CPU), la pantalla virtual es de 1920×1080 y se usa x264 a 720p
+con preset `superfast` (con `veryfast` la CPU llegaba al 95 % y se perdían cuadros; en la PC se usa `veryfast` o NVENC).
 
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
---seconds N --video ARCHIVO --out DIR`.
+--seconds N --video ARCHIVO --out DIR --x264-preset P`.
+
+## Lo que falta (primera versión)
+
+- Cada escena tiene sus propias fuentes (no se comparten entre escenas).
+- No se puede mover ni recortar una fuente en la vista previa: se ajusta sola al lienzo.
+- Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
+- El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
+- No graba a disco todavía.

@@ -116,12 +116,15 @@ public sealed unsafe class ObsStream : IDisposable
             vs["tune"] = "hq";
             vs["multipass"] = "qres";
             vs["profile"] = "high";
-            vs["bf"] = 2;
+            // Sin cuadros B: el HLS de MediaMTX se cae con «too many reordered frames» cuando OBS bota cuadros
+            // por la red, y WebRTC en el navegador no los acepta. Streamer Pro 3 tampoco los usa (zerolatency).
+            vs["bf"] = 0;
         }
         else
         {
             vs["preset"] = string.IsNullOrWhiteSpace(req.X264Preset) ? "veryfast" : req.X264Preset;
             vs["profile"] = "main";
+            vs["x264opts"] = "bframes=0";
         }
         IntPtr vd = vs.ToData();
         _venc = obs_video_encoder_create(encoderId, "sp4-video", vd, IntPtr.Zero);
