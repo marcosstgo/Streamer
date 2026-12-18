@@ -9,6 +9,10 @@ namespace StreamerPro4.Obs;
 /// Vista previa: libobs dibuja con D3D11 directo en una ventana (HWND) nuestra.
 /// El callback corre en el hilo de gráficos de libobs y pinta la textura principal (el programa) ajustada a la ventana,
 /// sin deformar y centrada (barras a los lados o arriba y abajo con el color de fondo).
+/// Ojo: crear, cambiar de tamaño y destruir se llama directo desde el hilo dueño de la ventana (la interfaz), no por la
+/// cola del motor: DXGI puede mandarle mensajes a la ventana mientras crea la cadena de intercambio, y si la interfaz
+/// estuviera esperando a la cola eso sería un bloqueo mutuo. libobs protege estas llamadas con sus propios mutex
+/// (igual que hace la interfaz Qt de OBS).
 /// </summary>
 public sealed unsafe class ObsDisplay : IDisposable
 {
@@ -21,8 +25,9 @@ public sealed unsafe class ObsDisplay : IDisposable
     /// <param name="width">Ancho en píxeles físicos.</param>
     /// <param name="height">Alto en píxeles físicos.</param>
     /// <param name="background">Color del fondo en 0xRRGGBB.</param>
-    public static ObsDisplay? Create(ObsEngine engine, IntPtr hwnd, int width, int height, uint background) => engine.Invoke(() =>
+    public static ObsDisplay? Create(ObsEngine engine, IntPtr hwnd, int width, int height, uint background)
     {
+        if (!engine.IsStarted) return null;
         var init = new gs_init_data
         {
             hwnd = hwnd,
@@ -40,19 +45,19 @@ public sealed unsafe class ObsDisplay : IDisposable
         obs_display_add_draw_callback(d, &Draw, IntPtr.Zero);
         ObsEngine.Emit(ObsLogLevel.Info, $"[vista previa] creada {width}x{height}");
         return new ObsDisplay(engine, d);
-    });
+    }
 
     public void Resize(int width, int height)
     {
         var d = _display;
         if (d == IntPtr.Zero || width <= 0 || height <= 0) return;
-        _engine.InvokeIfAlive(() => obs_display_resize(d, (uint)width, (uint)height));
+        if (_engine.IsStarted) obs_display_resize(d, (uint)width, (uint)height);
     }
 
     public void SetEnabled(bool enabled)
     {
         var d = _display;
-        if (d != IntPtr.Zero) _engine.InvokeIfAlive(() => obs_display_set_enabled(d, enabled));
+        if (d != IntPtr.Zero && _engine.IsStarted) obs_display_set_enabled(d, enabled);
     }
 
     /// <summary>Calcula el rectángulo donde cabe el lienzo dentro de la ventana (público para las pruebas).</summary>
@@ -84,10 +89,8 @@ public sealed unsafe class ObsDisplay : IDisposable
         var d = _display;
         _display = IntPtr.Zero;
         if (d == IntPtr.Zero) return;
-        _engine.InvokeIfAlive(() =>
-        {
-            obs_display_remove_draw_callback(d, &Draw, IntPtr.Zero);
-            obs_display_destroy(d);
-        });
+        if (!_engine.IsStarted) return; // libobs ya se apagó
+        obs_display_remove_draw_callback(d, &Draw, IntPtr.Zero);
+        obs_display_destroy(d);
     }
 }
