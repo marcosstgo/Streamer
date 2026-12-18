@@ -96,8 +96,12 @@
     <sys:String x:Key="s.aj.servidor">RTMP server</sys:String>
     <sys:String x:Key="s.aj.canal">Channel</sys:String>
     <sys:String x:Key="s.aj.clave">Stream key</sys:String>
-    <sys:String x:Key="s.aj.clave.guardada">A key is saved, encrypted on this PC. Leave it empty to keep it.</sys:String>
+    <sys:String x:Key="s.aj.clave.guardada">Key saved ✓ (encrypted on this PC). Type a new one only to change it.</sys:String>
     <sys:String x:Key="s.aj.clave.cifrada">The key is stored encrypted (DPAPI); only your Windows user can read it.</sys:String>
+    <sys:String x:Key="s.aj.clave.marca">••••••••  saved</sys:String>
+    <sys:String x:Key="s.aj.clave.borrar">Remove</sys:String>
+    <sys:String x:Key="s.aj.clave.nueva">This new key will replace the saved one.</sys:String>
+    <sys:String x:Key="s.aj.clave.seborra">The key will be removed when you save.</sys:String>
     <sys:String x:Key="s.aj.video">VIDEO</sys:String>
     <sys:String x:Key="s.aj.envivo">Can be changed after the stream ends</sys:String>
     <sys:String x:Key="s.aj.resolucion">Resolution</sys:String>

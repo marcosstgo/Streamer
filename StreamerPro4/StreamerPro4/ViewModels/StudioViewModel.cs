@@ -466,7 +466,8 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
     public void ApplySettings(AppSettings updated, string? newKey)
     {
         bool videoChanged = updated.Width != Settings.Width || updated.Height != Settings.Height || updated.Fps != Settings.Fps;
-        if (newKey != null && OperatingSystem.IsWindows())
+        if (newKey == "") updated.ProtectedKey = ""; // «Borrar» en Ajustes
+        else if (newKey != null && OperatingSystem.IsWindows())
         {
             updated.ProtectedKey = SecretProtector.Protect(newKey);
             AppLog.Redactor.AddSecret(newKey);

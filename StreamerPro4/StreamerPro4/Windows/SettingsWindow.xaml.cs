@@ -12,6 +12,25 @@ public partial class SettingsWindow : Window
     readonly StudioViewModel _vm;
     static readonly (int W, int H)[] Resolutions = { (1920, 1080), (1280, 720), (2560, 1440), (1600, 900), (3840, 2160) };
 
+    bool _hasKey, _borrarClave;
+
+    void ActualizarClaveUI()
+    {
+        bool escribiendo = Clave.Password.Length > 0;
+        MarcaClave.Visibility = _hasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
+        BorrarClave.Visibility = _hasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
+        EstadoClave.Text = _borrarClave ? L.T("s.aj.clave.seborra")
+            : _hasKey ? (escribiendo ? L.T("s.aj.clave.nueva") : L.T("s.aj.clave.guardada"))
+            : L.T("s.aj.clave.cifrada");
+    }
+
+    void Clave_PasswordChanged(object sender, RoutedEventArgs e) { if (Clave.Password.Length > 0) _borrarClave = false; ActualizarClaveUI(); }
+
+    void BorrarClave_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _borrarClave = true; _hasKey = false; ActualizarClaveUI();
+    }
+
     public SettingsWindow(StudioViewModel vm)
     {
         InitializeComponent();
@@ -22,7 +41,8 @@ public partial class SettingsWindow : Window
         Servidor.Text = s.ServerUrl;
         Canal.Text = s.Channel;
         bool hasKey = !string.IsNullOrEmpty(s.ProtectedKey);
-        EstadoClave.Text = hasKey ? L.T("s.aj.clave.guardada") : L.T("s.aj.clave.cifrada");
+        _hasKey = hasKey;
+        ActualizarClaveUI();
 
         var list = Resolutions.ToList();
         if (!list.Contains((s.Width, s.Height))) list.Insert(0, (s.Width, s.Height));
@@ -80,7 +100,7 @@ public partial class SettingsWindow : Window
             Language = (Idioma.SelectedItem as ComboBoxItem)?.Tag as string ?? "es",
         };
         // Clave vacía = se queda la que había. La nueva se cifra con DPAPI al guardar y nunca se escribe en el registro.
-        string? newKey = string.IsNullOrEmpty(Clave.Password) ? null : Clave.Password;
+        string? newKey = string.IsNullOrEmpty(Clave.Password) ? (_borrarClave ? "" : null) : Clave.Password;
         _vm.ApplySettings(updated, newKey);
         Clave.Clear();
         Finish(true);

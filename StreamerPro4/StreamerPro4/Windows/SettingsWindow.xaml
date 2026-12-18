@@ -68,12 +68,20 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="{DynamicResource s.aj.clave}" Style="{StaticResource Etiqueta}"/>
-                            <PasswordBox x:Name="Clave"/>
+                            <Grid>
+                                <PasswordBox x:Name="Clave" PasswordChanged="Clave_PasswordChanged"/>
+                                <!-- Marcador encima del campo: deja claro que la clave ya está guardada (no se descifra para mostrarla). -->
+                                <TextBlock x:Name="MarcaClave" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
+                                           Text="{DynamicResource s.aj.clave.marca}" Style="{StaticResource T.Tenue}" Visibility="Collapsed"/>
+                            </Grid>
                         </StackPanel>
                     </Grid>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="&#xE72E;" Style="{StaticResource T.Icono}" FontSize="11" Foreground="{StaticResource B.Bien}" Margin="0,0,6,0"/>
                         <TextBlock x:Name="EstadoClave" Style="{StaticResource T.Tenue}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="BorrarClave" Margin="10,0,0,0" Visibility="Collapsed" Cursor="Hand"
+                                   Foreground="{StaticResource B.Acento}" FontSize="12" MouseLeftButtonUp="BorrarClave_Click"
+                                   Text="{DynamicResource s.aj.clave.borrar}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -96,8 +96,12 @@
     <sys:String x:Key="s.aj.servidor">Servidor RTMP</sys:String>
     <sys:String x:Key="s.aj.canal">Canal</sys:String>
     <sys:String x:Key="s.aj.clave">Clave del canal</sys:String>
-    <sys:String x:Key="s.aj.clave.guardada">Hay una clave guardada, cifrada en esta PC. Déjalo vacío para no cambiarla.</sys:String>
+    <sys:String x:Key="s.aj.clave.guardada">Clave guardada ✓ (cifrada en esta PC). Escribe una nueva solo si la quieres cambiar.</sys:String>
     <sys:String x:Key="s.aj.clave.cifrada">La clave se guarda cifrada (DPAPI) y solo tu usuario de Windows la puede leer.</sys:String>
+    <sys:String x:Key="s.aj.clave.marca">••••••••  guardada</sys:String>
+    <sys:String x:Key="s.aj.clave.borrar">Borrar</sys:String>
+    <sys:String x:Key="s.aj.clave.nueva">Se guardará esta clave nueva en lugar de la anterior.</sys:String>
+    <sys:String x:Key="s.aj.clave.seborra">La clave se borrará al guardar.</sys:String>
     <sys:String x:Key="s.aj.video">VIDEO</sys:String>
     <sys:String x:Key="s.aj.envivo">Se puede cambiar al terminar la transmisión</sys:String>
     <sys:String x:Key="s.aj.resolucion">Resolución</sys:String>
