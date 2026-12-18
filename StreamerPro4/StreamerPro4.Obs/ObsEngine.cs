@@ -266,7 +266,9 @@ public sealed unsafe class ObsEngine : IDisposable
             {
                 if (_started)
                 {
-                    for (uint ch = 0; ch < 6; ch++) obs_set_output_source(ch, IntPtr.Zero);
+                    for (uint ch = 0; ch < 64; ch++) obs_set_output_source(ch, IntPtr.Zero);
+                    // Esperar a que libobs termine de destruir lo que ya se soltó (si no: «Double destroy»).
+                    for (int i = 0; i < 20 && obs_wait_for_destroy_queue(); i++) { }
                     obs_shutdown();
                     Emit(ObsLogLevel.Info, "[motor] libobs apagado");
                 }

@@ -95,12 +95,12 @@ public sealed class SourceVM : ObservableObject
         if (w > 0 && h > 0)
         {
             NoSignal = false;
-            Detail = string.IsNullOrEmpty(label) ? $"{KindText} · {w}×{h}" : $"{label} · {w}×{h}";
+            Detail = string.IsNullOrEmpty(label) ? $"{KindText}  ·  {w}×{h}" : $"{label}  ·  {w}×{h}";
         }
         else
         {
             NoSignal = Config.Visible;
-            Detail = string.IsNullOrEmpty(label) ? $"{KindText} · {L.T("s.fuente.sinimagen")}" : $"{label} · {L.T("s.fuente.sinimagen")}";
+            Detail = string.IsNullOrEmpty(label) ? $"{KindText}  ·  {L.T("s.fuente.sinimagen")}" : $"{label}  ·  {L.T("s.fuente.sinimagen")}";
         }
     }
 }

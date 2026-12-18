@@ -182,8 +182,8 @@
                         <TextBlock Text="4" FontSize="13" FontWeight="Bold" Foreground="White"/>
                     </Border>
                     <Border Width="1" Height="20" Background="{StaticResource B.Borde}" Margin="16,0"/>
-                    <TextBlock Text="{Binding PlatformText}" Style="{StaticResource T.Suave}" VerticalAlignment="Center"/>
-                    <TextBlock Text=" · " Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding PlatformText}" Style="{StaticResource T.Suave}" VerticalAlignment="Center" FontWeight="Medium"/>
+                    <Ellipse Width="3" Height="3" Fill="{StaticResource B.Texto3}" Margin="10,1,10,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding CanvasText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
                 </StackPanel>
 

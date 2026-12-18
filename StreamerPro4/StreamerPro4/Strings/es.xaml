@@ -64,7 +64,7 @@
     <sys:String x:Key="s.stats.bitrate">BITRATE</sys:String>
     <sys:String x:Key="s.stats.perdidos">CUADROS PERDIDOS</sys:String>
     <sys:String x:Key="s.stats.cpu">CPU</sys:String>
-    <sys:String x:Key="s.stats.grafica">BITRATE · ÚLTIMOS 90 s</sys:String>
+    <sys:String x:Key="s.stats.grafica">BITRATE · ÚLTIMO MINUTO</sys:String>
     <sys:String x:Key="s.stats.retraso">{0} con retraso</sys:String>
     <sys:String x:Key="s.actividad">ACTIVIDAD</sys:String>
     <sys:String x:Key="s.act.iniciando">Arrancando el motor de OBS…</sys:String>

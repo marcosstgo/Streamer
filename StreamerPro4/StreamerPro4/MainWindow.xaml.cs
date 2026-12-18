@@ -269,7 +269,8 @@ public partial class MainWindow : Window
         if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
         _vm.Dispose();
         _closingDone = true;
-        Close();
+        // Fuera del evento Closing (si no hubo await, seguimos dentro y Close() lanzaría).
+        await Dispatcher.BeginInvoke(Close);
     }
 
     // ================================================================ mensajes de Windows

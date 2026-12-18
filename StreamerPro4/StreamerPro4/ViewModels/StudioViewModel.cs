@@ -114,7 +114,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
 
     public string DestinationText => StreamTarget.Describe(Settings.ServerUrl, Settings.Channel);
     public string PlatformText => Settings.ServerUrl.Contains("corillo.live", StringComparison.OrdinalIgnoreCase) ? "Corillo" : L.T("s.destino.personalizado");
-    public string CanvasText => $"{Settings.Width}×{Settings.Height} · {Settings.Fps} fps · {Settings.BitrateKbps} kbps";
+    public string CanvasText => $"{Settings.Width}×{Settings.Height}  ·  {Settings.Fps} fps  ·  {Settings.BitrateKbps} kbps";
     public string EngineText => EngineState switch
     {
         EngineState.Ready => $"libobs {Engine?.Version} · Direct3D 11 · {EncoderChoice.Friendly(EncoderChoice.Pick(Engine?.EncoderTypes ?? Array.Empty<string>(), Settings.Encoder))}",
@@ -184,7 +184,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             var monitors = await Task.Run(() => ObsCatalog.Monitors(engine));
             foreach (var m in monitors) AppLog.Info($"Monitor: {m.Label}{(m.IsPrimary ? " (principal)" : "")}");
             var primary = MonitorInfo.PickPrimary(monitors);
-            loaded = SceneCollection.CreateDefault(primary?.Id, primary?.Display);
+            loaded = SceneCollection.CreateDefault(primary?.Id, primary?.FriendlyName);
             if (Options.AutoTest) AddAutoTestSources(loaded);
             Store.SaveScenes(loaded);
             AppLog.Info($"Primera vez: escena «Principal» con {(primary == null ? "pantalla sin monitor (no se encontró ninguno)" : primary.Display)}, audio del escritorio y micrófono");
@@ -238,7 +238,7 @@ public sealed class StudioViewModel : ObservableObject, IDisposable
             if (primary != null)
             {
                 src.Config.Settings["monitor_id"] = primary.Id;
-                src.Config.Settings["label"] = primary.Display;
+                src.Config.Settings["label"] = primary.FriendlyName;
                 src.Obs.Update(new ObsSettings { ["monitor_id"] = primary.Id });
             }
         }

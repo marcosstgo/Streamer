@@ -20,6 +20,16 @@ Stream to Corillo, Twitch, Kick, YouTube, or any custom RTMP endpoint — from l
 
 ---
 
+## Streamer Pro 4 (en desarrollo)
+
+Versión nueva con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva: escenas y fuentes
+(pantalla, ventana, juego, audio), vista previa en vivo, mezclador con medidores, botón **SALIR EN VIVO** con tiempo,
+kbps, cuadros perdidos y CPU, y NVENC automático. Código en [`StreamerPro4/`](StreamerPro4/README.md), rama
+`streamer-pro-4`. Para probarlo: artefacto **StreamerPro4-pc** del workflow «Streamer Pro 4», descomprimir en
+`C:\StreamerPro4\` y abrir `StreamerPro4.exe`. Streamer Pro 3 (abajo) sigue igual.
+
+---
+
 ## Features
 
 - **4 Source Modes** — Online URL, Folder Playlist, Local File, Screen Capture (NVIDIA, BETA)

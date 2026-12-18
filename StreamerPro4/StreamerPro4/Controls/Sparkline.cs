@@ -7,7 +7,7 @@ namespace StreamerPro4.Controls;
 public sealed class Sparkline : FrameworkElement
 {
     readonly List<double> _values = new();
-    public int Capacity { get; set; } = 90;
+    public int Capacity { get; set; } = 60;
 
     static readonly Pen LinePen = MakePen();
     static readonly Brush Fill = MakeFill();

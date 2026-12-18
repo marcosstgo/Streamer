@@ -64,7 +64,7 @@
     <sys:String x:Key="s.stats.bitrate">BITRATE</sys:String>
     <sys:String x:Key="s.stats.perdidos">DROPPED FRAMES</sys:String>
     <sys:String x:Key="s.stats.cpu">CPU</sys:String>
-    <sys:String x:Key="s.stats.grafica">BITRATE · LAST 90 s</sys:String>
+    <sys:String x:Key="s.stats.grafica">BITRATE · LAST MINUTE</sys:String>
     <sys:String x:Key="s.stats.retraso">{0} lagged</sys:String>
     <sys:String x:Key="s.actividad">ACTIVITY</sys:String>
     <sys:String x:Key="s.act.iniciando">Starting the OBS engine…</sys:String>
