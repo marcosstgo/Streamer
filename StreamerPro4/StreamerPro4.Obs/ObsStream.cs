@@ -145,7 +145,12 @@ public sealed unsafe class ObsStream : IDisposable
         _service = obs_service_create("rtmp_custom", "sp4-servicio", sd, IntPtr.Zero);
         obs_data_release(sd);
 
-        _output = obs_output_create("rtmp_output", "sp4-salida", IntPtr.Zero, IntPtr.Zero);
+        // OBS bota cuadros cuando el búfer de envío pasa de 700 ms (900 los P). En conexiones de casa un tropiezo de
+        // 1–2 s es normal: con 2 s / 2.5 s de margen se aguanta y se pone al día después, como hacía Streamer Pro 3
+        // (FFmpeg nunca botaba cuadros).
+        IntPtr od = new ObsSettings { ["drop_threshold_ms"] = 2000, ["pframe_drop_threshold_ms"] = 2500 }.ToData();
+        _output = obs_output_create("rtmp_output", "sp4-salida", od, IntPtr.Zero);
+        obs_data_release(od);
         if (_service == IntPtr.Zero || _output == IntPtr.Zero) { LastError = "no se pudo crear la salida RTMP"; return false; }
         obs_output_set_video_encoder(_output, _venc);
         obs_output_set_audio_encoder(_output, _aenc, 0);
