@@ -122,6 +122,10 @@ internal static unsafe class Win32
 {
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool SetDllDirectoryW(string path);
+    // La duplicación de escritorio (DXGI DuplicateOutput1) exige que el proceso sea Per-Monitor DPI Aware v2,
+    // como obs64.exe declara en su manifiesto. -4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2.
+    [DllImport("user32", SetLastError = true)]
+    public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr AddDllDirectory(string path);
     // En Windows x64 un va_list es un char*: msvcrt lo formatea igual que libobs.

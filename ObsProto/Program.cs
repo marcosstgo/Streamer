@@ -65,13 +65,16 @@ internal static unsafe class Program
         string window = Arg(args, "--window", "");
         bool probeMonitor = args.Contains("--probe-monitor");
         int monitorIdx = int.Parse(Arg(args, "--monitor", "0"));
+        int captureMethod = int.Parse(Arg(args, "--method", "0")); // 0 auto, 1 DXGI, 2 WGC
         // Lienzo por defecto 1080p: cualquier monitor o juego se reescala a 1920x1080 (decisión de Marcos, 17-dic).
         uint outW = uint.Parse(Arg(args, "--width", "1920"));
         uint outH = uint.Parse(Arg(args, "--height", "1080"));
         int bitrate = int.Parse(Arg(args, "--bitrate", "6000"));
         string secret = Environment.GetEnvironmentVariable("CORILLO_PRUEBAS_KEY") ?? "";
 
+        bool dpi = Win32.SetProcessDpiAwarenessContext(new IntPtr(-4));
         Say($"OBS en {obsRoot}");
+        Say($"DPI per-monitor v2: {(dpi ? "sí" : $"no (error {Marshal.GetLastWin32Error()})")}");
         if (!File.Exists(Path.Combine(binDir, "obs.dll"))) { Say("No encuentro bin\\64bit\\obs.dll"); return 2; }
 
         // libobs busca data\libobs y core\<módulo> relativo a la carpeta actual (como obs64.exe).
@@ -212,6 +215,8 @@ internal static unsafe class Program
             IntPtr upd = obs_data_create();
             obs_data_set_string(upd, "monitor_id", chosen);
             obs_data_set_bool(upd, "capture_cursor", true);
+            obs_data_set_int(upd, "method", captureMethod);
+            Say($"método de captura: {(captureMethod switch { 1 => "DXGI", 2 => "WGC", _ => "auto" })}");
             obs_source_update(src, upd);
             obs_data_release(upd);
             Thread.Sleep(1500);
