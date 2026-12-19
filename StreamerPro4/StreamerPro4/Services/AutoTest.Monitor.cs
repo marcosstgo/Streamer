@@ -92,6 +92,8 @@ public sealed partial class AutoTest
         if (sv.Content is System.Windows.Controls.ItemsControl ic && ic.ItemContainerGenerator.ContainerFromItem(video) is FrameworkElement fe) fe.BringIntoView();
         await Task.Delay(800);
         Shot("12-escuchar-mezclador.png");
+        SaveElement(sv, "12b-mezclador-tarjetas.png");
+        r["nombres_mezclador"] = MixerNameWidths(sv);
 
         // Ajustes → Audio → «Escuchar por»: escoge el segundo aparato si hay (si no, el predeterminado) y guarda.
         var aj = _window.OpenSettings(modal: false);
@@ -120,5 +122,40 @@ public sealed partial class AutoTest
         {
             video = video.Config.Id, juego = game?.Config.Id ?? "", aparato = pickId,
         }));
+    }
+
+    /// <summary>
+    /// ¿Cabe el nombre en cada tarjeta del mezclador? ⏱ y 🎧 van junto al nivel, así el nombre tiene casi todo el ancho:
+    /// tiene que caber por lo menos 14 letras («Voz baja de pr») a este ancho de ventana.
+    /// </summary>
+    object MixerNameWidths(System.Windows.Controls.ScrollViewer sv)
+    {
+        var list = new List<object>();
+        if (sv.Content is not System.Windows.Controls.ItemsControl ic) return list;
+        foreach (var ch in _vm.Mixer)
+        {
+            if (ic.ItemContainerGenerator.ContainerFromItem(ch) is not FrameworkElement fe) continue;
+            var tb = FindText(fe, ch.Name);
+            if (tb == null) continue;
+            var typeface = new System.Windows.Media.Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch);
+            double Need(string t) => new System.Windows.Media.FormattedText(t, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                typeface, tb.FontSize, System.Windows.Media.Brushes.White, 1.0).WidthIncludingTrailingWhitespace;
+            double need14 = Need("Voz baja de pr"), full = Need(ch.Name);
+            list.Add(new { nombre = ch.Name, ancho_tarjeta = Math.Round(fe.ActualWidth), ancho_nombre = Math.Round(tb.ActualWidth), cabe_entero = tb.ActualWidth + 0.5 >= full, catorce_letras = Math.Round(need14) });
+            if (tb.ActualWidth + 0.5 < need14) _failures.Add($"mezclador: el nombre «{ch.Name}» tiene {tb.ActualWidth:0} px (no caben 14 letras: {need14:0} px)");
+        }
+        AppLog.Info("Autotest mezclador nombres: " + JsonSerializer.Serialize(list));
+        return list;
+    }
+
+    static System.Windows.Controls.TextBlock? FindText(DependencyObject root, string text)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (c is System.Windows.Controls.TextBlock tb && tb.Text == text) return tb;
+            if (FindText(c, text) is { } hit) return hit;
+        }
+        return null;
     }
 }
