@@ -132,9 +132,9 @@ No hay recorte (crop) todavía.
 ## Cámara
 
 **+ Agregar fuente → Cámara** (`dshow_input` de `win-dshow`, que ahora va en el paquete; el CI falla si falta).
-Se escoge la cámara y la resolución (de fábrica la que la cámara prefiera; si se escoge una, 30 o 60 fps). La cámara se
-suelta cuando no se ve (`deactivate_when_not_showing`): otra escena, ojo apagado o quitarla. El audio que traiga la
-cámara no entra a la mezcla (el micrófono va por **Micrófono**). Una cámara nueva llega **abajo a la derecha, redondeada
+Se escoge la cámara, la resolución y los fps que el aparato da (ver «Cámaras y capturadoras»). La cámara se
+suelta cuando no se ve (`deactivate_when_not_showing`): otra escena, ojo apagado o quitarla (salvo con «Mantener activa»).
+El audio que traiga la cámara no entra a la mezcla de fábrica (el micrófono va por **Micrófono**). Una cámara nueva llega **abajo a la derecha, redondeada
 y con sombra, sin borde**; todo se cambia con un clic.
 
 **Estilo** (botón en la barra de la vista previa, sirve para cualquier fuente de imagen): estilos de un clic **Limpia**,
@@ -160,6 +160,74 @@ sombra 69 ms, solo la forma 71 ms (run 50458561866); en otro runner 35 contra 42
 forma» cueste igual que con sombra dice que en WARP lo caro es el paso por una textura aparte, no la sombra. En una
 tarjeta de verdad es un dibujo más de un rectángulo de ~400×260 px: se espera despreciable, **falta medirlo en la PC**.
 En todas las corridas: 0 cuadros perdidos al transmitir, y con «Limpia» el filtro no se dibuja ni una vez.
+
+## Color (LUT) para cámaras en Log
+
+Botón **Color** en la barra de la vista previa (cualquier fuente de imagen menos «Color»). Apagado de fábrica: **sin nada
+puesto no hay filtro** en la fuente (el CI lo comprueba contando los filtros de libobs).
+
+- **LUT** (`clut_filter` de OBS, `.cube` o `.png` de 512×512) con **intensidad** de 0 a 100 % (`clut_amount`). «Quitar»
+  quita el filtro. «Usar …» pone el último LUT que se escogió en cualquier fuente.
+- **Ajustes rápidos** (cerrados de fábrica): exposición, contraste, temperatura y saturación con `color_filter_v2`. Solo
+  se pone el filtro si alguno no está en el medio.
+- **Antes / después**: un clic lo deja (sin color en todas las fuentes, no se guarda); aguantado, vuelve al soltar.
+- Orden en libobs: **LUT → ajustes → estilo** (forma, sombra, borde), así la sombra y el borde no se tiñen. El vertical
+  usa la misma fuente: sale con el mismo color.
+- Se guarda por fuente en `escenas.json` (`Color`: `Lut`, `Amount`, `Exposure`, `Contrast`, `Temperature`,
+  `Saturation`); la carpeta, los favoritos y el último LUT en `ajustes.json`. Un `escenas.json` viejo abre igual (sin color).
+
+**Galería de LUTs**: «Incluidos» en dos grupos, **Cámara (Log → normal)** y **Looks de Corillo**, y después **Mi carpeta**
+(se escoge una vez; salen los `.cube` y `.png` de esa carpeta). Cada LUT con una **miniatura de la fuente de verdad** con
+ese LUT: una sola foto chiquita de la fuente (192 px, sin color ni estilo) y el cubo se aplica en el CPU, sin poner
+filtros en libobs; se guardan mientras la galería está abierta. Un clic lo pone (la galería se queda para probar otros),
+estrella de favorito arriba. La carpeta se vigila (`FileSystemWatcher`) **solo mientras la galería está abierta**.
+
+**Los incluidos** (`luts\` junto al .exe, 33³, unos 0.75 MB cada uno): los genera `StreamerPro4.Core/LogCurves.cs` con
+las fórmulas que publica cada fabricante (no son copias de sus .cube): curva Log → luz lineal, gama de la cámara → Rec.709
+(matriz sacada de las primarias xy publicadas, blanco D65), exposición para que el **gris del 18 % quede en 0.42**, hombro
+suave desde 0.5 y gamma 2.4. Los colores fuera de 709 se llevan hacia el gris en vez de recortarse, y en las sombras el
+color se apaga poco a poco (ahí casi todo es ruido de color). La prueba `ColorTests` regenera los diez y exige que sean
+idénticos a los del repo (`SP4_REGENERAR_LUTS=1 dotnet test` los vuelve a escribir).
+
+| LUT | Fórmula y gama | 18 % (nivel en Log → 709) | negro | blanco 90 % | tinte máx. en la rampa |
+|---|---|---|---|---|---|
+| Sony S-Log3 | S-Log3 / S-Gamut3.Cine | 0.406 → 0.420 | 0.012 | 0.805 | 1.0/255 |
+| Panasonic V-Log | V-Log / V-Gamut | 0.421 → 0.418 | 0.022 | 0.803 | 2.1/255 |
+| Canon C-Log3 | Canon Log 3 / Cinema Gamut | 0.343 → 0.420 | 0.001 | 0.811 | 3.2/255 |
+| Fujifilm F-Log | F-Log / F-Gamut (= BT.2020) | 0.463 → 0.420 | 0.012 | 0.809 | 0.5/255 |
+| Nikon N-Log | N-Log / N-Gamut (= BT.2020) | 0.352 → 0.419 | 0.023 | 0.809 | 0.9/255 |
+| DJI D-Log | D-Log / D-Gamut | 0.393 → 0.419 | 0.014 | 0.811 | 1.3/255 |
+
+(«negro» = lo que sale con la tapa puesta; la rampa va de −8 a +6 pasos y siempre sube.) **D-Log M** (el de los DJI
+nuevos, Mini 4 Pro, Osmo Pocket 3) **no tiene fórmula publicada**: no se incluye; quien lo use puede poner el .cube de DJI en
+«Mi carpeta». Tampoco F-Log2 (Fujifilm publicó la curva, queda para después).
+
+**Looks de Corillo** (sobre una imagen ya normal): **Cálido** (piel con vida, blancos limpios), **Frío** (azulito),
+**Contraste suave** (negros y blancos más suaves) y **Noche gamer** (levanta las sombras con detalle y calma los colores
+saturados y brillantes de los LED sin tocar la piel). Las pruebas miden que cada uno haga lo que dice.
+
+## Cámaras y capturadoras
+
+**+ Agregar fuente → Cámara**: la resolución y los cuadros por segundo salen de lo que **el aparato dice que da** (las
+propiedades de `dshow_input`, leídas sin abrirlo: por cada resolución, sus fps y formatos). De fábrica: **la más grande
+hasta 1080p, a 60 si el lienzo va a 60 o a 30 si va a 30**. Lo demás:
+
+- **Avanzado** (cerrado): formato de video (Automático, NV12, YUY2, MJPEG), rango de color (Automático, Parcial,
+  Completo), espacio de color (Automático, 709, 601) y búfer (Automático, Sí, No; «No» = menos retraso).
+- **Mantener activa**: no suelta el aparato cuando no se ve (`deactivate_when_not_showing` apagado), así la imagen sale al
+  instante al volver a la escena. Apagado de fábrica; si el nombre parece de capturadora (Cam Link, Elgato, AVerMedia,
+  RØDE/Streamer X, «Capture», «USB Video», HDMI; las Facecam no cuentan) se sugiere con un botón.
+- **Usar el audio del aparato (HDMI)**: apagado de fábrica (se silencia como antes); prendido, sale en el mezclador con
+  su volumen.
+- Si el aparato puede mandar **P010 (HDR de 10 bits)** sale un aviso suave: la transmisión es SDR; si se ve lavado,
+  apagar el HDR en la consola o escoger NV12/YUY2.
+- Una cámara que ya está: botón ⚙ (**Ajustes de captura**) en la barra de la vista previa.
+
+**Consola / capturadora** (en + Agregar fuente): la capturadora a **pantalla completa** (sin caja ni estilo), con
+«Mantener activa» y el audio del HDMI ya puestos; las capturadoras salen primero en la lista.
+
+**Retraso del audio** en cada tarjeta del mezclador (el reloj, menos en Música): −2000 a +2000 ms de 10 en 10 (Shift: de
+50 en 50), doble clic en el número = 0. Es el `sync_offset` de libobs. Con un retraso puesto la fila se queda a la vista.
 
 ## Videos: leer con la tarjeta
 
@@ -244,15 +312,29 @@ Todo en vivo: al final exige 0 cuadros perdidos. Después **`--autotest-reopen`*
 (sin transmitir) y exige que la cámara de prueba vuelva en el mismo sitio, con la misma caja en libobs, el mismo estilo
 (círculo con borde) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
 
+**Color en el CI**: `.github/scripts/video-slog3.py` hace una imagen «grabada en S-Log3 / S-Gamut3.Cine» con su propia
+copia de las fórmulas de Sony (no las de la app): 7 barras (colores de 709 pasados a S-Gamut3.Cine) y 8 cartulinas grises
+de 0 a 90 %, en YUV 4:4:4 de rango limitado BT.709 sin pérdida. La app la pone a pantalla completa, le aplica el LUT de
+S-Log3 y lee los píxeles del lienzo: el gris del 18 % tiene que quedar en 0.40–0.45, el negro por debajo de 0.05, el
+blanco del 90 % entre 0.75 y 0.92, los grises sin color y subiendo, y el rojo, verde, azul y la piel en su sitio. También:
+al 50 % queda entre el Log y el LUT, más exposición aclara, «cálido» calienta, «Antes» muestra el Log sin quitar el filtro,
+un LUT en PNG de «Mi carpeta» se aplica, la galería hace sus miniaturas con la foto de la fuente sin poner filtros, el
+costo (sin color / LUT / LUT + ajustes, mediana de 3 rondas alternadas) y que sin color hay 0 filtros. Capturas `60`–`66`
+(antes y después, panel Color, galería, cada look, Avanzado de una capturadora con modos inventados y P010, modo consola y
+el retraso en el mezclador). Al final deja un look al 70 % con exposición en la cámara de prueba y `--autotest-reopen`
+exige que vuelva igual, con sus dos filtros.
+
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
---seconds N --video ARCHIVO --music CARPETA --out DIR --x264-preset P`; `--autotest-reopen --out DIR`.
+--seconds N --video ARCHIVO --music CARPETA --camera-video ARCHIVO --color-video ARCHIVO --out DIR --x264-preset P`;
+`--autotest-reopen --out DIR`.
 
 ## Lo que falta (primera versión)
 
 - Cada escena tiene sus propias fuentes (no se comparten entre escenas).
 - No se puede recortar (crop) una fuente; moverla y cambiarle el tamaño sí.
 - La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara». Tampoco el costo del estilo en una tarjeta de verdad.
-- El audio de la cámara sale silenciado y no tiene tarjeta en el mezclador (las webcams suelen traer un micrófono malo; el micrófono va aparte).
+- El audio de una cámara sale silenciado de fábrica (las webcams suelen traer un micrófono malo); en capturadoras se prende con «Usar el audio del aparato (HDMI)».
+- El color (LUT) no se ha probado con una cámara en Log de verdad (Sony ZV-E10 en S-Log3 por la RØDE Streamer X) ni con la carpeta de LUTs de Marcos: ver «Color».
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.

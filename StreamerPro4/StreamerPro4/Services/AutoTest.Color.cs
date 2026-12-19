@@ -246,23 +246,31 @@ public sealed partial class AutoTest
             AppLog.Info($"Autotest color: tiempo de cuadro (mediana de 3 rondas) sin color {Med(off):0.000} ms, con LUT {Med(lut):0.000} ms, LUT + ajustes {Med(both):0.000} ms; sin color {countOff} filtros");
             if (countOff != 0) _failures.Add($"color: sin color quedaron {countOff} filtros en la fuente");
 
-            // ---- 7. Looks de Corillo sobre el video normal (el de prueba)
+            // ---- 7. Looks de Corillo sobre un video normal (una copia aparte del de prueba: el original no se toca)
             _vm.SetColor(log, null);
             log.Visible = false;
-            var video = hidden.FirstOrDefault(s => s.Name == AutoTestNames.Video) ?? hidden.FirstOrDefault(s => s.Config.Kind == SourceKind.Media);
-            if (video != null)
+            if (!string.IsNullOrEmpty(_o.VideoPath) && File.Exists(_o.VideoPath))
             {
-                video.Visible = true;
-                await Task.Delay(800);
-                CanvasShot.Grab(eng)?.Save(Path.Combine(_o.OutDir, "65-look-ninguno.png"));
-                foreach (var l in BuiltInLuts.All.Where(l => l.Group == BuiltInLut.GroupLook))
+                var lookCfg = new SourceConfig
                 {
-                    _vm.ApplyLut(video, l.Id);
-                    await Task.Delay(900);
-                    CanvasShot.Grab(eng)?.Save(Path.Combine(_o.OutDir, $"65-look-{l.Key}.png"));
+                    Kind = SourceKind.Media, Name = "Looks de prueba", Muted = true,
+                    Settings = { ["local_file"] = Path.GetFullPath(_o.VideoPath), ["looping"] = "true" },
+                };
+                _vm.AddSource(lookCfg);
+                var looks = Find(lookCfg.Id);
+                for (int i = 0; i < 30 && (looks?.Obs?.BaseWidth ?? 0) == 0; i++) await Task.Delay(250);
+                await Task.Delay(800);
+                if (looks != null)
+                {
+                    CanvasShot.Grab(eng)?.Save(Path.Combine(_o.OutDir, "65-look-ninguno.png"));
+                    foreach (var l in BuiltInLuts.All.Where(l => l.Group == BuiltInLut.GroupLook))
+                    {
+                        _vm.ApplyLut(looks, l.Id);
+                        await Task.Delay(900);
+                        CanvasShot.Grab(eng)?.Save(Path.Combine(_o.OutDir, $"65-look-{l.Key}.png"));
+                    }
+                    _vm.RemoveSource(looks);
                 }
-                _vm.SetColor(video, null);
-                video.Visible = false;
             }
 
             // ---- 8. Capturadora: «Avanzado» con modos inventados (con P010 = aviso de HDR) y el modo consola
@@ -328,7 +336,10 @@ public sealed partial class AutoTest
             if (log != null && Find(log.Config.Id) is { } l) _vm.RemoveSource(l);
             foreach (var s in hidden) s.Visible = true;
             _vm.ColorBypass = false;
-            await Task.Delay(500);
+            // Lo que se escondió vuelve a dar imagen antes de seguir (el vertical mide el tamaño del juego).
+            for (int i = 0; i < 40 && hidden.Any(s => s.Config.Kind == SourceKind.Media && (s.Obs?.BaseWidth ?? 0) == 0); i++) await Task.Delay(250);
+            AppLog.Info("Autotest color: al terminar, " + string.Join(", ", hidden.Select(s => $"«{s.Name}» {s.Obs?.BaseWidth}x{s.Obs?.BaseHeight}")));
+            await Task.Delay(1000);
         }
     }
 
