@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: streamer-pro-4
+  group: streamer-pro-4-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
