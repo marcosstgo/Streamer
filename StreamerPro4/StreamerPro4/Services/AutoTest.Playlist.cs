@@ -28,8 +28,10 @@ public sealed partial class AutoTest
         // La ventana «Agregar video» con la carpeta escogida (captura).
         var w = new Windows.MusicWindow(video: true) { Owner = _window };
         w.Show();
+        w.Left = 60; w.Top = 60;
         w.UseFolder(dir);
-        await Task.Delay(1000);
+        w.Activate();
+        await Task.Delay(2000);
         Shot(w, "14b-agregar-lista-videos.png");
         w.Close();
 

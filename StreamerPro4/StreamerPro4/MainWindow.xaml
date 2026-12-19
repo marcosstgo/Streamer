@@ -219,10 +219,14 @@
                             <Border.Visibility>
                                 <Binding Path="ShowMonitorHint"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
                             </Border.Visibility>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE7F6;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="{DynamicResource s.mezcla.escuchar.consejo}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
-                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE7F6;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Top" Margin="0,2,7,0"/>
+                                <TextBlock Grid.Column="1" Text="{DynamicResource s.mezcla.escuchar.consejo}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
+                            </Grid>
                         </Border>
                         <TextBlock Text="{Binding MonitorWarning}" FontSize="12" Foreground="{StaticResource B.Aviso}" TextWrapping="Wrap" Margin="0,8,4,0">
                             <TextBlock.Visibility>

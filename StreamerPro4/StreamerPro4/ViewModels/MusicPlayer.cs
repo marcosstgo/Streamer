@@ -228,7 +228,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         if (_loaded != null && secs < 1.5 && _src.MediaDurationMs <= 0) { Failed(_loaded); return; }
         _failuresInARow = 0;
         int gap = _video ? VideoKeys.Gap(_cfg) : 0;
-        AppLog.Info($"{What} «{_cfg.Name}»: terminó «{Title}» ({secs:0.0} s), paso a {(_video ? "el siguiente" : "la siguiente")}{(gap > 0 ? $" después de {gap} ms en negro" : "")}");
+        AppLog.Info($"{What} «{_cfg.Name}»: terminó «{Title}» ({secs:0.0} s), paso {(_video ? "al siguiente" : "a la siguiente")}{(gap > 0 ? $" después de {gap} ms en negro" : "")}");
         if (gap <= 0) { if (Advance(forward: true)) EndedAdvances++; return; }
         // Pausa en negro (la fuente ya se limpió con clear_on_media_end). Si en la pausa tocan un botón, gana el botón.
         int token = ++_gapToken;
