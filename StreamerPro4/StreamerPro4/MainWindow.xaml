@@ -89,8 +89,6 @@
                         <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Texto2}" FontSize="14" Margin="0,0,9,0"/>
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding DeviceText}"/>
-                        <TextBlock Grid.Column="2" Text="{Binding DbText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center" Margin="8,0,4,0"
-                                   Typography.NumeralAlignment="Tabular"/>
                         <ToggleButton Grid.Column="3" IsChecked="{Binding Muted}" ToolTip="{DynamicResource s.mezcla.silenciar}">
                             <ToggleButton.Style>
                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">
@@ -150,7 +148,16 @@
                     <c:LevelMeter Grid.Row="2" Height="11" Margin="0,8,4,8"
                                   LeftDb="{Binding LeftDb}" RightDb="{Binding RightDb}"
                                   LeftPeakDb="{Binding LeftPeakDb}" RightPeakDb="{Binding RightPeakDb}" IsMuted="{Binding Muted}"/>
-                    <Slider Grid.Row="3" Style="{StaticResource Deslizador}" Value="{Binding Fader}" Margin="-4,0,0,0"/>
+                    <!-- El nivel en dB va junto al deslizador: así el nombre tiene más espacio arriba -->
+                    <Grid Grid.Row="3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider Style="{StaticResource Deslizador}" Value="{Binding Fader}" Margin="-4,0,0,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding DbText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center" Margin="6,0,4,0"
+                                   MinWidth="50" TextAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                    </Grid>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -549,7 +556,7 @@
                                 </StackPanel>
                             </Grid>
                             <!-- Las tarjetas se encogen para caber; si no caben, pasan a otra fila (hasta dos a la vista). -->
-                            <ScrollViewer x:Name="MezcladorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="236">
+                            <ScrollViewer x:Name="MezcladorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="264">
                                 <ItemsControl ItemsSource="{Binding Mixer}" ItemTemplate="{StaticResource PlantillaCanal}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><c:FitWrapPanel MinItemWidth="184" MaxItemWidth="292" Spacing="12"/></ItemsPanelTemplate>
