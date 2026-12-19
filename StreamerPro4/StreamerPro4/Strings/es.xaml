@@ -75,6 +75,8 @@
     <sys:String x:Key="s.musica.anterior">Anterior</sys:String>
     <sys:String x:Key="s.musica.pausa">Pausa / seguir</sys:String>
     <sys:String x:Key="s.musica.siguiente">Siguiente</sys:String>
+    <sys:String x:Key="s.musica.envivo">Empezar a tocar al salir en vivo</sys:String>
+    <sys:String x:Key="s.musica.envivo.ayuda">Apagado: la música solo toca cuando le das ▶. Prendido: toca al salir en vivo y se pausa al terminar.</sys:String>
     <sys:String x:Key="s.act.tocando">Tocando: {0}</sys:String>
     <sys:String x:Key="s.act.musicavacia">«{0}»: no encontré canciones en la carpeta. Escoge otra o pon música ahí.</sys:String>
     <sys:String x:Key="s.act.musicafalta">No encuentro «{0}» (¿se borró o se movió?); la salto</sys:String>

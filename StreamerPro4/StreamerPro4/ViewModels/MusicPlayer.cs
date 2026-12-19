@@ -89,8 +89,15 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         return file != null;
     }
 
-    /// <summary>Después de crear la fuente: engancha el aviso de fin de canción. La primera canción ya está sonando.</summary>
-    public void Attach(ObsSource? src)
+    /// <summary>Canción escogida que todavía no se ha cargado en la fuente (se abrió en pausa).</summary>
+    string? _pending;
+
+    /// <summary>
+    /// Después de crear la fuente: engancha el aviso de fin de canción. Con <paramref name="paused"/> (lo normal desde
+    /// la beta 4) la fuente se creó sin archivo: la canción queda escogida y en pausa, sin leer nada, hasta ▶.
+    /// Sin <paramref name="paused"/>, la primera canción ya está sonando.
+    /// </summary>
+    public void Attach(ObsSource? src, bool paused = false)
     {
         _src = src;
         if (src == null) { Title = L.T("s.fuente.nocreada"); return; }
@@ -101,7 +108,32 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         });
         if (_endedSignal == null) AppLog.Warn($"Música «{_cfg.Name}»: no se pudo enganchar la señal media_ended");
         var first = Get(MusicKeys.TrackFile);
-        if (first.Length > 0) Started(first);
+        if (first.Length == 0) return;
+        if (!paused) { Started(first); return; }
+        _pending = first;
+        _loaded = null;
+        IsPaused = true;
+        Title = MusicPlaylist.TitleOf(first);
+        PositionText = $"{_list.Position + 1} / {_list.Count}";
+        Raise(nameof(PlayPauseGlyph));
+        AppLog.Info($"Música «{_cfg.Name}»: lista en pausa con «{Title}» ({_list.Position + 1}/{_list.Count}); no toca hasta ▶");
+    }
+
+    /// <summary>Hay algo que tocar ahora mismo (no en pausa ni terminada).</summary>
+    public bool IsPlaying => _src != null && _loaded != null && !IsPaused && !_finished;
+
+    /// <summary>Toca (si estaba en pausa o sin cargar). No hace nada si ya suena.</summary>
+    public void Play()
+    {
+        if (_src == null || _list.IsEmpty || IsPlaying) return;
+        TogglePause();
+    }
+
+    /// <summary>Pausa (si sonaba). No hace nada si ya está en pausa.</summary>
+    public void Pause()
+    {
+        if (!IsPlaying) return;
+        TogglePause();
     }
 
     string Describe() => Get(MusicKeys.Folder) is { Length: > 0 } f
@@ -156,6 +188,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     void Load(string file)
     {
         if (_src == null) return;
+        _pending = null;
         if (string.Equals(file, _loaded, StringComparison.OrdinalIgnoreCase)) _src.MediaRestart();
         else _src.Update(new ObsSettings { ["local_file"] = file });
         Started(file);
@@ -229,6 +262,12 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     public void TogglePause()
     {
         if (_src == null || _list.IsEmpty) return;
+        if (_loaded == null && _pending != null)
+        {
+            // Se abrió en pausa sin cargar nada: ▶ carga la canción escogida y empieza.
+            Load(_pending);
+            return;
+        }
         if (_finished)
         {
             // Terminó la lista: otra vez desde el principio.

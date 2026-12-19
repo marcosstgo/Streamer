@@ -121,6 +121,10 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
                             <TextBlock Text="{Binding Music.Title}" ToolTip="{Binding Music.Title}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Music.PositionText}" Style="{StaticResource T.Tenue}" FontSize="11" Typography.NumeralAlignment="Tabular"/>
@@ -128,6 +132,11 @@
                         <Button Grid.Column="1" Style="{StaticResource BotonIcono}" Content="&#xE892;" Click="MusicaAnterior_Click" ToolTip="{DynamicResource s.musica.anterior}"/>
                         <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="{Binding Music.PlayPauseGlyph}" Click="MusicaPausa_Click" ToolTip="{DynamicResource s.musica.pausa}"/>
                         <Button Grid.Column="3" Style="{StaticResource BotonIcono}" Content="&#xE893;" Click="MusicaSiguiente_Click" ToolTip="{DynamicResource s.musica.siguiente}"/>
+                        <!-- Apagado de fábrica: la música nunca toca sola -->
+                        <CheckBox Grid.Row="1" Grid.ColumnSpan="4" Margin="0,6,0,0" Style="{StaticResource Interruptor}" IsChecked="{Binding PlayOnLive}"
+                                  ToolTip="{DynamicResource s.musica.envivo.ayuda}">
+                            <TextBlock Text="{DynamicResource s.musica.envivo}" FontSize="12" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
+                        </CheckBox>
                     </Grid>
                     <!-- Micrófono: filtro de ruido (RNNoise) -->
                     <CheckBox Grid.Row="1" Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding NoiseSuppression}"

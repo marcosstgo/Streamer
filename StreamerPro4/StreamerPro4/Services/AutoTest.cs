@@ -114,6 +114,24 @@ public sealed class AutoTest
         await CheckImage();
         await CheckHwDecode();
 
+        // Una clave por plataforma: Twitch sin clave no sale (no usa la de Corillo) y la de Corillo sigue ahí.
+        await CheckPlatformKeys();
+
+        // Música: abre en pausa (nunca toca sola). Se prende «Empezar a tocar al salir en vivo» para probarlo.
+        var musicCh = _vm.MusicChannels.FirstOrDefault();
+        if (!string.IsNullOrEmpty(_o.MusicDir) && musicCh?.Music != null)
+        {
+            var mm = musicCh.Music;
+            double peak = musicCh.Meter?.PeakLeft ?? -100;
+            bool quiet = mm.IsPaused && !mm.IsPlaying && mm.TracksStarted == 0;
+            _result["musica_al_abrir"] = new { en_pausa = mm.IsPaused, tocando = mm.IsPlaying, empezadas = mm.TracksStarted, cancion = mm.Title, pico_db = Math.Round(peak, 1), empezar_en_vivo_de_fabrica = musicCh.PlayOnLive };
+            AppLog.Info($"Autotest: música al abrir: pausa={mm.IsPaused}, tocando={mm.IsPlaying}, empezadas={mm.TracksStarted}, «{mm.Title}», pico {peak:0.0} dB");
+            if (!quiet) _failures.Add("música: al abrir empezó a tocar sola");
+            if (peak > -50) _failures.Add($"música: al abrir el medidor marca {peak:0.0} dB");
+            if (musicCh.PlayOnLive) _failures.Add("música: «Empezar a tocar al salir en vivo» vino prendido");
+            musicCh.PlayOnLive = true;
+        }
+
         // 2. En vivo con el botón de la interfaz
         var start = DateTime.Now;
         await _vm.StartLiveAsync();
@@ -122,6 +140,12 @@ public sealed class AutoTest
         if (!_vm.IsLive) { _failures.Add("no llegó a EN VIVO: " + (_vm.Banner ?? "?")); return 3; }
         AppLog.Info($"Autotest: EN VIVO en {(DateTime.Now - start).TotalSeconds:0.0} s");
         _result["segundos_hasta_envivo"] = Math.Round((DateTime.Now - start).TotalSeconds, 1);
+        if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
+        {
+            await Task.Delay(500);
+            _result["musica_al_salir_en_vivo"] = musicCh.Music.IsPlaying;
+            if (!musicCh.Music.IsPlaying) _failures.Add("música: con «Empezar a tocar al salir en vivo» no tocó al salir en vivo");
+        }
 
         long meterStart = _vm.Mixer.Sum(m => m.Meter?.Updates ?? 0);
         var liveStart = DateTime.Now;
@@ -158,6 +182,12 @@ public sealed class AutoTest
         _result["kbps_promedio"] = t == null || t.Duration.TotalSeconds <= 0 ? 0 : Math.Round(t.Bytes * 8 / 1000.0 / t.Duration.TotalSeconds);
         _result["codificador"] = t?.Encoder ?? "";
         _result["errores_registro"] = AppLog.ErrorCount;
+        if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
+        {
+            _result["musica_al_terminar"] = new { tocando = musicCh.Music.IsPlaying, pausa = musicCh.Music.IsPaused };
+            if (musicCh.Music.IsPlaying) _failures.Add("música: con «Empezar a tocar al salir en vivo» no se pausó al terminar");
+            musicCh.PlayOnLive = false;
+        }
         if (t == null || t.Bytes == 0) _failures.Add("0 bytes enviados");
         if (t != null && t.Frames == 0) _failures.Add("0 cuadros");
         if (t != null && t.Dropped != 0) _failures.Add($"{t.Dropped} cuadros perdidos");
@@ -236,6 +266,49 @@ public sealed class AutoTest
         _result["escenas_despues"] = _vm.Scenes.Count;
 
         return _failures.Count == 0 ? 0 : 10;
+    }
+
+    // ================================================================ claves por plataforma
+
+    /// <summary>
+    /// Los ajustes del CI traen la clave como en la beta 3 (una sola, sin plataforma): al leerlos tiene que quedar en
+    /// Corillo. Luego Ajustes cambia a Twitch sin escribir clave: SALIR EN VIVO no arranca y dice que falta la de Twitch.
+    /// Se vuelve a Corillo (sin escribir nada) y la clave de Corillo sigue ahí.
+    /// </summary>
+    async Task CheckPlatformKeys()
+    {
+        var r = new Dictionary<string, object>();
+        _result["claves"] = r;
+        var original = _vm.Settings;
+        r["corillo_tiene_clave"] = original.HasKey(Platforms.Corillo);
+        r["twitch_tiene_clave"] = original.HasKey(Platforms.Twitch);
+        if (!original.HasKey(Platforms.Corillo)) _failures.Add("claves: la clave vieja no pasó a Corillo");
+        if (original.HasKey(Platforms.Twitch)) _failures.Add("claves: Twitch tiene clave sin haberla escrito");
+
+        AppSettings Copy(string platform, string server) => new()
+        {
+            Platform = platform, ServerUrl = server, Channel = original.Channel, Width = original.Width, Height = original.Height,
+            Fps = original.Fps, BitrateKbps = original.BitrateKbps, AudioBitrateKbps = original.AudioBitrateKbps, Encoder = original.Encoder,
+            Reconnect = original.Reconnect, ReconnectRetries = original.ReconnectRetries, ReconnectDelaySec = original.ReconnectDelaySec, Language = original.Language,
+        };
+        string corilloServer = original.ServerUrl;
+        _vm.ApplySettings(Copy(Platforms.Twitch, "rtmp://live.twitch.tv/app"), null);
+        bool started = await _vm.StartLiveAsync();
+        r["twitch_sin_clave_salio"] = started;
+        r["twitch_sin_clave_aviso"] = _vm.Banner ?? "";
+        AppLog.Info($"Autotest claves: Twitch sin clave → salió={started}, aviso «{_vm.Banner}»");
+        if (started) { _failures.Add("claves: salió en vivo a Twitch sin clave de Twitch"); await _vm.StopLiveAsync(); }
+        if (_vm.Banner == null || !_vm.Banner.Contains("Twitch")) _failures.Add("claves: no dijo que falta la clave de Twitch");
+        var ajustes = _window.OpenSettings(modal: false);
+        await Task.Delay(1200);
+        Shot(ajustes, "04d-ajustes-twitch-sin-clave.png");
+        ajustes.Close();
+        _vm.Banner = null;
+
+        _vm.ApplySettings(Copy(Platforms.Corillo, corilloServer), null);
+        r["corillo_de_vuelta_tiene_clave"] = _vm.Settings.HasKey(Platforms.Corillo);
+        r["ajustes_guardados_corillo"] = _vm.Store.LoadSettings().HasKey(Platforms.Corillo);
+        if (!_vm.Settings.HasKey(Platforms.Corillo) || _vm.Settings.ServerUrl != corilloServer) _failures.Add("claves: al volver a Corillo se perdió la clave o el servidor de pruebas");
     }
 
     // ================================================================ mezcla

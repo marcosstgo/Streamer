@@ -15,6 +15,8 @@ public static class MusicKeys
     public const string Shuffle = "shuffle";
     /// <summary>"true" = repetir la lista al terminar (por defecto sí).</summary>
     public const string Repeat = "repeat";
+    /// <summary>"true" = «Empezar a tocar al salir en vivo»: toca al salir en vivo y pausa al terminar. Falta = no.</summary>
+    public const string PlayOnLive = "play_on_live";
     /// <summary>Índice (en la lista en orden) de la última canción que sonó, para seguir al reabrir.</summary>
     public const string Track = "track";
     /// <summary>Ruta de la última canción que sonó (más segura que el índice si la carpeta cambió).</summary>

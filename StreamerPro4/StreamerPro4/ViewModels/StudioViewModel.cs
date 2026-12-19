@@ -284,14 +284,18 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     AudioChannelVM BuildChannel(SourceConfig cfg, bool global)
     {
         var ch = new AudioChannelVM(cfg, global, Save) { NoiseChanged = ApplyNoise, HwDecodeChanged = ApplyHwDecode };
+        var obsCfg = cfg;
         if (cfg.Kind == SourceKind.Music)
         {
             // Escoge la canción (la última que sonó, saltando las que faltan) antes de crear la fuente.
             ch.Music = new MusicPlayer(cfg, Save, AddActivity);
             ch.Music.Prepare();
+            // Nunca toca sola: la fuente se crea sin archivo (no lee nada) y la canción queda en pausa hasta ▶
+            // o, si se escogió, hasta salir en vivo.
+            obsCfg = new SourceConfig { Id = cfg.Id, Kind = cfg.Kind, Name = cfg.Name, Settings = new(cfg.Settings) { [MusicKeys.TrackFile] = "" } };
         }
-        ch.Obs = SourceFactory.Create(Engine!, cfg);
-        ch.Music?.Attach(ch.Obs);
+        ch.Obs = SourceFactory.Create(Engine!, obsCfg);
+        ch.Music?.Attach(ch.Obs, paused: true);
         if (ch.Obs != null)
         {
             ch.Obs.Volume = (float)cfg.Volume;
@@ -730,6 +734,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState = LiveState.Idle;
         TimeText = "00:00:00";
         KbpsText = "0";
+        MusicOnLive(false);
         string summary = L.F("s.act.terminada", FormatDuration(duration), stats.TotalBytes / 1048576.0, stats.DroppedFrames);
         AddActivity(summary, "ok");
         AppLog.Info($"Transmisión terminada: {duration.TotalSeconds:0} s, {stats.TotalBytes} bytes, {stats.TotalFrames} cuadros, {stats.DroppedFrames} perdidos, {stream.EncoderId}");
@@ -787,9 +792,22 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     void MarkLive()
     {
         if (LiveState == LiveState.Live) return;
+        bool first = !_liveSince.HasValue;
         LiveState = LiveState.Live;
         _liveSince ??= DateTime.Now;
         AddActivity(L.F("s.act.envivo", DestinationText), "live");
+        if (first) MusicOnLive(true);
+    }
+
+    /// <summary>«Empezar a tocar al salir en vivo» (apagado de fábrica): toca al salir en vivo y pausa al terminar.</summary>
+    void MusicOnLive(bool live)
+    {
+        foreach (var ch in _channels.Values.ToList())
+        {
+            if (ch.Music == null || !ch.PlayOnLive) continue;
+            if (live && !ch.Music.IsPlaying) { ch.Music.Play(); AppLog.Info($"Música «{ch.Name}»: toca al salir en vivo"); }
+            else if (!live && ch.Music.IsPlaying) { ch.Music.Pause(); AppLog.Info($"Música «{ch.Name}»: pausa al terminar la transmisión"); }
+        }
     }
 
     void HandleStreamEvent(StreamEvent ev, ObsStream stream)
@@ -820,6 +838,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 stream.Stop();
                 _liveSince = null;
                 LiveState = LiveState.Idle;
+                MusicOnLive(false);
                 TimeText = "00:00:00";
                 KbpsText = "0";
                 break;

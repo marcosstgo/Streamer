@@ -156,6 +156,20 @@ public sealed class AudioChannelVM : ObservableObject
         }
     }
 
+    /// <summary>«Empezar a tocar al salir en vivo» (solo Música). Falta = no: la música nunca toca sola.</summary>
+    public bool PlayOnLive
+    {
+        get => Config.Settings.TryGetValue(MusicKeys.PlayOnLive, out var v) && v == "true";
+        set
+        {
+            if (PlayOnLive == value) return;
+            Config.Settings[MusicKeys.PlayOnLive] = value ? "true" : "false";
+            AppLog.Info($"Música «{Name}»: empezar a tocar al salir en vivo {(value ? "sí" : "no")}");
+            Raise();
+            _changed();
+        }
+    }
+
     /// <summary>Avisa a la interfaz que hw_decode cambió desde el estudio (detección automática).</summary>
     public void RaiseHwDecode() => Raise(nameof(HwDecode));
     readonly Action _changed;

@@ -75,6 +75,8 @@
     <sys:String x:Key="s.musica.anterior">Previous</sys:String>
     <sys:String x:Key="s.musica.pausa">Pause / resume</sys:String>
     <sys:String x:Key="s.musica.siguiente">Next</sys:String>
+    <sys:String x:Key="s.musica.envivo">Start playing when going live</sys:String>
+    <sys:String x:Key="s.musica.envivo.ayuda">Off: music only plays when you press ▶. On: it plays when you go live and pauses when you stop.</sys:String>
     <sys:String x:Key="s.act.tocando">Playing: {0}</sys:String>
     <sys:String x:Key="s.act.musicavacia">«{0}»: no songs found in the folder. Choose another one or put music there.</sys:String>
     <sys:String x:Key="s.act.musicafalta">Can't find «{0}» (deleted or moved?); skipping it</sys:String>
