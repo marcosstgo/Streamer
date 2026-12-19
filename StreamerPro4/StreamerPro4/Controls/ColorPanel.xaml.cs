@@ -60,6 +60,8 @@ public partial class ColorPanel : UserControl
                 : BuiltInLuts.Find(c!.Lut) is { } b ? LutText.Describe(b)
                 : Path.GetDirectoryName(c.Lut) ?? "";
             DetalleLut.ToolTip = hasLut ? c!.Lut : null;
+            // Sin LUT es lo normal (la cámara entra en Rec.709): el texto se lee entero, sin «…».
+            DetalleLut.TextWrapping = hasLut ? TextWrapping.NoWrap : TextWrapping.Wrap;
             BotonQuitar.Visibility = hasLut ? Visibility.Visible : Visibility.Collapsed;
             FilaIntensidad.IsEnabled = hasLut;
             FilaIntensidad.Opacity = hasLut ? 1 : 0.45;

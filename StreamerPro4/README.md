@@ -210,10 +210,28 @@ puesto no hay filtro** en la fuente (el CI lo comprueba contando los filtros de 
   `Saturation`); la carpeta, los favoritos y el último LUT en `ajustes.json`. Un `escenas.json` viejo abre igual (sin color).
 
 **Galería de LUTs**: «Incluidos» en dos grupos, **Cámara (Log → normal)** y **Looks de Corillo**, y después **Mi carpeta**
-(se escoge una vez; salen los `.cube` y `.png` de esa carpeta). Cada LUT con una **miniatura de la fuente de verdad** con
-ese LUT: una sola foto chiquita de la fuente (192 px, sin color ni estilo) y el cubo se aplica en el CPU, sin poner
-filtros en libobs; se guardan mientras la galería está abierta. Un clic lo pone (la galería se queda para probar otros),
-estrella de favorito arriba. La carpeta se vigila (`FileSystemWatcher`) **solo mientras la galería está abierta**.
+(se escoge una vez, p. ej. `D:\Luts`; salen los `.cube` y `.png` de esa carpeta **y de todas sus subcarpetas**). Lo normal
+es **sin LUT**: la cámara entra en Rec.709 y el panel Color lo dice («Sin LUT (señal normal Rec.709)»); un LUT es un look
+creativo o la conversión de una cámara en Log.
+
+- **Búsqueda** en otro hilo (sale «Buscando LUTs…» y luego «330 LUTs en 60 carpetas»), tope de 2000, sin carpetas ocultas
+  ni del sistema, sin seguir enlaces (junctions / symlinks que dan vueltas), y lo que no se puede leer por permisos se salta.
+- **Un grupo por subcarpeta** con la ruta desde la raíz («PGS Slog3 Contemporary › Slog3») y cuántos tiene; clic lo pliega.
+- **Buscar** por nombre o carpeta (cada palabra, sin mayúsculas ni acentos: «powergrade noche»).
+- **Filtros por entrada**: «Todos», «Para S-Log3», «Para Rec.709», «Para V-Log», adivinados por el nombre y las carpetas
+  (`slog`, `s-log3`, `sgamut` → S-Log3; `vlog`, `v-log` → V-Log; `709`, `rec 709` → Rec.709). Manda la parte más cercana
+  al archivo: `PGS Slog3 Contemporary\Rec 709\X.cube` es para Rec.709; y en una misma parte lo Log gana a 709
+  («Slog3 to Rec709» es para S-Log3). La galería abre en **«Para Rec.709»**, salvo que la fuente ya tenga una conversión
+  de Log (el S-Log3 o V-Log incluido, o un LUT de una carpeta de Log): entonces abre en esa entrada.
+- **Miniaturas de la fuente de verdad**: una sola foto chiquita de la fuente (192 px, sin color ni estilo) y el cubo se
+  aplica en el CPU, sin filtros en libobs. Es **una sola lista virtual**: solo existen las filas que se ven y solo se hacen
+  las miniaturas que se ven (y media pantalla alrededor), en **2 hilos de prioridad baja**; al bajar rápido, la cola se
+  cambia por lo nuevo. Se guardan en `%LOCALAPPDATA%\StreamerPro4\lut-thumbs\` (PNG de unos KB, nombre = hash de ruta,
+  fecha, tamaño y una huella gruesa de la foto de la fuente; más de 4000 → se borran las más viejas) y en memoria; los
+  cubos leídos quedan en memoria con tope de 64 MB (un 33³ son 431 KB, un 65³ 3.3 MB).
+- Un `.cube` roto sale con «No se pudo leer» y no se puede poner; los 65³ cargan (el lector de `.cube` no usa `Split`).
+- Un clic lo pone (la galería se queda para probar otros), estrella de favorito arriba. Favoritos, último LUT y carpeta en
+  `ajustes.json`. La carpeta se vigila (`FileSystemWatcher` con subcarpetas) **solo mientras la galería está abierta**.
 
 **Los incluidos** (`luts\` junto al .exe, 33³, unos 0.75 MB cada uno): los genera `StreamerPro4.Core/LogCurves.cs` con
 las fórmulas que publica cada fabricante (no son copias de sus .cube): curva Log → luz lineal, gama de la cámara → Rec.709
@@ -418,6 +436,28 @@ costo (sin color / LUT / LUT + ajustes, mediana de 3 rondas alternadas) y que si
 (antes y después, panel Color, galería, cada look, Avanzado de una capturadora con modos inventados y P010, modo consola y
 el retraso en el mezclador). Al final deja un look al 70 % con exposición en la cámara de prueba y `--autotest-reopen`
 exige que vuelva igual, con sus dos filtros.
+
+**Galería con una biblioteca grande en el CI** (`AutoTest.LutGallery.cs`, `FakeLutLibrary.cs`): arma una biblioteca de
+mentira como la de Marcos en `%TEMP%\sp4-luts-prueba\Luts`: **352 LUTs en 60 carpetas** (114 MB; 231 de 17³, 118 de 33³,
+un 65³, uno roto, hasta 3 niveles: `PGS Slog3 Contemporary\Slog3`, `…\Rec 709`, `EV.Film LUTs`, `Cinesol 35mm`,
+`FILMIC\Panasonic VLOG`, `Tom Noske iPhone\Extras`, `Panasonic S9 BaseLUTs`, `Vincent PowerGrade\Slog3\Noche`…), más una
+carpeta oculta, una del sistema y un junction a la raíz que no se deben contar. Lo esperado sale de cómo se arma, no del
+clasificador. Exige: cuántos y cuántos grupos, filtro de fábrica (S-Log3 con el S-Log3 puesto; Rec.709 al reabrir con un
+LUT creativo), cada filtro, plegar, buscar («noske» → 16 en 2 grupos; «powergrade noche» → 6), el 65³ con miniatura, el
+roto con «No se pudo leer», recorrer toda la lista sin trabarse, poner un LUT de una subcarpeta (el gris sale rojizo en el
+lienzo), y al reabrir la app: carpeta, favorito y último LUT en `ajustes.json` y la galería con todo marcado.
+
+Medido en el runner (run 50510005738, sin tarjeta: WARP), desde cero (sin miniaturas guardadas):
+
+| | |
+|---|---|
+| buscar los 352 (111 carpetas) | 116 ms |
+| primera pintura / carpeta dibujada / miniaturas visibles listas | 335 / 387 / 1146 ms |
+| miniaturas hechas al abrir | 14 (las que se ven y media pantalla más), 15 cubos leídos |
+| mayor bloqueo de la interfaz al abrir / al recorrer las 352 (42 pasos) | 273 / 61 ms |
+| leer el 65³ | 255 ms |
+| memoria: al abrir / después de recorrer todo | +40 MB / +85 MB (cubos en caché 34.5 MB) |
+| abrir otra vez (miniaturas del disco) | carpeta 276 ms, miniaturas visibles 448 ms, 34 de 34 del disco |
 
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
 --seconds N --video ARCHIVO --music CARPETA --camera-video ARCHIVO --color-video ARCHIVO --out DIR --x264-preset P`;

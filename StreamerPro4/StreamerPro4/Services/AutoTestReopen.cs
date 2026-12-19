@@ -102,6 +102,7 @@ public sealed class AutoTestReopen
         CheckVertical();
         CheckColor();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
+        await CheckGallery(cam);
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
     }
@@ -126,6 +127,53 @@ public sealed class AutoTestReopen
         if (c == null || c.Lut != lut || Math.Abs(c.Amount - amount) > 1e-9 || Math.Abs(c.Exposure - exposure) > 1e-9)
             _failures.Add($"color: al reabrir el LUT o la intensidad cambiaron ({c?.Lut} {c?.Amount} {c?.Exposure})");
         if (!_vm.HasLutFilter(id) || !_vm.HasAdjustFilter(id)) _failures.Add("color: al reabrir no se pusieron los filtros de color");
+    }
+
+    /// <summary>
+    /// La galería al volver a abrir: la carpeta de LUTs, el favorito de la subcarpeta y el último LUT siguen en
+    /// ajustes.json; la galería de la cámara (que tiene un LUT creativo de Rec.709) abre en «Para Rec.709», con la
+    /// biblioteca completa y el LUT puesto marcado.
+    /// </summary>
+    async Task CheckGallery(SourceVM cam)
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenGalleryFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenGalleryFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string folder = e.GetProperty("carpeta").GetString() ?? "", fav = e.GetProperty("favorito").GetString() ?? "", lut = e.GetProperty("lut").GetString() ?? "";
+        int total = e.GetProperty("total").GetInt32();
+        var st = _vm.Settings;
+        bool folderOk = string.Equals(st.LutFolder, folder, StringComparison.OrdinalIgnoreCase);
+        bool favOk = st.LutFavorites.Contains(fav);
+        bool lastOk = string.Equals(st.LastLut, lut, StringComparison.OrdinalIgnoreCase);
+        if (!folderOk) _failures.Add($"galería: al reabrir la carpeta es «{st.LutFolder}»");
+        if (!favOk) _failures.Add("galería: al reabrir no está el favorito de la subcarpeta");
+        if (!lastOk) _failures.Add($"galería: al reabrir el último LUT es «{st.LastLut}»");
+        _window.ColorPanelControl.Show(_vm, cam);
+        var gal = _window.ColorPanelControl.OpenGallery();
+        if (gal == null) { _failures.Add("galería: no abrió al reabrir"); return; }
+        try
+        {
+            gal.Left = 40; gal.Top = 40;
+            await Task.WhenAny(gal.ScanTask, Task.Delay(30000));
+            await gal.WaitVisibleThumbsAsync(15000);
+            var cur = gal.Find(lut);
+            var favTile = gal.Find(fav);
+            _result["galeria"] = new
+            {
+                carpeta = folderOk, favorito = favOk, ultimo = lastOk, encontrados = gal.LastScan?.Entries.Count, esperados = total,
+                filtro = gal.Chip.ToString(), lut_marcado = cur?.IsCurrent, favorito_marcado = favTile?.IsFavorite,
+                miniaturas_visibles_ms = Math.Round(gal.VisibleThumbsMs ?? -1), del_disco = gal.ThumbsFromDisk,
+            };
+            if (gal.LastScan?.Entries.Count != total) _failures.Add($"galería: al reabrir encontró {gal.LastScan?.Entries.Count} (esperaba {total})");
+            if (gal.Chip != LutChip.Rec709) _failures.Add($"galería: con un LUT creativo de Rec.709 abrió en {gal.Chip} (esperaba Rec709)");
+            if (cur?.IsCurrent != true) _failures.Add("galería: al reabrir el LUT de la subcarpeta no salió marcado");
+            if (favTile?.IsFavorite != true) _failures.Add("galería: al reabrir el favorito no salió marcado");
+            await gal.ScrollToFolderAsync();
+            await gal.WaitVisibleThumbsAsync(10000);
+            await Screenshot.SaveSettledAsync(gal, Path.Combine(_o.OutDir, "51-reabierta-galeria.png"));
+        }
+        finally { gal.Close(); }
     }
 
     /// <summary>El formato y el vertical que dejó --autotest (plantilla y punto de recorte del juego) vuelven igual.</summary>

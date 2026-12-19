@@ -1,7 +1,8 @@
 <Window x:Class="StreamerPro4.Windows.LutGalleryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="{DynamicResource s.galeria.titulo}" Width="760" Height="720" MinWidth="560" MinHeight="420"
+        xmlns:w="clr-namespace:StreamerPro4.Windows"
+        Title="{DynamicResource s.galeria.titulo}" Width="900" Height="760" MinWidth="600" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource B.Panel}" Foreground="{StaticResource B.Texto}"
         FontFamily="{StaticResource FuenteUI}" FontSize="13" UseLayoutRounding="True">
@@ -18,6 +19,12 @@
                     <Grid>
                         <Border CornerRadius="7" ClipToBounds="True" Background="#0B0E14" Height="78">
                             <Image Source="{Binding Thumb}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <Border x:Name="NoLeer" CornerRadius="7" Height="78" Background="#1A0E10" BorderBrush="#5A2A30" BorderThickness="1" Visibility="Collapsed">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE783;" FontFamily="{StaticResource FuenteIconos}" FontSize="16" Foreground="#F2384A" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource s.galeria.noleer}" FontSize="11" Foreground="{StaticResource B.Texto2}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
                         </Border>
                         <ToggleButton IsChecked="{Binding IsFavorite}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
                                       Width="26" Height="26" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="Favorito_Click"
@@ -46,6 +53,10 @@
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Failed}" Value="True">
+                    <Setter TargetName="NoLeer" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Marco" Property="Opacity" Value="0.8"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                     <Setter TargetName="Marco" Property="BorderBrush" Value="{StaticResource B.Acento}"/>
                     <Setter TargetName="Marco" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
@@ -55,10 +66,86 @@
                 </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
-        <ItemsPanelTemplate x:Key="Rejilla"><WrapPanel/></ItemsPanelTemplate>
+        <!-- Filas de la lista virtual: títulos, textos, grupos (carpetas, se pliegan) y filas de miniaturas -->
+        <DataTemplate DataType="{x:Type w:HeaderRow}">
+            <StackPanel Margin="0,10,12,8">
+                <TextBlock x:Name="T" Text="{Binding Title}" Style="{StaticResource T.Seccion}"/>
+                <TextBlock Text="{Binding Subtitle}" TextWrapping="Wrap" Margin="0,4,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource T.Tenue}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Big}" Value="True">
+                    <Setter TargetName="T" Property="Style" Value="{x:Null}"/>
+                    <Setter TargetName="T" Property="FontSize" Value="15"/>
+                    <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
+                    <Setter TargetName="T" Property="Foreground" Value="{StaticResource B.Texto}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type w:TextRow}">
+            <TextBlock Text="{Binding Text}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,12,14"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type w:FolderRow}">
+            <Grid Margin="0,16,12,8">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource s.galeria.micarpeta}" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding PathText}" ToolTip="{Binding PathText}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis" Margin="0,2,170,0"/>
+                    <TextBlock Text="{Binding Status}" Foreground="{StaticResource B.AcentoClaro}" FontSize="12" Margin="0,3,170,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Style="{StaticResource BotonSecundario}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="12,6" Click="Carpeta_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8DA;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding ButtonText}"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type w:GroupRow}">
+            <Border x:Name="G" Margin="0,4,12,8" Padding="10,7" CornerRadius="9" Background="{StaticResource B.Tarjeta}" Cursor="Hand"
+                    MouseLeftButtonUp="Grupo_Click" ToolTip="{Binding Tip}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Flecha" Text="&#xE70D;" FontFamily="{StaticResource FuenteIconos}" FontSize="10" Foreground="{StaticResource B.Texto2}" VerticalAlignment="Center" Width="16"/>
+                    <TextBlock Grid.Column="1" Text="&#xE8B7;" FontFamily="{StaticResource FuenteIconos}" FontSize="13" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="2,0,8,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Border Grid.Column="3" CornerRadius="8" Background="#0E121A" Padding="8,1" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding Count}" FontSize="11.5" Foreground="{StaticResource B.Texto2}"/>
+                    </Border>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Collapsed}" Value="True">
+                    <Setter TargetName="Flecha" Property="Text" Value="&#xE76C;"/>
+                    <Setter TargetName="G" Property="Opacity" Value="0.8"/>
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="G" Property="Background" Value="{StaticResource B.Elevado}"/>
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type w:TilesRow}">
+            <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource PlantillaLut}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </DataTemplate>
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -77,38 +164,45 @@
             <Button Style="{StaticResource BotonCerrar}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Click="Cerrar_Click"/>
         </Grid>
 
-        <ScrollViewer x:Name="Desplazar" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,12,0">
-            <StackPanel>
-                <StackPanel x:Name="SeccionFavoritos">
-                    <TextBlock Text="{DynamicResource s.galeria.favoritos}" Style="{StaticResource T.Seccion}" Margin="0,4,0,10"/>
-                    <ItemsControl x:Name="ListaFavoritos" ItemTemplate="{StaticResource PlantillaLut}" ItemsPanel="{StaticResource Rejilla}"/>
-                </StackPanel>
+        <!-- Buscar (todo) y filtros por entrada (Mi carpeta) -->
+        <Grid Grid.Row="1" Margin="24,0,24,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid>
+                <TextBox x:Name="Buscar" Padding="32,8,30,8" TextChanged="Buscar_TextChanged" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource FuenteIconos}" FontSize="12" Foreground="{StaticResource B.Texto3}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <TextBlock x:Name="BuscarAyuda" Text="{DynamicResource s.galeria.buscar}" Foreground="{StaticResource B.Texto3}" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <Button x:Name="BuscarBorrar" Style="{StaticResource BotonIcono}" Content="&#xE711;" FontSize="10" Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,4,0"
+                        Visibility="Collapsed" Click="BuscarBorrar_Click" ToolTip="{DynamicResource s.galeria.borrarbusqueda}"/>
+            </Grid>
+            <WrapPanel x:Name="Filtros" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                <RadioButton x:Name="ChipTodos" Style="{StaticResource Pastilla}" GroupName="EntradaLut" Tag="All" Checked="Chip_Checked"/>
+                <RadioButton x:Name="ChipSlog3" Style="{StaticResource Pastilla}" GroupName="EntradaLut" Tag="SLog3" Checked="Chip_Checked"/>
+                <RadioButton x:Name="Chip709" Style="{StaticResource Pastilla}" GroupName="EntradaLut" Tag="Rec709" Checked="Chip_Checked"/>
+                <RadioButton x:Name="ChipVlog" Style="{StaticResource Pastilla}" GroupName="EntradaLut" Tag="VLog" Checked="Chip_Checked"/>
+            </WrapPanel>
+        </Grid>
 
-                <TextBlock Text="{DynamicResource s.galeria.incluidos}" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,2"/>
-                <TextBlock Text="{DynamicResource s.galeria.camara}" Style="{StaticResource T.Seccion}" Margin="0,10,0,4"/>
-                <TextBlock Text="{DynamicResource s.galeria.camara.desc}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,12,10"/>
-                <ItemsControl x:Name="ListaCamara" ItemTemplate="{StaticResource PlantillaLut}" ItemsPanel="{StaticResource Rejilla}"/>
-                <TextBlock Text="{DynamicResource s.galeria.looks}" Style="{StaticResource T.Seccion}" Margin="0,8,0,10"/>
-                <ItemsControl x:Name="ListaLooks" ItemTemplate="{StaticResource PlantillaLut}" ItemsPanel="{StaticResource Rejilla}"/>
+        <!-- Una sola lista virtual: solo se crean las filas que se ven (cientos de LUTs sin trabarse) -->
+        <ItemsControl x:Name="Lista" Grid.Row="2" Focusable="False"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="1,1" VirtualizingPanel.CacheLengthUnit="Page"
+                      ScrollViewer.CanContentScroll="True">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer x:Name="Desplazar" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" Focusable="False">
+                        <ItemsPresenter Margin="24,0,12,0"/>
+                    </ScrollViewer>
+                </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
 
-                <Grid Margin="0,14,12,10">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource s.galeria.micarpeta}" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="TextoCarpeta" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis" Margin="0,2,170,0"/>
-                    </StackPanel>
-                    <Button Style="{StaticResource BotonSecundario}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="12,6" Click="Carpeta_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8DA;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="TextoBotonCarpeta"/>
-                        </StackPanel>
-                    </Button>
-                </Grid>
-                <ItemsControl x:Name="ListaCarpeta" ItemTemplate="{StaticResource PlantillaLut}" ItemsPanel="{StaticResource Rejilla}"/>
-                <TextBlock x:Name="CarpetaVacia" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,12,16"/>
-            </StackPanel>
-        </ScrollViewer>
-
-        <Border Grid.Row="2" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14">
+        <Border Grid.Row="3" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14">
             <Grid>
                 <TextBlock x:Name="TextoActual" Style="{StaticResource T.Tenue}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,260,0"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

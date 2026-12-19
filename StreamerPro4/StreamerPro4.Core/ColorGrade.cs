@@ -202,9 +202,22 @@ public sealed class CubeLut
                 }
                 continue;
             }
-            var p = t.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (p.Length < 3) continue;
-            for (int k = 0; k < 3; k++) values.Add(float.Parse(p[k], NumberStyles.Float, CultureInfo.InvariantCulture));
+            // Sin Split (un 65³ son 274 625 líneas): los tres números se leen del span.
+            ReadOnlySpan<char> rest = t;
+            int got = 0;
+            while (got < 3)
+            {
+                rest = rest.TrimStart();
+                if (rest.IsEmpty) break;
+                int end = rest.IndexOfAny(' ', '\t');
+                var num = end < 0 ? rest : rest[..end];
+                if (!float.TryParse(num, NumberStyles.Float, CultureInfo.InvariantCulture, out float v))
+                    throw new FormatException($"el .cube tiene un número que no se entiende: «{num.ToString()}»");
+                values.Add(v);
+                got++;
+                rest = end < 0 ? ReadOnlySpan<char>.Empty : rest[end..];
+            }
+            if (got is > 0 and < 3) { values.RemoveRange(values.Count - got, got); }
         }
         bool is1D = size3 == 0 && size1 > 0;
         int size = is1D ? size1 : size3;
