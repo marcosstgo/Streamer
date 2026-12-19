@@ -70,6 +70,9 @@ public sealed partial class StudioViewModel
         bool vertical = k == CanvasKind.Vertical;
         if (vertical && s.VConfig == null) return;
         var cur = StyleOn(s, k);
+        // El foco se guarda ya metido en lo posible para ese zoom (arrastrar más allá de la orilla se queda en la orilla).
+        var view = GetZoomFrame(s, k);
+        if (view.Valid) (fx, fy) = ZoomMath.EffectiveFocus(view.SourceW, view.SourceH, view.ViewW, view.ViewH, zoom, fx, fy);
         var st = cur?.Clone() ?? SourceStyle.Preset(SourceStyle.PresetClean);
         st.Zoom = ZoomMath.ClampZoom(zoom);
         st.FocusX = fx; st.FocusY = fy;
