@@ -216,6 +216,103 @@ public class StreamTargetTests
     public void Server_validation(string url, bool ok) => Assert.Equal(ok, StreamTarget.IsValidServer(url));
 }
 
+public class PlatformTests
+{
+    [Theory]
+    [InlineData("rtmp://media.corillo.live/live", "corillo")]
+    [InlineData("rtmp://media.corillo.live/pruebas", "corillo")]
+    [InlineData("rtmp://corillo.live/live", "corillo")]
+    [InlineData("rtmp://live.twitch.tv/app", "custom")]
+    [InlineData("rtmp://mi.servidor.com/live", "custom")]
+    [InlineData("", "corillo")]
+    public void Old_settings_map_to_Corillo_or_Custom(string server, string expected)
+    {
+        // Ajustes viejos (sin «Platform»): sale igual que antes.
+        var s = new AppSettings { ServerUrl = server, Platform = null }.Normalize();
+        Assert.Equal(expected, s.Platform);
+        if (server != "") Assert.Equal(StreamTarget.NormalizeServer(server), Platforms.Resolve(s).Server);
+    }
+
+    [Fact]
+    public void Old_settings_file_without_platform_loads_as_before()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, ConfigStore.SettingsFile), """{ "ServerUrl": "rtmp://media.corillo.live/live", "Channel": "katatonia" }""");
+        var s = new ConfigStore(dir.Path).LoadSettings();
+        Assert.Equal(Platforms.Corillo, s.Platform);
+        Assert.Equal(("rtmp://media.corillo.live/live", "katatonia"), Platforms.Resolve(s));
+        Assert.Equal("katatonia", Platforms.ShortText(s));
+    }
+
+    [Theory]
+    [InlineData("twitch", "rtmp://live.twitch.tv/app")]
+    [InlineData("youtube", "rtmp://a.rtmp.youtube.com/live2")]
+    [InlineData("facebook", "rtmps://live-api-s.facebook.com:443/rtmp")]
+    [InlineData("kick", "rtmps://fa723fc1b171.global-contribute.live-video.net:443/app")]
+    public void Fixed_platforms_use_their_ingest_and_the_key_alone(string id, string server)
+    {
+        // Aunque quede un canal y un servidor de Corillo guardados de antes, no se usan.
+        var s = new AppSettings { Platform = id, ServerUrl = "rtmp://media.corillo.live/live", Channel = "katatonia" }.Normalize();
+        var (srv, ch) = Platforms.Resolve(s);
+        Assert.Equal(server, srv);
+        Assert.Equal("", ch);
+        Assert.Equal((server, "clave_123"), StreamTarget.Build(srv, ch, "clave_123"));
+        Assert.True(StreamTarget.IsValidServer(srv));
+    }
+
+    [Fact]
+    public void Kick_accepts_the_server_pasted_from_its_panel()
+    {
+        var s = new AppSettings { Platform = "kick", ServerUrl = "rtmps://otro.global-contribute.live-video.net:443/app/" }.Normalize();
+        Assert.Equal("rtmps://otro.global-contribute.live-video.net:443/app", Platforms.Resolve(s).Server);
+    }
+
+    [Fact]
+    public void Corillo_keeps_its_channel_format_and_test_app()
+    {
+        var s = new AppSettings { Platform = "corillo", ServerUrl = "rtmp://media.corillo.live/pruebas", Channel = "sp4-ci" }.Normalize();
+        var (srv, ch) = Platforms.Resolve(s);
+        Assert.Equal(("rtmp://media.corillo.live/pruebas", "sp4-ci"), (srv, ch));
+        Assert.Equal(("rtmp://media.corillo.live/pruebas", "sp4-ci?secret=k%26y"), StreamTarget.Build(srv, ch, "k&y"));
+        Assert.Equal("pruebas/sp4-ci", Platforms.ShortText(s));
+        // Corillo con un servidor que no es de Corillo (cambió de plataforma) vuelve al de siempre.
+        s.ServerUrl = "rtmp://live.twitch.tv/app";
+        Assert.Equal(AppSettings.CorilloServer, Platforms.Resolve(s).Server);
+    }
+
+    [Fact]
+    public void Custom_is_the_server_as_typed()
+    {
+        var s = new AppSettings { Platform = "custom", ServerUrl = "rtmp://mi.servidor.com/live/", Channel = "" }.Normalize();
+        Assert.Equal(("rtmp://mi.servidor.com/live", ""), Platforms.Resolve(s));
+        Assert.Equal("mi.servidor.com/live", Platforms.ShortText(s));
+        var t = new AppSettings { Platform = "twitch" }.Normalize();
+        Assert.Equal("live.twitch.tv/app", Platforms.ShortText(t));
+    }
+
+    [Fact]
+    public void Unknown_platform_falls_back_by_server_and_bitrate_advice_exists()
+    {
+        Assert.Equal("custom", new AppSettings { Platform = "myspace", ServerUrl = "rtmp://x.y/live" }.Normalize().Platform);
+        Assert.Equal(6000, Platforms.Get("twitch")!.MaxKbps);
+        Assert.Equal(0, Platforms.Get("custom")!.MaxKbps);
+        Assert.Equal(6, Platforms.All.Count);
+    }
+}
+
+public class HwDecodeTests
+{
+    [Theory]
+    [InlineData(1280, 720, false)]
+    [InlineData(1920, 1080, false)]
+    [InlineData(1080, 1920, false)]
+    [InlineData(2560, 1440, true)]
+    [InlineData(3840, 2160, true)]
+    [InlineData(2560, 1080, true)]
+    [InlineData(0, 0, false)]
+    public void Only_videos_bigger_than_1080p_use_the_card(int w, int h, bool expected) => Assert.Equal(expected, HwDecodeAuto.ShouldUse(w, h));
+}
+
 public class ObsParsingTests
 {
     // Así llega la lista «monitor_id» de monitor_capture en la PC de Marcos (nombres reales, ids inventados).

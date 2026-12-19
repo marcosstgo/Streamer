@@ -155,4 +155,122 @@ public class AudioMixTests
         var fileTrigger = new SourceConfig { Kind = SourceKind.Media };
         Assert.False(DuckingConfig.AppliesTo(fileTrigger, fileTrigger));
     }
+
+    [Fact]
+    public void Unchecked_channels_are_not_ducked()
+    {
+        var mic = new SourceConfig { Kind = SourceKind.AudioInput };
+        var game = new SourceConfig { Kind = SourceKind.AudioOutput };
+        var music = new SourceConfig { Kind = SourceKind.Music, Duck = false };
+        var video = new SourceConfig { Kind = SourceKind.Media, Duck = false };
+        Assert.True(DuckingConfig.AppliesTo(game, mic));
+        Assert.False(DuckingConfig.AppliesTo(music, mic));
+        Assert.False(DuckingConfig.AppliesTo(video, mic));
+        // Sigue siendo escogible (sale en la lista), solo que no baja.
+        Assert.True(DuckingConfig.IsEligible(music));
+        Assert.False(DuckingConfig.IsEligible(mic));
+    }
+
+    [Fact]
+    public void Old_sources_without_Duck_are_ducked_and_old_ducking_keeps_its_threshold()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, ConfigStore.ScenesFile), """
+        {
+          "Scenes": [ { "Name": "Principal", "Sources": [ { "Id": "v1", "Kind": "Media", "Name": "Intro" } ] } ],
+          "Audio": [ { "Id": "d1", "Kind": "AudioOutput", "Name": "Escritorio" }, { "Id": "m1", "Kind": "AudioInput", "Name": "Mic" } ],
+          "Ducking": { "Enabled": true, "TriggerId": "m1", "ReductionDb": 15, "ReleaseMs": 400 }
+        }
+        """);
+        var c = new ConfigStore(dir.Path).LoadScenes()!;
+        Assert.True(c.Audio[0].Duck);
+        Assert.True(c.Scenes[0].Sources[0].Duck);
+        Assert.Equal(DuckingConfig.NominalVoiceDb, c.Ducking.VoiceDb);
+        Assert.Equal(DuckingConfig.ThresholdFor(15), c.Ducking.ThresholdDb, 6);
+        Assert.Equal(-31.67, c.Ducking.ThresholdDb, 2);
+    }
+
+    [Fact]
+    public void Duck_flags_and_voice_level_round_trip()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        var c = SceneCollection.CreateDefault("m1");
+        c.Audio[0].Duck = false;
+        c.Scenes[0].Sources.Add(new SourceConfig { Kind = SourceKind.Media, Name = "Clip", Duck = false });
+        c.Ducking.VoiceDb = -27;
+        store.SaveScenes(c);
+        var back = store.LoadScenes()!;
+        Assert.False(back.Audio[0].Duck);
+        Assert.True(back.Audio[1].Duck);
+        Assert.False(back.Scenes[0].Sources.Single(s => s.Name == "Clip").Duck);
+        Assert.Equal(-27, back.Ducking.VoiceDb);
+    }
+
+    [Theory]
+    [InlineData(-15, 15)]
+    [InlineData(-25, 15)]
+    [InlineData(-35, 6)]
+    [InlineData(-30, 20)]
+    [InlineData(-10, 8)]
+    public void Threshold_follows_the_calibrated_voice(double voice, double reduction)
+    {
+        var d = new DuckingConfig { VoiceDb = voice, ReductionDb = reduction };
+        Assert.Equal(reduction, d.ReductionAt(voice), 6);
+        Assert.InRange(d.ThresholdDb, DuckingConfig.MinThresholdDb, 0);
+    }
+
+    [Fact]
+    public void Quiet_voice_with_the_default_reference_ducks_little()
+    {
+        // Una voz de −25 dB con la referencia de fábrica (−15): baja unos 6 dB en vez de 15 (lo que vio Marcos).
+        var d = new DuckingConfig { ReductionDb = 15 };
+        Assert.Equal(6, d.ReductionAt(-25), 1);
+        d.VoiceDb = -25;
+        Assert.Equal(15, d.ReductionAt(-25), 6);
+    }
+
+    [Fact]
+    public void Threshold_never_goes_below_what_OBS_accepts()
+    {
+        var d = new DuckingConfig { VoiceDb = -35, ReductionDb = 20 };
+        Assert.Equal(-57.2, d.ThresholdDb, 1);
+        Assert.True(DuckingConfig.ThresholdFor(20, -80) >= DuckingConfig.MinThresholdDb);
+    }
+
+    [Fact]
+    public void Voice_level_is_clamped()
+    {
+        Assert.Equal(-35, new DuckingConfig { VoiceDb = -70 }.Normalize().VoiceDb);
+        Assert.Equal(-10, new DuckingConfig { VoiceDb = 3 }.Normalize().VoiceDb);
+        Assert.Equal(-15, new DuckingConfig { VoiceDb = double.NaN }.Normalize().VoiceDb);
+    }
+
+    [Fact]
+    public void Calibration_takes_the_typical_voiced_level()
+    {
+        // 5 s a ~25 ms: 1 s de silencio, 3 s de voz alrededor de −24 dB, 1 s de silencio.
+        var samples = new List<double>();
+        samples.AddRange(Enumerable.Repeat(-100.0, 40));
+        var rnd = new Random(7);
+        for (int i = 0; i < 120; i++) samples.Add(-24 + (rnd.NextDouble() - 0.5) * 6);
+        samples.AddRange(Enumerable.Repeat(-70.0, 40));
+        var v = DuckingConfig.Calibrate(samples);
+        Assert.NotNull(v);
+        Assert.InRange(v!.Value, -25, -23);
+
+        // Un tono seguido: el nivel exacto.
+        Assert.Equal(-28.0, DuckingConfig.Calibrate(Enumerable.Repeat(-28.0, 100).ToList()));
+    }
+
+    [Fact]
+    public void Calibration_without_voice_gives_nothing()
+    {
+        Assert.Null(DuckingConfig.Calibrate(Enumerable.Repeat(-100.0, 200).ToList()));
+        Assert.Null(DuckingConfig.Calibrate(Enumerable.Repeat(-62.0, 200).ToList())); // solo ruido de fondo
+        Assert.Null(DuckingConfig.Calibrate(Array.Empty<double>()));
+        // Un golpe suelto (3 lecturas de 200) no es una voz.
+        var one = Enumerable.Repeat(-100.0, 197).Concat(new[] { -20.0, -20.0, -20.0 }).ToList();
+        Assert.Null(DuckingConfig.Calibrate(one));
+    }
 }

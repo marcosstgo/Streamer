@@ -7,6 +7,11 @@ public sealed class AppSettings
 {
     public const string CorilloServer = "rtmp://media.corillo.live/live";
 
+    /// <summary>
+    /// Plataforma (corillo, twitch, youtube, kick, facebook, custom). Falta en ajustes viejos = se deduce del servidor
+    /// (corillo.live → Corillo; otro → Personalizado), así todo sigue saliendo igual que antes.
+    /// </summary>
+    public string? Platform { get; set; }
     public string ServerUrl { get; set; } = CorilloServer;
     public string Channel { get; set; } = "";
     /// <summary>Clave del canal cifrada con DPAPI (CurrentUser), en base64. Nunca en texto plano.</summary>
@@ -23,6 +28,8 @@ public sealed class AppSettings
     public int ReconnectDelaySec { get; set; } = 3;
     /// <summary>es o en.</summary>
     public string Language { get; set; } = "es";
+    /// <summary>Vista previa prendida. Apagada no se dibuja (ahorra GPU); la transmisión sigue igual. Falta = prendida.</summary>
+    public bool PreviewEnabled { get; set; } = true;
 
     /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
     public AppSettings Normalize()
@@ -38,6 +45,7 @@ public sealed class AppSettings
         if (ReconnectDelaySec is < 1 or > 60) ReconnectDelaySec = 3;
         if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;
         if (Language is not ("es" or "en")) Language = "es";
+        Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         return this;
     }
 }
@@ -57,6 +65,8 @@ public sealed class SourceConfig
     public bool Muted { get; set; }
     /// <summary>Filtro de ruido RNNoise (micrófonos). Falta en escenas viejas = apagado.</summary>
     public bool NoiseSuppression { get; set; }
+    /// <summary>«Qué baja cuando hablas»: si «bajar cuando hablo» le baja el volumen. Falta en escenas viejas = sí (como antes).</summary>
+    public bool Duck { get; set; } = true;
     public Dictionary<string, string> Settings { get; set; } = new();
 
     /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
@@ -121,4 +131,13 @@ public sealed class SceneCollection
             if (!Scenes.Any(s => s.Name == n)) return n;
         }
     }
+}
+
+/// <summary>
+/// «Usar la tarjeta para leer el video» (hw_decode de la fuente de FFmpeg): un video nuevo más grande que 1920×1080
+/// se lee con la tarjeta; hasta 1080p, con el CPU como siempre. Si la tarjeta no puede, FFmpeg/OBS lee con el CPU.
+/// </summary>
+public static class HwDecodeAuto
+{
+    public static bool ShouldUse(int width, int height) => width > 0 && height > 0 && (long)width * height > 1920L * 1080;
 }
