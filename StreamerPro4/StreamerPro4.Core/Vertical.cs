@@ -174,6 +174,8 @@ public static class VerticalMath
         {
             var old = previous?.Get(s.Id);
             var item = new VerticalItem { SourceId = s.Id, FocusX = old?.FocusX ?? 0.5, FocusY = old?.FocusY ?? 0.5 };
+            // El acercamiento del vertical tampoco se pierde al cambiar de plantilla (sin forma: «Limpia» acercada).
+            if (old?.Style is { IsZoomed: true } oz) item.Style = SourceStyle.Preset(SourceStyle.PresetClean).WithFraming(oz);
             if (s == camera)
             {
                 if (camR == null) { item.Visible = false; item.Transform = T(new LayoutRect(0, 0, 1, 1.0 / 3.0)); }
@@ -181,7 +183,7 @@ public static class VerticalMath
                 if (t == VerticalTemplate.Floating)
                 {
                     item.Fill = false;
-                    item.Style = new SourceStyle { Shape = StyleShapes.Circle, Shadow = true, Border = true, BorderColor = SourceStyle.CorilloOrange };
+                    item.Style = new SourceStyle { Shape = StyleShapes.Circle, Shadow = true, Border = true, BorderColor = SourceStyle.CorilloOrange }.WithFraming(old?.Style);
                 }
             }
             else if (s == game)

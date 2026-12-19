@@ -456,6 +456,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         RemoveColor(s.Config.Id);
         RemoveStyle(s.Config.Id);
         _laidOutSize.Remove(s.Config.Id);
+        _cropped.Remove(s.Config.Id);
         _hwProbe.Remove(s.Config.Id);
         s.Item?.Remove();
         s.Obs?.Remove();

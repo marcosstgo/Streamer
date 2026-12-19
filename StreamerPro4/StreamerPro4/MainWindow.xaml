@@ -615,6 +615,29 @@
                                                         <Button Style="{StaticResource MuestraColor}" Background="#F7B23B" CommandParameter="#F7B23B" Click="Color_Click"/>
                                                     </StackPanel>
                                                 </StackPanel>
+
+                                                <!-- Acercar y encuadrar dentro de la forma -->
+                                                <Border Height="1" Background="{StaticResource B.Borde}" Margin="0,14,0,12"/>
+                                                <StackPanel x:Name="SeccionAcercar">
+                                                    <Grid Margin="0,0,0,2">
+                                                        <TextBlock Text="{DynamicResource s.estilo.acercar}" FontSize="12.5" FontWeight="Medium"/>
+                                                        <TextBlock x:Name="TextoAcercar" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                    </Grid>
+                                                    <Slider x:Name="Acercar" Style="{StaticResource Deslizador}" Minimum="1" Maximum="3" SmallChange="0.05" LargeChange="0.25"
+                                                            ValueChanged="Acercar_Changed" ToolTip="{DynamicResource s.estilo.acercar.ayuda}"/>
+                                                    <Grid Margin="0,10,0,4">
+                                                        <TextBlock Text="{DynamicResource s.estilo.encuadre}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
+                                                        <Button x:Name="BotonCentrarEncuadre" HorizontalAlignment="Right" Style="{StaticResource BotonContorno}" Padding="10,3" FontSize="11.5"
+                                                                Content="{DynamicResource s.estilo.encuadre.centrar}" Click="CentrarEncuadre_Click"/>
+                                                    </Grid>
+                                                    <c:FramingPad x:Name="Encuadre" HorizontalAlignment="Left" Margin="0,2,0,0" ToolTip="{DynamicResource s.estilo.encuadre.ayuda}"/>
+                                                    <Border Background="{StaticResource B.Tarjeta}" CornerRadius="8" Padding="9,6" Margin="0,10,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="&#xE962;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="PistaAcercar" Text="{DynamicResource s.estilo.acercar.pista}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                     </Popup>

@@ -161,6 +161,29 @@ forma» cueste igual que con sombra dice que en WARP lo caro es el paso por una 
 tarjeta de verdad es un dibujo más de un rectángulo de ~400×260 px: se espera despreciable, **falta medirlo en la PC**.
 En todas las corridas: 0 cuadros perdidos al transmitir, y con «Limpia» el filtro no se dibuja ni una vez.
 
+### Acercar dentro de la forma
+
+Para cuando sobra pared arriba de la cabeza: en **Estilo**, **Acercar** (100 % a 300 %) y **Encuadre** (un cuadrito con
+la forma de la fuente: el rectángulo naranja es lo que se ve y el punto su centro; se arrastra para escoger qué parte
+se ve) con **Centrar**. En la vista previa: la **rueda del ratón sobre la fuente escogida** acerca o aleja alrededor del
+ratón (el punto debajo del ratón se queda quieto) y **Alt + arrastrar** mueve el encuadre (como mover una foto detrás
+de un marco). Arrastrar sin Alt sigue moviendo la fuente y las esquinas siguen cambiando el tamaño. El panel lo dice:
+«Rueda: acercar · Alt + arrastrar: encuadre». Se ve al momento; la rueda y el deslizador guardan medio segundo después
+del último cambio. Sirve para cualquier fuente con estilo (cámara, video, imagen) y el vertical tiene el suyo.
+
+- La forma no cambia de tamaño: adentro se ve una ventana de la fuente de (vista ÷ zoom), con su centro en el foco y
+  **nunca fuera de la fuente** (el foco se queda en lo posible). La vista es la fuente entera, el cuadrado del centro en
+  el círculo (a 100 % el círculo se puede correr a los lados) o la franja del vertical.
+- **Con forma** (redondeada, círculo, con borde): en el **mismo paso** del filtro `sp4_estilo`, con lectura bilineal; es
+  una multiplicación más por píxel (`crop_off + (px − pad) × 1/zoom`). Achicada, las 4 muestras cuentan el zoom.
+- **«Limpia»**: con el **recorte (crop) del elemento** de la escena, que es gratis: sigue **sin filtro**. A 100 % no hay recorte.
+- **Vertical**: su propio zoom y encuadre (no toca el horizontal). La franja que se llena recorta la ventana acercada; a
+  100 % manda el punto de recorte de siempre. Cambiar de plantilla no pierde el zoom (la burbuja flotante lo hereda).
+- Se guarda en el estilo de cada lienzo en `escenas.json` (`Zoom`, `FocusX`, `FocusY`); un archivo viejo abre a 100 %
+  centrado. Cambiar de estilo de un clic no pierde el zoom.
+
+**Costo medido**: COSTO_ZOOM
+
 ## Color (LUT) para cámaras en Log
 
 Botón **Color** en la barra de la vista previa (cualquier fuente de imagen menos «Color»). Apagado de fábrica: **sin nada
@@ -361,7 +384,17 @@ Arrastra con el mismo código del ratón (mover, agrandar sin deformar, Shift li
 Mide el tiempo de cuadro de libobs con estilo y con «Limpia», y que sin estilo el filtro no se dibuja ni una vez.
 Todo en vivo: al final exige 0 cuadros perdidos. Después **`--autotest-reopen`** abre la app otra vez con los mismos datos
 (sin transmitir) y exige que la cámara de prueba vuelva en el mismo sitio, con la misma caja en libobs, el mismo estilo
-(círculo con borde) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+(círculo con borde, acercado 160 % con el foco en 0.5, 0.35) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+
+**Acercar en el CI**: la cámara de prueba en «Círculo» con borde, antes y después de 160 % con el foco en (0.5, 0.35)
+(`70-*`, `71-*`), el costo (cuadro a 100 % contra 160 %, mediana de 3 rondas alternadas), el panel y la pista (`72`,
+`73-*`). Con el código del ratón: la rueda acerca, acerca alrededor del ratón, aleja, fuera de la fuente no hace nada y
+se guarda; Alt + arrastrar mueve el encuadre sin mover la fuente; arrastrar sin Alt mueve y la esquina agranda (`74`).
+Píxeles exactos con una **imagen de coordenadas** (rojo = x, verde = y de la fuente): en el círculo a 100 % se ve el
+cuadrado 280–1000 de la fuente y a 160 % la ventana 415–865 × 27–477 (ampliación medida 1.6, centro corrido de 360 a
+252), el borde sigue naranja (`75`–`76`). «Limpia» a 160 %: recorte (240, 27, 240, 243), 0 filtros en libobs y los mismos
+píxeles (`77`); a 100 %: sin recorte. En el vertical: 2× deja la mitad de la franja, el horizontal no cambia y la burbuja
+lo hereda (`69-*`). Al reabrir: el zoom y el foco vuelven igual (horizontal y vertical).
 
 **Color en el CI**: `.github/scripts/video-slog3.py` hace una imagen «grabada en S-Log3 / S-Gamut3.Cine» con su propia
 copia de las fórmulas de Sony (no las de la app): 7 barras (colores de 709 pasados a S-Gamut3.Cine) y 8 cartulinas grises
@@ -382,8 +415,9 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 ## Lo que falta (primera versión)
 
 - Cada escena tiene sus propias fuentes (no se comparten entre escenas).
-- No se puede recortar (crop) una fuente; moverla y cambiarle el tamaño sí.
+- No se puede recortar (crop) una fuente a mano; moverla, cambiarle el tamaño y acercarla dentro de la forma sí.
 - La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara». Tampoco el costo del estilo en una tarjeta de verdad.
+- Acercar: falta probarlo en la PC con la ZV-E10 por la Streamer X (1920×1080) y la rueda de un ratón de verdad (en el CI la rueda se simula con el mismo código).
 - El audio de una cámara sale silenciado de fábrica (las webcams suelen traer un micrófono malo); en capturadoras se prende con «Usar el audio del aparato (HDMI)».
 - El color (LUT) no se ha probado con una cámara en Log de verdad (Sony ZV-E10 en S-Log3 por la RØDE Streamer X) ni con la carpeta de LUTs de Marcos: ver «Color».
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.

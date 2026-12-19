@@ -63,6 +63,11 @@ public sealed class AutoTestReopen
         bool sameT = ct != null && Math.Abs(ct.X - t.X) < 1e-9 && Math.Abs(ct.Y - t.Y) < 1e-9 && Math.Abs(ct.W - t.W) < 1e-9 && Math.Abs(ct.H - t.H) < 1e-9 && ct.Stretch == t.Stretch;
         bool sameS = cs != null && cs.Shape == st.Shape && cs.Shadow == st.Shadow && cs.Border == st.Border && cs.BorderColor == st.BorderColor
             && Math.Abs(cs.BorderWidth - st.BorderWidth) < 1e-9 && Math.Abs(cs.Radius - st.Radius) < 1e-9 && Math.Abs(cs.Softness - st.Softness) < 1e-9;
+        // El acercamiento y el encuadre (1.6× con el foco en 0.5, 0.35) vuelven igual.
+        bool sameZ = cs != null && Math.Abs(cs.Zoom - st.Zoom) < 1e-9 && Math.Abs(cs.FocusX - st.FocusX) < 1e-9 && Math.Abs(cs.FocusY - st.FocusY) < 1e-9;
+        _result["zoom"] = new { guardado = cs == null ? "" : $"{cs.Zoom:0.000} @ {cs.FocusX:0.000},{cs.FocusY:0.000}", esperado = $"{st.Zoom:0.000} @ {st.FocusX:0.000},{st.FocusY:0.000}" };
+        if (!sameZ) _failures.Add($"el zoom o el encuadre cambiaron al volver a abrir ({_result["zoom"]})");
+        if (st.Zoom < 1.5) _failures.Add($"la prueba no dejó la cámara acercada (zoom esperado {st.Zoom})");
         if (!sameT) _failures.Add("la posición guardada cambió al volver a abrir");
         if (!sameS) _failures.Add("el estilo guardado cambió al volver a abrir");
 
@@ -151,6 +156,16 @@ public sealed class AutoTestReopen
         if (g?.VConfig == null || Math.Abs(g.VConfig.FocusX - fx) > 1e-9 || Math.Abs(g.VConfig.FocusY - fy) > 1e-9) _failures.Add("vertical: el punto de recorte del juego no volvió");
         if (c is { } k && crop.Length == 4 && (Math.Abs(k.L - crop[0]) > 1 || Math.Abs(k.R - crop[2]) > 1 || Math.Abs(k.T - crop[1]) > 1 || Math.Abs(k.B - crop[3]) > 1))
             _failures.Add($"vertical: el recorte en libobs cambió ({_result["vertical"]})");
+        // El zoom de la cámara en el vertical (aparte del horizontal) vuelve igual.
+        if (e.TryGetProperty("camara_zoom", out var cz) && e.TryGetProperty("camara", out var cid))
+        {
+            var cam = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == cid.GetString());
+            double[] cf = e.GetProperty("camara_foco").Deserialize<double[]>() ?? new[] { 0.5, 0.5 };
+            var vs = cam?.VConfig?.Style;
+            _result["vertical_zoom"] = new { guardado = vs == null ? "" : $"{vs.Zoom:0.000} @ {vs.FocusX:0.000},{vs.FocusY:0.000}", esperado = $"{cz.GetDouble():0.000} @ {cf[0]:0.000},{cf[1]:0.000}" };
+            if (vs == null || Math.Abs(vs.Zoom - cz.GetDouble()) > 1e-9 || Math.Abs(vs.FocusX - cf[0]) > 1e-9 || Math.Abs(vs.FocusY - cf[1]) > 1e-9)
+                _failures.Add($"vertical: el zoom de la cámara no volvió ({_result["vertical_zoom"]})");
+        }
         if (_vm.VerticalObsCanvas is { } vc) CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "51-reabierta-vertical.png"));
     }
 }

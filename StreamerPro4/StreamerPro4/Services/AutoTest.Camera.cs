@@ -239,11 +239,16 @@ public sealed partial class AutoTest
             // ---- 3. Píxeles exactos con colores lisos
             await CheckStylePixels(r);
 
+            // ---- 3b. Acercar y encuadrar dentro de la forma
+            await CheckZoom(cam, r);
+
             // ---- 4. Lo que tiene que encontrar la app al volver a abrir (--autotest-reopen)
             _vm.ApplyTemplate(cam, LayoutTemplate.TopLeft);
             var final = SourceStyle.Preset(SourceStyle.PresetCorillo);
             final.Shape = StyleShapes.Circle;
             _vm.SetStyle(cam, final);
+            // Acercada 1.6× con el foco en (0.5, 0.35): tiene que volver igual al reabrir.
+            _vm.SetZoom(cam, CanvasKind.Horizontal, 1.6, 0.5, 0.35, final: true);
             await Task.Delay(1200);
             var fv = _vm.VisibleRect(cam);
             var fb = cam.Item.GetBox();

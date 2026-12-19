@@ -110,6 +110,36 @@ public sealed partial class AutoTest
             // Cuánto cuesta dibujar los dos lienzos sin transmitir (la referencia: «horizontal_sin_vertical_en_vivo»).
             r["cuadro_ms_ambos_sin_transmitir"] = await FrameMedianMs(10);
 
+            // ---- 2b. Acercar la cámara en el vertical (su propio zoom y encuadre; el horizontal no cambia)
+            if (cam?.VItem != null && cam.VConfig != null)
+            {
+                double hZoom = cam.Config.Style?.Zoom ?? 1;
+                var c0 = cam.VItem.GetCrop();
+                var (sw0, sh0) = (cam.Obs?.BaseWidth ?? 0, cam.Obs?.BaseHeight ?? 0);
+                _vm.SetZoom(cam, CanvasKind.Vertical, 2.0, 0.5, 0.45, final: true);
+                await Task.Delay(700);
+                var c1 = cam.VItem.GetCrop();
+                double w0 = sw0 - c0.L - c0.R, w1 = sw0 - c1.L - c1.R, h0 = sh0 - c0.T - c0.B, h1 = sh0 - c1.T - c1.B;
+                CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "69-vertical-zoom-camara.png"));
+                _vm.ApplyVerticalTemplate(VerticalTemplate.Floating);
+                await Task.Delay(700);
+                var floatZoom = cam.VConfig?.Style?.Zoom ?? 0;
+                bool floatFilter = _vm.HasVerticalStyleFilter(cam);
+                CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "69b-vertical-zoom-burbuja.png"));
+                _vm.ApplyVerticalTemplate(VerticalTemplate.CameraTop);
+                await Task.Delay(700);
+                r["zoom_camara"] = new
+                {
+                    recorte_1x = $"{c0.L},{c0.T},{c0.R},{c0.B}", recorte_2x = $"{c1.L},{c1.T},{c1.R},{c1.B}",
+                    ventana = $"{w0:0}x{h0:0} → {w1:0}x{h1:0}", zoom_horizontal = $"{hZoom} → {cam.Config.Style?.Zoom ?? 1}",
+                    burbuja_zoom = floatZoom, burbuja_filtro = floatFilter, de_vuelta = cam.VConfig?.Style?.Zoom ?? 0,
+                };
+                if (sw0 > 0 && (Math.Abs(w1 - w0 / 2) > 2 || Math.Abs(h1 - h0 / 2) > 2)) _failures.Add($"vertical: acercar 2× la cámara no dejó la mitad ({w0:0}x{h0:0} → {w1:0}x{h1:0})");
+                if (Math.Abs((cam.Config.Style?.Zoom ?? 1) - hZoom) > 1e-9) _failures.Add("vertical: acercar en el vertical cambió el zoom del horizontal");
+                if (Math.Abs(floatZoom - 2.0) > 1e-9 || !floatFilter) _failures.Add($"vertical: la burbuja no se quedó con el zoom ({floatZoom}, filtro {floatFilter})");
+                if (Math.Abs((cam.VConfig?.Style?.Zoom ?? 0) - 2.0) > 1e-9) _failures.Add("vertical: al volver a «Cámara arriba» se perdió el zoom");
+            }
+
             // ---- 3. Lienzo activo: un clic en la vista previa vertical; arrastrar el juego mueve el recorte; Ctrl mueve la región
             var ed = _window.VerticalEditor!;
             if (game?.VConfig != null)
@@ -279,6 +309,9 @@ public sealed partial class AutoTest
                     foco_x = game.VConfig.FocusX,
                     foco_y = game.VConfig.FocusY,
                     recorte = game.VItem?.GetCrop() is { } cr ? new[] { cr.L, cr.T, cr.R, cr.B } : Array.Empty<int>(),
+                    camara = cam?.Config.Id ?? "",
+                    camara_zoom = cam?.VConfig?.Style?.Zoom ?? 1,
+                    camara_foco = new[] { cam?.VConfig?.Style?.FocusX ?? 0.5, cam?.VConfig?.Style?.FocusY ?? 0.5 },
                 };
                 File.WriteAllText(Path.Combine(_o.OutDir, ReopenVerticalFile), JsonSerializer.Serialize(exp, new JsonSerializerOptions { WriteIndented = true }));
                 r["reabrir_esperado"] = exp;

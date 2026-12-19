@@ -243,12 +243,33 @@ public sealed partial class StudioViewModel
             return;
         }
         if (!live) RemoveVStyle(s);
-        if (v.Fill && size.W > 0 && size.H > 0)
+        Box(s.VItem, region, stretch: v.Fill && size.W > 0 && size.H > 0, VerticalCrop(s, size), live);
+    }
+
+    /// <summary>
+    /// Recorte del vertical sin estilo: llenar la región (con su punto de recorte) y, si está acercada, la ventana del zoom
+    /// dentro de la fuente (centrada en el foco del zoom). Sin llenar ni acercar, nada.
+    /// </summary>
+    static (int L, int T, int R, int B) VerticalCrop(SourceVM s, (int W, int H) size)
+    {
+        var v = s.VConfig!;
+        if (size.W <= 0 || size.H <= 0) return (0, 0, 0, 0);
+        var region = Region(s);
+        var z = v.Style is { IsZoomed: true } zs ? zs : null;
+        if (v.Fill)
         {
-            var crop = VerticalMath.FillCrop(size.W, size.H, region.W / region.H, v.FocusX, v.FocusY);
-            Box(s.VItem, region, stretch: true, crop, live);
+            if (z == null) return VerticalMath.FillCrop(size.W, size.H, region.W / region.H, v.FocusX, v.FocusY);
+            var (vw, vh) = FillView(size, region);
+            return ZoomMath.CropOf(size.W, size.H, vw, vh, z.Zoom, z.FocusX, z.FocusY);
         }
-        else Box(s.VItem, region, stretch: false, crop: (0, 0, 0, 0), live);
+        return z == null ? (0, 0, 0, 0) : ZoomMath.Crop(size.W, size.H, z.Zoom, z.FocusX, z.FocusY);
+    }
+
+    /// <summary>Lo que se ve de la fuente al llenar la región a 1× (píxeles de la fuente).</summary>
+    static (double W, double H) FillView((int W, int H) size, LayoutRect region)
+    {
+        var (l, t, r, b) = VerticalMath.FillCrop(size.W, size.H, region.W / region.H, 0.5, 0.5);
+        return (size.W - l - r, size.H - t - b);
     }
 
     static void Box(ObsSceneItem item, LayoutRect r, bool stretch, (int L, int T, int R, int B) crop, bool live)
@@ -267,9 +288,8 @@ public sealed partial class StudioViewModel
 
     void ApplyVStyle(SourceVM s, SourceStyle st, LayoutRect box)
     {
-        SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
         // El grosor del borde se guarda para un lado corto de 1080: en el vertical es el ancho.
-        var look = new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, st.BorderWidth * VerticalMath.Width / 1080.0, r, g, b, box.W, box.H, st.PadFraction);
+        var look = MakeLook(st, box, st.BorderWidth * VerticalMath.Width / 1080.0);
         if (s.VStyle is { IsAlive: true } f) { ObsStyleFilter.Set(f, look); return; }
         if (s.VMirror == null) return;
         s.VStyle = ObsStyleFilter.Add(Engine!, s.VMirror, look);
@@ -340,6 +360,14 @@ public sealed partial class StudioViewModel
     public void PanVertical(SourceVM s, (double X, double Y) start, double dx, double dy, bool final)
     {
         if (s.VConfig == null) return;
+        if (s.VConfig.Style is { IsZoomed: true })
+        {
+            // Acercada: arrastrar mueve el encuadre del zoom (el foco es el centro de lo que se ve).
+            var f = GetZoomFrame(s, CanvasKind.Vertical) with { FocusX = start.X, FocusY = start.Y };
+            var reg = Region(s);
+            PanZoom(s, CanvasKind.Vertical, f, dx / reg.W, dy / reg.H, final);
+            return;
+        }
         var (w, h) = SourceSize(s);
         var (fx, fy) = VerticalMath.PanFocus(start.X, start.Y, dx, dy, Region(s), w, h);
         s.VConfig.FocusX = fx; s.VConfig.FocusY = fy;
@@ -359,6 +387,7 @@ public sealed partial class StudioViewModel
     {
         if (s.VConfig == null) return;
         s.VConfig.FocusX = s.VConfig.FocusY = 0.5;
+        if (s.VConfig.Style is { } z) z.FocusX = z.FocusY = 0.5; // y el encuadre del zoom
         ApplyVLayout(s);
         Save();
         LayoutChanged?.Invoke();
@@ -461,7 +490,7 @@ public sealed partial class StudioViewModel
         if (w <= 0 || h <= 0) return false;
         var r = Region(s);
         var (l, t, rr, b) = VerticalMath.FillCrop(w, h, r.W / r.H, 0.5, 0.5);
-        return l + t + rr + b > 0;
+        return l + t + rr + b > 0 || s.VConfig?.Style is { IsZoomed: true };
     }
 
     /// <summary>¿Tiene filtro de estilo en el vertical? (autotest)</summary>
@@ -680,6 +709,8 @@ sealed class VerticalEditor : ICanvasEditor
     public bool IsStretch(SourceVM s) => false;
     public bool PansCrop(SourceVM s) => _vm.VerticalPansCrop(s);
     public void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final) => _vm.PanVertical(s, startFocus, dx, dy, final);
-    public (double X, double Y) Focus(SourceVM s) => (s.VConfig?.FocusX ?? 0.5, s.VConfig?.FocusY ?? 0.5);
+    public (double X, double Y) Focus(SourceVM s) => s.VConfig?.Style is { IsZoomed: true }
+        ? (_vm.GetZoomFrame(s, CanvasKind.Vertical).FocusX, _vm.GetZoomFrame(s, CanvasKind.Vertical).FocusY)
+        : (s.VConfig?.FocusX ?? 0.5, s.VConfig?.FocusY ?? 0.5);
     public bool Shows(SourceVM s) => _vm.VerticalShows(s);
 }

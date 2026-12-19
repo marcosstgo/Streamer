@@ -300,6 +300,12 @@
     <sys:String x:Key="s.estilo.bordeop">Border</sys:String>
     <sys:String x:Key="s.estilo.grosor">Thickness</sys:String>
     <sys:String x:Key="s.estilo.borde.ayuda">Corillo border (orange #FF5A1F)</sys:String>
+    <sys:String x:Key="s.estilo.acercar">Zoom</sys:String>
+    <sys:String x:Key="s.estilo.acercar.ayuda">Zoom the camera inside the shape (100 % = as it comes in)</sys:String>
+    <sys:String x:Key="s.estilo.encuadre">Framing</sys:String>
+    <sys:String x:Key="s.estilo.encuadre.centrar">Center</sys:String>
+    <sys:String x:Key="s.estilo.encuadre.ayuda">Drag the dot to choose which part shows</sys:String>
+    <sys:String x:Key="s.estilo.acercar.pista">Wheel: zoom · Alt + drag: framing</sys:String>
     <sys:String x:Key="s.agregar.vacio.camera">No camera found. Plug it in and press Reload.</sys:String>
     <!-- Vertical 9:16 -->
     <sys:String x:Key="s.formato.horizontal">Horizontal</sys:String>

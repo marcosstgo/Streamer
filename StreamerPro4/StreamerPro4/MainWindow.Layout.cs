@@ -27,6 +27,8 @@ public partial class MainWindow
             if (e.PropertyName == nameof(StudioViewModel.SelectedSource)) RefreshSourceBar();
         };
         _vm.LayoutChanged += RefreshSourceBar;
+        _vm.ZoomChanged += s => { if (s == VisualSelected && PanelEstilo.IsOpen) SyncZoomPanel(s); };
+        Encuadre.FocusDragged += Encuadre_FocusDragged;
         _vm.ColorChanged += s => { if (s == VisualSelected) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : ""; };
         RefreshSourceBar();
     }
@@ -120,8 +122,51 @@ public partial class MainWindow
             foreach (var b in Colores.Children.OfType<Button>())
                 Mark(b, string.Equals(b.CommandParameter as string, st.BorderColor, StringComparison.OrdinalIgnoreCase));
             UpdateStyleTexts(st);
+            SyncZoomPanel(s);
         }
         finally { _syncingStyle = false; }
+    }
+
+    /// <summary>«Acercar» y «Encuadre» como están en el lienzo activo (sin disparar cambios).</summary>
+    void SyncZoomPanel(SourceVM s)
+    {
+        bool was = _syncingStyle;
+        _syncingStyle = true;
+        try
+        {
+            var f = _vm.ActiveZoomFrame(s);
+            if (Math.Abs(Acercar.Value - f.Zoom) > 1e-6) Acercar.Value = f.Zoom;
+            TextoAcercar.Text = $"{f.Zoom * 100:0} %";
+            if (f.Valid)
+            {
+                var w = f.Window;
+                Encuadre.Set(f.SourceW / f.SourceH, new Rect(w.X / f.SourceW, w.Y / f.SourceH, w.W / f.SourceW, w.H / f.SourceH));
+            }
+            else Encuadre.Set(16.0 / 9.0, new Rect(0, 0, 1, 1));
+        }
+        finally { _syncingStyle = was; }
+    }
+
+    void Acercar_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncingStyle || !IsLoaded || VisualSelected is not { } s) return;
+        // Acercar desde el centro de lo que se ve (el foco se queda); se guarda medio segundo después de soltar.
+        var f = _vm.ActiveZoomFrame(s);
+        _vm.SetZoom(s, _vm.ActiveCanvas, Acercar.Value, f.FocusX, f.FocusY, final: false);
+        TextoAcercar.Text = $"{Acercar.Value * 100:0} %";
+    }
+
+    void Encuadre_FocusDragged(double fx, double fy, bool final)
+    {
+        if (VisualSelected is not { } s) return;
+        var f = _vm.ActiveZoomFrame(s);
+        _vm.SetZoom(s, _vm.ActiveCanvas, f.Zoom, fx, fy, final);
+    }
+
+    void CentrarEncuadre_Click(object sender, RoutedEventArgs e)
+    {
+        if (VisualSelected is not { } s) return;
+        _vm.CenterZoom(s, _vm.ActiveCanvas);
     }
 
     void UpdateStyleTexts(SourceStyle st)
@@ -176,7 +221,8 @@ public partial class MainWindow
     void EstiloPreset_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { CommandParameter: string id } || VisualSelected is not { } s) return;
-        var st = SourceStyle.Preset(id);
+        // El acercamiento y el encuadre se quedan al cambiar de estilo.
+        var st = SourceStyle.Preset(id).WithFraming(_vm.ActiveStyle(s));
         // El color y el grosor del borde que ya se habían escogido se respetan (salvo «Con borde Corillo»: es su color).
         if (id != SourceStyle.PresetCorillo && _vm.ActiveStyle(s) is { } old) { st.BorderColor = old.BorderColor; st.BorderWidth = old.BorderWidth; }
         ApplyStyle(st, false);
