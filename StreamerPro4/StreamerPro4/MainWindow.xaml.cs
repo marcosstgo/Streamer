@@ -253,6 +253,13 @@ public partial class MainWindow : Window
     public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true, bool console = false)
     {
         if (_vm.Engine == null) return null;
+        if (kind == SourceKind.Media)
+        {
+            // «Un archivo» (como siempre) o «Una carpeta (lista)».
+            var v = new MusicWindow(video: true) { Owner = this };
+            if (v.ShowDialog() == true && v.Result != null) _vm.AddSource(v.Result);
+            return null;
+        }
         if (kind is SourceKind.Media or SourceKind.Image)
         {
             bool image = kind == SourceKind.Image;

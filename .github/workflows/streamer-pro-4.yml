@@ -117,6 +117,13 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=880:sample_rate=48000:duration=5" -ac 2 "musica\02 Tono 880.wav"
           "no es audio" | Out-File musica\notas.txt
           Get-ChildItem musica | Format-Table Name, Length
+          # Lista de videos: tres videos de 3 s (colores y tonos distintos; el segundo más chico) y un archivo que no es video.
+          New-Item -ItemType Directory -Force lista | Out-Null
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=red:s=1280x720:r=30:d=3" -f lavfi -i "sine=frequency=500:sample_rate=48000:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "lista\01 Rojo.mp4"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=green:s=640x360:r=30:d=3" -f lavfi -i "sine=frequency=700:sample_rate=48000:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "lista\02 Verde.mp4"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=blue:s=1280x720:r=30:d=3" -f lavfi -i "sine=frequency=900:sample_rate=48000:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "lista\03 Azul.mp4"
+          "no es video" | Out-File lista\notas.txt
+          Get-ChildItem lista | Format-Table Name, Length
           # Mezcla: «juego» = tono seguido de 440 Hz a −12 dBFS de pico (en bucle); «voz» = 4 s de 1 kHz a −15 dBFS de pico
           # (la voz normal con la que se calibra «Cuánto baja»); ruido blanco para el filtro RNNoise. WAV para que el nivel sea exacto.
           New-Item -ItemType Directory -Force mezcla | Out-Null
@@ -135,10 +142,11 @@ jobs:
           New-Item -ItemType Directory -Force $env:OUT | Out-Null
           $video = (Resolve-Path prueba.mp4).Path
           $musica = (Resolve-Path musica).Path
+          $lista = (Resolve-Path lista).Path
           $mezcla = (Resolve-Path mezcla).Path
           $camara = (Resolve-Path camara.mp4).Path
           $slog3 = (Resolve-Path slog3.mp4).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--color-video',"`"$slog3`"",'--out',"`"$env:OUT`"")
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--video-list',"`"$lista`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--color-video',"`"$slog3`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -220,6 +228,8 @@ jobs:
               }
               $summary += "- PNG sepia $($co.png_sepia_gris); capturadora de fábrica $($co.capturadora_de_fabrica.resolution) a $($co.capturadora_de_fabrica.fps); retraso en libobs $($co.retraso_ms.en_libobs) ms`n"
             }
+            if ($j.escuchar) { $e = $j.escuchar; $summary += "- escuchar: video tipo $($e.video.tipo_prendido) prendido, nivel $($e.video.nivel_sin_db) → $($e.video.nivel_con_db) dB; juego $($e.juego.tipo_prendido)/$($e.juego.tipo_apagado); aviso de eco $($e.escritorio_aviso_eco); aparatos [$($e.lista_escuchar_por -join ' | ')]`n" }
+            if ($j.lista_videos) { $lv = $j.lista_videos; $summary += "- lista de videos: $($lv.videos) videos, en pausa al agregar $($lv.en_pausa_al_agregar); solo pasó a $($lv.avanzo_solo_a); siguiente $($lv.siguiente) → $($lv.siguiente_otra_vez) (vueltas $($lv.vueltas_botones)); anterior $($lv.anterior); vuelta sola $($lv.vuelta_sola); misma caja $($lv.misma_caja)`n" }
             $summary += "- volver a abrir: $reabrir`n"
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
             $summary += "- RTMPS: $($j.rtmps); mezclador 1600: $($j.mezclador_1600.columnas) columnas de $($j.mezclador_1600.ancho_tarjeta) px; 1280: $($j.mezclador_1280.columnas) columnas`n"

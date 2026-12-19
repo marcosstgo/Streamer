@@ -67,6 +67,31 @@ prende, la música empieza al salir en vivo y se pausa al terminar. Se guarda po
 **La música que suena en una transmisión tiene que tener licencia para usarse en vivo** (si no, la plataforma puede
 silenciar o bajar el video, o reclamar derechos).
 
+## Lista de videos
+
+**+ Agregar fuente → Video o archivo** pregunta **Un archivo** (como siempre: un video en bucle) o **Una carpeta
+(lista)**: toca los videos de la carpeta uno tras otro (mp4, mkv, mov, webm, flv, ts, m4v y avi; lo demás se ignora).
+Opciones: orden **Por nombre** o **Al azar**, **Repetir la lista** (prendido de fábrica) y **Entre videos**: **Sin pausa**
+(de fábrica) o **1 segundo en negro**.
+
+- Es la misma `ffmpeg_source` de siempre (sin VLC ni otro plugin): al llegar `media_ended` se cambia `local_file`, igual
+  que en «Música» (el mismo `MusicPlayer`). La fuente y su elemento de escena son los mismos, así que la **posición,
+  tamaño, estilo y color no cambian** al pasar de un video a otro (un video de otro tamaño cabe en la misma caja).
+- **Sin pausa**: `clear_on_media_end` apagado, así el último cuadro se queda hasta que abre el siguiente y no se ve un
+  hueco. No se precarga el siguiente: con una sola `ffmpeg_source` no se puede, y una segunda fuente por lista
+  duplicaría la decodificación; el último cuadro tapa el cambio. **Con pausa**: la fuente se limpia al terminar y el
+  siguiente entra a los 1000 ms.
+- **Leer con la tarjeta** se decide solo por cada video (más de 1920×1080 → tarjeta), cuando FFmpeg dice su tamaño. Si
+  se cambia a mano en la tarjeta, se queda así para toda la lista (`hw_decode_manual`).
+- La tarjeta del mezclador trae lo mismo que Música: el video que suena, «n / total», ⏮ ⏯ ⏭, **Empezar la lista al salir
+  en vivo** (apagado de fábrica) y 🎧. **Nunca toca sola**: al abrir la app queda escogido el último video, en pausa y
+  sin leer nada, hasta ▶.
+- En `escenas.json`: `playlist`, `folder`, `shuffle`, `repeat`, `gap_ms`, `track` / `track_file` (el video actual) y
+  `play_on_live`, en la fuente.
+- El autotest (`--video-list`, tres videos de 3 s, el segundo de 640×360) lo agrega en una escena aparte con la caja en
+  una esquina: abre en pausa, pasa solo al segundo, ⏭ ⏭ da la vuelta, ⏮ vuelve, del último pasa solo al primero, la caja
+  no cambia con el video chico y al reabrir vuelve en pausa en el mismo video. Captura `14-lista-videos.png`.
+
 ## Mezcla de audio
 
 - **Niveles de fábrica (solo fuentes nuevas; lo guardado no se toca):** micrófono 0 dB; audio del sistema (juego, apps)

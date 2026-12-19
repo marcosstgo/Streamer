@@ -97,10 +97,33 @@ public sealed class AutoTestReopen
         CheckVertical();
         CheckColor();
         CheckMonitor();
+        CheckPlaylist();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
         await CheckGallery(cam);
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
+    }
+
+    /// <summary>La lista de videos vuelve con su carpeta, en pausa (sin leer nada) y en el mismo video.</summary>
+    void CheckPlaylist()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenPlaylistFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenPlaylistFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string id = e.GetProperty("id").GetString() ?? "";
+        int idx = e.GetProperty("indice").GetInt32();
+        var s = _vm.VideoPlaylists.FirstOrDefault(x => x.Config.Id == id);
+        var p = s?.Player;
+        _result["lista_videos"] = new
+        {
+            volvio = p != null, videos = p?.Count, indice = p?.CurrentIndex, indice_esperado = idx, tocando = p?.IsPlaying,
+            archivo_cargado = p?.CurrentFile, titulo = p?.Title, posicion = p?.PositionText,
+        };
+        if (p == null) { _failures.Add("lista de videos: no volvió al reabrir"); return; }
+        if (p.Count != 3) _failures.Add($"lista de videos: al reabrir tiene {p.Count} videos");
+        if (p.CurrentIndex != idx) _failures.Add($"lista de videos: al reabrir va por {p.CurrentIndex} (esperaba {idx})");
+        if (p.IsPlaying || p.CurrentFile != null) _failures.Add("lista de videos: al reabrir empezó a tocar sola");
     }
 
     /// <summary>«Escuchar» que dejó --autotest: el video con 🎧 (y en libobs MONITOR_AND_OUTPUT), el juego sin él, y el aparato.</summary>

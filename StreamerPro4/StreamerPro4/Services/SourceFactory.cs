@@ -48,6 +48,19 @@ public static class SourceFactory
             case SourceKind.AudioInput:
                 s["device_id"] = Get("device_id", "default");
                 break;
+            case SourceKind.Media when VideoKeys.IsPlaylist(c):
+                // Lista de videos: como «Música», un archivo a la vez y sin bucle; al terminar, el reproductor pone el
+                // siguiente en la misma fuente (la caja, el estilo y el color de la escena no se tocan).
+                // Sin pausa: se queda el último cuadro hasta que abre el siguiente (no se ve un hueco).
+                // Con pausa: al terminar se limpia (negro) y el siguiente entra después de la pausa.
+                s["is_local_file"] = true;
+                s["local_file"] = Get(MusicKeys.TrackFile);
+                s["looping"] = false;
+                s["restart_on_activate"] = false;
+                s["close_when_inactive"] = false;
+                s["clear_on_media_end"] = VideoKeys.Gap(c) > 0;
+                s["hw_decode"] = Get("hw_decode", "false") == "true";
+                break;
             case SourceKind.Media:
                 s["is_local_file"] = true;
                 s["local_file"] = Get("local_file");

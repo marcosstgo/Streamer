@@ -356,4 +356,30 @@
     <sys:String x:Key="s.aj.escuchar.predeterminado">Windows default</sys:String>
     <sys:String x:Key="s.aj.escuchar.ayuda">Where sources with 🎧 on play (for example “SteelSeries Sonar - Media”). What goes to the stream doesn't change. Listening volume follows each mixer fader.</sys:String>
     <sys:String x:Key="s.aj.escuchar.ninguno">No sound devices found: the Windows default will be used.</sys:String>
+    <!-- Video playlist ("Video or file" with a folder) -->
+    <sys:String x:Key="s.agregar.titulo.video">Add video</sys:String>
+    <sys:String x:Key="s.agregar.sub.video">One file, or a folder played as a playlist</sys:String>
+    <sys:String x:Key="s.video.origen">Video</sys:String>
+    <sys:String x:Key="s.video.unarchivo">One file</sys:String>
+    <sys:String x:Key="s.video.carpeta">A folder (playlist)</sys:String>
+    <sys:String x:Key="s.video.nada.ayuda">Pick a video, or a folder with several (mp4, mkv, mov, webm, flv, ts, m4v or avi) to play one after another.</sys:String>
+    <sys:String x:Key="s.video.vacia.ayuda">There are no videos here (mp4, mkv, mov, webm, flv, ts, m4v or avi). Pick another folder.</sys:String>
+    <sys:String x:Key="s.video.uno">1 video</sys:String>
+    <sys:String x:Key="s.video.n">{0} videos</sys:String>
+    <sys:String x:Key="s.video.orden">Order</sys:String>
+    <sys:String x:Key="s.video.pornombre">By name</sys:String>
+    <sys:String x:Key="s.video.alazar">Shuffle</sys:String>
+    <sys:String x:Key="s.video.entre">Between videos</sys:String>
+    <sys:String x:Key="s.video.sinpausa">No gap</sys:String>
+    <sys:String x:Key="s.video.pausanegro">1 second of black</sys:String>
+    <sys:String x:Key="s.video.sinpausa.ayuda">With no gap the last frame stays until the next video opens.</sys:String>
+    <sys:String x:Key="s.video.envivo">Start the playlist when going live</sys:String>
+    <sys:String x:Key="s.video.vacia">No videos in the folder</sys:String>
+    <sys:String x:Key="s.video.fin">End of playlist</sys:String>
+    <sys:String x:Key="s.video.ninguna">No video could be played</sys:String>
+    <sys:String x:Key="s.act.videovacia">“{0}”: no videos found in the folder. Pick another or put videos there.</sys:String>
+    <sys:String x:Key="s.act.videofalta">Can't find “{0}” (deleted or moved?); skipping it</sys:String>
+    <sys:String x:Key="s.act.videoerror">Couldn't play “{0}”; skipping it</sys:String>
+    <sys:String x:Key="s.act.videoninguna">“{0}”: no video in the playlist could be played</sys:String>
+    <sys:String x:Key="s.act.videofin">“{0}”: end of playlist</sys:String>
 </ResourceDictionary>

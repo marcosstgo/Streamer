@@ -61,6 +61,8 @@ public sealed class SourceVM : ObservableObject
     public ObsSceneItem? VItem { get; set; }
     public ObsFilter? VStyle { get; set; }
     public VerticalItem? VConfig { get; set; }
+    /// <summary>Lista de videos (una carpeta): el reproductor vive con la fuente, no con la tarjeta del mezclador.</summary>
+    public MusicPlayer? Player { get; set; }
     readonly Action _changed;
 
     public SourceVM(SourceConfig config, Action changed) { Config = config; _changed = changed; }
@@ -125,6 +127,10 @@ public sealed class AudioChannelVM : ObservableObject
     /// <summary>Solo en las fuentes «Música»: la lista y los botones anterior / pausa / siguiente.</summary>
     public MusicPlayer? Music { get; set; }
     public bool IsMusic => Config.Kind == SourceKind.Music;
+    /// <summary>Música o lista de videos: lleva anterior / pausa / siguiente y «Empezar al salir en vivo».</summary>
+    public bool HasPlayer => Music != null;
+    /// <summary>Texto de «Empezar … al salir en vivo» (música: «a tocar»; videos: «la lista»).</summary>
+    public string PlayOnLiveText => L.T(IsMusic ? "s.musica.envivo" : "s.video.envivo");
     /// <summary>Micrófono: lleva el interruptor del filtro de ruido.</summary>
     public bool IsMic => Config.Kind == SourceKind.AudioInput;
     /// <summary>Lo llama el estudio para prender o apagar el filtro en libobs.</summary>
@@ -159,6 +165,7 @@ public sealed class AudioChannelVM : ObservableObject
         {
             if (HwDecode == value) return;
             Config.Settings["hw_decode"] = value ? "true" : "false";
+            Config.Settings[VideoKeys.HwManual] = "true"; // escogido a mano: una lista de videos ya no lo decide sola
             HwDecodeChanged?.Invoke(this);
             Raise();
             _changed();
@@ -173,7 +180,7 @@ public sealed class AudioChannelVM : ObservableObject
         {
             if (PlayOnLive == value) return;
             Config.Settings[MusicKeys.PlayOnLive] = value ? "true" : "false";
-            AppLog.Info($"Música «{Name}»: empezar a tocar al salir en vivo {(value ? "sí" : "no")}");
+            AppLog.Info($"{(IsMusic ? "Música" : "Video")} «{Name}»: empezar al salir en vivo {(value ? "sí" : "no")}");
             Raise();
             _changed();
         }

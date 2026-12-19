@@ -132,10 +132,11 @@
                             </Button.Visibility>
                         </Button>
                     </Grid>
-                    <!-- Música: la canción que suena y anterior / pausa / siguiente -->
-                    <Grid Grid.Row="1" Margin="0,6,0,0">
+                    <StackPanel Grid.Row="1">
+                    <!-- Música o lista de videos: lo que suena y anterior / pausa / siguiente -->
+                    <Grid Margin="0,6,0,0">
                         <Grid.Visibility>
-                            <Binding Path="IsMusic"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                            <Binding Path="HasPlayer"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
                         </Grid.Visibility>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -157,11 +158,11 @@
                         <!-- Apagado de fábrica: la música nunca toca sola -->
                         <CheckBox Grid.Row="1" Grid.ColumnSpan="4" Margin="0,6,0,0" Style="{StaticResource Interruptor}" IsChecked="{Binding PlayOnLive}"
                                   ToolTip="{DynamicResource s.musica.envivo.ayuda}">
-                            <TextBlock Text="{DynamicResource s.musica.envivo}" FontSize="12" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding PlayOnLiveText}" FontSize="12" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
                         </CheckBox>
                     </Grid>
                     <!-- Micrófono: filtro de ruido (RNNoise) -->
-                    <CheckBox Grid.Row="1" Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding NoiseSuppression}"
+                    <CheckBox Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding NoiseSuppression}"
                               ToolTip="{DynamicResource s.mezcla.ruido.ayuda}">
                         <CheckBox.Visibility>
                             <Binding Path="IsMic"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
@@ -169,13 +170,14 @@
                         <TextBlock Text="{DynamicResource s.mezcla.ruido}" FontSize="12" Foreground="{StaticResource B.Texto2}"/>
                     </CheckBox>
                     <!-- Video de una escena: leer con la tarjeta (hw_decode) -->
-                    <CheckBox Grid.Row="1" Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding HwDecode}"
+                    <CheckBox Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding HwDecode}"
                               ToolTip="{DynamicResource s.mezcla.gpu.ayuda}">
                         <CheckBox.Visibility>
                             <Binding Path="IsSceneVideo"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
                         </CheckBox.Visibility>
                         <TextBlock Text="{DynamicResource s.mezcla.gpu}" FontSize="12" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
                     </CheckBox>
+                    </StackPanel>
                     <c:LevelMeter Grid.Row="2" Height="11" Margin="0,8,4,8"
                                   LeftDb="{Binding LeftDb}" RightDb="{Binding RightDb}"
                                   LeftPeakDb="{Binding LeftPeakDb}" RightPeakDb="{Binding RightPeakDb}" IsMuted="{Binding Muted}"/>

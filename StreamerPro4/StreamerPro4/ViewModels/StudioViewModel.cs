@@ -147,7 +147,15 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Fuentes «Música» del mezclador (para el autotest).</summary>
-    public IEnumerable<AudioChannelVM> MusicChannels => _channels.Values.Where(c => c.Music != null);
+    public IEnumerable<AudioChannelVM> MusicChannels => _channels.Values.Where(c => c.Music != null && c.IsMusic);
+
+    /// <summary>Todos los reproductores: música (global) y listas de videos de todas las escenas (con su configuración).</summary>
+    IEnumerable<(SourceConfig Cfg, MusicPlayer Player)> AllPlayers =>
+        _channels.Values.Where(c => c.IsGlobal && c.Music != null).Select(c => (c.Config, c.Music!))
+            .Concat(Scenes.SelectMany(sc => sc.Sources).Where(s => s.Player != null).Select(s => (s.Config, s.Player!)));
+
+    /// <summary>Fuentes «Video o archivo» que tocan una carpeta en lista (para el autotest).</summary>
+    public IEnumerable<SourceVM> VideoPlaylists => Scenes.SelectMany(sc => sc.Sources).Where(s => s.Player != null);
 
     public ObservableCollection<SourceVM> Sources => _selectedScene?.Sources ?? new();
 
@@ -267,7 +275,19 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     void CreateInScene(SceneVM scene, SourceVM src)
     {
-        src.Obs = SourceFactory.Create(Engine!, src.Config);
+        if (VideoKeys.IsPlaylist(src.Config))
+        {
+            // Lista de videos: como la música, nunca toca sola. Se escoge el video (el último que sonó) y la fuente se
+            // crea sin archivo (no lee nada) hasta ▶ o, si se escogió, hasta salir en vivo.
+            src.Player = new MusicPlayer(src.Config, Save, AddActivity);
+            src.Player.Prepare();
+            var obsCfg = new SourceConfig { Id = src.Config.Id, Kind = src.Config.Kind, Name = src.Config.Name, Settings = new(src.Config.Settings) { [MusicKeys.TrackFile] = "" } };
+            src.Obs = SourceFactory.Create(Engine!, obsCfg);
+            src.Player.Attach(src.Obs, paused: true);
+            var player = src.Player;
+            player.HwDecodeChanged = () => { if (_channels.TryGetValue(src.Config.Id, out var c)) c.RaiseHwDecode(); };
+        }
+        else src.Obs = SourceFactory.Create(Engine!, src.Config);
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
         if (!src.Config.Visible) src.Item?.SetVisible(false);
@@ -429,7 +449,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         VerticalSourcesChanged(scene);
         SelectedSource = vm;
         // Video nuevo: cuando FFmpeg lo abra se sabe su tamaño; si pasa de 1080p se lee con la tarjeta.
-        if (cfg.Kind == SourceKind.Media && !cfg.Settings.ContainsKey("hw_decode")) _hwProbe[cfg.Id] = 0;
+        if (cfg.Kind == SourceKind.Media && !VideoKeys.IsPlaylist(cfg) && !cfg.Settings.ContainsKey("hw_decode")) _hwProbe[cfg.Id] = 0;
         RebuildMixer();
         ApplyDucking();
         RefreshDetails();
@@ -457,6 +477,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         DisposeVertical(s);
         _vLaidOutSize.Remove(s.Config.Id);
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
+        s.Player?.Dispose();
+        s.Player = null;
         RemoveFilters(s.Config.Id);
         RemoveColor(s.Config.Id);
         RemoveStyle(s.Config.Id);
@@ -508,7 +530,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (s.Obs == null || !HasSceneAudio(s)) continue;
             if (!_channels.TryGetValue(s.Config.Id, out var ch))
             {
-                ch = new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs), HwDecodeChanged = ApplyHwDecode, DelayChanged = ApplyAudioDelay, MonitorChanged = ApplyMonitor };
+                ch = new AudioChannelVM(s.Config, false, Save) { Music = s.Player, Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs), HwDecodeChanged = ApplyHwDecode, DelayChanged = ApplyAudioDelay, MonitorChanged = ApplyMonitor };
                 s.Obs.Volume = (float)s.Config.Volume;
                 s.Obs.Muted = s.Config.Muted;
                 if (CameraKeys.AudioDelay(s.Config) != 0) s.Obs.SyncOffsetMs = CameraKeys.AudioDelay(s.Config);
@@ -878,7 +900,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             RelayoutVerticalChanged();
             if (_vStream != null && LiveState != LiveState.Idle) await TickVerticalAsync(now);
             if (_hwProbe.Count > 0) ProbeNewVideos();
-            foreach (var ch in _channels.Values.ToList()) ch.Music?.Watch();
+            foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;
             var stream = _stream;
@@ -916,11 +938,12 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     /// <summary>«Empezar a tocar al salir en vivo» (apagado de fábrica): toca al salir en vivo y pausa al terminar.</summary>
     void MusicOnLive(bool live)
     {
-        foreach (var ch in _channels.Values.ToList())
+        foreach (var (cfg, p) in AllPlayers.ToList())
         {
-            if (ch.Music == null || !ch.PlayOnLive) continue;
-            if (live && !ch.Music.IsPlaying) { ch.Music.Play(); AppLog.Info($"Música «{ch.Name}»: toca al salir en vivo"); }
-            else if (!live && ch.Music.IsPlaying) { ch.Music.Pause(); AppLog.Info($"Música «{ch.Name}»: pausa al terminar la transmisión"); }
+            if (!(cfg.Settings.TryGetValue(MusicKeys.PlayOnLive, out var v) && v == "true")) continue;
+            string what = cfg.Kind == SourceKind.Music ? "Música" : "Video";
+            if (live && !p.IsPlaying) { p.Play(); AppLog.Info($"{what} «{cfg.Name}»: toca al salir en vivo"); }
+            else if (!live && p.IsPlaying) { p.Pause(); AppLog.Info($"{what} «{cfg.Name}»: pausa al terminar la transmisión"); }
         }
     }
 
@@ -996,7 +1019,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             _channels.Clear();
             foreach (var sc in Scenes)
             {
-                foreach (var s in sc.Sources) { s.Item?.Dispose(); s.Obs?.Dispose(); }
+                foreach (var s in sc.Sources) { s.Player?.Dispose(); s.Item?.Dispose(); s.Obs?.Dispose(); }
                 sc.Obs?.Dispose();
             }
             Engine?.Shutdown();

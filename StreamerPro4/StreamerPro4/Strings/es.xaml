@@ -356,4 +356,30 @@
     <sys:String x:Key="s.aj.escuchar.predeterminado">Predeterminado de Windows</sys:String>
     <sys:String x:Key="s.aj.escuchar.ayuda">Dónde suenan las fuentes con 🎧 prendido (por ejemplo «SteelSeries Sonar - Media»). Lo que sale al stream no cambia. El volumen al escuchar es el de cada deslizador del mezclador.</sys:String>
     <sys:String x:Key="s.aj.escuchar.ninguno">No se encontraron aparatos de sonido: se usará el predeterminado de Windows.</sys:String>
+    <!-- Lista de videos («Video o archivo» con una carpeta) -->
+    <sys:String x:Key="s.agregar.titulo.video">Agregar video</sys:String>
+    <sys:String x:Key="s.agregar.sub.video">Un archivo, o una carpeta que se toca en lista</sys:String>
+    <sys:String x:Key="s.video.origen">Video</sys:String>
+    <sys:String x:Key="s.video.unarchivo">Un archivo</sys:String>
+    <sys:String x:Key="s.video.carpeta">Una carpeta (lista)</sys:String>
+    <sys:String x:Key="s.video.nada.ayuda">Escoge un video, o una carpeta con varios (mp4, mkv, mov, webm, flv, ts, m4v o avi) para tocarlos uno tras otro.</sys:String>
+    <sys:String x:Key="s.video.vacia.ayuda">Aquí no hay videos (mp4, mkv, mov, webm, flv, ts, m4v o avi). Escoge otra carpeta.</sys:String>
+    <sys:String x:Key="s.video.uno">1 video</sys:String>
+    <sys:String x:Key="s.video.n">{0} videos</sys:String>
+    <sys:String x:Key="s.video.orden">Orden</sys:String>
+    <sys:String x:Key="s.video.pornombre">Por nombre</sys:String>
+    <sys:String x:Key="s.video.alazar">Al azar</sys:String>
+    <sys:String x:Key="s.video.entre">Entre videos</sys:String>
+    <sys:String x:Key="s.video.sinpausa">Sin pausa</sys:String>
+    <sys:String x:Key="s.video.pausanegro">1 segundo en negro</sys:String>
+    <sys:String x:Key="s.video.sinpausa.ayuda">Sin pausa se queda el último cuadro hasta que abre el siguiente video.</sys:String>
+    <sys:String x:Key="s.video.envivo">Empezar la lista al salir en vivo</sys:String>
+    <sys:String x:Key="s.video.vacia">No hay videos en la carpeta</sys:String>
+    <sys:String x:Key="s.video.fin">Se acabó la lista</sys:String>
+    <sys:String x:Key="s.video.ninguna">Ningún video se pudo tocar</sys:String>
+    <sys:String x:Key="s.act.videovacia">«{0}»: no encontré videos en la carpeta. Escoge otra o pon videos ahí.</sys:String>
+    <sys:String x:Key="s.act.videofalta">No encuentro «{0}» (¿se borró o se movió?); lo salto</sys:String>
+    <sys:String x:Key="s.act.videoerror">No se pudo tocar «{0}»; lo salto</sys:String>
+    <sys:String x:Key="s.act.videoninguna">«{0}»: ningún video de la lista se pudo tocar</sys:String>
+    <sys:String x:Key="s.act.videofin">«{0}»: se acabó la lista</sys:String>
 </ResourceDictionary>

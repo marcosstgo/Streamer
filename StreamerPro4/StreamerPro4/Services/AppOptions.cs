@@ -34,6 +34,8 @@ public sealed class AppOptions
     public string? VideoPath { get; private set; }
     /// <summary>Solo para pruebas: carpeta con canciones para una fuente «Música».</summary>
     public string? MusicDir { get; private set; }
+    /// <summary>--video-list CARPETA: tres videos cortos para probar la lista de videos.</summary>
+    public string? VideoListDir { get; private set; }
     /// <summary>--camera-video: video que hace de cámara en el autotest (si falta, se usa --video).</summary>
     public string? CameraVideoPath { get; private set; }
     /// <summary>--color-video: video de prueba grabado «en S-Log3» (barras y grises) para probar los LUT en el lienzo real.</summary>
@@ -78,6 +80,7 @@ public sealed class AppOptions
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
                 case "--video": o.VideoPath = Next(ref i); break;
                 case "--music": o.MusicDir = Next(ref i); break;
+                case "--video-list": o.VideoListDir = Next(ref i); break;
                 case "--camera-video": o.CameraVideoPath = Next(ref i); break;
                 case "--color-video": o.ColorVideoPath = Next(ref i); break;
                 case "--audio": o.AudioTestDir = Next(ref i); break;

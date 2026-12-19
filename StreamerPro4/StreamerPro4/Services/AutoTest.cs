@@ -286,6 +286,9 @@ public sealed partial class AutoTest
         if (_vm.SelectedScene != null && _vm.Scenes.Count > 1) _vm.RemoveScene(_vm.SelectedScene);
         _result["escenas_despues"] = _vm.Scenes.Count;
 
+        // Lista de videos (en una escena aparte, sin transmitir).
+        await CheckVideoPlaylist();
+
         // Lo último: color en la cámara de prueba, para ver que vuelve al reabrir.
         await LeaveColorForReopen();
 

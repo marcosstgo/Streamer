@@ -24,6 +24,25 @@ public static class MusicKeys
 }
 
 /// <summary>
+/// Claves de un «Video o archivo» que toca una carpeta en lista (además de las de <see cref="MusicKeys"/>: carpeta,
+/// aleatorio, repetir, canción actual y «empezar al salir en vivo», que se usan igual).
+/// </summary>
+public static class VideoKeys
+{
+    /// <summary>"true" = toca la carpeta en lista (falta = un solo archivo en «local_file», como siempre).</summary>
+    public const string Playlist = "playlist";
+    /// <summary>Pausa en negro entre videos, en ms (falta o 0 = sin pausa: se queda el último cuadro hasta el siguiente).</summary>
+    public const string GapMs = "gap_ms";
+    /// <summary>"true" = la persona escogió «Leer con la tarjeta» a mano: ya no se decide solo por cada video.</summary>
+    public const string HwManual = "hw_decode_manual";
+    /// <summary>La pausa en negro que se ofrece (1 s).</summary>
+    public const int ShortGapMs = 1000;
+
+    public static bool IsPlaylist(SourceConfig c) => c.Kind == SourceKind.Media && c.Settings.TryGetValue(Playlist, out var v) && v == "true";
+    public static int Gap(SourceConfig c) => c.Settings.TryGetValue(GapMs, out var v) && int.TryParse(v, out int ms) ? Math.Clamp(ms, 0, 5000) : 0;
+}
+
+/// <summary>
 /// La lista de una fuente «Música»: qué archivos hay, en qué orden suenan, siguiente y anterior.
 /// Lógica pura (sin libobs) para poder probarla; el reproductor de la app la usa para escoger el archivo.
 /// </summary>
@@ -35,6 +54,12 @@ public sealed class MusicPlaylist
     public static bool IsAudioFile(string path) =>
         Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Videos que lee la fuente de medios de OBS (FFmpeg) en una lista de videos.</summary>
+    public static readonly string[] VideoExtensions = { ".mp4", ".mkv", ".mov", ".webm", ".flv", ".ts", ".m4v", ".avi" };
+
+    public static bool IsVideoFile(string path) =>
+        VideoExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Filtro para el diálogo de abrir archivos de Windows.</summary>
     public static string DialogPattern => string.Join(";", Extensions.Select(e => "*" + e));
 
@@ -42,7 +67,12 @@ public sealed class MusicPlaylist
     /// Canciones de una carpeta (y sus subcarpetas si se pide), ordenadas por ruta sin importar mayúsculas.
     /// Una carpeta que no existe o no se puede leer da una lista vacía; las subcarpetas sin permiso se saltan.
     /// </summary>
-    public static List<string> Scan(string folder, bool recursive)
+    public static List<string> Scan(string folder, bool recursive) => Scan(folder, recursive, IsAudioFile);
+
+    /// <summary>Videos de una carpeta (lista de videos), por nombre.</summary>
+    public static List<string> ScanVideos(string folder, bool recursive = false) => Scan(folder, recursive, IsVideoFile);
+
+    static List<string> Scan(string folder, bool recursive, Func<string, bool> wanted)
     {
         var list = new List<string>();
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return list;
@@ -55,7 +85,7 @@ public sealed class MusicPlaylist
         try
         {
             foreach (var f in Directory.EnumerateFiles(folder, "*", opts))
-                if (IsAudioFile(f)) list.Add(f);
+                if (wanted(f)) list.Add(f);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -68,9 +98,10 @@ public sealed class MusicPlaylist
     {
         string Get(string k) => c.Settings.TryGetValue(k, out var v) ? v : "";
         string folder = Get(MusicKeys.Folder);
-        if (folder.Length > 0) return Scan(folder, Get(MusicKeys.Recursive) == "true");
+        Func<string, bool> wanted = c.Kind == SourceKind.Media ? IsVideoFile : IsAudioFile;
+        if (folder.Length > 0) return Scan(folder, Get(MusicKeys.Recursive) == "true", wanted);
         return Get(MusicKeys.Files).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(IsAudioFile).ToList();
+            .Where(wanted).ToList();
     }
 
     /// <summary>Nombre para mostrar: el nombre del archivo sin la extensión.</summary>
