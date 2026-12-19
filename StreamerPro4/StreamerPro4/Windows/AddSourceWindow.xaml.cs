@@ -47,7 +47,7 @@ public partial class AddSourceWindow : Window
         var list = await Task.Run(() => Build(engine, kind));
         Opciones.ItemsSource = list;
         if (list.Count > 0) Opciones.SelectedIndex = 0;
-        Vacio.Text = L.T("s.agregar.vacio");
+        Vacio.Text = L.T(_kind == SourceKind.Camera ? "s.agregar.vacio.camera" : "s.agregar.vacio");
         Vacio.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         BotonAgregar.IsEnabled = list.Count > 0;
     }
