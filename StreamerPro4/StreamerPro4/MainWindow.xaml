@@ -456,7 +456,7 @@
                                     </ToggleButton>
                                     <Popup x:Name="PanelEstilo" IsOpen="{Binding IsChecked, ElementName=BotonEstilo}" PlacementTarget="{Binding ElementName=BotonEstilo}"
                                            Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Opened="PanelEstilo_Opened">
-                                        <Border Width="344" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
+                                        <Border Width="380" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
                                             <StackPanel>
                                                 <TextBlock Text="{DynamicResource s.estilo}" FontWeight="SemiBold" FontSize="14"/>
                                                 <TextBlock Text="{DynamicResource s.estilo.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,12"/>
@@ -491,7 +491,7 @@
                                                             <TextBlock Text="{DynamicResource s.estilo.circulo}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                     </Button>
-                                                    <Button x:Name="EstiloBorde" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="borde">
+                                                    <Button x:Name="EstiloBorde" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="borde" ToolTip="{DynamicResource s.estilo.borde.ayuda}">
                                                         <StackPanel>
                                                             <Grid Height="34" Margin="0,0,0,6">
                                                                 <Rectangle Width="44" Height="26" Fill="#5B6B8C" RadiusX="6" RadiusY="6" Stroke="#FF5A1F" StrokeThickness="2">

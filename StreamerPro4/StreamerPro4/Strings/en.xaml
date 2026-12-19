@@ -296,4 +296,5 @@
     <sys:String x:Key="s.estilo.suavidad">Softness</sys:String>
     <sys:String x:Key="s.estilo.bordeop">Border</sys:String>
     <sys:String x:Key="s.estilo.grosor">Thickness</sys:String>
+    <sys:String x:Key="s.estilo.borde.ayuda">Corillo border (orange #FF5A1F)</sys:String>
 </ResourceDictionary>

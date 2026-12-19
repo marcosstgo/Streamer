@@ -134,13 +134,14 @@ public static unsafe class PreviewOverlay
         gs_matrix_identity();
         gs_set_viewport(0, 0, cx, cy);
         gs_ortho(0, cx, 0, cy, -100.0f, 100.0f);
-        float* v = stackalloc float[4];
-        v[0] = x; v[1] = y; v[2] = w; v[3] = h; gs_effect_set_vec4(_pSel, v);
-        v[0] = Accent[0]; v[1] = Accent[1]; v[2] = Accent[2]; v[3] = 1; gs_effect_set_vec4(_pAccent, v);
-        gs_effect_set_float(_pHot, ov.Hot);
+        // libobs borra los valores de un efecto al terminar cada técnica (gs_technique_end): se ponen todos en cada dibujo.
+        float* v = stackalloc float[20];
+        v[0] = x; v[1] = y; v[2] = w; v[3] = h;                                       // sel
+        v[4] = Accent[0]; v[5] = Accent[1]; v[6] = Accent[2]; v[7] = 1;              // accent
         float gxPos = (float)(lx + lw / 2.0), gyPos = (float)(ly + lh / 2.0);
-        v[0] = ov.GuideX ? 1 : 0; v[1] = gxPos; v[2] = ov.GuideY ? 1 : 0; v[3] = gyPos; gs_effect_set_vec4(_pGuides, v);
-        v[0] = lx; v[1] = ly; v[2] = lw; v[3] = lh; gs_effect_set_vec4(_pCanvas, v);
+        v[8] = ov.GuideX ? 1 : 0; v[9] = gxPos; v[10] = ov.GuideY ? 1 : 0; v[11] = gyPos; // guides
+        v[12] = lx; v[13] = ly; v[14] = lw; v[15] = lh;                               // canvas
+        v[16] = ov.Hot;
         gs_blend_state_push();
         gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
         byte* edge = stackalloc byte[] { (byte)'E', (byte)'d', (byte)'g', (byte)'e', 0 };
@@ -169,8 +170,13 @@ public static unsafe class PreviewOverlay
     static void Region(byte* tech, float x, float y, float w, float h, float* v)
     {
         if (w <= 0 || h <= 0) return;
-        v[0] = x; v[1] = y; v[2] = w; v[3] = h;
-        gs_effect_set_vec4(_pRegion, v);
+        gs_effect_set_vec4(_pSel, v);
+        gs_effect_set_vec4(_pAccent, v + 4);
+        gs_effect_set_vec4(_pGuides, v + 8);
+        gs_effect_set_vec4(_pCanvas, v + 12);
+        gs_effect_set_float(_pHot, v[16]);
+        float* r = stackalloc float[4] { x, y, w, h };
+        gs_effect_set_vec4(_pRegion, r);
         gs_matrix_push();
         gs_matrix_translate3f(x, y, 0);
         while (gs_effect_loop(_effect, tech)) gs_draw_sprite(IntPtr.Zero, 0, (uint)Math.Ceiling(w), (uint)Math.Ceiling(h));

@@ -313,12 +313,12 @@ float4 sample_cam(float2 px)
 	float2 uv = px / src_size;
 	if (box_tap > 0.0) {
 		float2 o = float2(box_tap, box_tap) / src_size;
-		return (image.Sample(textureSampler, uv + float2(-o.x, -o.y)) +
-			image.Sample(textureSampler, uv + float2( o.x, -o.y)) +
-			image.Sample(textureSampler, uv + float2(-o.x,  o.y)) +
-			image.Sample(textureSampler, uv + float2( o.x,  o.y))) * 0.25;
+		return (image.SampleLevel(textureSampler, uv + float2(-o.x, -o.y), 0.0) +
+			image.SampleLevel(textureSampler, uv + float2( o.x, -o.y), 0.0) +
+			image.SampleLevel(textureSampler, uv + float2(-o.x,  o.y), 0.0) +
+			image.SampleLevel(textureSampler, uv + float2( o.x,  o.y), 0.0)) * 0.25;
 	}
-	return image.Sample(textureSampler, uv);
+	return image.SampleLevel(textureSampler, uv, 0.0);
 }
 
 float4 PSStyle(VertData v_in) : TARGET
@@ -329,10 +329,16 @@ float4 PSStyle(VertData v_in) : TARGET
 	float d = sd_rrect(p, hs, radius);
 	float cov = saturate(0.5 - d / aa);
 
-	float4 cam = sample_cam(crop_off + px - float2(pad, pad));
-	float bcov = border_w > 0.0 ? saturate(0.5 + (d + border_w) / aa) : 0.0;
-	float4 fg = lerp(cam, float4(border_col.rgb, 1.0), bcov) * cov;
-
+	// Solo se lee la cámara donde se ve (afuera, en el margen, solo hay sombra), y donde la cámara tapa todo no se
+	// calcula la sombra: menos trabajo por píxel (SampleLevel deja saltar de verdad; no hay mipmaps).
+	float4 fg = float4(0.0, 0.0, 0.0, 0.0);
+	if (cov > 0.0) {
+		float4 cam = sample_cam(crop_off + px - float2(pad, pad));
+		float bcov = border_w > 0.0 ? saturate(0.5 + (d + border_w) / aa) : 0.0;
+		fg = lerp(cam, float4(border_col.rgb, 1.0), bcov) * cov;
+		if (fg.a >= 0.999)
+			return fg;
+	}
 	float sh = 0.0;
 	if (shadow_a > 0.0) {
 		float ds = sd_rrect(p - shadow_off, hs, radius);

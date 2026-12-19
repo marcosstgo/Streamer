@@ -296,4 +296,5 @@
     <sys:String x:Key="s.estilo.suavidad">Suavidad</sys:String>
     <sys:String x:Key="s.estilo.bordeop">Borde</sys:String>
     <sys:String x:Key="s.estilo.grosor">Grosor</sys:String>
+    <sys:String x:Key="s.estilo.borde.ayuda">Con borde Corillo (naranja #FF5A1F)</sys:String>
 </ResourceDictionary>

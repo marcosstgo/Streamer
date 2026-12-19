@@ -187,9 +187,15 @@ public sealed partial class AutoTest
             await Task.Delay(2000);
             int perSecOff = (ObsStyleFilter.Renders - n0) / 2;
             double msOff = await FrameMedianMs();
+            // Solo la forma (redondeada, sin sombra ni borde): separa el costo del paso por textura del de la sombra.
+            var shapeOnly = SourceStyle.Preset(SourceStyle.PresetRounded);
+            shapeOnly.Shadow = false;
+            _vm.SetStyle(cam, shapeOnly);
+            await Task.Delay(800);
+            double msShape = await FrameMedianMs();
             _vm.SetStyle(cam, SourceStyle.Preset(SourceStyle.PresetRounded));
-            r["costo"] = new { cuadro_ms_con_estilo = msOn, cuadro_ms_sin_estilo = msOff, diferencia_ms = Math.Round(msOn - msOff, 3), dibujos_por_segundo_con_estilo = perSecOn, dibujos_por_segundo_sin_estilo = perSecOff };
-            AppLog.Info($"Autotest cámara: tiempo de cuadro con estilo {msOn:0.000} ms, sin estilo {msOff:0.000} ms; el filtro se dibuja {perSecOn}/s con estilo y {perSecOff}/s sin él");
+            r["costo"] = new { cuadro_ms_con_estilo = msOn, cuadro_ms_solo_forma = msShape, cuadro_ms_sin_estilo = msOff, diferencia_ms = Math.Round(msOn - msOff, 3), dibujos_por_segundo_con_estilo = perSecOn, dibujos_por_segundo_sin_estilo = perSecOff, nota = "runner sin tarjeta: libobs dibuja con WARP (el CPU hace de tarjeta)" };
+            AppLog.Info($"Autotest cámara: tiempo de cuadro con estilo {msOn:0.000} ms, solo la forma {msShape:0.000} ms, sin estilo {msOff:0.000} ms; el filtro se dibuja {perSecOn}/s con estilo y {perSecOff}/s sin él");
             if (perSecOn < 10) _failures.Add($"cámara: el filtro de estilo casi no se dibuja ({perSecOn}/s)");
             if (perSecOff != 0) _failures.Add($"cámara: sin estilo el filtro sigue corriendo ({perSecOff}/s)");
 
