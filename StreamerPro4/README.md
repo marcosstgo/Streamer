@@ -150,6 +150,16 @@ es una gaussiana de verdad (erf sobre la distancia, corrida hacia abajo) en un m
 mucho (1080p al 25 %) toma 4 muestras por píxel para que no titile. Sale con alfa premultiplicado. Se escogió así y no
 con máscaras PNG (`mask_filter`): una máscara necesita un PNG por tamaño, el filo se escalona al achicarla, el borde y la
 sombra necesitarían más fuentes agrupadas y no siguen la forma. **Limpia = sin filtro**: no cuesta nada.
+Para gastar poco: el margen alrededor sale de la sombra (sin sombra, 2 px), la cámara solo se lee dentro de la forma y la
+sombra solo se calcula donde la cámara no tapa.
+
+**Costo medido** (CI, 1280×720 a 30 fps transmitiendo con x264 superfast): el runner **no tiene tarjeta**, libobs dibuja
+con WARP (el CPU hace de tarjeta) y el CPU ya va al 75–97 % con x264, así que los números son el peor caso y varían
+mucho de un runner a otro. Mediana de 3 rondas alternadas, tiempo de cuadro de libobs: «Limpia» 55 ms, redondeada con
+sombra 69 ms, solo la forma 71 ms (run 50458561866); en otro runner 35 contra 42 ms (run 50457973375). Que «solo la
+forma» cueste igual que con sombra dice que en WARP lo caro es el paso por una textura aparte, no la sombra. En una
+tarjeta de verdad es un dibujo más de un rectángulo de ~400×260 px: se espera despreciable, **falta medirlo en la PC**.
+En todas las corridas: 0 cuadros perdidos al transmitir, y con «Limpia» el filtro no se dibuja ni una vez.
 
 ## Videos: leer con la tarjeta
 
@@ -241,7 +251,9 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 
 - Cada escena tiene sus propias fuentes (no se comparten entre escenas).
 - No se puede recortar (crop) una fuente; moverla y cambiarle el tamaño sí.
-- La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara».
+- La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara». Tampoco el costo del estilo en una tarjeta de verdad.
+- El audio de la cámara sale silenciado y no tiene tarjeta en el mezclador (las webcams suelen traer un micrófono malo; el micrófono va aparte).
+- «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
 - No graba a disco todavía.

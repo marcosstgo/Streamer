@@ -244,6 +244,13 @@ public sealed partial class AutoTest
             Shot(add, "06-agregar-juego.png");
             add.Close();
         }
+        var addCam = _window.AddSourceOfKind(SourceKind.Camera, modal: false);
+        if (addCam != null)
+        {
+            await Task.Delay(3000);
+            Shot(addCam, "06b-agregar-camara.png");
+            addCam.Close();
+        }
 
         var music = new Windows.MusicWindow { Owner = _window };
         music.Show();
