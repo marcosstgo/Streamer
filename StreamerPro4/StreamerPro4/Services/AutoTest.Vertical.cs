@@ -60,7 +60,10 @@ public sealed partial class AutoTest
             r["plantilla_inicial"] = _vm.CurrentVerticalTemplate()?.ToString() ?? "ninguna";
             if (_vm.CurrentVerticalTemplate() != VerticalTemplate.CameraTop) _failures.Add($"vertical: la plantilla de fábrica no es «Cámara arriba» ({r["plantilla_inicial"]})");
             var cam = sc.Sources.FirstOrDefault(s => s.Name == AutoTestNames.Camera);
-            var game = sc.Sources.FirstOrDefault(s => s.Name == AutoTestNames.Video);
+            // El juego del vertical es lo que el público ve de fondo en el horizontal (aquí el video, que tapa la pantalla).
+            var gameCfg = VerticalMath.FindGame(sc.Config.Sources, VerticalMath.FindCamera(sc.Config.Sources));
+            var game = sc.Sources.FirstOrDefault(s => s.Config == gameCfg);
+            r["escondidas_en_vertical"] = sc.Sources.Where(s => s.VConfig is { Visible: false }).Select(s => s.Name).ToList();
             r["camara_y_juego"] = new { camara = cam?.Name, juego = game?.Name };
             if (cam?.VItem == null || game?.VItem == null) _failures.Add("vertical: la cámara o el juego no están en el vertical");
             // El horizontal no cambió (cada lienzo tiene su sitio) y el vertical no hereda su estilo.
@@ -104,6 +107,8 @@ public sealed partial class AutoTest
             r["plantillas"] = plantillas;
             _vm.ApplyVerticalTemplate(VerticalTemplate.CameraTop);
             await Task.Delay(500);
+            // Cuánto cuesta dibujar los dos lienzos sin transmitir (la referencia: «horizontal_sin_vertical_en_vivo»).
+            r["cuadro_ms_ambos_sin_transmitir"] = await FrameMedianMs(10);
 
             // ---- 3. Lienzo activo: un clic en la vista previa vertical; arrastrar el juego mueve el recorte; Ctrl mueve la región
             var ed = _window.VerticalEditor!;

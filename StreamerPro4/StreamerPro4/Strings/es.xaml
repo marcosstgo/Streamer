@@ -316,7 +316,7 @@
     <sys:String x:Key="s.v.act.reconectado">Vertical: reconectado</sys:String>
     <sys:String x:Key="s.v.error.caida">El vertical se cayó: {0}. El horizontal sigue en vivo.</sys:String>
     <sys:String x:Key="s.v.ajustes">Destino del vertical</sys:String>
-    <sys:String x:Key="s.v.perdidos"> perdidos</sys:String>
+    <sys:String x:Key="s.v.perdidos">perdidos</sys:String>
     <sys:String x:Key="s.v.reintentar">Reintentar</sys:String>
     <sys:String x:Key="s.v.pista">Vertical: arrastra para escoger qué parte se ve · Ctrl + arrastrar mueve la región · las esquinas cambian el tamaño</sys:String>
     <sys:String x:Key="s.v.pista.h">Toca una vista previa para editarla: plantillas, estilo y tiradores van al lienzo activo</sys:String>
@@ -340,4 +340,6 @@
     <sys:String x:Key="s.aj.v.nota.custom">Cualquier servidor RTMP o RTMPS que acepte video vertical.</sys:String>
     <sys:String x:Key="s.aj.v.error.bitrate">El bitrate del vertical tiene que estar entre 500 y 20000 kbps.</sys:String>
     <sys:String x:Key="s.aj.v.error.servidor">El servidor del vertical tiene que empezar con rtmp:// o rtmps://.</sys:String>
+    <sys:String x:Key="s.v.quitar">Se ve en el vertical · toca para quitarla de ahí</sys:String>
+    <sys:String x:Key="s.v.mostrar">No sale en el vertical · toca para ponerla</sys:String>
 </ResourceDictionary>

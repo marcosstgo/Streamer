@@ -46,6 +46,7 @@ public partial class MainWindow
         BotonCentrar.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
         BotonEstilo.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
         BarraFuente.Visibility = s == null && !vertical ? Visibility.Collapsed : Visibility.Visible;
+        SyncInVerticalButton(s);
         if (vertical)
         {
             var vt = _vm.CurrentVerticalTemplate();

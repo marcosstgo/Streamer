@@ -124,11 +124,15 @@ public static class VerticalMath
         var candidates = sources.Where(s => !s.IsAudioOnly && s != camera
             && s.Kind is SourceKind.Game or SourceKind.Monitor or SourceKind.Window or SourceKind.Media or SourceKind.Image).ToList();
         if (candidates.Count == 0) return null;
+        // Lo que el público ve de fondo en el horizontal: la más grande que se ve; entre las casi igual de grandes, la de
+        // más arriba en la lista (la que tapa a las otras). Las imágenes (capas con transparencia) solo si no hay otra.
+        var visible = candidates.Where(s => s.Visible).ToList();
+        if (visible.Count > 0) candidates = visible;
+        var real = candidates.Where(s => s.Kind != SourceKind.Image).ToList();
+        if (real.Count > 0) candidates = real;
         static double Area(SourceConfig s) => s.Transform == null ? 1.0 : s.Transform.W * s.Transform.H;
         double best = candidates.Max(Area);
-        // Prioridad: juego > pantalla/ventana > video > imagen, con la mayor área.
-        int Rank(SourceConfig s) => s.Kind switch { SourceKind.Game => 0, SourceKind.Monitor or SourceKind.Window => 1, SourceKind.Media => 2, _ => 3 };
-        return candidates.Where(s => Area(s) >= best - 1e-6).OrderBy(Rank).First();
+        return candidates.First(s => Area(s) >= best * 0.9 - 1e-6); // la lista va de arriba hacia abajo
     }
 
     /// <summary>Regiones (fracciones del lienzo vertical) de la cámara y del juego en una plantilla. null = no sale.</summary>
@@ -188,11 +192,21 @@ public static class VerticalMath
             {
                 item.Transform = null;
             }
+            else if (old != null)
+            {
+                // Lo demás que ya se acomodó en el vertical se queda como estaba al cambiar de plantilla.
+                item = old.Clone();
+            }
             else
             {
+                // Logos y cosas chicas: en el mismo sitio proporcional. Lo grande que no es ni la cámara ni el juego (otro
+                // video, una capa de pantalla completa) empieza escondido: en 9:16 taparía el juego. Se prende con el ojo
+                // de la barra del vertical.
                 item.Fill = false;
                 item.Transform = s.Transform?.Clone();
                 if (item.Transform != null) item.Transform.Stretch = false;
+                double area = s.Transform == null ? 1.0 : s.Transform.W * s.Transform.H;
+                if (area >= 0.25) item.Visible = false;
             }
             layout.Items.Add(item);
         }
