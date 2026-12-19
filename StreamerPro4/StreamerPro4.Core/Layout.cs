@@ -229,6 +229,77 @@ public static class ZoomMath
     }
 }
 
+/// <summary>
+/// Colores del borde. Primero los de Corillo (de la web: <c>public/assets/player2.css</c> y el logo La Ronda,
+/// <c>scripts/marca/hacer_marca.py</c>), después los de siempre. El último botón del panel es «+» (color propio).
+/// </summary>
+public static class BorderPalette
+{
+    public const int MaxRecent = 3;
+
+    public static readonly IReadOnlyList<(string Hex, string Name)> Swatches = new[]
+    {
+        (SourceStyle.CorilloOrange, "Naranja Corillo"),
+        ("#FF2D55", "Corillo en vivo"),           // --p2-live
+        ("#FF6A3D", "Naranja La Ronda"),          // --p2-accent, el logo
+        ("#FFD23F", "Amarillo Corillo"),          // --p2-accent2
+        ("#06143F", "Noche Corillo"),             // --p2-ink, la tinta del logo
+        ("#FFFFFF", "Blanco"),
+        ("#22D3EE", "Cian"),
+        ("#FF4FD8", "Rosa"),
+        ("#14B8A6", "Verde azulado"),
+        ("#0B0E14", "Negro"),
+        ("#2FD39A", "Verde"),
+        ("#3B82F6", "Azul"),
+        ("#A855F7", "Morado"),
+    };
+
+    /// <summary>#RRGGBB en mayúsculas, o null si no es un color.</summary>
+    public static string? Normalize(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        string h = hex.Trim();
+        if (!h.StartsWith('#')) h = "#" + h;
+        if (h.Length == 4) h = $"#{h[1]}{h[1]}{h[2]}{h[2]}{h[3]}{h[3]}"; // #F80 → #FF8800
+        return SourceStyle.TryParseColor(h, out byte r, out byte g, out byte b) ? $"#{r:X2}{g:X2}{b:X2}" : null;
+    }
+
+    /// <summary>Pone un color propio al frente de los recientes (sin repetir, máximo 3).</summary>
+    public static List<string> AddRecent(IEnumerable<string>? recent, string hex)
+    {
+        var n = Normalize(hex);
+        var list = (recent ?? Enumerable.Empty<string>()).Select(Normalize).Where(x => x != null).Select(x => x!).Distinct().ToList();
+        if (n == null) return list.Take(MaxRecent).ToList();
+        list.Remove(n);
+        list.Insert(0, n);
+        return list.Take(MaxRecent).ToList();
+    }
+
+    /// <summary>Tono (0..360), saturación y brillo (0..1) a #RRGGBB.</summary>
+    public static string FromHsv(double h, double s, double v)
+    {
+        h = ((h % 360) + 360) % 360; s = Math.Clamp(s, 0, 1); v = Math.Clamp(v, 0, 1);
+        double c = v * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = v - c;
+        var (r, g, b) = h switch
+        {
+            < 60 => (c, x, 0.0), < 120 => (x, c, 0.0), < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c), < 300 => (x, 0.0, c), _ => (c, 0.0, x),
+        };
+        static byte B(double d) => (byte)Math.Clamp(Math.Round(d * 255), 0, 255);
+        return $"#{B(r + m):X2}{B(g + m):X2}{B(b + m):X2}";
+    }
+
+    public static (double H, double S, double V) ToHsv(string hex)
+    {
+        if (!SourceStyle.TryParseColor(hex, out byte rb, out byte gb, out byte bb)) return (0, 0, 1);
+        double r = rb / 255.0, g = gb / 255.0, b = bb / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+        double h = d == 0 ? 0 : max == r ? 60 * (((g - b) / d) % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+        if (h < 0) h += 360;
+        return (h, max == 0 ? 0 : d / max, max);
+    }
+}
+
 /// <summary>Plantillas de posición de un clic.</summary>
 public enum LayoutTemplate { TopLeft, TopRight, BottomLeft, BottomRight, Full }
 

@@ -605,15 +605,39 @@
                                                     </Grid>
                                                     <Slider x:Name="Grosor" Style="{StaticResource Deslizador}" Minimum="1" Maximum="24" SmallChange="1" LargeChange="2"
                                                             IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="EstiloSlider_Changed"/>
-                                                    <StackPanel x:Name="Colores" Orientation="Horizontal" Margin="0,8,0,0">
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#FF5A1F" CommandParameter="#FF5A1F" Click="Color_Click" ToolTip="Corillo"/>
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#FFFFFF" CommandParameter="#FFFFFF" Click="Color_Click"/>
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#0B0E14" CommandParameter="#0B0E14" Click="Color_Click"/>
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#2FD39A" CommandParameter="#2FD39A" Click="Color_Click"/>
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#3B82F6" CommandParameter="#3B82F6" Click="Color_Click"/>
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#A855F7" CommandParameter="#A855F7" Click="Color_Click"/>
-                                                        <Button Style="{StaticResource MuestraColor}" Background="#F7B23B" CommandParameter="#F7B23B" Click="Color_Click"/>
-                                                    </StackPanel>
+                                                    <!-- Los botones de color los pone el código (BorderPalette: Corillo primero) y al final «+» -->
+                                                    <WrapPanel x:Name="Colores" Margin="0,8,0,0" MaxWidth="348" HorizontalAlignment="Left"/>
+                                                    <!-- «+»: color propio (tono y saturación, brillo, hex y los últimos 3) -->
+                                                    <Border x:Name="SelectorColor" Visibility="Collapsed" Background="{StaticResource B.Tarjeta}" CornerRadius="10" Padding="10" Margin="0,8,0,0">
+                                                        <StackPanel>
+                                                            <Grid x:Name="CampoTono" Height="96" Cursor="Cross" ClipToBounds="True"
+                                                                  MouseLeftButtonDown="CampoTono_Down" MouseMove="CampoTono_Move" MouseLeftButtonUp="CampoTono_Up">
+                                                                <Image x:Name="ImagenTono" Stretch="Fill"/>
+                                                                <Canvas IsHitTestVisible="False">
+                                                                    <Ellipse x:Name="MarcaTono" Width="12" Height="12" Stroke="White" StrokeThickness="2"/>
+                                                                </Canvas>
+                                                            </Grid>
+                                                            <Grid Margin="0,8,0,2">
+                                                                <TextBlock Text="{DynamicResource s.estilo.color.brillo}" Style="{StaticResource T.Tenue}"/>
+                                                            </Grid>
+                                                            <Slider x:Name="BrilloColor" Style="{StaticResource Deslizador}" Minimum="0" Maximum="1" Value="1" ValueChanged="BrilloColor_Changed"/>
+                                                            <Grid Margin="0,8,0,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <Border x:Name="MuestraPropia" Width="26" Height="26" CornerRadius="13" BorderBrush="#33FFFFFF" BorderThickness="1" VerticalAlignment="Center"/>
+                                                                <TextBox x:Name="HexColor" Grid.Column="1" Margin="8,0" MaxLength="7" KeyDown="HexColor_KeyDown" LostFocus="HexColor_LostFocus"
+                                                                         ToolTip="{DynamicResource s.estilo.color.hex}"/>
+                                                                <Button Grid.Column="2" Style="{StaticResource BotonPrimario}" Padding="12,4" Content="{DynamicResource s.estilo.color.usar}" Click="UsarColor_Click"/>
+                                                            </Grid>
+                                                            <StackPanel x:Name="FilaRecientes" Orientation="Horizontal" Margin="0,8,0,0">
+                                                                <TextBlock Text="{DynamicResource s.estilo.color.recientes}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                                <StackPanel x:Name="ColoresRecientes" Orientation="Horizontal"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
                                                 </StackPanel>
 
                                                 <!-- Acercar y encuadrar dentro de la forma -->

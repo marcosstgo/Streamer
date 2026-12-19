@@ -177,3 +177,40 @@ public class ZoomTests
         Near(aspect, w / h, 0.01);
     }
 }
+
+/// <summary>Colores del borde: los de Corillo primero, «+» con los últimos 3.</summary>
+public class BorderPaletteTests
+{
+    [Fact]
+    public void Corillo_orange_is_first_and_live_red_is_there()
+    {
+        Assert.Equal("#FF5A1F", BorderPalette.Swatches[0].Hex);
+        Assert.Contains(BorderPalette.Swatches, s => s.Hex == "#FF2D55");
+        Assert.Equal(BorderPalette.Swatches.Count, BorderPalette.Swatches.Select(s => s.Hex).Distinct().Count());
+        Assert.InRange(BorderPalette.Swatches.Count + 1, 8, 14); // + el «+»: cabe en dos filas
+    }
+
+    [Fact]
+    public void Recent_custom_colors_keep_the_last_3_without_repeats()
+    {
+        var r = BorderPalette.AddRecent(null, "#123456");
+        r = BorderPalette.AddRecent(r, "abcdef");
+        r = BorderPalette.AddRecent(r, "#F80");
+        r = BorderPalette.AddRecent(r, "#123456");
+        Assert.Equal(new[] { "#123456", "#FF8800", "#ABCDEF" }, r);
+        r = BorderPalette.AddRecent(r, "#000001");
+        Assert.Equal(3, r.Count);
+        Assert.Equal("#000001", r[0]);
+        Assert.Equal(r, BorderPalette.AddRecent(r, "no es color").Prepend("x").Skip(1));
+    }
+
+    [Fact]
+    public void Hsv_round_trips()
+    {
+        foreach (var hex in new[] { "#FF5A1F", "#FF2D55", "#22D3EE", "#06143F", "#FFFFFF", "#000000" })
+        {
+            var (h, s, v) = BorderPalette.ToHsv(hex);
+            Assert.Equal(hex, BorderPalette.FromHsv(h, s, v));
+        }
+    }
+}

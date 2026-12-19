@@ -161,6 +161,13 @@ forma» cueste igual que con sombra dice que en WARP lo caro es el paso por una 
 tarjeta de verdad es un dibujo más de un rectángulo de ~400×260 px: se espera despreciable, **falta medirlo en la PC**.
 En todas las corridas: 0 cuadros perdidos al transmitir, y con «Limpia» el filtro no se dibuja ni una vez.
 
+**Colores del borde** (una fila que pasa a dos como mucho): primero los de Corillo, sacados de la web
+(`public/assets/player2.css` y el logo La Ronda): **naranja Corillo `#FF5A1F`** (el primero y más grande), rojo en vivo
+`#FF2D55`, naranja La Ronda `#FF6A3D`, amarillo `#FFD23F` y noche `#06143F`; después blanco, cian, rosa, verde azulado,
+negro, verde, azul y morado. El último es **«+»**: un color propio con un campo de tono y saturación, brillo, el hex
+(`#RRGGBB`, Enter) y **Usar**; recuerda los **últimos 3** (en `ajustes.json`, `RecentBorderColors`). Con un color propio
+puesto, el «+» se llena con él.
+
 ### Acercar dentro de la forma
 
 Para cuando sobra pared arriba de la cabeza: en **Estilo**, **Acercar** (100 % a 300 %) y **Encuadre** (un cuadrito con
@@ -394,7 +401,8 @@ Píxeles exactos con una **imagen de coordenadas** (rojo = x, verde = y de la fu
 cuadrado 280–1000 de la fuente y a 160 % la ventana 415–865 × 27–477 (ampliación medida 1.6, centro corrido de 360 a
 252), el borde sigue naranja (`75`–`76`). «Limpia» a 160 %: recorte (240, 27, 240, 243), 0 filtros en libobs y los mismos
 píxeles (`77`); a 100 %: sin recorte. En el vertical: 2× deja la mitad de la franja, el horizontal no cambia y la burbuja
-lo hereda (`69-*`). Al reabrir: el zoom y el foco vuelven igual (horizontal y vertical).
+lo hereda (`69-*`). Los colores: el naranja Corillo primero, el rojo en vivo, «+» al final, dos filas como mucho, y un
+color propio va al borde y queda en los últimos 3 (`72b`, `72c`). Al reabrir: el zoom y el foco vuelven igual (horizontal y vertical).
 
 **Color en el CI**: `.github/scripts/video-slog3.py` hace una imagen «grabada en S-Log3 / S-Gamut3.Cine» con su propia
 copia de las fórmulas de Sony (no las de la app): 7 barras (colores de 709 pasados a S-Gamut3.Cine) y 8 cartulinas grises

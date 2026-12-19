@@ -98,6 +98,30 @@ public sealed partial class AutoTest
             if (!_window.TextoAcercar.Text.StartsWith("160")) _failures.Add($"zoom: el panel no dice 160 % ({_window.TextoAcercar.Text})");
             if (!_window.PistaAcercar.Text.Contains("Alt")) _failures.Add($"zoom: falta la pista de la rueda y Alt ({_window.PistaAcercar.Text})");
             ShotPopup(_window.PanelEstilo.Child, "72-panel-acercar.png");
+            // Colores del borde: el naranja Corillo primero, el rojo en vivo de Corillo y «+» al final (hasta dos filas).
+            var swatches = _window.Colores.Children.OfType<System.Windows.Controls.Button>().ToList();
+            var hexes = swatches.Select(b => b.CommandParameter as string ?? "+").ToList();
+            double rows = swatches.Count == 0 ? 0 : Math.Round(_window.Colores.ActualHeight / 30.0, 1);
+            z["colores"] = new { botones = hexes, alto_px = Math.Round(_window.Colores.ActualHeight, 1), filas_aprox = rows };
+            if (hexes.FirstOrDefault() != "#FF5A1F") _failures.Add($"colores: el primero no es el naranja Corillo ({hexes.FirstOrDefault()})");
+            if (!hexes.Contains("#FF2D55")) _failures.Add("colores: falta el rojo en vivo de Corillo #FF2D55");
+            if (hexes.LastOrDefault() != "+") _failures.Add("colores: el último no es «+»");
+            if (_window.Colores.ActualHeight > 2 * 34 + 2) _failures.Add($"colores: ocupan más de dos filas ({_window.Colores.ActualHeight:0} px)");
+            // «+»: el selector con tono/saturación, brillo y hex; usar un color propio lo pone en el borde y lo recuerda.
+            _window.OpenCustomColor();
+            await Task.Delay(500);
+            foreach (var hx in new[] { "#7A3CFF", "#00C2A8", "#FFB000", "#7A3CFF", "#E0115F" }) _window.UseCustomColor(hx, remember: true);
+            await Task.Delay(700);
+            var recent = _vm.Settings.RecentBorderColors.ToList();
+            z["color_propio"] = new { borde = cam.Config.Style?.BorderColor, recientes = recent };
+            if (cam.Config.Style?.BorderColor != "#E0115F") _failures.Add($"colores: el color propio no se puso en el borde ({cam.Config.Style?.BorderColor})");
+            if (!recent.SequenceEqual(new[] { "#E0115F", "#7A3CFF", "#FFB000" })) _failures.Add($"colores: los últimos 3 no son los esperados ({string.Join(",", recent)})");
+            ShotPopup(_window.PanelEstilo.Child, "72b-panel-colores-propio.png");
+            SaveElement(_window.Colores.Parent as FrameworkElement, "72c-colores.png");
+            _window.UseCustomColor("#FF5A1F", remember: false); // de vuelta al naranja (no cuenta como propio: está en la fila)
+            _window.SelectorColor.Visibility = Visibility.Collapsed;
+            await Task.Delay(700);
+
             SaveElement(_window.PistaAcercar.Parent as FrameworkElement ?? _window.PistaAcercar, "73-pista-acercar.png");
             SaveElement(_window.SeccionAcercar, "73b-seccion-acercar.png");
             // El cuadrito de encuadre: arrastrar el punto muy arriba se queda en la orilla posible (0.3125 a 1.6× en el círculo).
