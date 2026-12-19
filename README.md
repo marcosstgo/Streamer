@@ -33,7 +33,7 @@
 <p align="center">
   <img src="docs/img/sp4-estudio-camara.webp" alt="Streamer Pro 4 en vivo: escenas y fuentes a la izquierda, vista previa con la cámara en círculo con borde al centro, mezclador de audio abajo y datos de la transmisión a la derecha" width="900"/>
   <br/>
-  <sub>Streamer Pro 4 beta 4 transmitiendo, con la cámara en círculo con borde. Captura de una prueba automática con fuentes de prueba (sin tarjeta de video, por eso el CPU alto).</sub>
+  <sub>Streamer Pro 4 beta 4 en la PC del autor: cámara Sony por HDMI en círculo con borde naranja, NVENC, 0.4 % de CPU.</sub>
 </p>
 
 ---
@@ -124,7 +124,7 @@ Streamer Pro le pone una interfaz más sencilla encima. Así está hoy, con hone
 | | Streamer Pro 4 | OBS Studio |
 |---|---|---|
 | Primera vez | Abre con una escena lista (pantalla, audio del escritorio y micrófono) | Armas tus escenas desde cero (tiene un asistente para el video) |
-| Plataformas | Escoges la plataforma; una clave guardada por cada una | Lista de servicios; una clave a la vez |
+| Plataformas | Escoges la plataforma; una clave guardada por cada una | Lista de servicios; la clave se escribe en Ajustes |
 | Cámara en círculo o con borde | Un clic | Con máscaras, filtros o plugins |
 | Bajar el juego cuando hablas | Un interruptor y «Calibrar» | Compresor con sidechain, configurado a mano |
 | Idioma | Pensado en español primero | Muchos idiomas |
