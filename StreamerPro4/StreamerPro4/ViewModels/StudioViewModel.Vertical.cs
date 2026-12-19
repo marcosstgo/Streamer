@@ -88,7 +88,8 @@ public sealed partial class StudioViewModel
         bool ok = true;
         if (needV && _vCanvas == null) ok = CreateVertical(mix);
         // En «Vertical» el lienzo principal no dibuja nada (solo un borrado por cuadro) y no tiene codificador.
-        if (Format.HasHorizontal() && ok) SelectedScene?.Obs?.SetAsProgram();
+        // Si el vertical falla en «Horizontal + Vertical», el horizontal sigue con su programa (al arrancar no hay vuelta atrás).
+        if (Format.HasHorizontal()) SelectedScene?.Obs?.SetAsProgram();
         else Engine.SetOutputSource(0, null);
         ActiveCanvas = Format == OutputFormat.Vertical ? CanvasKind.Vertical : Format == OutputFormat.Horizontal ? CanvasKind.Horizontal : ActiveCanvas;
         Raise(nameof(Format)); Raise(nameof(ShowsHorizontal)); Raise(nameof(ShowsVertical)); Raise(nameof(ShowsBoth));

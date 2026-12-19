@@ -232,9 +232,25 @@ public static class VerticalMath
             var item = fresh.Get(s.Id)!;
             // Si la plantilla le daría a la fuente nueva el sitio del juego o de la cámara y ese sitio ya está ocupado
             // por otra, entra como las demás (proporcional, sin recortar) para no tapar lo que ya estaba.
+            if (layout.Items.Any(i => i.Visible && SameRegion(i.Transform, item.Transform)))
+            {
+                item.Fill = false;
+                item.Style = null;
+                item.Transform = s.Transform?.Clone();
+                if (item.Transform != null) item.Transform.Stretch = false;
+                double area = s.Transform == null ? 1.0 : s.Transform.W * s.Transform.H;
+                if (area >= 0.25) item.Visible = false;
+            }
             layout.Items.Add(item);
         }
         return true;
+    }
+
+    static bool SameRegion(SourceTransform? a, SourceTransform? b)
+    {
+        if (a == null || b == null) return a == null && b == null;
+        const double e = 1e-3;
+        return Math.Abs(a.X - b.X) < e && Math.Abs(a.Y - b.Y) < e && Math.Abs(a.W - b.W) < e && Math.Abs(a.H - b.H) < e;
     }
 
     /// <summary>La región de una fuente en píxeles del lienzo vertical.</summary>

@@ -139,6 +139,22 @@ public class VerticalTests
     }
 
     [Fact]
+    public void Sync_does_not_stack_a_new_camera_on_the_existing_one()
+    {
+        // Revisión de Codex (PR #3): una segunda cámara nueva recibía la misma franja que la cámara que ya estaba.
+        var src = GameAndCamera();
+        var l = VerticalMath.Build(VerticalTemplate.CameraTop, src);
+        var camRegion = l.Get("cam")!.Transform!.Clone();
+        var cam2 = new SourceConfig { Id = "cam2", Kind = SourceKind.Camera, Name = "Cámara 2", Transform = new SourceTransform { X = 0.05, Y = 0.05, W = 0.2, H = 0.2 } };
+        src.Insert(0, cam2);
+        Assert.True(VerticalMath.Sync(l, src));
+        var a = l.Get("cam")!.Transform!; var b = l.Get("cam2")!.Transform!;
+        Near(camRegion.Y, a.Y); Near(camRegion.H, a.H);
+        Assert.False(Math.Abs(a.X - b.X) < 1e-3 && Math.Abs(a.Y - b.Y) < 1e-3 && Math.Abs(a.W - b.W) < 1e-3 && Math.Abs(a.H - b.H) < 1e-3);
+        Assert.False(l.Get("cam2")!.Fill);
+    }
+
+    [Fact]
     public void Fill_crop_keeps_aspect_and_follows_focus()
     {
         // Juego 1920×1080 en una franja de 1080×1280: se ve 911 de ancho (1080·1080/1280) del centro.
