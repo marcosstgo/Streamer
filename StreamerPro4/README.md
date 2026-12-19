@@ -13,7 +13,7 @@ En desarrollo en la rama `streamer-pro-4` (no hay release todavía).
    La clave se guarda cifrada con DPAPI (solo tu usuario de Windows la puede leer) y nunca sale en el registro.
 6. **SALIR EN VIVO**.
 
-Datos y registro: `%APPDATA%\StreamerPro4\` (`ajustes.json`, `escenas.json`, `sp4.log`).
+Datos y registro: `%APPDATA%\StreamerPro4\` (`ajustes.json`, `escenas.json`, `sp4.log`). Los deslizadores (volumen, bajar al hablar, estilo) dejan **una sola línea** en `sp4.log` con el valor final, medio segundo después de soltarlos.
 
 ## Actualizaciones
 
@@ -60,6 +60,10 @@ volumen, medidor y quitar. Cada canción nueva sale en Actividad y en `sp4.log` 
 En `escenas.json` se guarda la carpeta o los archivos, las opciones y la última canción, y al reabrir sigue por ahí.
 Si un archivo ya no está o no se puede tocar, se salta con un solo aviso; una carpeta sin canciones da un mensaje claro.
 
+**Nunca toca sola** (beta 4): al abrir la app la canción queda escogida y en pausa (la fuente se crea sin archivo, no lee
+nada) hasta que se le da ▶. Debajo de los botones está **Empezar a tocar al salir en vivo** (apagado de fábrica): si se
+prende, la música empieza al salir en vivo y se pausa al terminar. Se guarda por fuente (`play_on_live` en `escenas.json`).
+
 **La música que suena en una transmisión tiene que tener licencia para usarse en vivo** (si no, la plataforma puede
 silenciar o bajar el video, o reclamar derechos).
 
@@ -91,8 +95,8 @@ silenciar o bajar el video, o reclamar derechos).
 ## Imagen
 
 «Agregar fuente → Imagen» (PNG, JPG, GIF, BMP o WebP; `image_source` de OBS, con transparencia). Un PNG transparente de
-1920×1080 sirve de capa encima de todo (marco, logo). Se ajusta al lienzo como las demás fuentes; moverla y cambiarle el
-tamaño viene después. El autotest pone un PNG transparente con un cuadro naranja encima del video y lee los píxeles de la
+1920×1080 sirve de capa encima de todo (marco, logo). Se ajusta al lienzo como las demás fuentes y se puede mover y
+cambiar de tamaño en la vista previa (ver abajo). El autotest pone un PNG transparente con un cuadro naranja encima del video y lee los píxeles de la
 vista previa: el centro tiene que salir naranja y los lados mostrar el video.
 
 ## Plataformas
@@ -104,7 +108,50 @@ Kick, viene lleno con `rtmps://fa723fc1b171.global-contribute.live-video.net:443
 un consejo de bitrate (Twitch 6000, YouTube 9000, Kick 8000, Facebook 6000, Corillo 6000 kbps); no se impone.
 El `rtmp_output` del OBS 33 oficial de Windows habla RTMPS (el autotest lo comprueba con `obs_is_output_protocol_registered`).
 Ajustes viejos sin `Platform`: corillo.live → Corillo; otro servidor → Personalizado (sale igual que antes). La clave sigue
-cifrada con DPAPI (una sola: al cambiar de plataforma se escribe la nueva).
+cifrada con DPAPI y es **una por plataforma** (beta 4, `ProtectedKeys` en `ajustes.json`): la de Corillo se queda en
+Corillo, la de Twitch en Twitch. Al cambiar de plataforma, Ajustes dice si esa ya tiene clave («Falta la clave de
+Twitch…»), y salir en vivo sin clave para esa plataforma no sale ni manda la de otra: avisa «Falta la clave de Twitch».
+Unos ajustes viejos con una sola clave la pasan a la plataforma que estaba escogida (pruebas en `PlatformKeyTests`).
+
+## Mover y cambiar el tamaño
+
+Clic en una fuente en la vista previa (o en la lista) la escoge; arrastrarla la mueve; las esquinas cambian el tamaño
+sin deformar (con **Shift**, libre). Se pega a los bordes y al centro del lienzo (8 px de pantalla) y dibuja la guía del
+centro. Los tiradores (contorno naranja y cuatro círculos) se ven cuando el ratón está en la vista previa y se dibujan con
+libobs dentro de la misma ventana de la vista previa (WPF no puede pintar encima de D3D), así que van a la par con la
+imagen y **nunca salen en la transmisión**. En la barra de la vista previa: plantillas de un clic (cuatro esquinas al 25 %
+del ancho con margen, y **Pantalla completa**) y **Centrar**.
+
+Se guarda en `escenas.json` como `Transform` (caja en fracciones del lienzo: sigue en su sitio si se cambia de 1080p a
+720p). Sin `Transform` la fuente va a pantalla completa como siempre (`FitToCanvas`, sin pasos de más), así que las
+escenas viejas abren igual. Por dentro cada fuente movida usa una caja de OBS (`bounds` con `SCALE_INNER`, o `STRETCH`
+si es libre) en vez de escala fija: una cámara arranca en 0×0 y luego da 1280×720, y con caja queda igual en pantalla.
+Al arrastrar, la interfaz no espera al motor: un solo cambio en vuelo y el último gana; se guarda al soltar.
+No hay recorte (crop) todavía.
+
+## Cámara
+
+**+ Agregar fuente → Cámara** (`dshow_input` de `win-dshow`, que ahora va en el paquete; el CI falla si falta).
+Se escoge la cámara y la resolución (de fábrica la que la cámara prefiera; si se escoge una, 30 o 60 fps). La cámara se
+suelta cuando no se ve (`deactivate_when_not_showing`): otra escena, ojo apagado o quitarla. El audio que traiga la
+cámara no entra a la mezcla (el micrófono va por **Micrófono**). Una cámara nueva llega **abajo a la derecha, redondeada
+y con sombra, sin borde**; todo se cambia con un clic.
+
+**Estilo** (botón en la barra de la vista previa, sirve para cualquier fuente de imagen): estilos de un clic **Limpia**,
+**Redondeada**, **Círculo** y **Con borde** (naranja Corillo `#FF5A1F`), y para afinar: forma (cuadrada, redondeada,
+círculo), esquinas, sombra y su suavidad, borde, grosor y color. Todo se ve al momento en la vista previa y en vivo; los
+deslizadores guardan medio segundo después de soltarlos. Se guarda en `escenas.json` como `Style`.
+
+Cómo está hecho: un **filtro propio** (`sp4_estilo`) que la app registra en libobs (`obs_register_source_s` con la
+`obs_source_info` de OBS 33.0.3 campo por campo, callbacks `UnmanagedCallersOnly`). Dibuja en **un solo paso** de la
+tarjeta (`StreamerPro4.Obs/ObsStyleFilter.cs`): la distancia a un rectángulo redondeado (SDF) da la forma con un filo
+suavizado de exactamente un píxel de pantalla a cualquier tamaño, el borde sigue la misma forma por dentro, y la sombra
+es una gaussiana de verdad (erf sobre la distancia, corrida hacia abajo) en un margen alrededor. Si la cámara se achica
+mucho (1080p al 25 %) toma 4 muestras por píxel para que no titile. Sale con alfa premultiplicado. Se escogió así y no
+con máscaras PNG (`mask_filter`): una máscara necesita un PNG por tamaño, el filo se escalona al achicarla, el borde y la
+sombra necesitarían más fuentes agrupadas y no siguen la forma. **Limpia = sin filtro**: no cuesta nada.
+
+## Videos: leer con la tarjeta
 
 ## Videos: leer con la tarjeta
 
@@ -175,13 +222,26 @@ haya pasado sola a la segunda canción por `media_ended`, que su medidor se muev
 fuera mientras transmite. En el runner no hay GPU: libobs dibuja con WARP (por CPU), la pantalla virtual es de 1920×1080 y se usa x264 a 720p
 con preset `superfast` (con `veryfast` la CPU llegaba al 95 % y se perdían cuadros; en la PC se usa `veryfast` o NVENC).
 
+**Cámara y estilo en el CI** (el runner no tiene webcam): comprueba que `win-dshow` carga, que `dshow_input` lista
+dispositivos y que una fuente Cámara se crea con su estilo de fábrica y se quita; luego un video hace de cámara por el
+mismo camino y se capturan las plantillas (`31`–`34`), los estilos (`35-estilo-*`), los tiradores (`39`), el panel
+Estilo (`41`) y de cerca, con los píxeles reales del lienzo ampliados (`40-cerca-*`, `44-cerca-pixeles-*`). Con un fondo
+gris y una «cámara» azul lisos lee píxeles exactos del lienzo (`obs_get_main_texture` + `gs_stage_texture`): esquinas
+y círculo transparentes, sombra que oscurece debajo y no lejos, píxeles intermedios en el filo (suavizado), borde naranja.
+Arrastra con el mismo código del ratón (mover, agrandar sin deformar, Shift libre, pegarse al centro, clic que escoge).
+Mide el tiempo de cuadro de libobs con estilo y con «Limpia», y que sin estilo el filtro no se dibuja ni una vez.
+Todo en vivo: al final exige 0 cuadros perdidos. Después **`--autotest-reopen`** abre la app otra vez con los mismos datos
+(sin transmitir) y exige que la cámara de prueba vuelva en el mismo sitio, con la misma caja en libobs, el mismo estilo
+(círculo con borde) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
---seconds N --video ARCHIVO --music CARPETA --out DIR --x264-preset P`.
+--seconds N --video ARCHIVO --music CARPETA --out DIR --x264-preset P`; `--autotest-reopen --out DIR`.
 
 ## Lo que falta (primera versión)
 
 - Cada escena tiene sus propias fuentes (no se comparten entre escenas).
-- No se puede mover ni recortar una fuente en la vista previa: se ajusta sola al lienzo.
+- No se puede recortar (crop) una fuente; moverla y cambiarle el tamaño sí.
+- La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara».
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
 - No graba a disco todavía.

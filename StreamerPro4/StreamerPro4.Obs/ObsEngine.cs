@@ -248,9 +248,11 @@ public sealed unsafe class ObsEngine : IDisposable
         try
         {
             IntPtr tex = obs_get_main_texture();
-            if (tex == IntPtr.Zero || gs_texture_get_color_format(tex) != GS_RGBA) return ((int, int, byte[])?)null;
+            if (tex == IntPtr.Zero) return ((int, int, byte[])?)null;
+            int fmt = gs_texture_get_color_format(tex); // OBS 33: el lienzo es BGRA (8 bits, sRGB)
+            if (fmt is not (GS_RGBA or GS_BGRA or GS_BGRX)) return null;
             uint w = gs_texture_get_width(tex), h = gs_texture_get_height(tex);
-            surf = gs_stagesurface_create(w, h, GS_RGBA);
+            surf = gs_stagesurface_create(w, h, fmt);
             if (surf == IntPtr.Zero) return null;
             gs_stage_texture(surf, tex);
             byte* data; uint line;
@@ -262,6 +264,8 @@ public sealed unsafe class ObsEngine : IDisposable
                     for (uint y = 0; y < h; y++) Buffer.MemoryCopy(data + y * line, dst + y * w * 4, w * 4, w * 4);
             }
             finally { gs_stagesurface_unmap(surf); }
+            if (fmt != GS_RGBA)
+                for (int i = 0; i < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]); // BGRA → RGBA
             return ((int)w, (int)h, pixels);
         }
         finally

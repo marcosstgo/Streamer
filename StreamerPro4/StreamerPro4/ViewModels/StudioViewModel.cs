@@ -534,7 +534,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             var src = Scenes.SelectMany(sc => sc.Sources).FirstOrDefault(s => s.Config.Id == id);
             if (src?.Obs == null || src.Config.Settings.ContainsKey("hw_decode")) { _hwProbe.Remove(id); continue; }
-            int w = src.Obs.Width, h = src.Obs.Height;
+            int w = src.Obs.BaseWidth, h = src.Obs.BaseHeight; // el tamaño del video, sin el margen del estilo
             if (w <= 0 || h <= 0)
             {
                 if (++_hwProbe[id] >= 10) _hwProbe.Remove(id);

@@ -149,9 +149,12 @@ public class LayoutTests
     public void Styled_bounds_grow_by_the_shadow_pad()
     {
         var v = new LayoutRect(100, 100, 400, 225);
-        Assert.Equal(v, LayoutMath.BoundsFor(v, false));
-        var b = LayoutMath.BoundsFor(v, true);
-        double pad = LayoutMath.StylePad * 225;
+        Assert.Equal(v, LayoutMath.BoundsFor(v, 0));
+        var st = new SourceStyle(); // redondeada con sombra
+        // Cámara 1280×720 vista a 400×225: el margen del filtro en píxeles de la fuente, por la escala.
+        double pad = LayoutMath.StylePadCanvas(st, v, 1280, 720);
+        Near(LayoutMath.PadPixels(st.PadFraction, 720) * 400.0 / 1280, pad);
+        var b = LayoutMath.BoundsFor(v, pad);
         Near(100 - pad, b.X);
         Near(400 + 2 * pad, b.W);
         Near(225 + 2 * pad, b.H);
@@ -251,5 +254,23 @@ public class LayoutTests
         Assert.Equal(0xFF, r); Assert.Equal(0x5A, g); Assert.Equal(0x1F, b);
         Assert.False(SourceStyle.TryParseColor("rojo", out _, out _, out _));
         Assert.False(SourceStyle.TryParseColor("#FFF", out _, out _, out _));
+    }
+
+    [Theory]
+    [InlineData(0.0, 720)]
+    [InlineData(0.205, 720)]
+    [InlineData(0.34, 1080)]
+    [InlineData(0.07, 243)]
+    public void Pad_matches_the_filter(double fraction, int minSide) =>
+        Assert.Equal((uint)LayoutMath.PadPixels(fraction, minSide), StreamerPro4.Obs.StyleLook.PadPixels(fraction, (uint)minSide));
+
+    [Fact]
+    public void No_shadow_means_almost_no_pad()
+    {
+        var st = SourceStyle.Preset(SourceStyle.PresetCorillo);
+        st.Shadow = false;
+        Assert.Equal(0, st.PadFraction);
+        Assert.Equal(2, LayoutMath.PadPixels(st.PadFraction, 720));
+        Assert.True(new SourceStyle { Softness = 1 }.PadFraction > new SourceStyle { Softness = 0 }.PadFraction);
     }
 }

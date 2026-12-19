@@ -19,10 +19,11 @@ public sealed record StyleLook(
     bool Border,
     double BorderPx,        // grosor en píxeles del lienzo
     byte R, byte G, byte B, // color del borde (sRGB)
-    double BoxW, double BoxH)  // tamaño de la caja de la escena (píxeles del lienzo): de ahí sale la escala
+    double BoxW, double BoxH,  // tamaño de la caja de la escena (píxeles del lienzo): de ahí sale la escala
+    double PadFraction)        // espacio para la sombra, fracción del lado corto (SourceStyle.PadFraction)
 {
-    /// <summary>Espacio para la sombra alrededor de lo visible: fracción del lado corto (igual que LayoutMath.StylePad).</summary>
-    public const double Pad = 0.36;
+    /// <summary>Píxeles de la fuente por cada lado. La misma cuenta que LayoutMath.PadPixels (hay una prueba).</summary>
+    public static uint PadPixels(double fraction, uint minSide) => (uint)Math.Ceiling(fraction * minSide) + 2;
 }
 
 /// <summary>
@@ -140,7 +141,7 @@ public static unsafe class ObsStyleFilter
         uint m = Math.Min(sw, sh);
         cw = look.Circle ? m : sw;
         ch = look.Circle ? m : sh;
-        pad = (uint)Math.Ceiling(StyleLook.Pad * m);
+        pad = StyleLook.PadPixels(look.PadFraction, m);
         return true;
     }
 

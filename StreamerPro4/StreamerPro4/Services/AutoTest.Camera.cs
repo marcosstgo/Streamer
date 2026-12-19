@@ -112,11 +112,12 @@ public sealed partial class AutoTest
             r["dshow_quitada"] = Find(camCfg.Id) == null && !_vm.HasStyleFilter(camCfg.Id);
 
             // ---- 2. Un video hace de cámara (mismo camino: fuente nueva de cámara, mismo filtro)
-            if (string.IsNullOrEmpty(_o.VideoPath)) { _failures.Add("cámara: falta --video para la cámara de prueba"); return; }
+            string? camVideo = _o.CameraVideoPath ?? _o.VideoPath;
+            if (string.IsNullOrEmpty(camVideo)) { _failures.Add("cámara: falta --camera-video para la cámara de prueba"); return; }
             var cfg = new SourceConfig
             {
                 Kind = SourceKind.Media, Name = AutoTestNames.Camera, Muted = true,
-                Settings = { ["local_file"] = Path.GetFullPath(_o.VideoPath), ["looping"] = "true" },
+                Settings = { ["local_file"] = Path.GetFullPath(camVideo), ["looping"] = "true" },
             };
             CameraDefaults.Apply(cfg, cw, ch);
             _vm.AddSource(cfg);
@@ -127,7 +128,7 @@ public sealed partial class AutoTest
             var vis = _vm.VisibleRect(cam);
             var expectBr = LayoutMath.Template(LayoutTemplate.BottomRight, cw, ch, 16.0 / 9.0, false)!.Value;
             var box = cam.Item.GetBox();
-            var expectBox = LayoutMath.BoundsFor(vis, true);
+            var expectBox = LayoutMath.BoundsFor(vis, LayoutMath.StylePadCanvas(cam.Config.Style!, vis, cam.Obs.BaseWidth, cam.Obs.BaseHeight));
             r["nueva_visible"] = $"{vis.X:0.0},{vis.Y:0.0} {vis.W:0.0}x{vis.H:0.0}";
             r["nueva_caja_obs"] = $"{box.X:0.0},{box.Y:0.0} {box.W:0.0}x{box.H:0.0}";
             r["nueva_plantilla"] = _vm.CurrentTemplate(cam)?.ToString() ?? "ninguna";

@@ -64,6 +64,12 @@ public sealed class SourceStyle
     public bool IsActive => Shape is StyleShapes.Rounded or StyleShapes.Circle || Shadow || Border;
     public bool IsCircle => Shape == StyleShapes.Circle;
 
+    /// <summary>
+    /// Espacio alrededor para que quepa la sombra, en fracción del lado corto: su corrimiento más tres veces su
+    /// desenfoque (más allá es invisible). Sin sombra, nada. Menos espacio = menos píxeles que dibujar.
+    /// </summary>
+    public double PadFraction => Shadow ? 0.07 + 0.27 * Math.Clamp(Softness, 0, 1) : 0.0;
+
     public SourceStyle Clone() => (SourceStyle)MemberwiseClone();
 
     public SourceStyle Normalize()
@@ -138,10 +144,10 @@ public static class LayoutMath
     /// <summary>Margen de las plantillas: 3 % del alto del lienzo (32 px en 1080p).</summary>
     public const double TemplateMargin = 0.03;
     /// <summary>
-    /// Espacio alrededor de una fuente con estilo para que quepa la sombra (fracción del lado corto). El filtro dibuja
-    /// la sombra ahí; la caja de OBS es el rectángulo visible agrandado esto por cada lado.
+    /// Píxeles de la fuente que el filtro de estilo agrega por cada lado (la sombra más 2 para el filo suavizado).
+    /// El filtro (ObsStyleFilter) usa la misma cuenta; una prueba lo comprueba.
     /// </summary>
-    public const double StylePad = 0.36;
+    public static int PadPixels(double fraction, int minSide) => (int)Math.Ceiling(fraction * minSide) + 2;
 
     /// <summary>Encaja algo de proporción <paramref name="aspect"/> (ancho/alto) dentro de <paramref name="box"/>, centrado.</summary>
     public static LayoutRect Fit(LayoutRect box, double aspect)
@@ -163,11 +169,19 @@ public static class LayoutMath
     /// La caja (bounds) que se le da a OBS para que lo visible quede en <paramref name="visible"/>: igual, o agrandada
     /// por el espacio de la sombra si la fuente tiene estilo.
     /// </summary>
-    public static LayoutRect BoundsFor(LayoutRect visible, bool styled)
+    public static LayoutRect BoundsFor(LayoutRect visible, double padCanvas) =>
+        padCanvas <= 0 ? visible : visible.Inflate(padCanvas, padCanvas);
+
+    /// <summary>
+    /// El margen del estilo en píxeles del lienzo: el del filtro (en píxeles de la fuente) por la escala a la que se ve.
+    /// Sin tamaño todavía (la cámara no ha dado imagen), una aproximación con el tamaño visible.
+    /// </summary>
+    public static double StylePadCanvas(SourceStyle style, LayoutRect visible, int sourceW, int sourceH)
     {
-        if (!styled) return visible;
-        double pad = StylePad * Math.Min(visible.W, visible.H);
-        return visible.Inflate(pad, pad);
+        if (sourceW <= 0 || sourceH <= 0) return style.PadFraction * Math.Min(visible.W, visible.H) + 2;
+        int m = Math.Min(sourceW, sourceH);
+        double contentW = style.IsCircle ? m : sourceW;
+        return PadPixels(style.PadFraction, m) * (visible.W / contentW);
     }
 
     /// <summary>Plantilla de posición: esquina con margen (25 % del ancho; el círculo un poco más chico) o pantalla completa (null).</summary>

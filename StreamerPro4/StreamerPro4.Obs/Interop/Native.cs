@@ -194,7 +194,7 @@ internal static unsafe class Native
     // --- Un filtro propio registrado desde la app (obs-source.h / obs-module.c 33.0.3) ---
     public const int OBS_SOURCE_TYPE_FILTER = 1;
     public const uint OBS_SOURCE_SRGB = 1 << 15;
-    public const int GS_RGBA = 3;
+    public const int GS_RGBA = 3, GS_BGRX = 4;
     public const int OBS_NO_DIRECT_RENDERING = 0;
     public const int GS_BLEND_ONE = 1, GS_BLEND_INVSRCALPHA = 5;
     [DllImport(Lib)] public static extern void obs_register_source_s(obs_source_info* info, nuint size);
@@ -222,6 +222,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void gs_matrix_push();
     [DllImport(Lib)] public static extern void gs_matrix_pop();
     [DllImport(Lib)] public static extern void gs_matrix_identity();
+    [DllImport(Lib)] public static extern void gs_matrix_translate3f(float x, float y, float z);
     [DllImport(Lib)] public static extern void bfree(void* ptr);
 
     // --- Leer el lienzo (pruebas: píxeles exactos de lo que sale al aire) ---

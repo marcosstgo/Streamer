@@ -48,7 +48,7 @@ public sealed partial class StudioViewModel
         }
         var visible = VisibleRect(s);
         bool stretch = s.Config.Transform?.Stretch == true && style?.IsCircle != true;
-        var box = LayoutMath.BoundsFor(visible, style != null);
+        var box = LayoutMath.BoundsFor(visible, style == null ? 0 : LayoutMath.StylePadCanvas(style, visible, size.W, size.H));
         if (style != null) ApplyStyle(s, style, box, cw, ch);
         else RemoveStyle(s.Config.Id);
         s.Item.SetBox(box.X, box.Y, box.W, box.H, stretch);
@@ -58,7 +58,7 @@ public sealed partial class StudioViewModel
     {
         SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
         // El grosor se guarda pensando en un lienzo de 1080 de alto: en 720p sale proporcional.
-        var look = new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, st.BorderWidth * canvasH / 1080.0, r, g, b, box.W, box.H);
+        var look = new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, st.BorderWidth * canvasH / 1080.0, r, g, b, box.W, box.H, st.PadFraction);
         if (_style.TryGetValue(s.Config.Id, out var f) && f.IsAlive) { ObsStyleFilter.Set(f, look); return; }
         f = ObsStyleFilter.Add(Engine!, s.Obs!, look);
         if (f == null)
@@ -139,12 +139,13 @@ public sealed partial class StudioViewModel
                 var (cw, ch) = ObsEngine.Canvas;
                 var style = p.Config.Style is { IsActive: true } st ? st : null;
                 var visible = VisibleRect(p);
-                var box = LayoutMath.BoundsFor(visible, style != null);
+                var (sw, sh) = SourceSize(p);
+                var box = LayoutMath.BoundsFor(visible, style == null ? 0 : LayoutMath.StylePadCanvas(style, visible, sw, sh));
                 if (style != null && _style.TryGetValue(p.Config.Id, out var f))
                 {
                     SourceStyle.TryParseColor(style.BorderColor, out byte r, out byte g, out byte b);
                     ObsStyleFilter.Set(f, new StyleLook(style.IsCircle, style.Radius, style.Shadow, style.Softness, style.Border,
-                        style.BorderWidth * ch / 1080.0, r, g, b, box.W, box.H));
+                        style.BorderWidth * ch / 1080.0, r, g, b, box.W, box.H, style.PadFraction));
                 }
                 await p.Item.SetBoxAsync(box.X, box.Y, box.W, box.H, p.Config.Transform?.Stretch == true && style?.IsCircle != true);
             }

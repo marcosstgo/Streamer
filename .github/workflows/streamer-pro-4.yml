@@ -95,7 +95,9 @@ jobs:
         run: |
           if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
-          Get-Item prueba.mp4 | Format-Table Name, Length
+          # «Cámara» de prueba (el runner no tiene webcam): 1280×720 a 30 fps como una webcam, con otra imagen que el juego.
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "gradients=s=1280x720:r=30:d=30:speed=0.02" -c:v libx264 -pix_fmt yuv420p camara.mp4
+          Get-Item prueba.mp4, camara.mp4 | Format-Table Name, Length
           # Música: dos tonos de 5 s (mp3 y wav) y un archivo que no es audio (se debe ignorar).
           New-Item -ItemType Directory -Force musica | Out-Null
           ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=5" -ac 2 -c:a libmp3lame -b:a 128k "musica\01 Tono 440.mp3"
@@ -121,7 +123,8 @@ jobs:
           $video = (Resolve-Path prueba.mp4).Path
           $musica = (Resolve-Path musica).Path
           $mezcla = (Resolve-Path mezcla).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--out',"`"$env:OUT`"")
+          $camara = (Resolve-Path camara.mp4).Path
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false

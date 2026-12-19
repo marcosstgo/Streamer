@@ -116,12 +116,18 @@ public static unsafe class PreviewOverlay
 
     static IntPtr _effect;
     static bool _failed;
-    static IntPtr _pSize, _pSel, _pAccent, _pHot, _pGuides, _pCanvas, _pDrag;
+    static IntPtr _pRegion, _pSel, _pAccent, _pHot, _pGuides, _pCanvas;
 
+    /// <summary>
+    /// Se dibujan solo tiras finas (el contorno y las guías) y cuadritos (los tiradores), no un cuadro del tamaño de la
+    /// vista previa: así cuesta casi nada aunque el ratón se quede encima (en el runner del CI, sin tarjeta, cada píxel
+    /// lo pinta el CPU).
+    /// </summary>
     internal static void Draw(OverlayState ov, int cx, int cy, int lx, int ly, int lw, int lh, int bw, int bh)
     {
         if (!Ensure() || bw <= 0 || bh <= 0) return;
         double sx = (double)lw / bw, sy = (double)lh / bh;
+        float x = (float)(lx + ov.X * sx), y = (float)(ly + ov.Y * sy), w = (float)(ov.W * sx), h = (float)(ov.H * sy);
         gs_viewport_push();
         gs_projection_push();
         gs_matrix_push();
@@ -129,23 +135,46 @@ public static unsafe class PreviewOverlay
         gs_set_viewport(0, 0, cx, cy);
         gs_ortho(0, cx, 0, cy, -100.0f, 100.0f);
         float* v = stackalloc float[4];
-        v[0] = cx; v[1] = cy; gs_effect_set_vec2(_pSize, v);
-        v[0] = (float)(lx + ov.X * sx); v[1] = (float)(ly + ov.Y * sy); v[2] = (float)(ov.W * sx); v[3] = (float)(ov.H * sy);
-        gs_effect_set_vec4(_pSel, v);
+        v[0] = x; v[1] = y; v[2] = w; v[3] = h; gs_effect_set_vec4(_pSel, v);
         v[0] = Accent[0]; v[1] = Accent[1]; v[2] = Accent[2]; v[3] = 1; gs_effect_set_vec4(_pAccent, v);
         gs_effect_set_float(_pHot, ov.Hot);
-        v[0] = ov.GuideX ? 1 : 0; v[1] = (float)(lx + lw / 2.0); v[2] = ov.GuideY ? 1 : 0; v[3] = (float)(ly + lh / 2.0);
-        gs_effect_set_vec4(_pGuides, v);
+        float gxPos = (float)(lx + lw / 2.0), gyPos = (float)(ly + lh / 2.0);
+        v[0] = ov.GuideX ? 1 : 0; v[1] = gxPos; v[2] = ov.GuideY ? 1 : 0; v[3] = gyPos; gs_effect_set_vec4(_pGuides, v);
         v[0] = lx; v[1] = ly; v[2] = lw; v[3] = lh; gs_effect_set_vec4(_pCanvas, v);
-        gs_effect_set_float(_pDrag, ov.Dragging ? 1 : 0);
         gs_blend_state_push();
         gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
-        byte* tech = stackalloc byte[] { (byte)'D', (byte)'r', (byte)'a', (byte)'w', 0 };
-        while (gs_effect_loop(_effect, tech)) gs_draw_sprite(IntPtr.Zero, 0, (uint)cx, (uint)cy);
+        byte* edge = stackalloc byte[] { (byte)'E', (byte)'d', (byte)'g', (byte)'e', 0 };
+        byte* handle = stackalloc byte[] { (byte)'H', (byte)'a', (byte)'n', (byte)'d', (byte)'l', (byte)'e', 0 };
+        // Guías del centro (solo mientras se pega).
+        if (ov.GuideX) Region(edge, gxPos - 2, ly, 4, lh, v);
+        if (ov.GuideY) Region(edge, lx, gyPos - 2, lw, 4, v);
+        // Contorno: cuatro tiras de 8 px que no se pisan.
+        const float t = 4;
+        Region(edge, x - t, y - t, w + 2 * t, 2 * t, v);
+        Region(edge, x - t, y + h - t, w + 2 * t, 2 * t, v);
+        Region(edge, x - t, y + t, 2 * t, h - 2 * t, v);
+        Region(edge, x + w - t, y + t, 2 * t, h - 2 * t, v);
+        // Tiradores.
+        const float r = 13;
+        Region(handle, x - r, y - r, 2 * r, 2 * r, v);
+        Region(handle, x + w - r, y - r, 2 * r, 2 * r, v);
+        Region(handle, x - r, y + h - r, 2 * r, 2 * r, v);
+        Region(handle, x + w - r, y + h - r, 2 * r, 2 * r, v);
         gs_blend_state_pop();
         gs_matrix_pop();
         gs_projection_pop();
         gs_viewport_pop();
+    }
+
+    static void Region(byte* tech, float x, float y, float w, float h, float* v)
+    {
+        if (w <= 0 || h <= 0) return;
+        v[0] = x; v[1] = y; v[2] = w; v[3] = h;
+        gs_effect_set_vec4(_pRegion, v);
+        gs_matrix_push();
+        gs_matrix_translate3f(x, y, 0);
+        while (gs_effect_loop(_effect, tech)) gs_draw_sprite(IntPtr.Zero, 0, (uint)Math.Ceiling(w), (uint)Math.Ceiling(h));
+        gs_matrix_pop();
     }
 
     static bool Ensure()
@@ -166,7 +195,7 @@ public static unsafe class PreviewOverlay
         }
         if (err != null) bfree(err);
         IntPtr P(string n) { byte[] b = System.Text.Encoding.UTF8.GetBytes(n + "\0"); fixed (byte* p = b) return gs_effect_get_param_by_name(e, p); }
-        _pSize = P("size"); _pSel = P("sel"); _pAccent = P("accent"); _pHot = P("hot"); _pGuides = P("guides"); _pCanvas = P("canvas"); _pDrag = P("dragging");
+        _pRegion = P("region"); _pSel = P("sel"); _pAccent = P("accent"); _pHot = P("hot"); _pGuides = P("guides"); _pCanvas = P("canvas");
         _effect = e;
         return true;
     }
@@ -174,13 +203,12 @@ public static unsafe class PreviewOverlay
     // Premultiplicado. Todo en píxeles de la ventana: el contorno mide 1.5 px y los tiradores 6.5 px de radio a cualquier tamaño.
     const string Code = """
 uniform float4x4 ViewProj;
-uniform float2 size;
+uniform float4 region;
 uniform float4 sel;
 uniform float4 accent;
 uniform float hot;
 uniform float4 guides;
 uniform float4 canvas;
-uniform float dragging;
 
 struct VertData {
 	float4 pos : POSITION;
@@ -206,7 +234,7 @@ float4 over(float4 top, float4 bottom)
 	return top + bottom * (1.0 - top.a);
 }
 
-float4 handle(float2 p, float2 c, float big, float4 col)
+float4 one_handle(float2 p, float2 c, float big, float4 col)
 {
 	float r = 6.5 + big * 1.5;
 	float d = length(p - c) - r;
@@ -219,40 +247,48 @@ float4 handle(float2 p, float2 c, float big, float4 col)
 	return over(o, col);
 }
 
-float4 PSOverlay(VertData v_in) : TARGET
+float4 PSEdge(VertData v_in) : TARGET
 {
-	float2 p = v_in.uv * size;
+	float2 p = region.xy + v_in.uv * region.zw;
 	float4 col = float4(0.0, 0.0, 0.0, 0.0);
 	float inCanvas = step(canvas.x, p.x) * step(p.x, canvas.x + canvas.z) * step(canvas.y, p.y) * step(p.y, canvas.y + canvas.w);
-
-	float dash = step(fmod(p.y, 12.0), 7.0);
-	float gx = guides.x * saturate(1.0 - abs(p.x - guides.y)) * dash * inCanvas;
-	float dash2 = step(fmod(p.x, 12.0), 7.0);
-	float gy = guides.z * saturate(1.0 - abs(p.y - guides.w)) * dash2 * inCanvas;
+	float gx = guides.x * saturate(1.0 - abs(p.x - guides.y)) * step(fmod(p.y, 12.0), 7.0) * inCanvas;
+	float gy = guides.z * saturate(1.0 - abs(p.y - guides.w)) * step(fmod(p.x, 12.0), 7.0) * inCanvas;
 	col = over(float4(accent.rgb, 1.0) * max(gx, gy) * 0.9, col);
-
 	float2 c = sel.xy + sel.zw * 0.5;
 	float d = sd_box(p - c, sel.zw * 0.5);
-	float inside = saturate(0.5 - d);
-	col = over(float4(accent.rgb, 1.0) * inside * (hot > 3.5 || dragging > 0.5 ? 0.10 : 0.0), col);
 	float halo = saturate(2.75 - abs(d)) * 0.35;
 	col = over(float4(0.0, 0.0, 0.0, halo), col);
 	float edge = saturate(1.25 - abs(d));
-	col = over(float4(accent.rgb, 1.0) * edge, col);
+	return over(float4(accent.rgb, 1.0) * edge, col);
+}
 
-	col = handle(p, sel.xy, hot == 0.0 ? 1.0 : 0.0, col);
-	col = handle(p, sel.xy + float2(sel.z, 0.0), hot == 1.0 ? 1.0 : 0.0, col);
-	col = handle(p, sel.xy + float2(0.0, sel.w), hot == 2.0 ? 1.0 : 0.0, col);
-	col = handle(p, sel.xy + sel.zw, hot == 3.0 ? 1.0 : 0.0, col);
+float4 PSHandle(VertData v_in) : TARGET
+{
+	float2 p = region.xy + v_in.uv * region.zw;
+	float4 col = float4(0.0, 0.0, 0.0, 0.0);
+	col = one_handle(p, sel.xy, hot == 0.0 ? 1.0 : 0.0, col);
+	col = one_handle(p, sel.xy + float2(sel.z, 0.0), hot == 1.0 ? 1.0 : 0.0, col);
+	col = one_handle(p, sel.xy + float2(0.0, sel.w), hot == 2.0 ? 1.0 : 0.0, col);
+	col = one_handle(p, sel.xy + sel.zw, hot == 3.0 ? 1.0 : 0.0, col);
 	return col;
 }
 
-technique Draw
+technique Edge
 {
 	pass
 	{
 		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSOverlay(v_in);
+		pixel_shader  = PSEdge(v_in);
+	}
+}
+
+technique Handle
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSHandle(v_in);
 	}
 }
 """;
