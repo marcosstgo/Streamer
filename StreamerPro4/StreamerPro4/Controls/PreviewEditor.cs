@@ -11,6 +11,8 @@ namespace StreamerPro4.Controls;
 /// nunca salen en la transmisión. Hay un editor por vista previa (horizontal y vertical): el clic en una la hace el
 /// lienzo activo (a ese lienzo van los botones de plantilla y estilo). En el vertical, arrastrar una fuente que llena su
 /// región mueve lo que se ve dentro (el recorte); con Ctrl se mueve la región.
+/// Acercar dentro de la forma: la rueda sobre la fuente escogida acerca o aleja alrededor del ratón, y Alt + arrastrar
+/// mueve el encuadre (qué parte de la fuente se ve). Arrastrar sin Alt sigue moviendo la fuente y las esquinas su tamaño.
 /// </summary>
 public sealed class PreviewEditor
 {
@@ -19,11 +21,13 @@ public sealed class PreviewEditor
     readonly ICanvasEditor _ed;
     readonly PreviewTarget _target;
 
-    enum Mode { None, Pending, Move, Resize, Pan }
+    enum Mode { None, Pending, Move, Resize, Pan, Frame }
     Mode _mode;
     SourceVM? _drag;
     LayoutRect _start, _current;
     (double X, double Y) _startFocus;
+    ZoomFrame _startFrame;
+    bool _frameOnDrag;
     bool _panOnDrag;
     double _downX, _downY;     // donde se apretó (lienzo)
     int _downPx, _downPy;       // donde se apretó (pantalla)
@@ -54,6 +58,7 @@ public sealed class PreviewEditor
         host.PointerMove += OnMove;
         host.PointerUp += OnUp;
         host.PointerLeave += () => { _hover = false; _hot = -1; Refresh(); };
+        host.Wheel += OnWheel;
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(StudioViewModel.SelectedSource) or nameof(StudioViewModel.ActiveCanvas) or nameof(StudioViewModel.Format)) Refresh();
@@ -121,7 +126,10 @@ public sealed class PreviewEditor
         _start = _current = _ed.VisibleRect(target);
         _stretch = _ed.IsStretch(target);
         _startFocus = _ed.Focus(target);
-        _panOnDrag = _corner < 0 && _ed.PansCrop(target) && !_host.CtrlDown;
+        // Alt + arrastrar (no en una esquina): el encuadre dentro de la forma.
+        _frameOnDrag = _corner < 0 && _host.AltDown;
+        if (_frameOnDrag) _startFrame = _vm.GetZoomFrame(target, _ed.Kind);
+        _panOnDrag = _corner < 0 && !_frameOnDrag && _ed.PansCrop(target) && !_host.CtrlDown;
         _downX = x; _downY = y; _downPx = px; _downPy = py;
         _mode = _corner >= 0 ? Mode.Resize : Mode.Pending;
         Refresh();
@@ -148,13 +156,19 @@ public sealed class PreviewEditor
         if (_mode == Mode.Pending)
         {
             if (Math.Abs(px - _downPx) < DragStartPx && Math.Abs(py - _downPy) < DragStartPx) return;
-            _mode = _panOnDrag ? Mode.Pan : Mode.Move;
-            _host.PointerCursor = Mode.Pan == _mode ? PreviewCursor.Hand : PreviewCursor.Move;
+            _mode = _frameOnDrag ? Mode.Frame : _panOnDrag ? Mode.Pan : Mode.Move;
+            _host.PointerCursor = _mode is Mode.Pan or Mode.Frame ? PreviewCursor.Hand : PreviewCursor.Move;
             _host.ApplyCursor();
         }
         var (cw, ch) = _ed.CanvasSize;
         var (x, y) = ToCanvas(px, py);
         double snap = SnapPx * CanvasPerPx();
+        if (_mode == Mode.Frame)
+        {
+            _vm.PanZoom(_drag, _ed.Kind, _startFrame, (x - _downX) / Math.Max(1, _start.W), (y - _downY) / Math.Max(1, _start.H), final: false);
+            Refresh();
+            return;
+        }
         if (_mode == Mode.Pan)
         {
             _ed.Pan(_drag, _startFocus, x - _downX, y - _downY, final: false);
@@ -188,12 +202,39 @@ public sealed class PreviewEditor
             var (x, y) = ToCanvas(px, py);
             _ed.Pan(_drag, _startFocus, x - _downX, y - _downY, final: true);
         }
+        if (_drag != null && _mode == Mode.Frame)
+        {
+            var (x, y) = ToCanvas(px, py);
+            _vm.PanZoom(_drag, _ed.Kind, _startFrame, (x - _downX) / Math.Max(1, _start.W), (y - _downY) / Math.Max(1, _start.H), final: true);
+        }
         _mode = Mode.None;
         _drag = null;
+        _frameOnDrag = false;
         _guideX = _guideY = false;
         _hot = HotAt(px, py);
         Refresh();
     }
+
+    /// <summary>
+    /// Rueda sobre la fuente escogida (en el lienzo activo): acercar o alejar alrededor del ratón. Fuera de ella, nada
+    /// (la vista previa no se desplaza).
+    /// </summary>
+    void OnWheel(int px, int py, int delta)
+    {
+        if (_vm.Engine == null || delta == 0 || _mode != Mode.None) return;
+        if (!IsActive || Selected is not { } s) return;
+        var r = _ed.VisibleRect(s);
+        var (x, y) = ToCanvas(px, py);
+        if (!r.Contains(x, y) || r.W <= 0 || r.H <= 0) return;
+        _wheelAcc += delta;
+        int notches = _wheelAcc / 120;
+        if (notches == 0) return; // ruedas finas (touchpad): se juntan hasta un paso
+        _wheelAcc -= notches * 120;
+        _vm.WheelZoom(s, _ed.Kind, notches, (x - r.X) / r.W, (y - r.Y) / r.H);
+        Refresh();
+    }
+
+    int _wheelAcc;
 
     /// <summary>Pone (o quita) lo que se dibuja encima de la vista previa (solo en el lienzo activo).</summary>
     public void Refresh()
@@ -204,22 +245,27 @@ public sealed class PreviewEditor
             return;
         }
         var r = _mode is Mode.Move or Mode.Resize ? _current : _ed.VisibleRect(s);
-        _target.Overlay = new OverlayState(r.X, r.Y, r.W, r.H, _hot, _guideX, _guideY, _mode is Mode.Move or Mode.Resize or Mode.Pan);
+        _target.Overlay = new OverlayState(r.X, r.Y, r.W, r.H, _hot, _guideX, _guideY, _mode is Mode.Move or Mode.Resize or Mode.Pan or Mode.Frame);
     }
 
     /// <summary>Para el autotest: arrastra como lo haría el ratón (pantalla), sin mover el ratón de verdad.</summary>
-    public void SimulateDrag(int fromX, int fromY, int toX, int toY, bool shift, int steps = 12, bool ctrl = false)
+    public void SimulateDrag(int fromX, int fromY, int toX, int toY, bool shift, int steps = 12, bool ctrl = false, bool alt = false)
     {
         _host.CtrlDown = ctrl;
+        _host.AltDown = alt;
         OnDown(fromX, fromY, shift);
         for (int i = 1; i <= steps; i++)
             OnMove(fromX + (toX - fromX) * i / steps, fromY + (toY - fromY) * i / steps, shift);
         OnUp(toX, toY, shift);
         _host.CtrlDown = false;
+        _host.AltDown = false;
     }
 
+    /// <summary>Para el autotest: la rueda en un punto de la pantalla (120 = un paso hacia adelante = acercar).</summary>
+    public void SimulateWheel(int x, int y, int delta) => _host.SimulateWheel(x, y, delta);
+
     /// <summary>Para el autotest: un clic (escoge el lienzo y la fuente de ese punto).</summary>
-    public void SimulateClick(int x, int y) { OnDown(x, y, false); OnUp(x, y, false); }
+    public void SimulateClick(int x, int y) { _host.AltDown = false; OnDown(x, y, false); OnUp(x, y, false); }
 
     /// <summary>Dónde se ve un punto del lienzo en la vista previa (para el autotest).</summary>
     public (int X, int Y) CanvasToScreen(double x, double y)

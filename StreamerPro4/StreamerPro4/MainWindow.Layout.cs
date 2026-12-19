@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using StreamerPro4.Controls;
 using StreamerPro4.Core;
@@ -27,6 +28,9 @@ public partial class MainWindow
             if (e.PropertyName == nameof(StudioViewModel.SelectedSource)) RefreshSourceBar();
         };
         _vm.LayoutChanged += RefreshSourceBar;
+        _vm.ZoomChanged += s => { if (s == VisualSelected && PanelEstilo.IsOpen) SyncZoomPanel(s); };
+        Encuadre.FocusDragged += Encuadre_FocusDragged;
+        BuildSwatches();
         _vm.ColorChanged += s => { if (s == VisualSelected) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : ""; };
         RefreshSourceBar();
     }
@@ -117,11 +121,67 @@ public partial class MainWindow
             Suavidad.Value = st.Softness;
             Borde.IsChecked = st.Border;
             Grosor.Value = st.BorderWidth;
+            bool known = false;
             foreach (var b in Colores.Children.OfType<Button>())
-                Mark(b, string.Equals(b.CommandParameter as string, st.BorderColor, StringComparison.OrdinalIgnoreCase));
+            {
+                if (b == _plusSwatch) continue;
+                bool on = string.Equals(b.CommandParameter as string, st.BorderColor, StringComparison.OrdinalIgnoreCase);
+                known |= on;
+                Mark(b, on);
+            }
+            // Un color propio: se marca el «+» con ese color adentro.
+            if (_plusSwatch != null)
+            {
+                Mark(_plusSwatch, !known && st.Border);
+                _plusSwatch.Background = !known && SourceStyle.TryParseColor(st.BorderColor, out byte pr, out byte pg, out byte pb)
+                    ? new SolidColorBrush(Color.FromRgb(pr, pg, pb)) : Brushes.Transparent;
+            }
             UpdateStyleTexts(st);
+            SyncZoomPanel(s);
         }
         finally { _syncingStyle = false; }
+    }
+
+    /// <summary>«Acercar» y «Encuadre» como están en el lienzo activo (sin disparar cambios).</summary>
+    void SyncZoomPanel(SourceVM s)
+    {
+        bool was = _syncingStyle;
+        _syncingStyle = true;
+        try
+        {
+            var f = _vm.ActiveZoomFrame(s);
+            if (Math.Abs(Acercar.Value - f.Zoom) > 1e-6) Acercar.Value = f.Zoom;
+            TextoAcercar.Text = $"{f.Zoom * 100:0} %";
+            if (f.Valid)
+            {
+                var w = f.Window;
+                Encuadre.Set(f.SourceW / f.SourceH, new Rect(w.X / f.SourceW, w.Y / f.SourceH, w.W / f.SourceW, w.H / f.SourceH));
+            }
+            else Encuadre.Set(16.0 / 9.0, new Rect(0, 0, 1, 1));
+        }
+        finally { _syncingStyle = was; }
+    }
+
+    void Acercar_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncingStyle || !IsLoaded || VisualSelected is not { } s) return;
+        // Acercar desde el centro de lo que se ve (el foco se queda); se guarda medio segundo después de soltar.
+        var f = _vm.ActiveZoomFrame(s);
+        _vm.SetZoom(s, _vm.ActiveCanvas, Acercar.Value, f.FocusX, f.FocusY, final: false);
+        TextoAcercar.Text = $"{Acercar.Value * 100:0} %";
+    }
+
+    void Encuadre_FocusDragged(double fx, double fy, bool final)
+    {
+        if (VisualSelected is not { } s) return;
+        var f = _vm.ActiveZoomFrame(s);
+        _vm.SetZoom(s, _vm.ActiveCanvas, f.Zoom, fx, fy, final);
+    }
+
+    void CentrarEncuadre_Click(object sender, RoutedEventArgs e)
+    {
+        if (VisualSelected is not { } s) return;
+        _vm.CenterZoom(s, _vm.ActiveCanvas);
     }
 
     void UpdateStyleTexts(SourceStyle st)
@@ -176,7 +236,8 @@ public partial class MainWindow
     void EstiloPreset_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { CommandParameter: string id } || VisualSelected is not { } s) return;
-        var st = SourceStyle.Preset(id);
+        // El acercamiento y el encuadre se quedan al cambiar de estilo.
+        var st = SourceStyle.Preset(id).WithFraming(_vm.ActiveStyle(s));
         // El color y el grosor del borde que ya se habían escogido se respetan (salvo «Con borde Corillo»: es su color).
         if (id != SourceStyle.PresetCorillo && _vm.ActiveStyle(s) is { } old) { st.BorderColor = old.BorderColor; st.BorderWidth = old.BorderWidth; }
         ApplyStyle(st, false);
@@ -199,6 +260,175 @@ public partial class MainWindow
         if (_syncingStyle || !IsLoaded || VisualSelected is not { } s) return;
         ApplyStyle(StyleFromPanel(s), true);
     }
+
+    // ================================================================ colores del borde
+
+    Button? _plusSwatch;
+    bool _pickingHs;
+    double _pickH, _pickS = 1, _pickV = 1;
+    bool _syncingPicker;
+
+    /// <summary>Los botones de color: Corillo primero (BorderPalette) y al final «+» (color propio). Hasta dos filas.</summary>
+    void BuildSwatches()
+    {
+        Colores.Children.Clear();
+        var style = (Style)FindResource("MuestraColor");
+        bool first = true;
+        foreach (var (hex, name) in BorderPalette.Swatches)
+        {
+            var b = new Button { Style = style, CommandParameter = hex, ToolTip = $"{name} ({hex})", Margin = new Thickness(0, 0, 6, 6),
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)) };
+            if (first) { b.Width = b.Height = 28; b.Margin = new Thickness(0, -2, 8, 4); } // el naranja Corillo, primero y más grande
+            first = false;
+            b.Click += Color_Click;
+            Colores.Children.Add(b);
+        }
+        _plusSwatch = new Button { Style = (Style)FindResource("MuestraColorMas"), Margin = new Thickness(0, 0, 6, 6), Background = Brushes.Transparent };
+        _plusSwatch.SetResourceReference(ToolTipProperty, "s.estilo.color.propio");
+        _plusSwatch.Click += ColorPropio_Click;
+        Colores.Children.Add(_plusSwatch);
+    }
+
+    void ColorPropio_Click(object sender, RoutedEventArgs e)
+    {
+        bool open = SelectorColor.Visibility != Visibility.Visible;
+        SelectorColor.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (!open) return;
+        if (ImagenTono.Source == null) ImagenTono.Source = HueSatImage();
+        string start = VisualSelected is { } s && CurrentStyle(s).BorderColor is { } c ? c : SourceStyle.CorilloOrange;
+        (_pickH, _pickS, _pickV) = BorderPalette.ToHsv(start);
+        SyncPicker(updateHex: true);
+        SyncRecents();
+    }
+
+    /// <summary>El campo de tono (a lo ancho) y saturación (de arriba, llena, a abajo, gris), a brillo completo.</summary>
+    static System.Windows.Media.Imaging.BitmapSource HueSatImage()
+    {
+        const int W = 180, H = 64;
+        var px = new byte[W * H * 4];
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                var hex = BorderPalette.FromHsv(360.0 * x / (W - 1), 1 - (double)y / (H - 1), 1);
+                SourceStyle.TryParseColor(hex, out byte r, out byte g, out byte b);
+                int i = (y * W + x) * 4;
+                px[i] = b; px[i + 1] = g; px[i + 2] = r; px[i + 3] = 255;
+            }
+        var bmp = System.Windows.Media.Imaging.BitmapSource.Create(W, H, 96, 96, PixelFormats.Bgra32, null, px, W * 4);
+        bmp.Freeze();
+        return bmp;
+    }
+
+    string PickedHex => BorderPalette.FromHsv(_pickH, _pickS, _pickV);
+
+    void SyncPicker(bool updateHex)
+    {
+        _syncingPicker = true;
+        try
+        {
+            double w = CampoTono.ActualWidth > 0 ? CampoTono.ActualWidth : 326, h = CampoTono.ActualHeight > 0 ? CampoTono.ActualHeight : 96;
+            System.Windows.Controls.Canvas.SetLeft(MarcaTono, _pickH / 360 * w - 6);
+            System.Windows.Controls.Canvas.SetTop(MarcaTono, (1 - _pickS) * h - 6);
+            BrilloColor.Value = _pickV;
+            SourceStyle.TryParseColor(PickedHex, out byte r, out byte g, out byte b);
+            MuestraPropia.Background = new SolidColorBrush(Color.FromRgb(r, g, b));
+            if (updateHex) HexColor.Text = PickedHex;
+        }
+        finally { _syncingPicker = false; }
+    }
+
+    void SyncRecents()
+    {
+        ColoresRecientes.Children.Clear();
+        var style = (Style)FindResource("MuestraColor");
+        foreach (var hex in _vm.Settings.RecentBorderColors.Take(BorderPalette.MaxRecent))
+        {
+            if (BorderPalette.Normalize(hex) is not { } n) continue;
+            var b = new Button { Style = style, CommandParameter = n, ToolTip = n, Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(n)) };
+            b.Click += (_, _) => { (_pickH, _pickS, _pickV) = BorderPalette.ToHsv(n); SyncPicker(true); UseCustomColor(n, remember: true); };
+            ColoresRecientes.Children.Add(b);
+        }
+        FilaRecientes.Visibility = ColoresRecientes.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Pone el color propio en el borde (se ve al momento). <paramref name="remember"/> = guardarlo en los últimos 3.</summary>
+    public void UseCustomColor(string hex, bool remember)
+    {
+        if (BorderPalette.Normalize(hex) is not { } n || VisualSelected is not { } s) return;
+        var st = StyleFromPanel(s);
+        st.BorderColor = n;
+        st.Border = true;
+        ApplyStyle(st, fromSlider: !remember);
+        if (remember)
+        {
+            _vm.Settings.RecentBorderColors = BorderPalette.AddRecent(_vm.Settings.RecentBorderColors, n);
+            _vm.SaveAppSettings();
+            SyncRecents();
+        }
+    }
+
+    void PickAt(Point p, bool final)
+    {
+        double w = Math.Max(1, CampoTono.ActualWidth), h = Math.Max(1, CampoTono.ActualHeight);
+        _pickH = Math.Clamp(p.X / w, 0, 1) * 360;
+        _pickS = 1 - Math.Clamp(p.Y / h, 0, 1);
+        if (_pickV < 0.15) _pickV = 1; // escoger un tono a oscuras no se vería: vuelve a brillo completo
+        SyncPicker(updateHex: true);
+        UseCustomColor(PickedHex, remember: final);
+    }
+
+    void CampoTono_Down(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _pickingHs = CampoTono.CaptureMouse();
+        PickAt(e.GetPosition(CampoTono), false);
+    }
+
+    void CampoTono_Move(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_pickingHs) PickAt(e.GetPosition(CampoTono), false);
+    }
+
+    void CampoTono_Up(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_pickingHs) return;
+        _pickingHs = false;
+        CampoTono.ReleaseMouseCapture();
+        PickAt(e.GetPosition(CampoTono), true);
+    }
+
+    void BrilloColor_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncingPicker || !IsLoaded) return;
+        _pickV = BrilloColor.Value;
+        SyncPicker(updateHex: true);
+        UseCustomColor(PickedHex, remember: false);
+    }
+
+    void HexColor_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        ApplyHexField(remember: true);
+        e.Handled = true;
+    }
+
+    void HexColor_LostFocus(object sender, RoutedEventArgs e) => ApplyHexField(remember: false);
+
+    void ApplyHexField(bool remember)
+    {
+        if (_syncingPicker || BorderPalette.Normalize(HexColor.Text) is not { } n) return;
+        (_pickH, _pickS, _pickV) = BorderPalette.ToHsv(n);
+        SyncPicker(updateHex: true);
+        UseCustomColor(n, remember);
+    }
+
+    void UsarColor_Click(object sender, RoutedEventArgs e)
+    {
+        var hex = BorderPalette.Normalize(HexColor.Text) ?? PickedHex;
+        UseCustomColor(hex, remember: true);
+    }
+
+    /// <summary>Para el autotest: abre el «+» (el selector de color propio).</summary>
+    public void OpenCustomColor() { if (SelectorColor.Visibility != Visibility.Visible) ColorPropio_Click(this, new RoutedEventArgs()); }
 
     void Color_Click(object sender, RoutedEventArgs e)
     {

@@ -429,6 +429,33 @@
     </Style>
 
     <!-- Muestra de color del borde. Tag="True" = la escogida. -->
+    <!-- «+» de los colores: color propio. Con un color propio puesto, se llena con él. -->
+    <Style x:Key="MuestraColorMas" TargetType="Button">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Anillo" Stroke="Transparent" StrokeThickness="2"/>
+                        <Ellipse Margin="4" Fill="{TemplateBinding Background}" Stroke="{StaticResource B.Texto2}" StrokeThickness="1" StrokeDashArray="2,1.5"/>
+                        <TextBlock Text="+" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource B.Texto}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Anillo" Property="Stroke" Value="#55FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Anillo" Property="Stroke" Value="{StaticResource B.Texto}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="MuestraColor" TargetType="Button">
         <Setter Property="Width" Value="24"/>
         <Setter Property="Height" Value="24"/>

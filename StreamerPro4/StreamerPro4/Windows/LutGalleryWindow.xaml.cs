@@ -732,7 +732,14 @@ public partial class LutGalleryWindow : Window
         if (q == _query) return;
         _query = q;
         Rebuild();
+        ScrollTopAfterLayout();
+    }
+
+    /// <summary>Arriba de todo, pero después de que la lista nueva se acomode (si no, el scroll viejo se queda).</summary>
+    void ScrollTopAfterLayout()
+    {
         _sv?.ScrollToTop();
+        Dispatcher.BeginInvoke(() => { _sv?.ScrollToTop(); ScheduleVisible(); }, DispatcherPriority.Loaded);
     }
 
     void BuscarBorrar_Click(object sender, RoutedEventArgs e) { Buscar.Text = ""; Buscar.Focus(); }
@@ -753,7 +760,7 @@ public partial class LutGalleryWindow : Window
         _chip = chip;
         AppLog.Info("Galería de LUTs: filtro " + chip);
         Rebuild();
-        _sv?.ScrollToTop();
+        ScrollTopAfterLayout();
     }
 
     void SetChip(LutChip chip)
@@ -774,6 +781,7 @@ public partial class LutGalleryWindow : Window
         if (chip == _chip) return;
         SetChip(chip);
         Rebuild();
+        ScrollTopAfterLayout();
     }
 
     void Grupo_Click(object sender, MouseButtonEventArgs e)

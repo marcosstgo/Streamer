@@ -300,6 +300,17 @@
     <sys:String x:Key="s.estilo.bordeop">Borde</sys:String>
     <sys:String x:Key="s.estilo.grosor">Grosor</sys:String>
     <sys:String x:Key="s.estilo.borde.ayuda">Con borde Corillo (naranja #FF5A1F)</sys:String>
+    <sys:String x:Key="s.estilo.acercar">Acercar</sys:String>
+    <sys:String x:Key="s.estilo.acercar.ayuda">Acerca la cámara dentro de la forma (100 % = como llega)</sys:String>
+    <sys:String x:Key="s.estilo.encuadre">Encuadre</sys:String>
+    <sys:String x:Key="s.estilo.encuadre.centrar">Centrar</sys:String>
+    <sys:String x:Key="s.estilo.encuadre.ayuda">Arrastra el punto para escoger qué parte se ve</sys:String>
+    <sys:String x:Key="s.estilo.acercar.pista">Rueda: acercar · Alt + arrastrar: encuadre</sys:String>
+    <sys:String x:Key="s.estilo.color.propio">Color propio</sys:String>
+    <sys:String x:Key="s.estilo.color.brillo">Brillo</sys:String>
+    <sys:String x:Key="s.estilo.color.hex">Color en hex (#RRGGBB)</sys:String>
+    <sys:String x:Key="s.estilo.color.usar">Usar</sys:String>
+    <sys:String x:Key="s.estilo.color.recientes">Últimos</sys:String>
     <sys:String x:Key="s.agregar.vacio.camera">No se encontró ninguna cámara. Conéctala y toca Recargar.</sys:String>
     <!-- Vertical 9:16 -->
     <sys:String x:Key="s.formato.horizontal">Horizontal</sys:String>

@@ -219,7 +219,7 @@ public sealed partial class StudioViewModel
         return (w, h, px);
     }
 
-    void SaveAppSettings()
+    public void SaveAppSettings()
     {
         try { Store?.SaveSettings(Settings); } catch (Exception ex) { AppLog.Error("No se pudieron guardar los ajustes", ex); }
     }

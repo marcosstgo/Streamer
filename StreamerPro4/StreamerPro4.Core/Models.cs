@@ -56,6 +56,9 @@ public sealed class AppSettings
     /// <summary>El último LUT que se escogió (la galería lo marca).</summary>
     public string? LastLut { get; set; }
 
+    /// <summary>Los últimos 3 colores de borde escogidos con «+» (#RRGGBB, el más nuevo primero).</summary>
+    public List<string> RecentBorderColors { get; set; } = new();
+
     // ---- Vertical (9:16). Todo falta en ajustes viejos = solo horizontal, como siempre.
 
     /// <summary>horizontal (de fábrica), ambos o vertical (<see cref="OutputFormats"/>).</summary>

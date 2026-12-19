@@ -213,6 +213,39 @@ forma» cueste igual que con sombra dice que en WARP lo caro es el paso por una 
 tarjeta de verdad es un dibujo más de un rectángulo de ~400×260 px: se espera despreciable, **falta medirlo en la PC**.
 En todas las corridas: 0 cuadros perdidos al transmitir, y con «Limpia» el filtro no se dibuja ni una vez.
 
+**Colores del borde** (una fila que pasa a dos como mucho): primero los de Corillo, sacados de la web
+(`public/assets/player2.css` y el logo La Ronda): **naranja Corillo `#FF5A1F`** (el primero y más grande), rojo en vivo
+`#FF2D55`, naranja La Ronda `#FF6A3D`, amarillo `#FFD23F` y noche `#06143F`; después blanco, cian, rosa, verde azulado,
+negro, verde, azul y morado. El último es **«+»**: un color propio con un campo de tono y saturación, brillo, el hex
+(`#RRGGBB`, Enter) y **Usar**; recuerda los **últimos 3** (en `ajustes.json`, `RecentBorderColors`). Con un color propio
+puesto, el «+» se llena con él.
+
+### Acercar dentro de la forma
+
+Para cuando sobra pared arriba de la cabeza: en **Estilo**, **Acercar** (100 % a 300 %) y **Encuadre** (un cuadrito con
+la forma de la fuente: el rectángulo naranja es lo que se ve y el punto su centro; se arrastra para escoger qué parte
+se ve) con **Centrar**. En la vista previa: la **rueda del ratón sobre la fuente escogida** acerca o aleja alrededor del
+ratón (el punto debajo del ratón se queda quieto) y **Alt + arrastrar** mueve el encuadre (como mover una foto detrás
+de un marco). Arrastrar sin Alt sigue moviendo la fuente y las esquinas siguen cambiando el tamaño. El panel lo dice:
+«Rueda: acercar · Alt + arrastrar: encuadre». Se ve al momento; la rueda y el deslizador guardan medio segundo después
+del último cambio. Sirve para cualquier fuente con estilo (cámara, video, imagen) y el vertical tiene el suyo.
+
+- La forma no cambia de tamaño: adentro se ve una ventana de la fuente de (vista ÷ zoom), con su centro en el foco y
+  **nunca fuera de la fuente** (el foco se queda en lo posible). La vista es la fuente entera, el cuadrado del centro en
+  el círculo (a 100 % el círculo se puede correr a los lados) o la franja del vertical.
+- **Con forma** (redondeada, círculo, con borde): en el **mismo paso** del filtro `sp4_estilo`, con lectura bilineal; es
+  una multiplicación más por píxel (`crop_off + (px − pad) × 1/zoom`). Achicada, las 4 muestras cuentan el zoom.
+- **«Limpia»**: con el **recorte (crop) del elemento** de la escena, que es gratis: sigue **sin filtro**. A 100 % no hay recorte.
+- **Vertical**: su propio zoom y encuadre (no toca el horizontal). La franja que se llena recorta la ventana acercada; a
+  100 % manda el punto de recorte de siempre. Cambiar de plantilla no pierde el zoom (la burbuja flotante lo hereda).
+- Se guarda en el estilo de cada lienzo en `escenas.json` (`Zoom`, `FocusX`, `FocusY`); un archivo viejo abre a 100 %
+  centrado. Cambiar de estilo de un clic no pierde el zoom.
+
+**Costo medido** (CI, run 50511445344; la cámara de prueba en círculo con borde, transmitiendo con x264; WARP en el CPU,
+el peor caso): cuadro a 100 % **54.6 ms**, a 160 % **52.6 ms** (−1.9 ms: ruido; mediana de 3 rondas alternadas); el
+filtro se dibuja igual en los dos (139 contra 141 veces). Es el mismo paso: acercar **no cuesta**. «Limpia» acercada: 0
+filtros. Falta medirlo en la PC.
+
 ## Color (LUT) para cámaras en Log
 
 Botón **Color** en la barra de la vista previa (cualquier fuente de imagen menos «Color»). Apagado de fábrica: **sin nada
@@ -229,10 +262,28 @@ puesto no hay filtro** en la fuente (el CI lo comprueba contando los filtros de 
   `Saturation`); la carpeta, los favoritos y el último LUT en `ajustes.json`. Un `escenas.json` viejo abre igual (sin color).
 
 **Galería de LUTs**: «Incluidos» en dos grupos, **Cámara (Log → normal)** y **Looks de Corillo**, y después **Mi carpeta**
-(se escoge una vez; salen los `.cube` y `.png` de esa carpeta). Cada LUT con una **miniatura de la fuente de verdad** con
-ese LUT: una sola foto chiquita de la fuente (192 px, sin color ni estilo) y el cubo se aplica en el CPU, sin poner
-filtros en libobs; se guardan mientras la galería está abierta. Un clic lo pone (la galería se queda para probar otros),
-estrella de favorito arriba. La carpeta se vigila (`FileSystemWatcher`) **solo mientras la galería está abierta**.
+(se escoge una vez, p. ej. `D:\Luts`; salen los `.cube` y `.png` de esa carpeta **y de todas sus subcarpetas**). Lo normal
+es **sin LUT**: la cámara entra en Rec.709 y el panel Color lo dice («Sin LUT (señal normal Rec.709)»); un LUT es un look
+creativo o la conversión de una cámara en Log.
+
+- **Búsqueda** en otro hilo (sale «Buscando LUTs…» y luego «330 LUTs en 60 carpetas»), tope de 2000, sin carpetas ocultas
+  ni del sistema, sin seguir enlaces (junctions / symlinks que dan vueltas), y lo que no se puede leer por permisos se salta.
+- **Un grupo por subcarpeta** con la ruta desde la raíz («PGS Slog3 Contemporary › Slog3») y cuántos tiene; clic lo pliega.
+- **Buscar** por nombre o carpeta (cada palabra, sin mayúsculas ni acentos: «powergrade noche»).
+- **Filtros por entrada**: «Todos», «Para S-Log3», «Para Rec.709», «Para V-Log», adivinados por el nombre y las carpetas
+  (`slog`, `s-log3`, `sgamut` → S-Log3; `vlog`, `v-log` → V-Log; `709`, `rec 709` → Rec.709). Manda la parte más cercana
+  al archivo: `PGS Slog3 Contemporary\Rec 709\X.cube` es para Rec.709; y en una misma parte lo Log gana a 709
+  («Slog3 to Rec709» es para S-Log3). La galería abre en **«Para Rec.709»**, salvo que la fuente ya tenga una conversión
+  de Log (el S-Log3 o V-Log incluido, o un LUT de una carpeta de Log): entonces abre en esa entrada.
+- **Miniaturas de la fuente de verdad**: una sola foto chiquita de la fuente (192 px, sin color ni estilo) y el cubo se
+  aplica en el CPU, sin filtros en libobs. Es **una sola lista virtual**: solo existen las filas que se ven y solo se hacen
+  las miniaturas que se ven (y media pantalla alrededor), en **2 hilos de prioridad baja**; al bajar rápido, la cola se
+  cambia por lo nuevo. Se guardan en `%LOCALAPPDATA%\StreamerPro4\lut-thumbs\` (PNG de unos KB, nombre = hash de ruta,
+  fecha, tamaño y una huella gruesa de la foto de la fuente; más de 4000 → se borran las más viejas) y en memoria; los
+  cubos leídos quedan en memoria con tope de 64 MB (un 33³ son 431 KB, un 65³ 3.3 MB).
+- Un `.cube` roto sale con «No se pudo leer» y no se puede poner; los 65³ cargan (el lector de `.cube` no usa `Split`).
+- Un clic lo pone (la galería se queda para probar otros), estrella de favorito arriba. Favoritos, último LUT y carpeta en
+  `ajustes.json`. La carpeta se vigila (`FileSystemWatcher` con subcarpetas) **solo mientras la galería está abierta**.
 
 **Los incluidos** (`luts\` junto al .exe, 33³, unos 0.75 MB cada uno): los genera `StreamerPro4.Core/LogCurves.cs` con
 las fórmulas que publica cada fabricante (no son copias de sus .cube): curva Log → luz lineal, gama de la cámara → Rec.709
@@ -413,7 +464,18 @@ Arrastra con el mismo código del ratón (mover, agrandar sin deformar, Shift li
 Mide el tiempo de cuadro de libobs con estilo y con «Limpia», y que sin estilo el filtro no se dibuja ni una vez.
 Todo en vivo: al final exige 0 cuadros perdidos. Después **`--autotest-reopen`** abre la app otra vez con los mismos datos
 (sin transmitir) y exige que la cámara de prueba vuelva en el mismo sitio, con la misma caja en libobs, el mismo estilo
-(círculo con borde) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+(círculo con borde, acercado 160 % con el foco en 0.5, 0.35) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+
+**Acercar en el CI**: la cámara de prueba en «Círculo» con borde, antes y después de 160 % con el foco en (0.5, 0.35)
+(`70-*`, `71-*`), el costo (cuadro a 100 % contra 160 %, mediana de 3 rondas alternadas), el panel y la pista (`72`,
+`73-*`). Con el código del ratón: la rueda acerca, acerca alrededor del ratón, aleja, fuera de la fuente no hace nada y
+se guarda; Alt + arrastrar mueve el encuadre sin mover la fuente; arrastrar sin Alt mueve y la esquina agranda (`74`).
+Píxeles exactos con una **imagen de coordenadas** (rojo = x, verde = y de la fuente): en el círculo a 100 % se ve el
+cuadrado 280–1000 de la fuente y a 160 % la ventana 415–865 × 27–477 (ampliación medida 1.6, centro corrido de 360 a
+252), el borde sigue naranja (`75`–`76`). «Limpia» a 160 %: recorte (240, 27, 240, 243), 0 filtros en libobs y los mismos
+píxeles (`77`); a 100 %: sin recorte. En el vertical: 2× deja la mitad de la franja, el horizontal no cambia y la burbuja
+lo hereda (`69-*`). Los colores: el naranja Corillo primero, el rojo en vivo, «+» al final, dos filas como mucho, y un
+color propio va al borde y queda en los últimos 3 (`72b`, `72c`). Al reabrir: el zoom y el foco vuelven igual (horizontal y vertical).
 
 **Color en el CI**: `.github/scripts/video-slog3.py` hace una imagen «grabada en S-Log3 / S-Gamut3.Cine» con su propia
 copia de las fórmulas de Sony (no las de la app): 7 barras (colores de 709 pasados a S-Gamut3.Cine) y 8 cartulinas grises
@@ -427,6 +489,28 @@ costo (sin color / LUT / LUT + ajustes, mediana de 3 rondas alternadas) y que si
 el retraso en el mezclador). Al final deja un look al 70 % con exposición en la cámara de prueba y `--autotest-reopen`
 exige que vuelva igual, con sus dos filtros.
 
+**Galería con una biblioteca grande en el CI** (`AutoTest.LutGallery.cs`, `FakeLutLibrary.cs`): arma una biblioteca de
+mentira como la de Marcos en `%TEMP%\sp4-luts-prueba\Luts`: **352 LUTs en 60 carpetas** (114 MB; 231 de 17³, 118 de 33³,
+un 65³, uno roto, hasta 3 niveles: `PGS Slog3 Contemporary\Slog3`, `…\Rec 709`, `EV.Film LUTs`, `Cinesol 35mm`,
+`FILMIC\Panasonic VLOG`, `Tom Noske iPhone\Extras`, `Panasonic S9 BaseLUTs`, `Vincent PowerGrade\Slog3\Noche`…), más una
+carpeta oculta, una del sistema y un junction a la raíz que no se deben contar. Lo esperado sale de cómo se arma, no del
+clasificador. Exige: cuántos y cuántos grupos, filtro de fábrica (S-Log3 con el S-Log3 puesto; Rec.709 al reabrir con un
+LUT creativo), cada filtro, plegar, buscar («noske» → 16 en 2 grupos; «powergrade noche» → 6), el 65³ con miniatura, el
+roto con «No se pudo leer», recorrer toda la lista sin trabarse, poner un LUT de una subcarpeta (el gris sale rojizo en el
+lienzo), y al reabrir la app: carpeta, favorito y último LUT en `ajustes.json` y la galería con todo marcado.
+
+Medido en el runner (run 50510005738, sin tarjeta: WARP), desde cero (sin miniaturas guardadas):
+
+| | |
+|---|---|
+| buscar los 352 (111 carpetas) | 116 ms |
+| primera pintura / carpeta dibujada / miniaturas visibles listas | 335 / 387 / 1146 ms |
+| miniaturas hechas al abrir | 14 (las que se ven y media pantalla más), 15 cubos leídos |
+| mayor bloqueo de la interfaz al abrir / al recorrer las 352 (42 pasos) | 273 / 61 ms |
+| leer el 65³ | 255 ms |
+| memoria: al abrir / después de recorrer todo | +40 MB / +85 MB (cubos en caché 34.5 MB) |
+| abrir otra vez (miniaturas del disco) | carpeta 276 ms, miniaturas visibles 448 ms, 34 de 34 del disco |
+
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
 --seconds N --video ARCHIVO --music CARPETA --camera-video ARCHIVO --color-video ARCHIVO --out DIR --x264-preset P`;
 `--autotest-reopen --out DIR`.
@@ -434,8 +518,9 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 ## Lo que falta (primera versión)
 
 - Cada escena tiene sus propias fuentes (no se comparten entre escenas).
-- No se puede recortar (crop) una fuente; moverla y cambiarle el tamaño sí.
+- No se puede recortar (crop) una fuente a mano; moverla, cambiarle el tamaño y acercarla dentro de la forma sí.
 - La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara». Tampoco el costo del estilo en una tarjeta de verdad.
+- Acercar: falta probarlo en la PC con la ZV-E10 por la Streamer X (1920×1080) y la rueda de un ratón de verdad (en el CI la rueda se simula con el mismo código).
 - El audio de una cámara sale silenciado de fábrica (las webcams suelen traer un micrófono malo); en capturadoras se prende con «Usar el audio del aparato (HDMI)».
 - El color (LUT) no se ha probado con una cámara en Log de verdad (Sony ZV-E10 en S-Log3 por la RØDE Streamer X) ni con la carpeta de LUTs de Marcos: ver «Color».
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
