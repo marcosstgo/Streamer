@@ -46,6 +46,14 @@ public sealed partial class AutoTest
         var eng = _vm.Engine!;
         var video = _vm.Scenes.SelectMany(sc => sc.Sources).FirstOrDefault(x => x.Name == AutoTestNames.Video);
         if (video?.Obs == null) { _failures.Add("audio del video: no está el «Video de prueba»"); return (-100, -100); }
+        // Primero la mezcla completa un segundo (que el medidor oye algo), después solo el video.
+        double fullRms;
+        using (var full = ObsMixMeter.Start(eng))
+        {
+            await Task.Delay(1200);
+            fullRms = full?.Read().RmsDb ?? -100;
+        }
+        var vch = _vm.Mixer.FirstOrDefault(c => c.Config.Id == video.Config.Id);
         var muted = new List<(ObsSource Src, bool Was)>();
         foreach (var ch in _vm.Mixer)
             if (ch.Obs != null && !ReferenceEquals(ch.Obs, video.Obs) && ch.Config.Id != video.Config.Id) { muted.Add((ch.Obs, ch.Obs.Muted)); ch.Obs.Muted = true; }
@@ -60,8 +68,13 @@ public sealed partial class AutoTest
             meter.Reset();
             await Task.Delay(3000);
             var (rms, peak, n) = meter.Read();
-            r["audio_video_" + label] = new { rms_dbfs = rms, pico_dbfs = peak, muestras = n, estado_video = video.Obs.MediaState.ToString() };
-            AppLog.Info($"Autotest audio del video ({label}): RMS {rms} dBFS, pico {peak} dBFS ({n} muestras, {video.Obs.MediaState})");
+            var diag = new
+            {
+                visible = video.Visible, silenciado = video.Obs.Muted, volumen = video.Obs.Volume, medidor_canal_db = vch?.LeftDb,
+                canal_en_mezclador = vch != null, silenciados = muted.Count, mezcla_completa_rms = fullRms,
+            };
+            r["audio_video_" + label] = new { rms_dbfs = rms, pico_dbfs = peak, muestras = n, estado_video = video.Obs.MediaState.ToString(), diag };
+            AppLog.Info($"Autotest audio del video ({label}): RMS {rms} dBFS, pico {peak} dBFS ({n} muestras, {video.Obs.MediaState}); {System.Text.Json.JsonSerializer.Serialize(diag)}");
             return (rms, peak);
         }
         finally
