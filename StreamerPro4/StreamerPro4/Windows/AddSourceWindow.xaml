@@ -39,7 +39,9 @@
         <Border Grid.Row="2" Style="{StaticResource Tarjeta}" Margin="24,0,24,0" Padding="8">
             <DockPanel>
             <!-- Solo cámara: resolución y cuadros reales del aparato, mantener activa, audio del HDMI y «Avanzado» -->
-            <c:CameraSettingsPanel x:Name="PanelCamara" DockPanel.Dock="Bottom" Margin="6,10,6,4" Visibility="Collapsed"/>
+            <ScrollViewer x:Name="ScrollCamara" DockPanel.Dock="Bottom" MaxHeight="380" VerticalScrollBarVisibility="Auto" Margin="6,10,0,4" Visibility="Collapsed">
+                <c:CameraSettingsPanel x:Name="PanelCamara" Margin="0,0,8,0"/>
+            </ScrollViewer>
             <Grid>
                 <ListBox x:Name="Opciones" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}" MouseDoubleClick="Agregar_Click"
                          SelectionChanged="Opciones_Changed">

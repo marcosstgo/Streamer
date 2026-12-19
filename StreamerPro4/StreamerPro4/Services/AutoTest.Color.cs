@@ -191,11 +191,14 @@ public sealed partial class AutoTest
                 for (int i = 0; i < 60 && (gal.ThumbsDone < gal.ThumbsWanted || gal.ThumbsWanted == 0); i++) await Task.Delay(250);
                 if (gal.Find(BuiltInLut.Prefix + "noche-gamer") is { } fav) gal.SetFavorite(fav, true);
                 await Task.Delay(700);
-                r["galeria"] = new { miniaturas = gal.ThumbsDone, esperadas = gal.ThumbsWanted, foto_de_la_fuente = gal.UsedSourceFrame, favoritos = _vm.Settings.LutFavorites.ToList() };
+                r["galeria"] = new { foto = _vm.LastThumbnailPath, miniaturas = gal.ThumbsDone, esperadas = gal.ThumbsWanted, foto_de_la_fuente = gal.UsedSourceFrame, favoritos = _vm.Settings.LutFavorites.ToList() };
                 AppLog.Info($"Autotest color: galería con {gal.ThumbsDone}/{gal.ThumbsWanted} miniaturas, foto de la fuente {gal.UsedSourceFrame}");
                 if (gal.ThumbsDone < 12) _failures.Add($"color: la galería hizo {gal.ThumbsDone} miniaturas (esperaba 12: 10 incluidos y 2 de la carpeta)");
                 if (!gal.UsedSourceFrame) _failures.Add("color: las miniaturas no usaron la foto de la fuente");
                 if (_vm.ColorFilterCount != 2) _failures.Add($"color: con la galería abierta hay {_vm.ColorFilterCount} filtros de color (las miniaturas no deben poner filtros)");
+                gal.SaveDebug(Path.Combine(_o.OutDir, "62c-foto-para-miniaturas.png"), Path.Combine(_o.OutDir, "62d-miniatura-slog3.png"), slog3);
+                AppLog.Info($"Autotest color: foto para miniaturas por «{_vm.LastThumbnailPath}», brillo {gal.FrameLuma:0}");
+                if (gal.FrameLuma < 10) _failures.Add($"color: la foto para las miniaturas salió negra (brillo {gal.FrameLuma:0}, por {_vm.LastThumbnailPath})");
                 Shot(gal, "62-galeria-luts.png");
                 gal.Desplazar.ScrollToEnd();
                 await Task.Delay(500);
@@ -286,7 +289,9 @@ public sealed partial class AutoTest
                 };
                 addCam.PanelCamara.SetModes(fake, null, 60, "Cam Link 4K");
                 addCam.PanelCamara.ExpandAdvanced();
-                await Task.Delay(800);
+                await Task.Delay(500);
+                addCam.ScrollCamara.ScrollToEnd();
+                await Task.Delay(500);
                 var col = addCam.PanelCamara.Collect();
                 r["capturadora_de_fabrica"] = col;
                 if (!col.TryGetValue(CameraKeys.Resolution, out var res) || res != "1920x1080" || col.GetValueOrDefault(CameraKeys.Fps) != "60")

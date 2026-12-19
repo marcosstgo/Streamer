@@ -46,6 +46,7 @@
     <sys:String x:Key="s.galeria.carpeta.vacia">Esta carpeta no tiene archivos .cube ni .png. Si copias alguno, sale solo.</sys:String>
     <sys:String x:Key="s.galeria.listo">Listo</sys:String>
     <sys:String x:Key="s.galeria.puesto">Puesto: {0} al {1:0} %</sys:String>
+    <sys:String x:Key="s.camara.automatico">Automático</sys:String>
     <sys:String x:Key="s.camara.ajustes">Ajustes de captura</sys:String>
     <sys:String x:Key="s.camara.leyendo">Leyendo lo que da el aparato…</sys:String>
     <sys:String x:Key="s.camara.sinmodos">El aparato no dio su lista de resoluciones: se usa la que prefiera.</sys:String>

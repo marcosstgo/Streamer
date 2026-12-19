@@ -38,8 +38,8 @@ public partial class AddSourceWindow : Window
         Loaded += async (_, _) => await LoadAsync();
         if (kind == SourceKind.Camera)
         {
-            PanelCamara.Visibility = Visibility.Visible;
-            Height = 780;
+            ScrollCamara.Visibility = Visibility.Visible;
+            Height = 800;
             if (_console)
             {
                 Icono.Text = Glyphs.Game;

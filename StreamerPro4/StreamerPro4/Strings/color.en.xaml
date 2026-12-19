@@ -46,6 +46,7 @@
     <sys:String x:Key="s.galeria.carpeta.vacia">This folder has no .cube or .png files. Copy some in and they show up on their own.</sys:String>
     <sys:String x:Key="s.galeria.listo">Done</sys:String>
     <sys:String x:Key="s.galeria.puesto">Applied: {0} at {1:0} %</sys:String>
+    <sys:String x:Key="s.camara.automatico">Automatic</sys:String>
     <sys:String x:Key="s.camara.ajustes">Capture settings</sys:String>
     <sys:String x:Key="s.camara.leyendo">Reading what the device offers…</sys:String>
     <sys:String x:Key="s.camara.sinmodos">The device did not list its resolutions: using its preferred one.</sys:String>

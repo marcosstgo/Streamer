@@ -22,10 +22,10 @@ public partial class CameraSettingsPanel : UserControl
     public CameraSettingsPanel()
     {
         InitializeComponent();
-        Formato.ItemsSource = new[] { new Option("", L.T("s.camara.auto")), new Option("nv12", "NV12"), new Option("yuy2", "YUY2"), new Option("mjpeg", "MJPEG") };
-        Rango.ItemsSource = new[] { new Option("", L.T("s.camara.auto")), new Option("partial", L.T("s.camara.rango.parcial")), new Option("full", L.T("s.camara.rango.completo")) };
-        Espacio.ItemsSource = new[] { new Option("", L.T("s.camara.auto")), new Option("709", "Rec. 709"), new Option("601", "Rec. 601") };
-        Bufer.ItemsSource = new[] { new Option("", L.T("s.camara.auto")), new Option("on", L.T("s.camara.si")), new Option("off", L.T("s.camara.bufer.no")) };
+        Formato.ItemsSource = new[] { new Option("", L.T("s.camara.automatico")), new Option("nv12", "NV12"), new Option("yuy2", "YUY2"), new Option("mjpeg", "MJPEG") };
+        Rango.ItemsSource = new[] { new Option("", L.T("s.camara.automatico")), new Option("partial", L.T("s.camara.rango.parcial")), new Option("full", L.T("s.camara.rango.completo")) };
+        Espacio.ItemsSource = new[] { new Option("", L.T("s.camara.automatico")), new Option("709", "Rec. 709"), new Option("601", "Rec. 601") };
+        Bufer.ItemsSource = new[] { new Option("", L.T("s.camara.automatico")), new Option("on", L.T("s.camara.si")), new Option("off", L.T("s.camara.bufer.no")) };
         Formato.SelectedIndex = Rango.SelectedIndex = Espacio.SelectedIndex = Bufer.SelectedIndex = 0;
         SetModes(Array.Empty<CameraMode>(), null, 30);
     }

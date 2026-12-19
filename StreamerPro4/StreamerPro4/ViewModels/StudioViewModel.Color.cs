@@ -178,7 +178,45 @@ public sealed partial class StudioViewModel
         if (_lut.TryGetValue(s.Config.Id, out var a)) off.Add(a);
         if (_adjust.TryGetValue(s.Config.Id, out var b)) off.Add(b);
         if (_style.TryGetValue(s.Config.Id, out var st)) off.Add(st);
-        return Engine.GrabSource(s.Obs, width, off);
+        var g = Engine.GrabSource(s.Obs, width, off);
+        if (g is { } f && !IsBlack(f.Rgba)) { LastThumbnailPath = "fuente"; return g; }
+        // Plan B: sin filtros de color, lo que sale en el lienzo es la fuente tal cual: se recorta de ahí.
+        if (!HasColorFilters(s.Config.Id) && s.Config.Visible && s.Item != null && Engine.GrabCanvas() is { } c)
+        {
+            var v = VisibleRect(s);
+            var crop = Downscale(c.W, c.H, c.Rgba, v, width);
+            if (crop != null && !IsBlack(crop.Value.Rgba)) { LastThumbnailPath = "lienzo"; AppLog.Info("Miniaturas: la foto de la fuente salió negra; se usa el lienzo"); return crop; }
+        }
+        LastThumbnailPath = "ninguna";
+        AppLog.Warn($"Miniaturas: la foto de «{s.Config.Name}» salió {(g == null ? "vacía" : "negra")}");
+        return null;
+    }
+
+    /// <summary>De dónde salió la última foto para las miniaturas (para el autotest).</summary>
+    public string LastThumbnailPath { get; private set; } = "";
+
+    static bool IsBlack(byte[] rgba)
+    {
+        int max = 0;
+        for (int i = 0; i < rgba.Length; i += 16) max = Math.Max(max, Math.Max(rgba[i], Math.Max(rgba[i + 1], rgba[i + 2])));
+        return max < 10;
+    }
+
+    /// <summary>Un pedazo del lienzo achicado a <paramref name="width"/> de ancho (vecino más cercano).</summary>
+    static (int W, int H, byte[] Rgba)? Downscale(int cw, int ch, byte[] src, LayoutRect r, int width)
+    {
+        int x0 = Math.Clamp((int)r.X, 0, cw - 1), y0 = Math.Clamp((int)r.Y, 0, ch - 1);
+        int rw = Math.Clamp((int)r.W, 1, cw - x0), rh = Math.Clamp((int)r.H, 1, ch - y0);
+        if (rw < 8 || rh < 8) return null;
+        int w = Math.Min(width, rw), h = Math.Max(2, (int)Math.Round(w * (double)rh / rw));
+        var px = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int sx = x0 + x * rw / w, sy = y0 + y * rh / h, si = (sy * cw + sx) * 4, di = (y * w + x) * 4;
+                px[di] = src[si]; px[di + 1] = src[si + 1]; px[di + 2] = src[si + 2]; px[di + 3] = 255;
+            }
+        return (w, h, px);
     }
 
     void SaveAppSettings()

@@ -189,6 +189,23 @@ public partial class LutGalleryWindow : Window
         return (w, h, px);
     }
 
+    /// <summary>Para el autotest: guarda la foto de la fuente y una miniatura (para ver qué salió).</summary>
+    public void SaveDebug(string framePath, string thumbPath, string lutId)
+    {
+        static void Png(BitmapSource b, string path)
+        {
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(b));
+            using var f = File.Create(path);
+            enc.Save(f);
+        }
+        if (_frame is { } fr) Png(ToBitmap(fr.W, fr.H, fr.Rgba), framePath);
+        if (Find(lutId)?.Thumb is BitmapSource t) Png(t, thumbPath);
+    }
+
+    /// <summary>Brillo promedio (0..255) de la foto de la fuente.</summary>
+    public double FrameLuma => _frame is { } f ? Enumerable.Range(0, f.Rgba.Length / 4).Average(i => (f.Rgba[i * 4] + f.Rgba[i * 4 + 1] + f.Rgba[i * 4 + 2]) / 3.0) : -1;
+
     // ================================================================ Mi carpeta
 
     void LoadFolder()
