@@ -189,7 +189,10 @@ del último cambio. Sirve para cualquier fuente con estilo (cámara, video, imag
 - Se guarda en el estilo de cada lienzo en `escenas.json` (`Zoom`, `FocusX`, `FocusY`); un archivo viejo abre a 100 %
   centrado. Cambiar de estilo de un clic no pierde el zoom.
 
-**Costo medido**: COSTO_ZOOM
+**Costo medido** (CI, run 50511445344; la cámara de prueba en círculo con borde, transmitiendo con x264; WARP en el CPU,
+el peor caso): cuadro a 100 % **54.6 ms**, a 160 % **52.6 ms** (−1.9 ms: ruido; mediana de 3 rondas alternadas); el
+filtro se dibuja igual en los dos (139 contra 141 veces). Es el mismo paso: acercar **no cuesta**. «Limpia» acercada: 0
+filtros. Falta medirlo en la PC.
 
 ## Color (LUT) para cámaras en Log
 
