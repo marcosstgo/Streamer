@@ -51,7 +51,8 @@ public static class SourceFactory
             case SourceKind.Media when VideoKeys.IsPlaylist(c):
                 // Lista de videos: como «Música», un archivo a la vez y sin bucle; al terminar, el reproductor pone el
                 // siguiente en la misma fuente (la caja, el estilo y el color de la escena no se tocan).
-                // Sin pausa: se queda el último cuadro hasta que abre el siguiente (no se ve un hueco).
+                // Cambio rápido: el siguiente entra en cuanto termina; ffmpeg_source_start borra la imagen al abrirlo
+                // (clear_on_media_end y looping apagados: obs-ffmpeg-source.c L327–330), así que puede verse un instante de negro.
                 // Con pausa: al terminar se limpia (negro) y el siguiente entra después de la pausa.
                 s["is_local_file"] = true;
                 s["local_file"] = Get(MusicKeys.TrackFile);

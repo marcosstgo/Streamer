@@ -835,7 +835,7 @@
                                                 <TextBlock x:Name="TextoEtiquetaV" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                             <Border x:Name="MarcoV" Grid.Row="1" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent">
-                                                <c:PreviewHost x:Name="VistaVertical"/>
+                                                <c:PreviewHost x:Name="VistaVertical" Visibility="{Binding PreviewOn, Converter={StaticResource BoolVis}}"/>
                                             </Border>
                                         </Grid>
                                     </Grid>

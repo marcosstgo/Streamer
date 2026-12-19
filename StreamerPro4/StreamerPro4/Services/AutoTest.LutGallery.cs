@@ -165,6 +165,24 @@ public sealed partial class AutoTest
             if (big.Size != 65 || bigTile?.Thumb == null || bigTile.Failed) Falla("el 65³ no hizo su miniatura");
             if (broken == null || !broken.Failed) Falla("el .cube roto no salió como «No se pudo leer»");
 
+            // ---- Reparar el roto (mismo nombre, otro contenido): la fila se renueva y deja de decir «No se pudo leer»
+            //      (revisión de Copilot, PR #3: la clave de la fila era solo la ruta y se quedaba la tarjeta vieja).
+            File.Copy(StudioViewModel.LutPath(BuiltInLut.Prefix + "frio")!, lib.BrokenPath, overwrite: true);
+            File.SetLastWriteTimeUtc(lib.BrokenPath, DateTime.UtcNow.AddSeconds(5));
+            LutTile? fixedTile = null;
+            for (int i = 0; i < 60; i++)
+            {
+                await Task.Delay(250);
+                fixedTile = gal.ShownTile(lib.BrokenPath);
+                if (fixedTile != null && !ReferenceEquals(fixedTile, broken)) break;
+            }
+            await gal.WaitVisibleThumbsAsync(10000);
+            fixedTile = gal.ShownTile(lib.BrokenPath);
+            await ShotSettled(gal, "62f-galeria-roto-reparado.png");
+            g["cubo_reparado"] = new { fila_nueva = fixedTile != null && !ReferenceEquals(fixedTile, broken), no_se_pudo_leer = fixedTile?.Failed, miniatura = fixedTile?.Thumb != null };
+            if (fixedTile == null || ReferenceEquals(fixedTile, broken)) Falla("al reparar el .cube roto la fila se quedó con la tarjeta vieja");
+            else if (fixedTile.Failed || fixedTile.Thumb == null) Falla("el .cube reparado sigue como «No se pudo leer» o sin miniatura");
+
             // ---- Recorrer toda la biblioteca de arriba abajo: que no se trabe
             gal.Search("");
             gal.SelectChip(LutChip.All);

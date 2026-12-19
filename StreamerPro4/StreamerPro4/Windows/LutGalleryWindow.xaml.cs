@@ -331,6 +331,12 @@ public partial class LutGalleryWindow : Window
 
     bool MatchSearch(LutTile t) => LutLibrary.MatchesSearch(t.Name, t.Entry != null ? t.RelativeDir : t.Detail, _query);
 
+    /// <summary>
+    /// La clave de una tarjeta en su fila: un archivo de «Mi carpeta» lleva su fecha y tamaño, así un LUT sobrescrito o
+    /// reparado cambia la fila (miniatura nueva, sin el «Failed» viejo) en vez de quedarse con la tarjeta anterior.
+    /// </summary>
+    internal static string TileKey(LutTile t) => t.Entry is { } e ? $"{t.Id}@{e.Stamp.Ticks}:{e.Size}" : t.Id;
+
     void Rebuild()
     {
         var rows = new List<GalleryRow>();
@@ -339,7 +345,7 @@ public partial class LutGalleryWindow : Window
             for (int i = 0; i < list.Count; i += _columns)
             {
                 var chunk = list.Skip(i).Take(_columns).ToList();
-                rows.Add(new TilesRow { Key = prefix + "|" + string.Join("|", chunk.Select(t => t.Id)), Tiles = chunk });
+                rows.Add(new TilesRow { Key = prefix + "|" + string.Join("|", chunk.Select(TileKey)), Tiles = chunk });
             }
         }
 
@@ -877,6 +883,10 @@ public partial class LutGalleryWindow : Window
         if (t.Failed) { AppLog.Warn("LUT que no se pudo leer, no se pone: " + t.Id); return; }
         _vm.ApplyLut(_source, t.Id);
     }
+
+    /// <summary>La tarjeta que de verdad está en las filas que se ven (pruebas: que un archivo cambiado se renueve).</summary>
+    public LutTile? ShownTile(string id) =>
+        _rows.OfType<TilesRow>().SelectMany(r => r.Tiles).FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
 
     public LutTile? Find(string id) =>
         _builtIns.FirstOrDefault(t => t.Id == id) ?? (_byPath.TryGetValue(id, out var t) ? t : null);

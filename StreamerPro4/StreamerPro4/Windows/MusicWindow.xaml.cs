@@ -8,7 +8,7 @@ namespace StreamerPro4.Windows;
 /// <summary>
 /// Agregar una fuente «Música» (carpeta o archivos, subcarpetas, aleatorio y repetir) o, con <c>video: true</c>, un
 /// «Video o archivo»: «Un archivo» (como siempre) o «Una carpeta (lista)» que toca los videos uno tras otro
-/// (por nombre o al azar, repetir la lista, sin pausa o un segundo en negro entre videos).
+/// (por nombre o al azar, repetir la lista, cambio rápido o un segundo en negro entre videos).
 /// </summary>
 public partial class MusicWindow : Window
 {

@@ -381,9 +381,9 @@
     <sys:String x:Key="s.video.pornombre">By name</sys:String>
     <sys:String x:Key="s.video.alazar">Shuffle</sys:String>
     <sys:String x:Key="s.video.entre">Between videos</sys:String>
-    <sys:String x:Key="s.video.sinpausa">No gap</sys:String>
+    <sys:String x:Key="s.video.sinpausa">Quick change</sys:String>
     <sys:String x:Key="s.video.pausanegro">1 second of black</sys:String>
-    <sys:String x:Key="s.video.sinpausa.ayuda">With no gap the last frame stays until the next video opens.</sys:String>
+    <sys:String x:Key="s.video.sinpausa.ayuda">Quick change goes to the next video as soon as the previous one ends; a brief black frame may show while it opens.</sys:String>
     <sys:String x:Key="s.video.envivo">Start the playlist when going live</sys:String>
     <sys:String x:Key="s.video.vacia">No videos in the folder</sys:String>
     <sys:String x:Key="s.video.fin">End of playlist</sys:String>

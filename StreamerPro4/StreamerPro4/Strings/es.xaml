@@ -381,9 +381,9 @@
     <sys:String x:Key="s.video.pornombre">Por nombre</sys:String>
     <sys:String x:Key="s.video.alazar">Al azar</sys:String>
     <sys:String x:Key="s.video.entre">Entre videos</sys:String>
-    <sys:String x:Key="s.video.sinpausa">Sin pausa</sys:String>
+    <sys:String x:Key="s.video.sinpausa">Cambio rápido</sys:String>
     <sys:String x:Key="s.video.pausanegro">1 segundo en negro</sys:String>
-    <sys:String x:Key="s.video.sinpausa.ayuda">Sin pausa se queda el último cuadro hasta que abre el siguiente video.</sys:String>
+    <sys:String x:Key="s.video.sinpausa.ayuda">Cambio rápido pasa al siguiente video en cuanto termina el anterior; al abrirlo puede verse un instante de negro.</sys:String>
     <sys:String x:Key="s.video.envivo">Empezar la lista al salir en vivo</sys:String>
     <sys:String x:Key="s.video.vacia">No hay videos en la carpeta</sys:String>
     <sys:String x:Key="s.video.fin">Se acabó la lista</sys:String>

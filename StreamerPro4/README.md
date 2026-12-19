@@ -71,15 +71,17 @@ silenciar o bajar el video, o reclamar derechos).
 
 **+ Agregar fuente → Video o archivo** pregunta **Un archivo** (como siempre: un video en bucle) o **Una carpeta
 (lista)**: toca los videos de la carpeta uno tras otro (mp4, mkv, mov, webm, flv, ts, m4v y avi; lo demás se ignora).
-Opciones: orden **Por nombre** o **Al azar**, **Repetir la lista** (prendido de fábrica) y **Entre videos**: **Sin pausa**
+Opciones: orden **Por nombre** o **Al azar**, **Repetir la lista** (prendido de fábrica) y **Entre videos**: **Cambio rápido**
 (de fábrica) o **1 segundo en negro**.
 
 - Es la misma `ffmpeg_source` de siempre (sin VLC ni otro plugin): al llegar `media_ended` se cambia `local_file`, igual
   que en «Música» (el mismo `MusicPlayer`). La fuente y su elemento de escena son los mismos, así que la **posición,
   tamaño, estilo y color no cambian** al pasar de un video a otro (un video de otro tamaño cabe en la misma caja).
-- **Sin pausa**: `clear_on_media_end` apagado, así el último cuadro se queda hasta que abre el siguiente y no se ve un
-  hueco. No se precarga el siguiente: con una sola `ffmpeg_source` no se puede, y una segunda fuente por lista
-  duplicaría la decodificación; el último cuadro tapa el cambio. **Con pausa**: la fuente se limpia al terminar y el
+- **Cambio rápido** (antes «Sin pausa»): el siguiente entra en cuanto termina el anterior, pero **puede verse un instante
+  de negro**: con `clear_on_media_end` y `looping` apagados, `ffmpeg_source_start` borra la imagen al abrir el archivo
+  nuevo (`obs_source_output_video(s->source, NULL)`, obs-ffmpeg-source.c L327–330 de OBS 33.0.3), así que el último
+  cuadro no tapa el cambio. Quitar ese hueco pediría una segunda fuente que precargue el siguiente (duplicaría la
+  decodificación); por ahora no se promete. **Con pausa**: la fuente se limpia al terminar y el
   siguiente entra a los 1000 ms.
 - **Leer con la tarjeta** se decide solo por cada video (más de 1920×1080 → tarjeta), cuando FFmpeg dice su tamaño. Si
   se cambia a mano en la tarjeta, se queda así para toda la lista (`hw_decode_manual`).

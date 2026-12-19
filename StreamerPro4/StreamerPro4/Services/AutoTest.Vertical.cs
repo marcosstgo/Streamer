@@ -112,6 +112,15 @@ public sealed partial class AutoTest
             // Con los dos, el audio sale una vez (el lienzo vertical no mezcla): igual que en «Horizontal», no 6 dB más.
             var (audioB, _) = await MeasureVideoAudio("ambos", r);
             if (Math.Abs(audioB - audioH) > 1.5) _failures.Add($"audio del video: en «Horizontal + Vertical» va a {audioB} dBFS y en «Horizontal» a {audioH} (¿doble o perdido?)");
+            // Vista previa apagada: las dos vistas nativas se esconden (si no, la vertical tapa «Vista previa apagada»).
+            _vm.PreviewOn = false;
+            await Task.Delay(800);
+            r["vista_apagada_ambos"] = new { horizontal = _window.Vista.Visibility.ToString(), vertical = _window.VistaVertical.Visibility.ToString(), aviso = _window.VistaApagada.Visibility.ToString() };
+            Shot("60b-ambos-vista-apagada.png");
+            if (_window.VistaVertical.Visibility == System.Windows.Visibility.Visible || _window.Vista.Visibility == System.Windows.Visibility.Visible)
+                _failures.Add("vertical: con la vista previa apagada una vista nativa sigue visible (tapa el aviso)");
+            _vm.PreviewOn = true;
+            await Task.Delay(800);
 
             // Lo que sale: la cámara arriba (un tercio) y el juego abajo, llenos (sin barras negras).
             var shot = CanvasShot.Grab(vc);

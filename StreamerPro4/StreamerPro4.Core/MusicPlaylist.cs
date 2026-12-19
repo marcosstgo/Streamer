@@ -31,7 +31,7 @@ public static class VideoKeys
 {
     /// <summary>"true" = toca la carpeta en lista (falta = un solo archivo en «local_file», como siempre).</summary>
     public const string Playlist = "playlist";
-    /// <summary>Pausa en negro entre videos, en ms (falta o 0 = sin pausa: se queda el último cuadro hasta el siguiente).</summary>
+    /// <summary>Pausa en negro entre videos, en ms (falta o 0 = cambio rápido: el siguiente entra en cuanto termina, con un posible instante de negro).</summary>
     public const string GapMs = "gap_ms";
     /// <summary>"true" = la persona escogió «Leer con la tarjeta» a mano: ya no se decide solo por cada video.</summary>
     public const string HwManual = "hw_decode_manual";
