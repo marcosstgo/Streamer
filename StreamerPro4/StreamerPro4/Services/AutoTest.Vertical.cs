@@ -59,6 +59,11 @@ public sealed partial class AutoTest
             if (ch.Obs != null && !ReferenceEquals(ch.Obs, video.Obs) && ch.Config.Id != video.Config.Id) { muted.Add((ch.Obs, ch.Obs.Muted)); ch.Obs.Muted = true; }
         bool videoWasMuted = video.Obs.Muted;
         video.Obs.Muted = false;
+        // Sin 🎧 mientras se mide: con «Escuchar» prendido libobs calla la fuente en la mezcla si hay una captura del
+        // escritorio del mismo aparato que no está silenciada (obs-audio.c should_silence_monitored_source), y en el
+        // runner esa captura no tiene aparato, así que nunca procesa su silencio. Es lo correcto en una PC; aquí estorba.
+        bool videoWasMonitored = vch?.Monitor ?? false;
+        if (vch != null) vch.Monitor = false;
         try
         {
             if (video.Obs.MediaState is MediaState.Ended or MediaState.Stopped) video.Obs.MediaRestart();
@@ -80,6 +85,7 @@ public sealed partial class AutoTest
         finally
         {
             video.Obs.Muted = videoWasMuted;
+            if (vch != null) vch.Monitor = videoWasMonitored;
             foreach (var (src, was) in muted) src.Muted = was;
         }
     }
