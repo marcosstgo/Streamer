@@ -228,4 +228,30 @@ public class VerticalTests
         Near(0.5, l.Items[0].FocusX);
         Near(1, l.Items[0].FocusY);
     }
+
+    [Fact]
+    public void Game_is_what_the_audience_sees_and_big_extras_start_hidden()
+    {
+        var src = new List<SourceConfig>
+        {
+            new() { Id = "cam", Kind = SourceKind.Camera, Transform = new SourceTransform { X = 0.7, Y = 0.7, W = 0.25, H = 0.25 } },
+            new() { Id = "capa", Kind = SourceKind.Image },            // capa de pantalla completa (transparente)
+            new() { Id = "video", Kind = SourceKind.Media },           // tapa a la pantalla
+            new() { Id = "pantalla", Kind = SourceKind.Monitor },
+            new() { Id = "oculto", Kind = SourceKind.Game, Visible = false },
+            new() { Id = "fondo", Kind = SourceKind.Color },
+        };
+        var cam = VerticalMath.FindCamera(src);
+        Assert.Equal("video", VerticalMath.FindGame(src, cam)!.Id);
+        var l = VerticalMath.Build(VerticalTemplate.CameraTop, src);
+        Assert.True(l.Get("video")!.Fill);
+        Assert.False(l.Get("capa")!.Visible);
+        Assert.False(l.Get("pantalla")!.Visible);
+        Assert.True(l.Get("fondo")!.Visible);
+        // Lo que se prendió a mano se queda prendido al cambiar de plantilla.
+        l.Get("capa")!.Visible = true;
+        var l2 = VerticalMath.Build(VerticalTemplate.Split, src, l);
+        Assert.True(l2.Get("capa")!.Visible);
+        Assert.False(l2.Get("pantalla")!.Visible);
+    }
 }

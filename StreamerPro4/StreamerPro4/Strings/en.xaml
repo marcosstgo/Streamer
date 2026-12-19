@@ -319,7 +319,7 @@
     <sys:String x:Key="s.v.act.reconectado">Vertical: reconnected</sys:String>
     <sys:String x:Key="s.v.error.caida">The vertical dropped: {0}. The horizontal is still live.</sys:String>
     <sys:String x:Key="s.v.ajustes">Vertical destination</sys:String>
-    <sys:String x:Key="s.v.perdidos"> dropped</sys:String>
+    <sys:String x:Key="s.v.perdidos">dropped</sys:String>
     <sys:String x:Key="s.v.reintentar">Retry</sys:String>
     <sys:String x:Key="s.v.pista">Vertical: drag to choose what shows · Ctrl + drag moves the region · corners resize</sys:String>
     <sys:String x:Key="s.v.pista.h">Click a preview to edit it: templates, style and handles act on the active canvas</sys:String>
@@ -343,4 +343,6 @@
     <sys:String x:Key="s.aj.v.nota.custom">Any RTMP or RTMPS server that accepts vertical video.</sys:String>
     <sys:String x:Key="s.aj.v.error.bitrate">The vertical bitrate must be between 500 and 20000 kbps.</sys:String>
     <sys:String x:Key="s.aj.v.error.servidor">The vertical server must start with rtmp:// or rtmps://.</sys:String>
+    <sys:String x:Key="s.v.quitar">Shown in the vertical · click to hide it there</sys:String>
+    <sys:String x:Key="s.v.mostrar">Not in the vertical · click to show it</sys:String>
 </ResourceDictionary>

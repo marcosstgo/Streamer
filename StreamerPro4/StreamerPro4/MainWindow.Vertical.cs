@@ -246,4 +246,23 @@ public partial class MainWindow
     }
 
     async void ReintentarVertical_Click(object sender, RoutedEventArgs e) => await _vm.RetryVerticalAsync();
+
+    /// <summary>En el vertical: si la fuente escogida sale o no (logos y capas grandes empiezan escondidos).</summary>
+    void SyncInVerticalButton(SourceVM? s)
+    {
+        bool show = _vm.VerticalActive && s?.VConfig != null;
+        BotonEnVertical.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        bool on = s!.VConfig!.Visible;
+        BotonEnVertical.Content = on ? "\uE890" : "\uED1A";
+        BotonEnVertical.Opacity = on ? 1 : 0.55;
+        BotonEnVertical.ToolTip = L.T(on ? "s.v.quitar" : "s.v.mostrar");
+    }
+
+    void EnVertical_Click(object sender, RoutedEventArgs e)
+    {
+        if (VisualSelected is not { VConfig: { } vc } s) return;
+        _vm.SetVerticalVisible(s, !vc.Visible);
+        RefreshSourceBar();
+    }
 }
