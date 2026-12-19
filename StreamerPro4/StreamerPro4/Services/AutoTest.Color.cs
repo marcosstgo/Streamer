@@ -174,51 +174,8 @@ public sealed partial class AutoTest
             _window.ColorPanelOpen = false;
             await Task.Delay(300);
 
-            // «Mi carpeta»: una copia de un look (.cube) y un PNG hecho aquí (sepia), para ver que salen y que el PNG funciona.
-            string myDir = Path.Combine(_o.OutDir, "mis-luts");
-            Directory.CreateDirectory(myDir);
-            File.Copy(StudioViewModel.LutPath(BuiltInLut.Prefix + "frio")!, Path.Combine(myDir, "Mi frio.cube"), true);
-            string pngPath = Path.Combine(myDir, "Sepia de prueba.png");
-            WriteSepiaPng(pngPath);
-            _window.ColorPanelControl.Show(_vm, log);
-            var gal = _window.ColorPanelControl.OpenGallery();
-            if (gal == null) { _failures.Add("color: no abrió la galería"); }
-            else
-            {
-                gal.Left = 40; gal.Top = 40;
-                await Task.WhenAny(gal.Ready, Task.Delay(15000));
-                await gal.UseFolderAsync(myDir);
-                for (int i = 0; i < 60 && (gal.ThumbsDone < gal.ThumbsWanted || gal.ThumbsWanted == 0); i++) await Task.Delay(250);
-                if (gal.Find(BuiltInLut.Prefix + "noche-gamer") is { } fav) gal.SetFavorite(fav, true);
-                await Task.Delay(700);
-                r["galeria"] = new { foto = _vm.LastThumbnailPath, miniaturas = gal.ThumbsDone, esperadas = gal.ThumbsWanted, foto_de_la_fuente = gal.UsedSourceFrame, favoritos = _vm.Settings.LutFavorites.ToList() };
-                AppLog.Info($"Autotest color: galería con {gal.ThumbsDone}/{gal.ThumbsWanted} miniaturas, foto de la fuente {gal.UsedSourceFrame}");
-                if (gal.ThumbsDone < 12) _failures.Add($"color: la galería hizo {gal.ThumbsDone} miniaturas (esperaba 12: 10 incluidos y 2 de la carpeta)");
-                if (!gal.UsedSourceFrame) _failures.Add("color: las miniaturas no usaron la foto de la fuente");
-                if (_vm.ColorFilterCount != 2) _failures.Add($"color: con la galería abierta hay {_vm.ColorFilterCount} filtros de color (las miniaturas no deben poner filtros)");
-                gal.SaveDebug(Path.Combine(_o.OutDir, "62c-foto-para-miniaturas.png"), Path.Combine(_o.OutDir, "62d-miniatura-slog3.png"), slog3);
-                AppLog.Info($"Autotest color: foto para miniaturas por «{_vm.LastThumbnailPath}», brillo {gal.FrameLuma:0}");
-                if (gal.FrameLuma < 10) _failures.Add($"color: la foto para las miniaturas salió negra (brillo {gal.FrameLuma:0}, por {_vm.LastThumbnailPath})");
-                Shot(gal, "62-galeria-luts.png");
-                gal.Desplazar.ScrollToEnd();
-                await Task.Delay(500);
-                Shot(gal, "62b-galeria-mi-carpeta.png");
-
-                // El PNG de la carpeta, puesto con un clic: el gris tiene que salir sepia (R > G > B).
-                var sepia = gal.Find(pngPath);
-                if (sepia == null) _failures.Add("color: el PNG de «Mi carpeta» no salió en la galería");
-                else
-                {
-                    var noAdj = log.Config.Color!.Clone(); noAdj.ResetAdjustments();
-                    _vm.SetColor(log, noAdj);
-                    gal.Pick(sepia);
-                    await Task.Delay(1000);
-                    var sp = Mean(CanvasShot.Grab(eng)!, gx, gy);
-                    r["png_sepia_gris"] = F3(sp);
-                    if (!(sp.R > sp.G + 0.02 && sp.G > sp.B + 0.02)) _failures.Add($"color: el LUT en PNG no se aplicó como sepia ({F3(sp)})");
-                }
-                gal.Close();
-            }
+            // «Mi carpeta» con una biblioteca grande como la de Marcos (AutoTest.LutGallery.cs).
+            await CheckLutGallery(r, log, slog3, gx, gy);
 
             // ---- 6. Costo: sin color, con LUT, con LUT y ajustes (mediana de rondas alternadas). Apagado = 0 filtros.
             var off = new List<double>(); var lut = new List<double>(); var both = new List<double>();
@@ -353,13 +310,16 @@ public sealed partial class AutoTest
     {
         var cam = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Name == AutoTestNames.Camera);
         if (cam == null) { _failures.Add("color: no está la cámara de prueba para dejarle color"); return; }
-        var c = new SourceColor { Lut = BuiltInLut.Prefix + "calido", Amount = 0.7, Exposure = 0.1 };
+        // Un LUT creativo para Rec.709 de una subcarpeta de la biblioteca de prueba (si no hay, el «Cálido» incluido).
+        string lutId = _lutLib != null && File.Exists(_lutLib.Creative709Path) ? _lutLib.Creative709Path : BuiltInLut.Prefix + "calido";
+        var c = new SourceColor { Lut = lutId, Amount = 0.7, Exposure = 0.1 };
         var scene = _vm.SelectedScene;
         _vm.SetColor(cam, c);
         await Task.Delay(800);
         var expect = new { id = cam.Config.Id, lut = c.Lut, amount = c.Amount, exposure = c.Exposure, lut_filtro = _vm.HasLutFilter(cam.Config.Id), ajustes_filtro = _vm.HasAdjustFilter(cam.Config.Id) };
         File.WriteAllText(Path.Combine(_o.OutDir, ReopenColorFile), JsonSerializer.Serialize(expect, new JsonSerializerOptions { WriteIndented = true }));
         if (!expect.lut_filtro || !expect.ajustes_filtro) _failures.Add("color: la cámara de prueba no quedó con LUT y ajustes");
+        WriteReopenGallery(cam.Config.Id, lutId);
     }
 
     /// <summary>Un LUT en PNG (512×512, 64 cuadros de 64, como OBS) que vuelve todo sepia.</summary>

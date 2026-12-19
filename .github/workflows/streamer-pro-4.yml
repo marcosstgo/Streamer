@@ -211,7 +211,14 @@ jobs:
               $co = $j.color
               $summary += "- color (S-Log3 → 709 en el lienzo): gris 18 % $($co.gris_18), negro $($co.negro), blanco 90 % $($co.blanco_90); rojo $($co.barras.rojo.despues); al 50 % el blanco $($co.intensidad_50_blanco.mitad)`n"
               $summary += "- color, costo: cuadro $($co.costo.cuadro_ms_sin_color) ms sin color, $($co.costo.cuadro_ms_con_lut) ms con LUT, $($co.costo.cuadro_ms_lut_y_ajustes) ms con LUT y ajustes (diferencias $($co.costo.diferencia_lut_ms) / $($co.costo.diferencia_lut_y_ajustes_ms) ms); filtros sin color: $($co.costo.filtros_sin_color)`n"
-              $summary += "- galería: $($co.galeria.miniaturas)/$($co.galeria.esperadas) miniaturas (foto de la fuente: $($co.galeria.foto_de_la_fuente)); PNG sepia $($co.png_sepia_gris); capturadora de fábrica $($co.capturadora_de_fabrica.resolution) a $($co.capturadora_de_fabrica.fps); retraso en libobs $($co.retraso_ms.en_libobs) ms`n"
+              $ga = $co.galeria
+              if ($ga) {
+                $summary += "- galería, biblioteca de prueba: $($ga.biblioteca.luts) LUTs en $($ga.biblioteca.carpetas) carpetas ($($ga.biblioteca.mb) MB; enlace que da vueltas: $($ga.biblioteca.enlace_que_da_vueltas)) → encontró $($ga.busqueda.encontrados) en $($ga.busqueda.grupos) grupos en $($ga.abrir.buscar_ms) ms`n"
+                $summary += "- galería, abrir: pintura $($ga.abrir.primera_pintura_ms) ms, carpeta dibujada $($ga.abrir.carpeta_dibujada_ms) ms, miniaturas visibles $($ga.abrir.miniaturas_visibles_ms) ms ($($ga.abrir.miniaturas_hechas) hechas, $($ga.abrir.cubos_leidos) cubos leídos), mayor bloqueo $($ga.abrir.mayor_bloqueo_ms) ms, memoria +$($ga.abrir.memoria_mb.aumento) MB`n"
+                $summary += "- galería, filtros: de fábrica $($ga.filtro_de_fabrica); S-Log3 $($ga.filtros.SLog3.mostrados)/$($ga.filtros.SLog3.esperados), Rec.709 $($ga.filtros.Rec709.mostrados)/$($ga.filtros.Rec709.esperados), V-Log $($ga.filtros.VLog.mostrados)/$($ga.filtros.VLog.esperados), todos $($ga.filtros.All.mostrados); buscar «noske» $($ga.buscar.noske.mostrados)/$($ga.buscar.noske.esperados)`n"
+                $summary += "- galería, recorrer: $($ga.recorrer.pasos) pasos en $($ga.recorrer.ms) ms, mayor bloqueo $($ga.recorrer.mayor_bloqueo_ms) ms, memoria +$($ga.recorrer.aumento_desde_antes_mb) MB; 65³ en $($ga.cubo_65.leer_ms) ms; roto → «no se pudo leer» $($ga.cubo_roto.no_se_pudo_leer); otra vez: miniaturas en $($ga.abrir_otra_vez.miniaturas_visibles_ms) ms, $($ga.abrir_otra_vez.del_disco) del disco`n"
+              }
+              $summary += "- PNG sepia $($co.png_sepia_gris); capturadora de fábrica $($co.capturadora_de_fabrica.resolution) a $($co.capturadora_de_fabrica.fps); retraso en libobs $($co.retraso_ms.en_libobs) ms`n"
             }
             $summary += "- volver a abrir: $reabrir`n"
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
