@@ -267,6 +267,36 @@
         </Setter>
     </Style>
 
+    <!-- Plantilla del vertical: una miniatura 9:16. Tag="True" = la que tiene la escena. -->
+    <Style x:Key="BotonPlantillaV" TargetType="Button">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="#3A4560"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="7">
+                        <Border x:Name="Lienzo" Width="14" Height="24" CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}" Background="#0E121A">
+                            <ContentPresenter Margin="1.5"/>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                            <Setter TargetName="Lienzo" Property="BorderBrush" Value="#5A6788"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
+                            <Setter TargetName="Lienzo" Property="BorderBrush" Value="{StaticResource B.Acento}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Tarjeta de un estilo de un clic (Limpia, Redondeada, Círculo, Con borde Corillo). Tag="True" = la escogida. -->
     <Style x:Key="TarjetaEstilo" TargetType="Button">
         <Setter Property="Cursor" Value="Hand"/>

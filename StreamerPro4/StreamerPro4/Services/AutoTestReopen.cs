@@ -94,8 +94,40 @@ public sealed class AutoTestReopen
         }
         _vm.SelectedSource = cam;
         await Task.Delay(500);
+        CheckVertical();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
+    }
+
+    /// <summary>El formato y el vertical que dejó --autotest (plantilla y punto de recorte del juego) vuelven igual.</summary>
+    void CheckVertical()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenVerticalFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenVerticalFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string formato = e.GetProperty("formato").GetString() ?? "";
+        string plantilla = e.GetProperty("plantilla").GetString() ?? "";
+        string juego = e.GetProperty("juego").GetString() ?? "";
+        double fx = e.GetProperty("foco_x").GetDouble(), fy = e.GetProperty("foco_y").GetDouble();
+        int[] crop = e.GetProperty("recorte").Deserialize<int[]>() ?? Array.Empty<int>();
+        var g = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == juego);
+        var c = g?.VItem?.GetCrop();
+        _result["vertical"] = new
+        {
+            formato = OutputFormats.ToId(_vm.Format), esperado = formato,
+            lienzo = _vm.VerticalCanvasExists, vista_previa = _vm.VerticalPreviewCreated,
+            plantilla = _vm.CurrentVerticalTemplate()?.ToString() ?? "", plantilla_esperada = plantilla,
+            foco = g?.VConfig == null ? "" : $"{g.VConfig.FocusX:0.000},{g.VConfig.FocusY:0.000}", foco_esperado = $"{fx:0.000},{fy:0.000}",
+            recorte = c is { } cc ? $"{cc.L},{cc.T},{cc.R},{cc.B}" : "", recorte_esperado = string.Join(",", crop),
+        };
+        if (OutputFormats.ToId(_vm.Format) != formato) _failures.Add($"vertical: el formato no volvió ({OutputFormats.ToId(_vm.Format)} y no {formato})");
+        if (!_vm.VerticalCanvasExists) _failures.Add("vertical: al reabrir no se creó el lienzo vertical");
+        if ((_vm.CurrentVerticalTemplate()?.ToString() ?? "") != plantilla) _failures.Add("vertical: la plantilla no volvió");
+        if (g?.VConfig == null || Math.Abs(g.VConfig.FocusX - fx) > 1e-9 || Math.Abs(g.VConfig.FocusY - fy) > 1e-9) _failures.Add("vertical: el punto de recorte del juego no volvió");
+        if (c is { } k && crop.Length == 4 && (Math.Abs(k.L - crop[0]) > 1 || Math.Abs(k.R - crop[2]) > 1 || Math.Abs(k.T - crop[1]) > 1 || Math.Abs(k.B - crop[3]) > 1))
+            _failures.Add($"vertical: el recorte en libobs cambió ({_result["vertical"]})");
+        if (_vm.VerticalObsCanvas is { } vc) CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "51-reabierta-vertical.png"));
     }
 }

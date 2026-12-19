@@ -69,6 +69,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             if (!Set(ref _liveState, value)) return;
             Raise(nameof(IsLive)); Raise(nameof(IsBusy)); Raise(nameof(CanEditVideo)); Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
+            Raise(nameof(HorizontalIsLive)); Raise(nameof(VerticalIsLive)); Raise(nameof(VerticalStatusText)); Raise(nameof(VerticalCanRetry));
         }
     }
     public bool IsLive => LiveState is LiveState.Live or LiveState.Reconnecting;
@@ -214,6 +215,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         Raise(nameof(StatusText));
         Raise(nameof(EngineText));
         SelectedScene = Scenes.FirstOrDefault(s => s.Name == Collection.CurrentScene) ?? Scenes.FirstOrDefault();
+        if (Format != OutputFormat.Horizontal) ApplyFormat(); // el lienzo vertical solo se crea si el formato lo usa
         AddActivity(L.F("s.act.listo", Engine.Version), "ok");
         _timer.Start();
     }
@@ -325,7 +327,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     void ActivateScene(SceneVM scene)
     {
         if (Engine == null || scene.Obs == null) return;
-        scene.Obs.SetAsProgram();
+        // Las dos salidas cambian juntas de escena.
+        if (Format.HasHorizontal()) scene.Obs.SetAsProgram();
+        _vCanvas?.SetProgram(scene.VObs);
         foreach (var s in Scenes) s.IsProgram = s == scene;
         Collection.CurrentScene = scene.Name;
         SelectedSource = scene.Sources.FirstOrDefault();
@@ -342,6 +346,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         Collection.Scenes.Add(cfg);
         var vm = BuildScene(cfg);
         Scenes.Add(vm);
+        BuildVerticalScene(vm);
         SelectedScene = vm;
         AddActivity(L.F("s.act.escenanueva", cfg.Name), "info");
     }
@@ -354,6 +359,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (SelectedScene == scene) SelectedScene = next;
         foreach (var s in scene.Sources) DisposeSource(s);
         scene.Obs?.Dispose();
+        scene.VObs?.Dispose();
+        scene.VObs = null;
         Scenes.Remove(scene);
         Collection.Scenes.Remove(scene.Config);
         RefreshDuckTargets();
@@ -412,6 +419,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         scene.Config.Sources.Insert(0, cfg);
         CreateInScene(scene, vm);
         scene.Sources.Insert(0, vm);
+        VerticalSourcesChanged(scene);
         SelectedSource = vm;
         // Video nuevo: cuando FFmpeg lo abra se sabe su tamaño; si pasa de 1080p se lee con la tarjeta.
         if (cfg.Kind == SourceKind.Media && !cfg.Settings.ContainsKey("hw_decode")) _hwProbe[cfg.Id] = 0;
@@ -430,6 +438,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         DisposeSource(src);
         scene.Sources.Remove(src);
         scene.Config.Sources.Remove(src.Config);
+        VerticalSourcesChanged(scene);
         SelectedSource = scene.Sources.Count == 0 ? null : scene.Sources[Math.Clamp(idx, 0, scene.Sources.Count - 1)];
         RebuildMixer();
         Save();
@@ -437,6 +446,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     void DisposeSource(SourceVM s)
     {
+        DisposeVertical(s);
+        _vLaidOutSize.Remove(s.Config.Id);
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
         RemoveFilters(s.Config.Id);
         RemoveStyle(s.Config.Id);
@@ -458,6 +469,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         scene.Config.Sources.RemoveAt(i);
         scene.Config.Sources.Insert(j, src.Config);
         src.Item?.Move(delta < 0 ? +1 : -1);
+        VerticalSourcesChanged(scene);
         Save();
     }
 
@@ -600,11 +612,42 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     /// <summary>Si libobs está dibujando la vista previa ahora mismo (para el autotest).</summary>
     public bool PreviewDrawing { get; private set; }
 
+    bool _hShown = true, _vShown = true;
+
+    /// <summary>Qué vistas previas se ven ahora (en una ventana angosta solo una, en pestañas).</summary>
+    public void SetPreviewShown(bool horizontal, bool vertical)
+    {
+        if (_hShown == horizontal && _vShown == vertical) return;
+        _hShown = horizontal; _vShown = vertical;
+        UpdateDisplayEnabled();
+    }
+
     void UpdateDisplayEnabled()
     {
         bool on = Settings.PreviewEnabled && !_minimized;
-        _display?.SetEnabled(on);
+        // Cada vista previa solo dibuja si su lienzo se ve (el ojo apaga las dos).
+        _display?.SetEnabled(on && ShowsHorizontal && _hShown);
+        _vDisplay?.SetEnabled(on && ShowsVertical && _vShown);
         PreviewDrawing = _display != null && on;
+    }
+
+    ObsDisplay? _vDisplay;
+    public bool VerticalPreviewCreated => _vDisplay != null;
+
+    public void AttachVerticalPreview(IntPtr hwnd, int width, int height)
+    {
+        if (Engine == null || EngineState != EngineState.Ready || _vDisplay != null) return;
+        _vDisplay = ObsDisplay.Create(Engine, hwnd, width, height, Controls.PreviewHost.BackgroundRgb, VerticalTarget);
+        if (_vDisplay != null) AppLog.Info($"Vista previa vertical conectada ({width}x{height} px)");
+        UpdateDisplayEnabled();
+    }
+
+    public void ResizeVerticalPreview(int width, int height) => _vDisplay?.Resize(width, height);
+
+    public void DetachVerticalPreview()
+    {
+        _vDisplay?.Dispose();
+        _vDisplay = null;
     }
 
     public void ResizePreview(int width, int height) => _display?.Resize(width, height);
@@ -621,7 +664,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public string CurrentKey() => KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(Settings.Platform)) : "");
 
     /// <summary>Guarda los ajustes nuevos. Si cambió el lienzo o los fps, reinicia el video de libobs y reajusta las fuentes.</summary>
-    public void ApplySettings(AppSettings updated, string? newKey)
+    public void ApplySettings(AppSettings updated, string? newKey, string? newVerticalKey = null)
     {
         bool videoChanged = updated.Width != Settings.Width || updated.Height != Settings.Height || updated.Fps != Settings.Fps;
         // Una clave por plataforma: lo que se escribe (o «Borrar») es solo para la plataforma escogida; las demás se quedan.
@@ -634,22 +677,38 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             updated.ProtectedKeys[platformId] = SecretProtector.Protect(newKey);
             AppLog.Redactor.AddSecret(newKey);
         }
+        // La clave del destino vertical (TikTok, YouTube...): la suya, aparte de la del horizontal. Corillo usa la del canal.
+        string vDest = VerticalDestinations.Get(updated.VerticalPlatform).Id;
+        if (vDest != VerticalDestinations.Corillo)
+        {
+            if (newVerticalKey == "") updated.ProtectedKeys.Remove(VerticalDestinations.KeyId(vDest));
+            else if (newVerticalKey != null && OperatingSystem.IsWindows())
+            {
+                updated.ProtectedKeys[VerticalDestinations.KeyId(vDest)] = SecretProtector.Protect(newVerticalKey);
+                AppLog.Redactor.AddSecret(newVerticalKey);
+            }
+        }
         string oldLang = Settings.Language;
         updated.PreviewEnabled = Settings.PreviewEnabled; // se cambia con el botón de la vista previa, no en Ajustes
+        updated.Format = Settings.Format;                 // se cambia arriba de la vista previa
         Settings = updated.Normalize();
         Store.SaveSettings(Settings);
         if (Settings.Language != oldLang) L.Apply(Settings.Language);
         if (videoChanged && Engine != null && CanEditVideo)
         {
+            if (_vCanvas != null) DestroyVertical(); // el vertical va a los mismos fps: se rehace después
             if (Engine.ResetVideo(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps)))
             {
                 RelayoutAll(); // lo guardado está en fracciones del lienzo: cada fuente queda en su sitio
+                if (Format.HasVertical()) ApplyFormat();
                 AddActivity(L.F("s.act.lienzo", Settings.Width, Settings.Height, Settings.Fps), "info");
             }
             else Banner = L.T("s.error.lienzo");
         }
+        if (Format.HasVertical() && _vCanvas == null && Engine != null) ApplyFormat();
         RaiseSettingsTexts();
-        AppLog.Info($"Ajustes guardados: plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
+        RaiseVerticalTexts();
+        AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
     }
 
     void RaiseSettingsTexts()
@@ -676,6 +735,21 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         if (Engine == null || EngineState != EngineState.Ready || LiveState != LiveState.Idle) return false;
         Banner = null;
+        // El vertical se revisa antes de salir: si le falta algo se dice ahora (no a mitad de la transmisión).
+        StreamRequest? vreq = null;
+        if (Format.HasVertical())
+        {
+            if (_vCanvas == null && !ApplyFormat()) return false;
+            vreq = BuildVerticalRequest(out var verror);
+            if (vreq == null)
+            {
+                Banner = verror;
+                AddActivity(verror!, "warn");
+                AppLog.Warn($"No se sale en vivo: al vertical le falta algo ({Settings.VerticalPlatform})");
+                return false;
+            }
+        }
+        if (Format == OutputFormat.Vertical) return await StartPrimaryAsync(vreq!, VerticalDestinationText, null);
         string key = CurrentKey();
         var (target, channel) = Platforms.Resolve(Settings);
         if (!StreamTarget.IsValidServer(target)) { Banner = L.T("s.error.servidor"); return false; }
@@ -703,11 +777,21 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             ReconnectDelaySec = Settings.ReconnectDelaySec,
             X264Preset = Options.X264Preset ?? "veryfast",
         };
+        return await StartPrimaryAsync(req, DestinationText, vreq);
+    }
+
+    /// <summary>
+    /// Arranca la salida principal (la horizontal, o la vertical en el formato «Vertical») y, si hay, la vertical aparte.
+    /// Si la vertical aparte no sale, la principal sigue.
+    /// </summary>
+    async Task<bool> StartPrimaryAsync(StreamRequest req, string destination, StreamRequest? alongside)
+    {
+        if (Engine == null) return false;
         _stream ??= new ObsStream(Engine);
         while (_stream.Events.TryDequeue(out _)) { }
         LiveState = LiveState.Connecting;
-        AddActivity(L.F("s.act.conectando", DestinationText), "info");
-        AppLog.Info($"Saliendo en vivo a {DestinationText} (clave {(key.Length > 0 ? "sí" : "no")})");
+        AddActivity(L.F("s.act.conectando", destination), "info");
+        AppLog.Info($"Saliendo en vivo a {destination} ({(req.Canvas == null ? $"{Settings.Width}x{Settings.Height}" : $"vertical {req.Canvas.Width}x{req.Canvas.Height}")}, clave {(req.StreamKey.Contains("secret=") || req.StreamKey.Length > 0 ? "sí" : "no")})");
         var stream = _stream;
         bool ok = await Task.Run(() => stream.Start(req));
         if (!ok)
@@ -719,9 +803,11 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             return false;
         }
         EncoderText = EncoderChoice.Friendly(stream.EncoderId);
+        if (req.Canvas != null) VerticalEncoderText = EncoderText;
         _lastBytes = 0;
         _lastBytesAt = _clock.Elapsed.TotalSeconds;
         LastTotals = null;
+        if (alongside != null) await StartVerticalAlongsideAsync(alongside);
         return true;
     }
 
@@ -732,7 +818,11 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var stream = _stream;
         var stats = await Task.Run(stream.GetStats);
         var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
+        // Las dos a la vez (TERMINAR para las dos).
+        var vstop = _vStream != null && VerticalState != VerticalLiveState.Off ? StopVerticalAsync() : Task.CompletedTask;
         await Task.Run(stream.Stop);
+        await vstop;
+        VerticalState = VerticalLiveState.Off;
         LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration, stream.EncoderId);
         _liveSince = null;
         LiveState = LiveState.Idle;
@@ -768,6 +858,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
             RefreshDetails();
             RelayoutChanged();
+            RelayoutVerticalChanged();
+            if (_vStream != null && LiveState != LiveState.Idle) await TickVerticalAsync(now);
             if (_hwProbe.Count > 0) ProbeNewVideos();
             foreach (var ch in _channels.Values.ToList()) ch.Music?.Watch();
 
@@ -800,7 +892,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         bool first = !_liveSince.HasValue;
         LiveState = LiveState.Live;
         _liveSince ??= DateTime.Now;
-        AddActivity(L.F("s.act.envivo", DestinationText), "live");
+        AddActivity(L.F("s.act.envivo", Format == OutputFormat.Vertical ? VerticalDestinationText : DestinationText), "live");
         if (first) MusicOnLive(true);
     }
 
@@ -841,6 +933,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 Banner = L.F("s.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})");
                 AddActivity(Banner, "error");
                 stream.Stop();
+                // Sin la principal se termina la sesión: el vertical aparte también para.
+                if (_vStream != null && VerticalState != VerticalLiveState.Off) { _ = StopVerticalAsync(); VerticalState = VerticalLiveState.Off; }
                 _liveSince = null;
                 LiveState = LiveState.Idle;
                 MusicOnLive(false);
@@ -869,7 +963,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         try
         {
             _stream?.Dispose();
+            _vStream?.Dispose();
             DetachPreview();
+            DetachVerticalPreview();
+            DestroyVertical();
             ReleaseFilters();
             ReleaseStyles();
             foreach (var ch in _channels.Values)

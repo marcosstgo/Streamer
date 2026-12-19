@@ -184,7 +184,7 @@ public static unsafe class ObsStyleFilter
             if (!Instances.TryGetValue(data, out var inst)) return;
             IntPtr src = inst.Source;
             var look = inst.Look;
-            if (look == null || _effectFailed || !EnsureEffect() || !Geometry(inst, look, out uint sw, out uint sh, out uint cw, out uint ch, out uint pad))
+            if (ObsMirror.Bypassing || look == null || _effectFailed || !EnsureEffect() || !Geometry(inst, look, out uint sw, out uint sh, out uint cw, out uint ch, out uint pad))
             {
                 obs_source_skip_video_filter(src);
                 return;

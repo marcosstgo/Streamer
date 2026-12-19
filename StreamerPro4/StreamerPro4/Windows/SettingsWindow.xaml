@@ -42,7 +42,8 @@
             <Button Style="{StaticResource BotonCerrar}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Click="Cancelar_Click"/>
         </Grid>
 
-        <StackPanel Grid.Row="1" Margin="24,0,24,8">
+        <ScrollViewer x:Name="Desplazar" Grid.Row="1" MaxHeight="660" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24,0,24,8">
             <!-- Destino -->
             <Border Style="{StaticResource Tarjeta}" Padding="18,16">
                 <StackPanel>
@@ -134,6 +135,68 @@
                 </StackPanel>
             </Border>
 
+            <!-- Vertical (9:16): su propio destino, uno a la vez -->
+            <Border x:Name="SeccionVertical" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="9" Height="15" CornerRadius="2" BorderThickness="1.5" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                            <TextBlock Text="{DynamicResource s.aj.v.titulo}" Style="{StaticResource T.Seccion}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="VFormatoActual" Style="{StaticResource T.Tenue}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.v.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="150"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.v.destino}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="VPlataforma" SelectionChanged="VPlataforma_Changed">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource s.aj.v.bitrate}" Style="{StaticResource Etiqueta}"/>
+                            <TextBox x:Name="VBitrate"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="VServidorFijo" Style="{StaticResource Ayuda}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <StackPanel x:Name="VPanelServidor" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
+                        <TextBox x:Name="VServidor"/>
+                    </StackPanel>
+                    <StackPanel x:Name="VPanelClave" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.v.clave}" Style="{StaticResource Etiqueta}"/>
+                        <Grid>
+                            <PasswordBox x:Name="VClave" PasswordChanged="VClave_PasswordChanged"/>
+                            <TextBlock x:Name="VMarcaClave" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
+                                       Text="••••••••••••" Foreground="{StaticResource B.Texto3}" Visibility="Collapsed"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock x:Name="VEstadoClave" Style="{StaticResource T.Tenue}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="VBorrarClave" Margin="10,0,0,0" Visibility="Collapsed" Cursor="Hand" Foreground="{StaticResource B.AcentoClaro}"
+                                       Text="{DynamicResource s.aj.clave.borrar}" MouseLeftButtonUp="VBorrarClave_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- TikTok: el servidor y la clave cambian en cada transmisión -->
+                    <Border x:Name="VNota" Background="{StaticResource B.AcentoSuave}" CornerRadius="9" Padding="12,9" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE946;" Style="{StaticResource T.Icono}" FontSize="13" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Top" Margin="0,2,9,0"/>
+                            <TextBlock x:Name="VNotaTexto" Grid.Column="1" TextWrapping="Wrap" FontSize="12"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
             <!-- Conexión e idioma -->
             <Border Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>
@@ -162,6 +225,7 @@
 
             <TextBlock x:Name="Error" Foreground="{StaticResource B.Vivo}" Margin="2,10,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
         </StackPanel>
+        </ScrollViewer>
 
         <!-- Pie -->
         <Border Grid.Row="2" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14" Margin="0,8,0,0">

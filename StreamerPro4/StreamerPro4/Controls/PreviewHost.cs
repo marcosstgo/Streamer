@@ -16,7 +16,7 @@ public sealed class PreviewHost : HwndHost
     const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
     const int WM_SIZE = 0x0005, WM_ERASEBKGND = 0x0014, WM_SETCURSOR = 0x0020, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201,
         WM_LBUTTONUP = 0x0202, WM_MOUSELEAVE = 0x02A3, WM_CAPTURECHANGED = 0x0215, WM_RBUTTONUP = 0x0205;
-    const int MK_SHIFT = 0x0004;
+    const int MK_SHIFT = 0x0004, MK_CONTROL = 0x0008;
     const string ClassName = "StreamerPro4Preview";
     static bool _registered;
     static IntPtr _brush;
@@ -42,6 +42,8 @@ public sealed class PreviewHost : HwndHost
 
     /// <summary>Qué flecha del ratón se ve en la vista previa.</summary>
     public PreviewCursor PointerCursor { get; set; } = PreviewCursor.Arrow;
+    /// <summary>¿Se apretó con Ctrl? (el último clic; en el vertical, Ctrl + arrastrar mueve la región en vez del recorte).</summary>
+    public bool CtrlDown { get; set; }
     bool _tracking;
 
     /// <summary>Color de fondo mientras libobs no ha dibujado (0xRRGGBB).</summary>
@@ -79,6 +81,7 @@ public sealed class PreviewHost : HwndHost
             {
                 var (x, y) = Point(lParam);
                 SetCapture(hwnd);
+                CtrlDown = (wParam.ToInt64() & MK_CONTROL) != 0;
                 PointerDown?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
                 handled = true;
                 return IntPtr.Zero;

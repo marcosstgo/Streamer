@@ -19,7 +19,7 @@ concurrency:
 jobs:
   sp4:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       OBS_TAG: '33.0.3'
       OBS_FULL: C:\obs-completo
@@ -136,7 +136,18 @@ jobs:
             Start-Sleep 8
             ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe.json"
           } else { Write-Host "La app no llegó a EN VIVO" }
-          $p.WaitForExit(420000) | Out-Null
+          # Vertical: con «Horizontal + Vertical» salen los dos a la vez (pruebas/<nombre> y pruebas/<nombre>_v); leer los dos desde fuera.
+          $vok = $false
+          for ($i = 0; $i -lt 150 -and -not $p.HasExited; $i++) {
+            Start-Sleep 3
+            if ((Test-Path "$env:OUT\sp4.log") -and (Select-String -Path "$env:OUT\sp4.log" -Pattern 'Autotest: VERTICAL EN VIVO' -Quiet)) { $vok = $true; break }
+          }
+          if ($vok) {
+            Start-Sleep 8
+            ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels,has_b_frames" -of json "rtmp://media.corillo.live/pruebas/$($env:STREAM_NAME)_v" | Out-File -Encoding utf8 "$env:OUT\probe-vertical.json"
+            ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,width,height" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe-ambos-horizontal.json"
+          } else { Write-Host "El vertical no llegó a EN VIVO" }
+          $p.WaitForExit(600000) | Out-Null
           if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
           # Volver a abrir con los mismos datos (sin transmitir): la cámara de prueba vuelve en su sitio y con su estilo.
           $reabrir = 'no corrió'
@@ -195,6 +206,24 @@ jobs:
             $summary += "- ffprobe: video $($v.codec_name) $($v.profile) $($v.width)x$($v.height) $($v.r_frame_rate) · audio $($a.codec_name) $($a.sample_rate) Hz $($a.channels) canales`n"
             if ($v.codec_name -ne 'h264' -or $a.codec_name -ne 'aac') { Write-Host "ffprobe no vio H264 + AAC"; $code = 40 }
           } else { Write-Host "Sin ffprobe"; if ($code -eq 0) { $code = 41 } }
+          if (Test-Path "$env:OUT\autotest.json") {
+            $vj = (Get-Content "$env:OUT\autotest.json" -Raw | ConvertFrom-Json).vertical
+            if ($vj) {
+              $k = $vj.costo_ambos
+              $summary += "- vertical: plantilla de fábrica $($vj.plantilla_inicial); los dos en vivo: horizontal $($k.kbps_horizontal) kbps, vertical $($k.kbps_vertical) kbps ($($k.codificador_vertical)), cuadro $($k.cuadro_ms) ms, con retraso $($k.cuadros_con_retraso), saltados $($k.horizontal_saltados)/$($k.vertical_saltados), CPU $($k.cpu_promedio) %, perdidos vertical $($k.vertical_perdidos)`n"
+              $summary += "- vertical: cortado solo el vertical → horizontal en vivo $($vj.corte_vertical.horizontal_en_vivo) a $($vj.corte_vertical.kbps_horizontal) kbps; solo vertical: [$($vj.codificadores_solo_vertical -join ', ')]`n"
+            }
+          }
+          if (Test-Path "$env:OUT\probe-vertical.json") {
+            $pv = Get-Content "$env:OUT\probe-vertical.json" -Raw | ConvertFrom-Json
+            $vv = $pv.streams | Where-Object codec_type -eq 'video'
+            $va = $pv.streams | Where-Object codec_type -eq 'audio'
+            $ph = Get-Content "$env:OUT\probe-ambos-horizontal.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+            $hv = $ph.streams | Where-Object codec_type -eq 'video'
+            $summary += "- ffprobe vertical (_v): video $($vv.codec_name) $($vv.profile) $($vv.width)x$($vv.height) $($vv.r_frame_rate) B=$($vv.has_b_frames) · audio $($va.codec_name) $($va.sample_rate) Hz · a la vez el horizontal: $($hv.codec_name) $($hv.width)x$($hv.height)`n"
+            if ($vv.codec_name -ne 'h264' -or $vv.width -ne 1080 -or $vv.height -ne 1920 -or $va.codec_name -ne 'aac') { Write-Host "ffprobe del vertical no vio H264 1080x1920 + AAC"; $code = 44 }
+            if ($hv.codec_name -ne 'h264') { Write-Host "ffprobe no vio el horizontal mientras salía el vertical"; if ($code -eq 0) { $code = 45 } }
+          } else { Write-Host "Sin ffprobe del vertical"; if ($code -eq 0) { $code = 46 } }
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
 

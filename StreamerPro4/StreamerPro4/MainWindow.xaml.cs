@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         _vm.BitrateSample += kbps => Grafica.Push(kbps);
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
         InitLayoutTools();
+        InitVertical();
 
         SourceInitialized += (_, _) =>
         {
@@ -58,6 +59,9 @@ public partial class MainWindow : Window
             UpdatePreviewPlaceholder();
             Grafica.Reference = _vm.Settings.BitrateKbps;
             TryAttachPreview();
+            SyncFormatRadios();
+            SyncVerticalPreview();
+            LayoutStage();
             UpdateEmptyHint();
             UpdateLiveVisuals();
             _ = _updates.OnStartedAsync();

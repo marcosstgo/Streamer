@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using StreamerPro4.Controls;
 using StreamerPro4.Core;
+using StreamerPro4.Services;
 using StreamerPro4.ViewModels;
 
 namespace StreamerPro4;
@@ -29,13 +30,36 @@ public partial class MainWindow
         RefreshSourceBar();
     }
 
-    SourceVM? VisualSelected => _vm.SelectedSource is { } s && !s.Config.IsAudioOnly ? s : null;
+    /// <summary>La fuente escogida si es de imagen y está en el lienzo activo.</summary>
+    SourceVM? VisualSelected => _vm.SelectedSource is { } s && !s.Config.IsAudioOnly && (!_vm.VerticalActive || s.VConfig != null) ? s : null;
 
-    /// <summary>Muestra la barra si la fuente escogida es de imagen y marca la plantilla y el estilo que tiene.</summary>
+    /// <summary>
+    /// Muestra la barra del lienzo activo: en el horizontal, las esquinas de la fuente escogida; en el vertical, las
+    /// plantillas de la escena (siempre) y, con una fuente escogida, centrar y estilo.
+    /// </summary>
     public void RefreshSourceBar()
     {
         var s = VisualSelected;
-        BarraFuente.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
+        bool vertical = _vm.VerticalActive;
+        PlantillasH.Visibility = vertical ? Visibility.Collapsed : Visibility.Visible;
+        PlantillasV.Visibility = vertical ? Visibility.Visible : Visibility.Collapsed;
+        BotonCentrar.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
+        BotonEstilo.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
+        BarraFuente.Visibility = s == null && !vertical ? Visibility.Collapsed : Visibility.Visible;
+        if (vertical)
+        {
+            var vt = _vm.CurrentVerticalTemplate();
+            Mark(PlantillaVCamaraArriba, vt == VerticalTemplate.CameraTop);
+            Mark(PlantillaVJuegoArriba, vt == VerticalTemplate.GameTop);
+            Mark(PlantillaVMitad, vt == VerticalTemplate.Split);
+            Mark(PlantillaVFlotante, vt == VerticalTemplate.Floating);
+            Mark(PlantillaVSoloJuego, vt == VerticalTemplate.GameOnly);
+            BotonCentrar.ToolTip = s != null && _vm.VerticalPansCrop(s) ? L.T("s.v.centrarrecorte") : L.T("s.pos.centrar");
+            if (s == null) { BotonEstilo.IsChecked = false; return; }
+            if (PanelEstilo.IsOpen) SyncStylePanel();
+            return;
+        }
+        BotonCentrar.ToolTip = L.T("s.pos.centrar");
         if (s == null) { BotonEstilo.IsChecked = false; return; }
         var t = _vm.CurrentTemplate(s);
         Mark(PlantillaArribaIzq, t == LayoutTemplate.TopLeft);
@@ -56,13 +80,16 @@ public partial class MainWindow
 
     void Centrar_Click(object sender, RoutedEventArgs e)
     {
-        if (VisualSelected is { } s) _vm.CenterSource(s);
+        if (VisualSelected is not { } s) return;
+        if (!_vm.VerticalActive) _vm.CenterSource(s);
+        else if (_vm.VerticalPansCrop(s)) _vm.CenterVerticalCrop(s); // en el vertical, la que llena su región: centrar lo que se ve
+        else _vm.CenterVertical(s);
     }
 
     // ================================================================ estilo
 
     /// <summary>Estilo actual de la fuente (sin estilo = «Limpia»).</summary>
-    static SourceStyle CurrentStyle(SourceVM s) => s.Config.Style?.Clone() ?? SourceStyle.Preset(SourceStyle.PresetClean);
+    SourceStyle CurrentStyle(SourceVM s) => _vm.ActiveStyle(s)?.Clone() ?? SourceStyle.Preset(SourceStyle.PresetClean);
 
     void PanelEstilo_Opened(object? sender, EventArgs e) => SyncStylePanel();
 
@@ -123,7 +150,7 @@ public partial class MainWindow
     void ApplyStyle(SourceStyle st, bool fromSlider)
     {
         if (VisualSelected is not { } s) return;
-        _vm.SetStyle(s, st, final: !fromSlider);
+        _vm.SetActiveStyle(s, st, final: !fromSlider);
         if (fromSlider)
         {
             _styleTarget = s;
@@ -133,7 +160,7 @@ public partial class MainWindow
                 _styleSave.Tick += (_, _) =>
                 {
                     _styleSave.Stop();
-                    if (_styleTarget is { Config.Style: { } cur } t) _vm.SetStyle(t, cur, final: true);
+                    if (_styleTarget is { } t && _vm.ActiveStyle(t) is { } cur) _vm.SetActiveStyle(t, cur, final: true);
                     _styleTarget = null;
                 };
             }
@@ -148,7 +175,7 @@ public partial class MainWindow
         if (sender is not Button { CommandParameter: string id } || VisualSelected is not { } s) return;
         var st = SourceStyle.Preset(id);
         // El color y el grosor del borde que ya se habían escogido se respetan (salvo «Con borde Corillo»: es su color).
-        if (id != SourceStyle.PresetCorillo && s.Config.Style is { } old) { st.BorderColor = old.BorderColor; st.BorderWidth = old.BorderWidth; }
+        if (id != SourceStyle.PresetCorillo && _vm.ActiveStyle(s) is { } old) { st.BorderColor = old.BorderColor; st.BorderWidth = old.BorderWidth; }
         ApplyStyle(st, false);
     }
 

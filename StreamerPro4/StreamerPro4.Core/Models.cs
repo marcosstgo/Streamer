@@ -38,6 +38,26 @@ public sealed class AppSettings
     /// <summary>Vista previa prendida. Apagada no se dibuja (ahorra GPU); la transmisión sigue igual. Falta = prendida.</summary>
     public bool PreviewEnabled { get; set; } = true;
 
+    // ---- Vertical (9:16). Todo falta en ajustes viejos = solo horizontal, como siempre.
+
+    /// <summary>horizontal (de fábrica), ambos o vertical (<see cref="OutputFormats"/>).</summary>
+    public string Format { get; set; } = OutputFormats.Horizontal;
+    /// <summary>Destino del vertical (<see cref="VerticalDestinations"/>): uno a la vez. De fábrica, Corillo (el canal con «_v»).</summary>
+    public string VerticalPlatform { get; set; } = VerticalDestinations.Corillo;
+    /// <summary>Servidor pegado por destino (TikTok y Personalizado), para no tener que pegarlo otra vez.</summary>
+    public Dictionary<string, string> VerticalServers { get; set; } = new();
+    /// <summary>Bitrate del vertical (1080×1920): 4500 kbps de fábrica (lo que piden TikTok y Corillo).</summary>
+    public int VerticalBitrateKbps { get; set; } = 4500;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
+
+    /// <summary>La clave cifrada del destino vertical: Corillo usa la misma del canal; los demás la suya («vertical-…»).</summary>
+    public string GetVerticalProtectedKey() =>
+        VerticalDestinations.Get(VerticalPlatform).Id == VerticalDestinations.Corillo
+            ? GetProtectedKey(Platforms.Corillo)
+            : GetProtectedKey(VerticalDestinations.KeyId(VerticalPlatform));
+
     /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
     public AppSettings Normalize()
     {
@@ -52,6 +72,10 @@ public sealed class AppSettings
         if (ReconnectDelaySec is < 1 or > 60) ReconnectDelaySec = 3;
         if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;
         if (Language is not ("es" or "en")) Language = "es";
+        Format = OutputFormats.ToId(OutputFormats.Parse(Format));
+        VerticalPlatform = VerticalDestinations.Get(VerticalPlatform).Id;
+        VerticalServers ??= new();
+        if (VerticalBitrateKbps < 500 || VerticalBitrateKbps > 20000) VerticalBitrateKbps = 4500;
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);
@@ -110,6 +134,8 @@ public sealed class SceneConfig
     public string Name { get; set; } = "";
     /// <summary>Fuentes de arriba (se ve encima) hacia abajo, como en la lista de la interfaz.</summary>
     public List<SourceConfig> Sources { get; set; } = new();
+    /// <summary>Dónde va cada fuente en el vertical. Falta (escenas viejas) = se arma con la plantilla la primera vez que se usa.</summary>
+    public VerticalLayout? Vertical { get; set; }
 }
 
 /// <summary>Escenas y audio global (se guarda en %APPDATA%\StreamerPro4\escenas.json).</summary>
@@ -157,6 +183,7 @@ public sealed class SceneCollection
                 src.Transform = src.Transform?.Normalized();
                 src.Style = src.Style?.Normalize();
             }
+            s.Vertical = s.Vertical?.Normalize();
         }
         if (!Scenes.Any(s => s.Name == CurrentScene)) CurrentScene = Scenes[0].Name;
         return this;

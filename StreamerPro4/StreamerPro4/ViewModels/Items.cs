@@ -31,6 +31,8 @@ public sealed class SceneVM : ObservableObject
 {
     public SceneConfig Config { get; }
     public ObsScene? Obs { get; set; }
+    /// <summary>La misma escena en el lienzo vertical (solo existe con el formato «Horizontal + Vertical» o «Vertical»).</summary>
+    public ObsScene? VObs { get; set; }
     public ObservableCollection<SourceVM> Sources { get; } = new();
 
     public SceneVM(SceneConfig config) { Config = config; }
@@ -54,6 +56,11 @@ public sealed class SourceVM : ObservableObject
     public SourceConfig Config { get; }
     public ObsSource? Obs { get; set; }
     public ObsSceneItem? Item { get; set; }
+    // En el vertical: un espejo de la fuente (la captura es una sola), su elemento de escena, su estilo y lo guardado.
+    public ObsSource? VMirror { get; set; }
+    public ObsSceneItem? VItem { get; set; }
+    public ObsFilter? VStyle { get; set; }
+    public VerticalItem? VConfig { get; set; }
     readonly Action _changed;
 
     public SourceVM(SourceConfig config, Action changed) { Config = config; _changed = changed; }
@@ -75,6 +82,7 @@ public sealed class SourceVM : ObservableObject
             if (Config.Visible == value) return;
             Config.Visible = value;
             Item?.SetVisible(value);
+            VItem?.SetVisible(value && (VConfig?.Visible ?? true));
             Raise(); Raise(nameof(VisibleGlyph));
             _changed();
         }

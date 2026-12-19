@@ -295,6 +295,41 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool calldata_get_data(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* output, nuint size);
 
+    // --- Lienzos (canvas, OBS 31+; obs.h 33.0.3 «Canvases»): el vertical es un lienzo aparte con su propia mezcla de video ---
+    public const uint CANVAS_ACTIVATE = 1 << 1, CANVAS_MIX_AUDIO = 1 << 2;
+    [DllImport(Lib)] public static extern IntPtr obs_canvas_create_private([MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref obs_video_info ovi, uint flags);
+    [DllImport(Lib)] public static extern void obs_canvas_remove(IntPtr canvas);
+    [DllImport(Lib)] public static extern void obs_canvas_release(IntPtr canvas);
+    [DllImport(Lib)] public static extern void obs_canvas_set_channel(IntPtr canvas, uint channel, IntPtr source);
+    [DllImport(Lib)] public static extern IntPtr obs_canvas_scene_create(IntPtr canvas, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Lib)] public static extern void obs_canvas_scene_remove(IntPtr scene);
+    [DllImport(Lib)] public static extern IntPtr obs_canvas_get_video(IntPtr canvas);
+    [DllImport(Lib)] public static extern void obs_render_canvas_texture(IntPtr canvas);
+    [DllImport(Lib)] public static extern IntPtr obs_get_output_source(uint channel);
+
+    // --- Codificadores vivos (para comprobar que lo que no se usa no existe) ---
+    [DllImport(Lib)] public static extern void obs_enum_encoders(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, byte> proc, IntPtr param);
+    [DllImport(Lib)] public static extern IntPtr obs_encoder_get_name(IntPtr encoder);
+
+    // --- Recorte de un elemento de escena (struct obs_sceneitem_crop { int left, top, right, bottom; }) ---
+    [DllImport(Lib)] public static extern void obs_sceneitem_set_crop(IntPtr item, int* crop);
+    [DllImport(Lib)] public static extern void obs_sceneitem_get_crop(IntPtr item, int* crop);
+
+    // --- Una fuente que dibuja otra (el «espejo» del vertical) ---
+    public const int OBS_SOURCE_TYPE_INPUT = 0;
+    public const uint OBS_SOURCE_CUSTOM_DRAW = 1 << 3;
+    [DllImport(Lib)] public static extern void obs_source_video_render(IntPtr source);
+    [DllImport(Lib)] public static extern IntPtr obs_source_get_ref(IntPtr source);
+
+    // --- Leer un lienzo que no es el principal (pruebas) ---
+    public const uint GS_CLEAR_COLOR = 1;
+    [DllImport(Lib)] public static extern IntPtr gs_texrender_create(int format, int zsformat);
+    [DllImport(Lib)] public static extern void gs_texrender_destroy(IntPtr texrender);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_texrender_begin(IntPtr texrender, uint cx, uint cy);
+    [DllImport(Lib)] public static extern void gs_texrender_end(IntPtr texrender);
+    [DllImport(Lib)] public static extern IntPtr gs_texrender_get_texture(IntPtr texrender);
+    [DllImport(Lib)] public static extern void gs_clear(uint flags, float* color, float depth, byte stencil);
+
     // --- Registro: base_set_log_handler(handler, param). El mensaje llega como printf + va_list. ---
     [DllImport(Lib)] public static extern void base_set_log_handler(delegate* unmanaged[Cdecl]<int, byte*, IntPtr, IntPtr, void> handler, IntPtr param);
 

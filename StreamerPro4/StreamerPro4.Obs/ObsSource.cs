@@ -60,6 +60,9 @@ public sealed class ObsSource : IDisposable
         });
     }
 
+    /// <summary>Envuelve una fuente ya creada (la referencia pasa a este objeto).</summary>
+    internal static ObsSource Wrap(ObsEngine engine, IntPtr handle, string typeId, string name) => new(engine, handle, typeId, name);
+
     public bool IsAlive => Handle != IntPtr.Zero;
 
     public void Update(ObsSettings settings) => _engine.Invoke(() =>

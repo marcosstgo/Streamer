@@ -401,6 +401,7 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="46"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Grid Margin="16,0,12,0">
@@ -418,6 +419,7 @@
                                 <!-- Posición y estilo de la fuente escogida (se ve solo si es de imagen) -->
                                 <StackPanel x:Name="BarraFuente" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                                             Margin="10,0" Visibility="Collapsed">
+                                    <StackPanel x:Name="PlantillasH" Orientation="Horizontal">
                                     <Button x:Name="PlantillaArribaIzq" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="TopLeft" ToolTip="{DynamicResource s.pos.arribaizq}">
                                         <Border Width="7" Height="4" CornerRadius="1" Background="{StaticResource B.Acento}" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                                     </Button>
@@ -433,7 +435,34 @@
                                     <Button x:Name="PlantillaCompleta" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="Full" ToolTip="{DynamicResource s.pos.completa}">
                                         <Border CornerRadius="1" Background="{StaticResource B.Acento}" Opacity="0.85"/>
                                     </Button>
-                                    <Button Style="{StaticResource BotonIcono}" Content="&#xE1D9;" Click="Centrar_Click" ToolTip="{DynamicResource s.pos.centrar}" Margin="2,0,0,0"/>
+                                    </StackPanel>
+                                    <!-- Plantillas del vertical (para toda la escena): una miniatura de cómo queda cada una -->
+                                    <StackPanel x:Name="PlantillasV" Orientation="Horizontal" Visibility="Collapsed">
+                                        <Button x:Name="PlantillaVCamaraArriba" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="CameraTop" ToolTip="{DynamicResource s.vplant.camaraarriba}">
+                                            <Grid><Grid.RowDefinitions><RowDefinition Height="1*"/><RowDefinition Height="2*"/></Grid.RowDefinitions>
+                                                <Border Background="{StaticResource B.Acento}" CornerRadius="1" Margin="0,0,0,1"/>
+                                                <Border Grid.Row="1" Background="#5B6B8C" CornerRadius="1"/></Grid>
+                                        </Button>
+                                        <Button x:Name="PlantillaVJuegoArriba" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="GameTop" ToolTip="{DynamicResource s.vplant.juegoarriba}">
+                                            <Grid><Grid.RowDefinitions><RowDefinition Height="2*"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
+                                                <Border Background="#5B6B8C" CornerRadius="1" Margin="0,0,0,1"/>
+                                                <Border Grid.Row="1" Background="{StaticResource B.Acento}" CornerRadius="1"/></Grid>
+                                        </Button>
+                                        <Button x:Name="PlantillaVMitad" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="Split" ToolTip="{DynamicResource s.vplant.mitad}">
+                                            <Grid><Grid.RowDefinitions><RowDefinition Height="1*"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
+                                                <Border Background="#5B6B8C" CornerRadius="1" Margin="0,0,0,1"/>
+                                                <Border Grid.Row="1" Background="{StaticResource B.Acento}" CornerRadius="1"/></Grid>
+                                        </Button>
+                                        <Button x:Name="PlantillaVFlotante" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="Floating" ToolTip="{DynamicResource s.vplant.flotante}">
+                                            <Grid><Border Background="#5B6B8C" CornerRadius="1"/>
+                                                <Ellipse Width="6" Height="6" Fill="{StaticResource B.Acento}" Stroke="#FFFFFF" StrokeThickness="0.6" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,2,0,0"/></Grid>
+                                        </Button>
+                                        <Button x:Name="PlantillaVSoloJuego" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="GameOnly" ToolTip="{DynamicResource s.vplant.solojuego}">
+                                            <Border Background="#5B6B8C" CornerRadius="1"/>
+                                        </Button>
+                                        <Border Width="1" Height="18" Background="{StaticResource B.Borde}" Margin="6,0,4,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="BotonCentrar" Style="{StaticResource BotonIcono}" Content="&#xE1D9;" Click="Centrar_Click" ToolTip="{DynamicResource s.pos.centrar}" Margin="2,0,0,0"/>
                                     <ToggleButton x:Name="BotonEstilo" Margin="4,0,0,0" Height="30" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{DynamicResource s.estilo.ayuda}">
                                         <ToggleButton.Template>
                                             <ControlTemplate TargetType="ToggleButton">
@@ -578,9 +607,87 @@
                                     </ToggleButton>
                                 </StackPanel>
                             </Grid>
-                            <Border x:Name="MarcoEscenario" Grid.Row="1" Background="{StaticResource B.Escenario}" Margin="10,0,10,10" CornerRadius="10" BorderBrush="#10FFFFFF" BorderThickness="1">
+                            <!-- Formato: qué lienzos salen. Horizontal de fábrica; el vertical y su codificador solo existen si se escoge. -->
+                            <Grid Grid.Row="1" Margin="14,0,14,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="SelectorFormato" Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="9" Padding="1"
+                                        IsEnabled="{Binding CanEditVideo}" ToolTip="{DynamicResource s.formato.ayuda}" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="FormatoH" Style="{StaticResource Segmento}" GroupName="formato" Checked="Formato_Checked" Tag="horizontal">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="15" Height="9" CornerRadius="2" BorderThickness="1.2" BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{DynamicResource s.formato.horizontal}"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="FormatoAmbos" Style="{StaticResource Segmento}" GroupName="formato" Checked="Formato_Checked" Tag="ambos">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="15" Height="9" CornerRadius="2" BorderThickness="1.2" BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center"/>
+                                                <Border Width="6" Height="11" CornerRadius="1.5" BorderThickness="1.2" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="2,0,7,0"/>
+                                                <TextBlock Text="{DynamicResource s.formato.ambos}"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="FormatoV" Style="{StaticResource Segmento}" GroupName="formato" Checked="Formato_Checked" Tag="vertical">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="7" Height="12" CornerRadius="1.5" BorderThickness="1.2" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{DynamicResource s.formato.vertical}"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock x:Name="PistaLienzo" Grid.Column="1" Style="{StaticResource T.Tenue}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                           TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
+                                <!-- Ventana angosta: las dos vistas previas no caben lado a lado y pasan a pestañas -->
+                                <Border x:Name="PestanasLienzo" Grid.Column="1" HorizontalAlignment="Right" Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}"
+                                        BorderThickness="1" CornerRadius="9" Padding="1" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="PestanaH" Style="{StaticResource Segmento}" GroupName="pestana" Content="{DynamicResource s.formato.horizontal}" Checked="Pestana_Checked"/>
+                                        <RadioButton x:Name="PestanaV" Style="{StaticResource Segmento}" GroupName="pestana" Content="{DynamicResource s.formato.vertical}" Checked="Pestana_Checked"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Border x:Name="MarcoEscenario" Grid.Row="2" Background="{StaticResource B.Escenario}" Margin="10,0,10,10" CornerRadius="10" BorderBrush="#10FFFFFF" BorderThickness="1">
                                 <Grid Margin="6">
-                                    <c:PreviewHost x:Name="Vista" Visibility="{Binding PreviewOn, Converter={StaticResource BoolVis}}"/>
+                                    <!-- Las dos vistas previas lado a lado, del mismo alto (el vertical ≈ 32 % del ancho del horizontal) -->
+                                    <Grid x:Name="Escenarios">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition x:Name="ColH" Width="*"/>
+                                            <ColumnDefinition x:Name="ColEspacio" Width="0"/>
+                                            <ColumnDefinition x:Name="ColV" Width="0"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid x:Name="PanelH">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition x:Name="FilaEtiquetaH" Height="0"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <StackPanel x:Name="EtiquetaH" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" Cursor="Hand" MouseLeftButtonUp="EtiquetaH_Click" Background="Transparent">
+                                                <Border x:Name="VivoH" CornerRadius="4" Background="{StaticResource B.Vivo}" Padding="5,1" Margin="0,0,7,0" Visibility="Collapsed">
+                                                    <TextBlock Text="{DynamicResource s.vista.envivo}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
+                                                </Border>
+                                                <TextBlock x:Name="TextoEtiquetaH" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource B.Texto2}"/>
+                                            </StackPanel>
+                                            <Border x:Name="MarcoH" Grid.Row="1" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent" Padding="0">
+                                                <c:PreviewHost x:Name="Vista" Visibility="{Binding PreviewOn, Converter={StaticResource BoolVis}}"/>
+                                            </Border>
+                                        </Grid>
+                                        <Grid x:Name="PanelV" Grid.Column="2" Visibility="Collapsed">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="26"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <StackPanel x:Name="EtiquetaV" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" Cursor="Hand" MouseLeftButtonUp="EtiquetaV_Click" Background="Transparent">
+                                                <Border x:Name="VivoV" CornerRadius="4" Background="{StaticResource B.Vivo}" Padding="5,1" Margin="0,0,7,0" Visibility="Collapsed">
+                                                    <TextBlock Text="{DynamicResource s.vista.envivo}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
+                                                </Border>
+                                                <TextBlock x:Name="TextoEtiquetaV" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <Border x:Name="MarcoV" Grid.Row="1" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent">
+                                                <c:PreviewHost x:Name="VistaVertical"/>
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
                                     <!-- Vista previa apagada (la ventana de D3D está escondida: WPF puede dibujar aquí) -->
                                     <StackPanel x:Name="VistaApagada" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
                                         <TextBlock Text="&#xED1A;" Style="{StaticResource T.Icono}" FontSize="26" Foreground="{StaticResource B.Texto3}" HorizontalAlignment="Center"/>
@@ -737,23 +844,70 @@
                         <StackPanel>
                             <TextBlock Text="{DynamicResource s.transmision}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
 
-                            <!-- Destino -->
-                            <Border Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10">
-                                <Grid>
+                            <!-- Destino: uno por lienzo (horizontal y vertical), cada uno con su estado -->
+                            <Border x:Name="TarjetaDestino" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10">
+                                <StackPanel>
+                                <Grid x:Name="DestinoH" Visibility="{Binding ShowsHorizontal, Converter={StaticResource BoolVis}}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource B.AcentoSuave}">
-                                        <TextBlock Text="&#xE774;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/>
+                                        <Grid>
+                                            <TextBlock x:Name="IconoDestinoH" Text="&#xE774;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/>
+                                            <Border x:Name="FormaDestinoH" Width="15" Height="9" CornerRadius="2" BorderThickness="1.4" BorderBrush="{StaticResource B.AcentoClaro}" Visibility="Collapsed"/>
+                                        </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding PlatformText}" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="TituloDestinoH" Text="{Binding PlatformText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding DestinationShort}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DestinationText}"/>
                                     </StackPanel>
                                     <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE70F;" Click="Ajustes_Click" ToolTip="{DynamicResource s.menu.ajustes}"/>
                                 </Grid>
+                                <Border x:Name="SeparadorDestino" Height="1" Background="{StaticResource B.BordeSuave}" Margin="0,9,0,9"
+                                        Visibility="{Binding ShowsBoth, Converter={StaticResource BoolVis}}"/>
+                                <Grid x:Name="DestinoV" Visibility="{Binding ShowsVertical, Converter={StaticResource BoolVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource B.AcentoSuave}">
+                                        <Border Width="8" Height="14" CornerRadius="2" BorderThickness="1.4" BorderBrush="{StaticResource B.AcentoClaro}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource s.formato.vertical}" FontWeight="SemiBold"/>
+                                            <TextBlock Text=" · " Style="{StaticResource T.Tenue}"/>
+                                            <TextBlock Text="{Binding VerticalPlatformText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding VerticalDestinationShort}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis" ToolTip="{Binding VerticalDestinationText}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE70F;" Click="AjustesVertical_Click" ToolTip="{DynamicResource s.v.ajustes}"/>
+                                </Grid>
+                                <!-- Estado del vertical cuando sale junto al horizontal (cada uno por su lado) -->
+                                <Border x:Name="EstadoVertical" Background="#141925" CornerRadius="8" Padding="10,7" Margin="0,9,0,0"
+                                        Visibility="{Binding ShowsBoth, Converter={StaticResource BoolVis}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse x:Name="PuntoVertical" Width="7" Height="7" Fill="{StaticResource B.Texto3}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="1" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding VerticalStatusText, Mode=OneWay}" FontWeight="SemiBold"/>
+                                            <Run Text="  ·  " Foreground="{StaticResource B.Texto3}"/>
+                                            <Run Text="{Binding VerticalKbpsText, Mode=OneWay}"/><Run Text=" kbps" Foreground="{StaticResource B.Texto3}"/>
+                                            <Run Text="  ·  " Foreground="{StaticResource B.Texto3}"/>
+                                            <Run Text="{Binding VerticalDroppedText, Mode=OneWay}"/><Run Text="{DynamicResource s.v.perdidos}" Foreground="{StaticResource B.Texto3}"/>
+                                        </TextBlock>
+                                        <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Padding="9,3" FontSize="11.5" Click="ReintentarVertical_Click"
+                                                Content="{DynamicResource s.v.reintentar}" Visibility="{Binding VerticalCanRetry, Converter={StaticResource BoolVis}}"/>
+                                    </Grid>
+                                </Border>
+                                </StackPanel>
                             </Border>
 
                             <!-- Botón EN VIVO -->

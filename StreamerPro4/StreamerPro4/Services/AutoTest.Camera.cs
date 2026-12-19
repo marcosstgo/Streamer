@@ -18,6 +18,17 @@ public sealed class CanvasShot
     CanvasShot(int w, int h, byte[] rgba) { W = w; H = h; _rgba = rgba; }
 
     public static CanvasShot? Grab(ObsEngine engine) => engine.GrabCanvas() is { } g ? new CanvasShot(g.W, g.H, g.Rgba) : null;
+    /// <summary>Lo mismo de otro lienzo (el vertical).</summary>
+    public static CanvasShot? Grab(ObsCanvas canvas) => canvas.Grab() is { } g ? new CanvasShot(g.W, g.H, g.Rgba) : null;
+
+    /// <summary>Brillo promedio (0..255) de un rectángulo, muestreado cada pocos píxeles.</summary>
+    public double Luma(double x0, double y0, double w, double h)
+    {
+        double sum = 0; int n = 0;
+        for (double y = y0; y < y0 + h; y += Math.Max(1, h / 24))
+            for (double x = x0; x < x0 + w; x += Math.Max(1, w / 24)) { var (r, g, b) = At(x, y); sum += 0.2126 * r + 0.7152 * g + 0.0722 * b; n++; }
+        return n == 0 ? 0 : sum / n;
+    }
 
     public (int R, int G, int B) At(double x, double y)
     {

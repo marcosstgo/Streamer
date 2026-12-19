@@ -60,7 +60,7 @@ public sealed partial class AutoTest
         try
         {
             // Vigilante: si algo se cuelga, salir con error igual.
-            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 180)).ContinueWith(_ =>
+            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 420)).ContinueWith(_ =>
             {
                 AppLog.Error("Autotest: se acabó el tiempo");
                 Environment.Exit(21);
@@ -163,6 +163,7 @@ public sealed partial class AutoTest
             if (!shotTaken && (DateTime.Now - liveStart).TotalSeconds >= 15)
             {
                 Shot("02-en-vivo.png"); shotTaken = true;
+                await CheckHorizontalHasNoVertical("en_vivo");
                 await CheckPreviewOff();
                 await CheckCamera();
             }
@@ -196,6 +197,9 @@ public sealed partial class AutoTest
         if (t != null && t.Dropped != 0) _failures.Add($"{t.Dropped} cuadros perdidos");
 
         await CheckLogDebounce();
+
+        // Salida vertical (9:16): formatos, plantillas, recorte, los dos en vivo, cortar solo el vertical, solo vertical.
+        await CheckVertical();
 
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
