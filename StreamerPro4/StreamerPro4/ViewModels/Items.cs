@@ -203,6 +203,7 @@ public sealed class AudioChannelVM : ObservableObject
             if (Obs != null) Obs.Volume = (float)mul;
             Raise(nameof(DbText));
             _changed();
+            AppLog.InfoDebounced("volumen-" + Config.Id, $"Volumen de «{Name}»: {DbText}");
         }
     }
 

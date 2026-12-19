@@ -192,6 +192,8 @@ public sealed class AutoTest
         if (t != null && t.Frames == 0) _failures.Add("0 cuadros");
         if (t != null && t.Dropped != 0) _failures.Add($"{t.Dropped} cuadros perdidos");
 
+        await CheckLogDebounce();
+
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
         Shot("03-estudio-despues.png");
@@ -266,6 +268,30 @@ public sealed class AutoTest
         _result["escenas_despues"] = _vm.Scenes.Count;
 
         return _failures.Count == 0 ? 0 : 10;
+    }
+
+    /// <summary>Arrastrar un deslizador (20 pasos seguidos) deja una sola línea en sp4.log, con el valor final.</summary>
+    async Task CheckLogDebounce()
+    {
+        var ch = _vm.Mixer.FirstOrDefault(m => m.IsGlobal);
+        if (ch == null) return;
+        var lines = new List<string>();
+        void On(string l) { lock (lines) lines.Add(l); }
+        AppLog.Line += On;
+        double start = ch.Fader, release = _vm.DuckingReleaseMs;
+        try
+        {
+            for (int i = 1; i <= 20; i++) { ch.Fader = Math.Clamp(start - i * 0.01, 0, 1); _vm.DuckingReleaseMs = 100 + i * 50; await Task.Delay(20); }
+            await Task.Delay(1000);
+        }
+        finally { AppLog.Line -= On; }
+        int vol, duck;
+        lock (lines) { vol = lines.Count(l => l.Contains($"Volumen de «{ch.Name}»")); duck = lines.Count(l => l.Contains("Bajar al hablar:")); }
+        _result["registro_deslizadores"] = new { pasos = 20, lineas_volumen = vol, lineas_bajar = duck };
+        AppLog.Info($"Autotest registro: 20 pasos de deslizador → {vol} línea(s) de volumen, {duck} de bajar al hablar");
+        if (vol != 1) _failures.Add($"registro: 20 pasos del volumen dejaron {vol} líneas (esperaba 1)");
+        if (duck > 1) _failures.Add($"registro: 20 pasos de «vuelve» dejaron {duck} líneas (esperaba 1)");
+        ch.Fader = start; _vm.DuckingReleaseMs = release;
     }
 
     // ================================================================ claves por plataforma

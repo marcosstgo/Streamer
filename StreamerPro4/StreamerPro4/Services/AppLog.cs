@@ -47,6 +47,48 @@ public static class AppLog
         Write("app ERROR", ex == null ? text : $"{text}: {ex.GetType().Name}: {ex.Message}");
     }
 
+    // ---- líneas con espera: un deslizador escribe una sola línea con el valor final, no una por cada paso.
+
+    static readonly Dictionary<string, (string Text, Timer Timer)> Pending = new();
+
+    /// <summary>
+    /// Escribe <paramref name="text"/> cuando pasen <paramref name="delayMs"/> ms sin otra línea con la misma
+    /// <paramref name="key"/> (la última gana). Para deslizadores: 52 pasos de arrastre = 1 línea con el valor final.
+    /// </summary>
+    public static void InfoDebounced(string key, string text, int delayMs = 500)
+    {
+        lock (Pending)
+        {
+            if (Pending.TryGetValue(key, out var p))
+            {
+                Pending[key] = (text, p.Timer);
+                p.Timer.Change(delayMs, Timeout.Infinite);
+                return;
+            }
+            var t = new Timer(_ => FlushOne(key));
+            Pending[key] = (text, t);
+            t.Change(delayMs, Timeout.Infinite);
+        }
+    }
+
+    static void FlushOne(string key)
+    {
+        string? text = null;
+        lock (Pending)
+        {
+            if (Pending.Remove(key, out var p)) { text = p.Text; p.Timer.Dispose(); }
+        }
+        if (text != null) Info(text);
+    }
+
+    /// <summary>Escribe ya las líneas que estaban esperando (al cerrar).</summary>
+    public static void FlushDebounced()
+    {
+        List<string> keys;
+        lock (Pending) keys = Pending.Keys.ToList();
+        foreach (var k in keys) FlushOne(k);
+    }
+
     static void Write(string tag, string text)
     {
         string line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{tag}] {Redactor.Redact(text)}";
@@ -59,6 +101,7 @@ public static class AppLog
 
     public static void Close()
     {
+        FlushDebounced();
         lock (Gate) { _writer?.Dispose(); _writer = null; }
     }
 }

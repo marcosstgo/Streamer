@@ -300,8 +300,9 @@ public sealed partial class StudioViewModel
         // Sus fuentes siguen vivas (al quitar una fuente, RemoveFilters quita antes su filtro).
         foreach (var id in _duck.Keys.Where(k => !targets.ContainsKey(k)).ToList())
             if (_duck.Remove(id, out var gone)) gone.Remove();
+        // Los deslizadores llaman aquí en cada paso del arrastre: una sola línea con lo que quedó.
         if (on || _duck.Count > 0)
-            AppLog.Info($"Bajar al hablar: {(on ? "prendido" : "apagado")}, dispara «{trig?.Name ?? "ninguno"}», {targets.Count} canales, " +
+            AppLog.InfoDebounced("bajar-al-hablar", $"Bajar al hablar: {(on ? "prendido" : "apagado")}, dispara «{trig?.Name ?? "ninguno"}», {targets.Count} canales, " +
                 $"baja {d.ReductionDb:0} dB con voz de {d.VoiceDb:0} dB (umbral {d.ThresholdDb:0.0} dB, {DuckingConfig.Ratio}:1, ataque {DuckingConfig.AttackMs} ms, vuelve en {d.ReleaseMs} ms)");
     }
 
