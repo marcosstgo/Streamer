@@ -92,10 +92,21 @@ public sealed partial class StudioViewModel
 
     void RefreshDuckingTriggers()
     {
-        DuckingTriggers.Clear();
+        var wanted = new List<AudioChannelVM>();
         foreach (var cfg in Collection.Audio)
-            if (cfg.Kind == SourceKind.AudioInput && _channels.TryGetValue(cfg.Id, out var ch)) DuckingTriggers.Add(ch);
+            if (cfg.Kind == SourceKind.AudioInput && _channels.TryGetValue(cfg.Id, out var ch)) wanted.Add(ch);
+
+        // Si la lista no cambió (p. ej. al cambiar de escena), no tocarla: vaciarla hace que el ComboBox
+        // pierda la selección y el micrófono escogido «desaparece» de la pantalla.
+        if (!wanted.SequenceEqual(DuckingTriggers))
+        {
+            DuckingTriggers.Clear();
+            foreach (var ch in wanted) DuckingTriggers.Add(ch);
+        }
         Raise(nameof(DuckingTrigger)); Raise(nameof(DuckingHint));
+        // El ComboBox vuelve a leer la selección cuando ya terminó de rehacer su lista.
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { Raise(nameof(DuckingTrigger)); Raise(nameof(DuckingHint)); },
+            System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>Lo que se le manda al compresor (nombres de compressor-filter.c de OBS 33.0.3).</summary>
