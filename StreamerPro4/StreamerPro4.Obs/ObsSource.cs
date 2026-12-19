@@ -128,6 +128,35 @@ public sealed class ObsSource : IDisposable
         return items;
     });
 
+    /// <summary>
+    /// Lee una lista que depende de otro campo: pone <paramref name="trigger"/> = <paramref name="value"/> en unos ajustes
+    /// aparte (la fuente no cambia), avisa a la propiedad (obs_property_modified) y lee <paramref name="property"/>.
+    /// </summary>
+    public IReadOnlyList<PropertyItem> GetListItemsAfter(string trigger, string value, string property) => _engine.Invoke(() =>
+    {
+        var items = new List<PropertyItem>();
+        if (Handle == IntPtr.Zero) return (IReadOnlyList<PropertyItem>)items;
+        IntPtr props = obs_source_properties(Handle);
+        if (props == IntPtr.Zero) return items;
+        IntPtr data = new ObsSettings { [trigger] = value }.ToData();
+        try
+        {
+            IntPtr t = obs_properties_get(props, trigger);
+            if (t != IntPtr.Zero) obs_property_modified(t, data);
+            IntPtr p = obs_properties_get(props, property);
+            if (p == IntPtr.Zero) return items;
+            int count = (int)obs_property_list_item_count(p);
+            for (int i = 0; i < count; i++)
+                items.Add(new PropertyItem(Str(obs_property_list_item_name(p, (nuint)i)) ?? "", Str(obs_property_list_item_string(p, (nuint)i)) ?? ""));
+        }
+        finally { obs_data_release(data); obs_properties_destroy(props); }
+        return items;
+    });
+
+    /// <summary>Tamaño propio de la fuente, sin sus filtros (el filtro de estilo agranda la fuente para la sombra).</summary>
+    public int BaseWidth => Handle == IntPtr.Zero ? 0 : (int)obs_source_get_base_width(Handle);
+    public int BaseHeight => Handle == IntPtr.Zero ? 0 : (int)obs_source_get_base_height(Handle);
+
     /// <summary>Quita la fuente de libobs (deja de capturar) y la suelta.</summary>
     public void Remove()
     {

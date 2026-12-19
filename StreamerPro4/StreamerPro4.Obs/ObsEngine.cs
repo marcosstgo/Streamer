@@ -38,6 +38,7 @@ public sealed unsafe class ObsEngine : IDisposable
         "rtmp-services",  // rtmp_custom
         "win-capture",    // monitor_capture, window_capture, game_capture
         "win-wasapi",     // audio del sistema y micrófono
+        "win-dshow",      // cámaras (dshow_input)
     };
 
     readonly BlockingCollection<Action> _queue = new();
@@ -48,6 +49,8 @@ public sealed unsafe class ObsEngine : IDisposable
 
     // El lienzo actual, para el callback de la vista previa (hilo de gráficos).
     internal static volatile int CanvasWidth = 1920, CanvasHeight = 1080;
+    /// <summary>Tamaño del lienzo (píxeles de la transmisión).</summary>
+    public static (int W, int H) Canvas => (CanvasWidth, CanvasHeight);
 
     /// <summary>Mensajes del registro de libobs (cualquier hilo).</summary>
     public static event Action<ObsLogLevel, string>? Log;
@@ -171,6 +174,8 @@ public sealed unsafe class ObsEngine : IDisposable
         }
         obs_post_load_modules();
         LoadedModules = loaded;
+        try { ObsStyleFilter.Register(); }
+        catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[estilo] no se pudo registrar el filtro: {ex.Message}"); }
         SourceTypes = EnumTypes(obs_enum_source_types);
         EncoderTypes = EnumTypes(obs_enum_encoder_types);
         Emit(ObsLogLevel.Info, "[motor] codificadores: " + string.Join(", ", EncoderTypes));
@@ -231,6 +236,40 @@ public sealed unsafe class ObsEngine : IDisposable
 
     /// <summary>Tiempo promedio de un cuadro en el hilo de gráficos de libobs (ms), vista previa incluida.</summary>
     public double AverageFrameTimeMs() => Invoke(() => obs_get_average_frame_time_ns() / 1_000_000.0);
+
+    /// <summary>
+    /// Copia el último cuadro del lienzo (lo que sale al aire, sin la vista previa) a la memoria: RGBA, ancho × alto.
+    /// Solo para pruebas y capturas: detiene un momento el hilo de gráficos. null si no hay cuadro.
+    /// </summary>
+    public (int W, int H, byte[] Rgba)? GrabCanvas() => Invoke(() =>
+    {
+        obs_enter_graphics();
+        IntPtr surf = IntPtr.Zero;
+        try
+        {
+            IntPtr tex = obs_get_main_texture();
+            if (tex == IntPtr.Zero || gs_texture_get_color_format(tex) != GS_RGBA) return ((int, int, byte[])?)null;
+            uint w = gs_texture_get_width(tex), h = gs_texture_get_height(tex);
+            surf = gs_stagesurface_create(w, h, GS_RGBA);
+            if (surf == IntPtr.Zero) return null;
+            gs_stage_texture(surf, tex);
+            byte* data; uint line;
+            if (!gs_stagesurface_map(surf, &data, &line)) return null;
+            var pixels = new byte[w * h * 4];
+            try
+            {
+                fixed (byte* dst = pixels)
+                    for (uint y = 0; y < h; y++) Buffer.MemoryCopy(data + y * line, dst + y * w * 4, w * 4, w * 4);
+            }
+            finally { gs_stagesurface_unmap(surf); }
+            return ((int)w, (int)h, pixels);
+        }
+        finally
+        {
+            if (surf != IntPtr.Zero) gs_stagesurface_destroy(surf);
+            obs_leave_graphics();
+        }
+    });
 
     /// <summary>¿Hay una salida que hable este protocolo? («RTMPS»: lo necesitan Kick y Facebook.)</summary>
     public bool SupportsProtocol(string protocol) => Invoke(() => obs_is_output_protocol_registered(protocol));

@@ -30,7 +30,7 @@ public partial class App : Application
 
         string dataDir = options.DataDir ?? ConfigStore.DefaultDirectory();
         AppLog.Open(options.AnyAutoTest ? options.OutDir : dataDir);
-        AppLog.Info($"Streamer Pro 4 {Updater.CurrentVersion} arrancando desde {Updater.InstallDir} (Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} núcleos){(options.AutoTest ? " — AUTOTEST" : options.AutoTestUpdate ? " — AUTOTEST DE ACTUALIZACIÓN" : "")}");
+        AppLog.Info($"Streamer Pro 4 {Updater.CurrentVersion} arrancando desde {Updater.InstallDir} (Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} núcleos){(options.AutoTest ? " — AUTOTEST" : options.AutoTestReopen ? " — AUTOTEST (REABRIR)" : options.AutoTestUpdate ? " — AUTOTEST DE ACTUALIZACIÓN" : "")}");
 
         // Solo para la prueba de «la versión nueva no arranca» del CI: esta versión se cierra enseguida.
         if (Environment.GetEnvironmentVariable("SP4_PRUEBA_FALLA_VERSION") is { Length: > 0 } fail && fail == Updater.CurrentVersion)
@@ -45,7 +45,7 @@ public partial class App : Application
         {
             AppLog.Error("Error no manejado en la interfaz", ev.Exception);
             ev.Handled = true;
-            if (options.AutoTest) Environment.Exit(30);
+            if (options.StudioAutoTest) Environment.Exit(30);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, ev) => AppLog.Error("Error no manejado", ev.ExceptionObject as Exception);
 
@@ -61,6 +61,7 @@ public partial class App : Application
         window.Show();
 
         if (options.AutoTest) _ = new AutoTest(window, studio, options).RunAsync();
+        else if (options.AutoTestReopen) _ = new AutoTestReopen(window, studio, options).RunAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)

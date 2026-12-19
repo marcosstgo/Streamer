@@ -21,9 +21,11 @@ public sealed class ObsFilter : IDisposable
     }
 
     public bool IsAlive => _handle != IntPtr.Zero;
+    internal IntPtr Handle => _handle;
 
     /// <summary>Crea el filtro y lo agrega al final de la cadena de la fuente. null si libobs no conoce el tipo (falta obs-filters).</summary>
-    public static ObsFilter? Add(ObsEngine engine, ObsSource parent, string typeId, string name, ObsSettings settings, bool enabled = true)
+    public static ObsFilter? Add(ObsEngine engine, ObsSource parent, string typeId, string name, ObsSettings settings, bool enabled = true,
+        Action<IntPtr>? beforeAdd = null)
     {
         return engine.Invoke(() =>
         {
@@ -34,6 +36,7 @@ public sealed class ObsFilter : IDisposable
                 IntPtr h = obs_source_create_private(typeId, name, data);
                 if (h == IntPtr.Zero) return null;
                 obs_source_set_enabled(h, enabled);
+                beforeAdd?.Invoke(h);
                 obs_source_filter_add(parent.Handle, h);
                 return new ObsFilter(engine, h, parent.Handle, typeId, name);
             }

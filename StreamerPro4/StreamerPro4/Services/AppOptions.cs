@@ -24,6 +24,10 @@ public sealed class AppOptions
     public string? DataDir { get; private set; }
     public string? ObsRoot { get; private set; }
     public bool AutoTest { get; private set; }
+    /// <summary>--autotest-reopen: abre con los datos que dejó --autotest (sin borrarlos) y revisa que la posición y el estilo se guardaron.</summary>
+    public bool AutoTestReopen { get; private set; }
+    /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
+    public bool StudioAutoTest => AutoTest || AutoTestReopen;
     public string Server { get; private set; } = "rtmp://media.corillo.live/pruebas";
     public string StreamName { get; private set; } = "sp4-prueba";
     public int Seconds { get; private set; } = 45;
@@ -51,7 +55,7 @@ public sealed class AppOptions
     public string? UpdateFailed { get; private set; }
 
     /// <summary>Corre una de las pruebas sin manos (el registro va a --out, no a %APPDATA%).</summary>
-    public bool AnyAutoTest => AutoTest || AutoTestUpdate || AutoTestUpdateDone;
+    public bool AnyAutoTest => AutoTest || AutoTestReopen || AutoTestUpdate || AutoTestUpdateDone;
 
     public static AppOptions Parse(string[] args)
     {
@@ -64,6 +68,7 @@ public sealed class AppOptions
                 case "--data-dir": o.DataDir = Next(ref i); break;
                 case "--obs": o.ObsRoot = Next(ref i); break;
                 case "--autotest": o.AutoTest = true; break;
+                case "--autotest-reopen": o.AutoTestReopen = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
@@ -85,7 +90,7 @@ public sealed class AppOptions
                 case "--update-failed": o.UpdateFailed = Next(ref i); break;
             }
         }
-        if (o.AutoTest && o.DataDir == null) o.DataDir = Path.Combine(o.OutDir, "datos");
+        if (o.StudioAutoTest && o.DataDir == null) o.DataDir = Path.Combine(o.OutDir, "datos");
         return o;
     }
 }

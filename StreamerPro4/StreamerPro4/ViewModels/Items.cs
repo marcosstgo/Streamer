@@ -9,7 +9,7 @@ namespace StreamerPro4.ViewModels;
 public static class Glyphs
 {
     public const string Monitor = "", Window = "", Game = "", Speaker = "", Mic = "",
-        Media = "", Music = "\uE8D6", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+        Media = "", Music = "\uE8D6", Camera = "\uE714", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
 
     public static string For(SourceKind k) => k switch
     {
@@ -22,6 +22,7 @@ public static class Glyphs
         SourceKind.Color => Color,
         SourceKind.Image => Image,
         SourceKind.Music => Music,
+        SourceKind.Camera => Camera,
         _ => Monitor,
     };
 }
@@ -91,7 +92,7 @@ public sealed class SourceVM : ObservableObject
     public void RefreshDetail()
     {
         if (Obs == null) { Detail = L.T("s.fuente.nocreada"); NoSignal = true; return; }
-        int w = Obs.Width, h = Obs.Height;
+        int w = Obs.BaseWidth, h = Obs.BaseHeight; // sin el margen de la sombra del estilo
         string label = Config.Settings.TryGetValue("label", out var l) ? l : "";
         if (w > 0 && h > 0)
         {

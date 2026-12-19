@@ -77,6 +77,40 @@ public sealed class ObsSceneItem : IDisposable
         obs_sceneitem_set_bounds(_item, bounds);
     }
 
+    /// <summary>
+    /// Pone el elemento en una caja del lienzo (píxeles): arriba-izquierda (x, y) y tamaño (w, h). Sin deformar
+    /// (SCALE_INNER, centrado) o estirado. Una caja en vez de escala fija: si la fuente cambia de tamaño (una cámara
+    /// arranca en 0×0 y después da 1280×720) queda igual en pantalla. Todo junto (defer) para que ningún cuadro salga a medias.
+    /// </summary>
+    public void SetBox(double x, double y, double w, double h, bool stretch) => _engine.Invoke(() => SetBoxCore(x, y, w, h, stretch));
+
+    /// <summary>Lo mismo sin esperar (para arrastrar con el ratón: el hilo de la interfaz no espera al motor).</summary>
+    public Task SetBoxAsync(double x, double y, double w, double h, bool stretch) => _engine.InvokeAsync(() => SetBoxCore(x, y, w, h, stretch));
+
+    unsafe void SetBoxCore(double x, double y, double w, double h, bool stretch)
+    {
+        if (_item == IntPtr.Zero) return;
+        float* pos = stackalloc float[2] { (float)x, (float)y };
+        float* bounds = stackalloc float[2] { (float)Math.Max(1, w), (float)Math.Max(1, h) };
+        obs_sceneitem_defer_update_begin(_item);
+        obs_sceneitem_set_pos(_item, pos);
+        obs_sceneitem_set_bounds_type(_item, stretch ? OBS_BOUNDS_STRETCH : OBS_BOUNDS_SCALE_INNER);
+        obs_sceneitem_set_bounds_alignment(_item, 0);
+        obs_sceneitem_set_bounds(_item, bounds);
+        obs_sceneitem_defer_update_end(_item);
+    }
+
+    /// <summary>La caja que tiene ahora en libobs (para las pruebas): x, y, ancho, alto y tipo de caja.</summary>
+    public unsafe (double X, double Y, double W, double H, int BoundsType) GetBox() => _engine.Invoke(() =>
+    {
+        if (_item == IntPtr.Zero) return (0.0, 0.0, 0.0, 0.0, -1);
+        float* pos = stackalloc float[2];
+        float* b = stackalloc float[2];
+        obs_sceneitem_get_pos(_item, pos);
+        obs_sceneitem_get_bounds(_item, b);
+        return ((double)pos[0], (double)pos[1], (double)b[0], (double)b[1], obs_sceneitem_get_bounds_type(_item));
+    });
+
     /// <summary>Lo saca de la escena.</summary>
     public void Remove()
     {

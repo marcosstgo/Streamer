@@ -267,4 +267,33 @@
     <sys:String x:Key="s.vista.prender">Turn on the preview</sys:String>
     <sys:String x:Key="s.vista.apagada">Preview off to save resources</sys:String>
     <sys:String x:Key="s.vista.apagada.sub">The stream keeps going as usual.</sys:String>
+    <!-- Cámara, posición y estilo -->
+    <sys:String x:Key="s.tipo.camera">Camera</sys:String>
+    <sys:String x:Key="s.menu.camara.desc">Your webcam, with style</sys:String>
+    <sys:String x:Key="s.agregar.titulo.camera">Add camera</sys:String>
+    <sys:String x:Key="s.agregar.sub.camera">Webcam or capture card (released when not shown)</sys:String>
+    <sys:String x:Key="s.agregar.lista.camera">Camera</sys:String>
+    <sys:String x:Key="s.camara.resolucion">Resolution</sys:String>
+    <sys:String x:Key="s.camara.fps">Frames</sys:String>
+    <sys:String x:Key="s.camara.auto">Camera's preferred</sys:String>
+    <sys:String x:Key="s.pos.arribaizq">Top left</sys:String>
+    <sys:String x:Key="s.pos.arribader">Top right</sys:String>
+    <sys:String x:Key="s.pos.abajoizq">Bottom left</sys:String>
+    <sys:String x:Key="s.pos.abajoder">Bottom right</sys:String>
+    <sys:String x:Key="s.pos.completa">Full screen</sys:String>
+    <sys:String x:Key="s.pos.centrar">Center</sys:String>
+    <sys:String x:Key="s.estilo">Style</sys:String>
+    <sys:String x:Key="s.estilo.ayuda">Shape, shadow and border of the source</sys:String>
+    <sys:String x:Key="s.estilo.sub">Shows right away in the preview and live. Drag the source in the preview to move it; corners resize it (Shift: free).</sys:String>
+    <sys:String x:Key="s.estilo.limpia">Clean</sys:String>
+    <sys:String x:Key="s.estilo.redondeada">Rounded</sys:String>
+    <sys:String x:Key="s.estilo.circulo">Circle</sys:String>
+    <sys:String x:Key="s.estilo.borde">Bordered</sys:String>
+    <sys:String x:Key="s.estilo.forma">Shape</sys:String>
+    <sys:String x:Key="s.estilo.cuadrada">Square</sys:String>
+    <sys:String x:Key="s.estilo.esquinas">Corners</sys:String>
+    <sys:String x:Key="s.estilo.sombra">Shadow</sys:String>
+    <sys:String x:Key="s.estilo.suavidad">Softness</sys:String>
+    <sys:String x:Key="s.estilo.bordeop">Border</sys:String>
+    <sys:String x:Key="s.estilo.grosor">Thickness</sys:String>
 </ResourceDictionary>

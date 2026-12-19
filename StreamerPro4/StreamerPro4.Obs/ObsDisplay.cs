@@ -82,6 +82,7 @@ public sealed unsafe class ObsDisplay : IDisposable
         obs_render_main_texture();
         gs_projection_pop();
         gs_viewport_pop();
+        if (PreviewOverlay.State is { } ov) PreviewOverlay.Draw(ov, (int)cx, (int)cy, x, y, w, h, bw, bh);
     }
 
     public void Dispose()
@@ -93,4 +94,166 @@ public sealed unsafe class ObsDisplay : IDisposable
         obs_display_remove_draw_callback(d, &Draw, IntPtr.Zero);
         obs_display_destroy(d);
     }
+}
+
+/// <summary>
+/// Lo que se dibuja encima de la vista previa para mover y cambiar el tamaño de una fuente: el contorno, los cuatro
+/// tiradores redondos y las guías del centro cuando se pega. Se dibuja con libobs dentro de la misma ventana de la vista
+/// previa (no con WPF encima: una ventana Win32 con D3D no deja dibujar a WPF encima, el «airspace»), así va siempre a la
+/// par con la imagen. Solo en la vista previa: nunca sale en la transmisión. null = nada que dibujar (costo cero).
+/// </summary>
+public sealed record OverlayState(double X, double Y, double W, double H, int Hot, bool GuideX, bool GuideY, bool Dragging);
+
+public static unsafe class PreviewOverlay
+{
+    /// <summary>Lo que se dibuja ahora (lo cambia la interfaz; lo lee el hilo de gráficos).</summary>
+    public static volatile OverlayState? State;
+
+    /// <summary>Naranja de Corillo (sRGB 0..1).</summary>
+    static readonly float[] Accent = { 1.0f, 0x5A / 255f, 0x1F / 255f };
+    /// <summary>Radio de los tiradores en píxeles de pantalla (para dibujar y para agarrarlos).</summary>
+    public const double HandleRadius = 6.5;
+
+    static IntPtr _effect;
+    static bool _failed;
+    static IntPtr _pSize, _pSel, _pAccent, _pHot, _pGuides, _pCanvas, _pDrag;
+
+    internal static void Draw(OverlayState ov, int cx, int cy, int lx, int ly, int lw, int lh, int bw, int bh)
+    {
+        if (!Ensure() || bw <= 0 || bh <= 0) return;
+        double sx = (double)lw / bw, sy = (double)lh / bh;
+        gs_viewport_push();
+        gs_projection_push();
+        gs_matrix_push();
+        gs_matrix_identity();
+        gs_set_viewport(0, 0, cx, cy);
+        gs_ortho(0, cx, 0, cy, -100.0f, 100.0f);
+        float* v = stackalloc float[4];
+        v[0] = cx; v[1] = cy; gs_effect_set_vec2(_pSize, v);
+        v[0] = (float)(lx + ov.X * sx); v[1] = (float)(ly + ov.Y * sy); v[2] = (float)(ov.W * sx); v[3] = (float)(ov.H * sy);
+        gs_effect_set_vec4(_pSel, v);
+        v[0] = Accent[0]; v[1] = Accent[1]; v[2] = Accent[2]; v[3] = 1; gs_effect_set_vec4(_pAccent, v);
+        gs_effect_set_float(_pHot, ov.Hot);
+        v[0] = ov.GuideX ? 1 : 0; v[1] = (float)(lx + lw / 2.0); v[2] = ov.GuideY ? 1 : 0; v[3] = (float)(ly + lh / 2.0);
+        gs_effect_set_vec4(_pGuides, v);
+        v[0] = lx; v[1] = ly; v[2] = lw; v[3] = lh; gs_effect_set_vec4(_pCanvas, v);
+        gs_effect_set_float(_pDrag, ov.Dragging ? 1 : 0);
+        gs_blend_state_push();
+        gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+        byte* tech = stackalloc byte[] { (byte)'D', (byte)'r', (byte)'a', (byte)'w', 0 };
+        while (gs_effect_loop(_effect, tech)) gs_draw_sprite(IntPtr.Zero, 0, (uint)cx, (uint)cy);
+        gs_blend_state_pop();
+        gs_matrix_pop();
+        gs_projection_pop();
+        gs_viewport_pop();
+    }
+
+    static bool Ensure()
+    {
+        if (_effect != IntPtr.Zero) return true;
+        if (_failed) return false;
+        byte[] code = System.Text.Encoding.UTF8.GetBytes(Code + "\0");
+        byte[] file = System.Text.Encoding.UTF8.GetBytes("sp4-tiradores.effect\0");
+        byte* err = null;
+        IntPtr e;
+        fixed (byte* c = code) fixed (byte* f = file) e = gs_effect_create(c, f, &err);
+        if (e == IntPtr.Zero)
+        {
+            _failed = true;
+            ObsEngine.Emit(ObsLogLevel.Error, "[vista previa] los tiradores no compilaron: " + (err == null ? "?" : Marshal.PtrToStringUTF8((IntPtr)err)));
+            if (err != null) bfree(err);
+            return false;
+        }
+        if (err != null) bfree(err);
+        IntPtr P(string n) { byte[] b = System.Text.Encoding.UTF8.GetBytes(n + "\0"); fixed (byte* p = b) return gs_effect_get_param_by_name(e, p); }
+        _pSize = P("size"); _pSel = P("sel"); _pAccent = P("accent"); _pHot = P("hot"); _pGuides = P("guides"); _pCanvas = P("canvas"); _pDrag = P("dragging");
+        _effect = e;
+        return true;
+    }
+
+    // Premultiplicado. Todo en píxeles de la ventana: el contorno mide 1.5 px y los tiradores 6.5 px de radio a cualquier tamaño.
+    const string Code = """
+uniform float4x4 ViewProj;
+uniform float2 size;
+uniform float4 sel;
+uniform float4 accent;
+uniform float hot;
+uniform float4 guides;
+uniform float4 canvas;
+uniform float dragging;
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v;
+	v.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v.uv = v_in.uv;
+	return v;
+}
+
+float sd_box(float2 p, float2 b)
+{
+	float2 d = abs(p) - b;
+	return length(max(d, float2(0.0, 0.0))) + min(max(d.x, d.y), 0.0);
+}
+
+float4 over(float4 top, float4 bottom)
+{
+	return top + bottom * (1.0 - top.a);
+}
+
+float4 handle(float2 p, float2 c, float big, float4 col)
+{
+	float r = 6.5 + big * 1.5;
+	float d = length(p - c) - r;
+	float shadow = saturate(1.0 - (d - 0.5) / 3.0) * 0.45;
+	float ring = saturate(0.5 - d);
+	float fill = saturate(0.5 - (d + 2.0));
+	float4 o = float4(0.0, 0.0, 0.0, shadow);
+	o = over(float4(accent.rgb, 1.0) * ring, o);
+	o = over(float4(1.0, 1.0, 1.0, 1.0) * fill, o);
+	return over(o, col);
+}
+
+float4 PSOverlay(VertData v_in) : TARGET
+{
+	float2 p = v_in.uv * size;
+	float4 col = float4(0.0, 0.0, 0.0, 0.0);
+	float inCanvas = step(canvas.x, p.x) * step(p.x, canvas.x + canvas.z) * step(canvas.y, p.y) * step(p.y, canvas.y + canvas.w);
+
+	float dash = step(fmod(p.y, 12.0), 7.0);
+	float gx = guides.x * saturate(1.0 - abs(p.x - guides.y)) * dash * inCanvas;
+	float dash2 = step(fmod(p.x, 12.0), 7.0);
+	float gy = guides.z * saturate(1.0 - abs(p.y - guides.w)) * dash2 * inCanvas;
+	col = over(float4(accent.rgb, 1.0) * max(gx, gy) * 0.9, col);
+
+	float2 c = sel.xy + sel.zw * 0.5;
+	float d = sd_box(p - c, sel.zw * 0.5);
+	float inside = saturate(0.5 - d);
+	col = over(float4(accent.rgb, 1.0) * inside * (hot > 3.5 || dragging > 0.5 ? 0.10 : 0.0), col);
+	float halo = saturate(2.75 - abs(d)) * 0.35;
+	col = over(float4(0.0, 0.0, 0.0, halo), col);
+	float edge = saturate(1.25 - abs(d));
+	col = over(float4(accent.rgb, 1.0) * edge, col);
+
+	col = handle(p, sel.xy, hot == 0.0 ? 1.0 : 0.0, col);
+	col = handle(p, sel.xy + float2(sel.z, 0.0), hot == 1.0 ? 1.0 : 0.0, col);
+	col = handle(p, sel.xy + float2(0.0, sel.w), hot == 2.0 ? 1.0 : 0.0, col);
+	col = handle(p, sel.xy + sel.zw, hot == 3.0 ? 1.0 : 0.0, col);
+	return col;
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSOverlay(v_in);
+	}
+}
+""";
 }

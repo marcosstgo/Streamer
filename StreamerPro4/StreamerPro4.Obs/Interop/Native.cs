@@ -43,6 +43,30 @@ internal struct gs_init_data
     public uint adapter;
 }
 
+/// <summary>
+/// struct obs_source_info de libobs 33.0.3 (obs-source.h), campo por campo y en el mismo orden. Todos los punteros a
+/// funciones son IntPtr (se llenan con punteros de métodos UnmanagedCallersOnly). Se registra con su tamaño completo:
+/// obs_register_source_s copia lo que se le da y rechaza un tamaño más grande que el suyo.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct obs_source_info
+{
+    public IntPtr id;
+    public int type;
+    public uint output_flags;
+    public IntPtr get_name, create, destroy, get_width, get_height;
+    public IntPtr get_defaults, get_properties, update, activate, deactivate, show, hide, video_tick, video_render;
+    public IntPtr filter_video, filter_audio, enum_active_sources, save, load;
+    public IntPtr mouse_click, mouse_move, mouse_wheel, focus, key_click, filter_remove;
+    public IntPtr type_data, free_type_data, audio_render, enum_all_sources, transition_start, transition_stop;
+    public IntPtr get_defaults2, get_properties2, audio_mix;
+    public int icon_type;
+    public IntPtr media_play_pause, media_restart, media_stop, media_next, media_previous;
+    public IntPtr media_get_duration, media_get_time, media_set_time, media_get_state;
+    public uint version;
+    public IntPtr unversioned_id, missing_files, video_get_color_space, filter_add, get_dark_icon, get_light_icon;
+}
+
 internal static unsafe class Native
 {
     public const string Lib = "obs";
@@ -157,6 +181,62 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_sceneitem_set_bounds_alignment(IntPtr item, uint alignment);
     [DllImport(Lib)] public static extern void obs_sceneitem_set_bounds(IntPtr item, float* bounds); // struct vec2 { float x, y; }
     [DllImport(Lib)] public static extern void obs_sceneitem_set_pos(IntPtr item, float* pos);
+
+    // --- Posición y tamaño de un elemento de escena (obs.h 33.0.3) ---
+    public const int OBS_BOUNDS_NONE = 0, OBS_BOUNDS_STRETCH = 1;
+    [DllImport(Lib)] public static extern void obs_sceneitem_get_pos(IntPtr item, float* pos);
+    [DllImport(Lib)] public static extern void obs_sceneitem_get_bounds(IntPtr item, float* bounds);
+    [DllImport(Lib)] public static extern int obs_sceneitem_get_bounds_type(IntPtr item);
+    [DllImport(Lib)] public static extern void obs_sceneitem_set_scale(IntPtr item, float* scale);
+    [DllImport(Lib)] public static extern void obs_sceneitem_defer_update_begin(IntPtr item);
+    [DllImport(Lib)] public static extern void obs_sceneitem_defer_update_end(IntPtr item);
+
+    // --- Un filtro propio registrado desde la app (obs-source.h / obs-module.c 33.0.3) ---
+    public const int OBS_SOURCE_TYPE_FILTER = 1;
+    public const uint OBS_SOURCE_SRGB = 1 << 15;
+    public const int GS_RGBA = 3;
+    public const int OBS_NO_DIRECT_RENDERING = 0;
+    public const int GS_BLEND_ONE = 1, GS_BLEND_INVSRCALPHA = 5;
+    [DllImport(Lib)] public static extern void obs_register_source_s(obs_source_info* info, nuint size);
+    [DllImport(Lib)] public static extern IntPtr obs_filter_get_target(IntPtr filter);
+    [DllImport(Lib)] public static extern IntPtr obs_filter_get_parent(IntPtr filter);
+    [DllImport(Lib)] public static extern uint obs_source_get_base_width(IntPtr source);
+    [DllImport(Lib)] public static extern uint obs_source_get_base_height(IntPtr source);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool obs_source_process_filter_begin(IntPtr filter, int format, int allowDirect);
+    [DllImport(Lib)] public static extern void obs_source_process_filter_end(IntPtr filter, IntPtr effect, uint width, uint height);
+    [DllImport(Lib)] public static extern void obs_source_skip_video_filter(IntPtr filter);
+    [DllImport(Lib)] public static extern void obs_enter_graphics();
+    [DllImport(Lib)] public static extern void obs_leave_graphics();
+    [DllImport(Lib)] public static extern IntPtr gs_effect_create(byte* effectString, byte* filename, byte** errorString);
+    [DllImport(Lib)] public static extern void gs_effect_destroy(IntPtr effect);
+    [DllImport(Lib)] public static extern IntPtr gs_effect_get_param_by_name(IntPtr effect, byte* name);
+    [DllImport(Lib)] public static extern void gs_effect_set_float(IntPtr param, float val);
+    [DllImport(Lib)] public static extern void gs_effect_set_vec2(IntPtr param, float* val);
+    [DllImport(Lib)] public static extern void gs_effect_set_vec4(IntPtr param, float* val);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_effect_loop(IntPtr effect, byte* techName);
+    [DllImport(Lib)] public static extern void gs_blend_state_push();
+    [DllImport(Lib)] public static extern void gs_blend_state_pop();
+    [DllImport(Lib)] public static extern void gs_blend_function(int src, int dest);
+    [DllImport(Lib)] public static extern void gs_draw_sprite(IntPtr tex, uint flip, uint width, uint height);
+    [DllImport(Lib)] public static extern void gs_matrix_push();
+    [DllImport(Lib)] public static extern void gs_matrix_pop();
+    [DllImport(Lib)] public static extern void gs_matrix_identity();
+    [DllImport(Lib)] public static extern void bfree(void* ptr);
+
+    // --- Leer el lienzo (pruebas: píxeles exactos de lo que sale al aire) ---
+    [DllImport(Lib)] public static extern IntPtr obs_get_main_texture();
+    [DllImport(Lib)] public static extern uint gs_texture_get_width(IntPtr tex);
+    [DllImport(Lib)] public static extern uint gs_texture_get_height(IntPtr tex);
+    [DllImport(Lib)] public static extern int gs_texture_get_color_format(IntPtr tex);
+    [DllImport(Lib)] public static extern IntPtr gs_stagesurface_create(uint width, uint height, int format);
+    [DllImport(Lib)] public static extern void gs_stagesurface_destroy(IntPtr surf);
+    [DllImport(Lib)] public static extern void gs_stage_texture(IntPtr dst, IntPtr src);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_stagesurface_map(IntPtr surf, byte** data, uint* linesize);
+    [DllImport(Lib)] public static extern void gs_stagesurface_unmap(IntPtr surf);
+
+    // --- Propiedades que cambian según lo escogido (las resoluciones de una cámara) ---
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_property_modified(IntPtr p, IntPtr settings);
 
     // --- Vista previa (obs_display) y dibujo ---
     [DllImport(Lib)] public static extern IntPtr obs_display_create(ref gs_init_data data, uint backgroundColor);

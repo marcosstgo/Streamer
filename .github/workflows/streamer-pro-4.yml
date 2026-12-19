@@ -61,6 +61,9 @@ jobs:
           }
           # obs-filters trae el compresor (bajar el juego al hablar) y RNNoise (filtro de ruido): sin él no hay mezcla.
           if (-not (Test-Path "$env:PKG\obs\core\obs-filters\obs-filters.dll")) { Write-Host "FALTA obs-filters en el paquete"; exit 1 }
+          # win-dshow trae la fuente «Cámara» (dshow_input): sin él no hay cámara.
+          if (-not (Test-Path "$env:PKG\obs\core\win-dshow\win-dshow.dll")) { Write-Host "FALTA win-dshow en el paquete"; Get-ChildItem "$env:OBS_FULL" -Recurse -Filter "win-dshow*" | Select-Object -First 5 FullName; exit 1 }
+          Get-ChildItem "$env:PKG\obs\core\win-dshow" -Recurse -File | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
           Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -File | Select-Object -First 15 | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
 
       - name: Publicar Streamer Pro 4 (autocontenido, junto a obs\)
@@ -132,6 +135,16 @@ jobs:
           } else { Write-Host "La app no llegó a EN VIVO" }
           $p.WaitForExit(420000) | Out-Null
           if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
+          # Volver a abrir con los mismos datos (sin transmitir): la cámara de prueba vuelve en su sitio y con su estilo.
+          $reabrir = 'no corrió'
+          if (Test-Path "$env:OUT\reabrir-esperado.json") {
+            $p2 = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList @('--autotest-reopen','--out',"`"$env:OUT`"") -PassThru -WorkingDirectory $env:PKG
+            $p2.WaitForExit(180000) | Out-Null
+            if (-not $p2.HasExited) { $p2.Kill(); $reabrir = 'colgada' } else { $reabrir = "código $($p2.ExitCode)" }
+            if ((-not $p2.HasExited -or $p2.ExitCode -ne 0) -and $code -eq 0) { $code = 42 }
+          } elseif ($code -eq 0) { $code = 43 }
+          Write-Host "Volver a abrir: $reabrir"
+          Get-Content "$env:OUT\autotest-reabrir.json" -ErrorAction SilentlyContinue
           # El repo es público: tachar la clave y las IP antes de mostrar o subir nada.
           foreach ($f in Get-ChildItem $env:OUT -File -Include *.log,*.json -Recurse) {
             $t = Get-Content $f.FullName -Raw
@@ -159,6 +172,14 @@ jobs:
             }
             if ($j.imagen) { $summary += "- imagen PNG transparente: centro $($j.imagen.centro_rgb), lados $($j.imagen.izquierda_rgb) / $($j.imagen.derecha_rgb) → transparencia $($j.imagen.transparencia_ok)`n" }
             if ($j.leer_con_tarjeta) { $summary += "- leer con la tarjeta: prendido $($j.leer_con_tarjeta.prendido_estado) $($j.leer_con_tarjeta.prendido_tamano), apagado $($j.leer_con_tarjeta.apagado_estado)`n" }
+            if ($j.camara) {
+              $c = $j.camara
+              $summary += "- cámara: win-dshow $($c.modulo_win_dshow), $($c.camaras_en_el_runner) cámaras en el runner, dshow_input creada $($c.dshow_creada) con estilo $($c.dshow_con_estilo); nueva en $($c.nueva_visible) ($($c.nueva_plantilla))`n"
+              $summary += "- estilo: cuadro $($c.costo.cuadro_ms_con_estilo) ms con estilo, $($c.costo.cuadro_ms_sin_estilo) ms sin él (diferencia $($c.costo.diferencia_ms) ms); el filtro corre $($c.costo.dibujos_por_segundo_con_estilo)/s con estilo y $($c.costo.dibujos_por_segundo_sin_estilo)/s sin él`n"
+              if ($c.pixeles) { $summary += "- píxeles: redondeada esquina $($c.pixeles.redondeada.esquina), sombra $($c.pixeles.redondeada.sombra_debajo) contra $($c.pixeles.redondeada.fondo_lejos), suavizados $($c.pixeles.redondeada.pixeles_suavizados_en_esquina); borde $($c.pixeles.borde.izquierda)`n" }
+              if ($c.tiradores) { $summary += "- tiradores: mover $($c.tiradores.mover); agrandar $($c.tiradores.agrandar); libre $($c.tiradores.libre); centro $($c.tiradores.pegar_centro)`n" }
+            }
+            $summary += "- volver a abrir: $reabrir`n"
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
             $summary += "- RTMPS: $($j.rtmps); mezclador 1600: $($j.mezclador_1600.columnas) columnas de $($j.mezclador_1600.ancho_tarjeta) px; 1280: $($j.mezclador_1280.columnas) columnas`n"
             if ($j.musica) { $summary += "- música: $($j.musica.canciones) canciones, $($j.musica.empezadas) empezadas, $($j.musica.avances_por_fin) avances por media_ended, tocadas [$($j.musica.tocadas -join ',')]`n" }

@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         _updates.PendingChanged += OnUpdatePending;
         _vm.BitrateSample += kbps => Grafica.Push(kbps);
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
+        InitLayoutTools();
 
         SourceInitialized += (_, _) =>
         {
@@ -321,7 +322,7 @@ public partial class MainWindow : Window
 
     async void Vivo_Click(object s, RoutedEventArgs e)
     {
-        if (_vm.IsLive && !_vm.Options.AutoTest && !Confirm(L.T("s.confirmar.terminar"))) return;
+        if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.terminar"))) return;
         await _vm.ToggleLiveAsync();
     }
 
@@ -330,7 +331,7 @@ public partial class MainWindow : Window
     async void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_closingDone) return;
-        if (_vm.IsLive && !_vm.Options.AutoTest && !Confirm(L.T("s.confirmar.cerrarenvivo"))) { e.Cancel = true; return; }
+        if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.cerrarenvivo"))) { e.Cancel = true; return; }
         e.Cancel = true;
         IsEnabled = false;
         CompositionTarget.Rendering -= OnFrame;
@@ -346,7 +347,7 @@ public partial class MainWindow : Window
     IntPtr WndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         const int WM_GETMINMAXINFO = 0x0024;
-        if (msg == WM_GETMINMAXINFO && _vm.Options.AutoTest)
+        if (msg == WM_GETMINMAXINFO && _vm.Options.StudioAutoTest)
         {
             // En el runner la pantalla es pequeña: dejar que la ventana sea más grande que la pantalla para la captura.
             var mmi = System.Runtime.InteropServices.Marshal.PtrToStructure<MINMAXINFO>(lParam);

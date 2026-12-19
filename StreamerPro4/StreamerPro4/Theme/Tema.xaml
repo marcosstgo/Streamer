@@ -236,6 +236,117 @@
         </Setter>
     </Style>
 
+    <!-- ============ Posición y estilo de una fuente ============ -->
+    <!-- Miniatura de plantilla: un lienzo chiquito con la fuente en su esquina. Tag="True" = la escogida. -->
+    <Style x:Key="BotonPlantilla" TargetType="Button">
+        <Setter Property="Width" Value="34"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="#3A4560"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+                        <Border x:Name="Lienzo" Width="24" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}" Background="#0E121A">
+                            <ContentPresenter Margin="2"/>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                            <Setter TargetName="Lienzo" Property="BorderBrush" Value="#5A6788"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
+                            <Setter TargetName="Lienzo" Property="BorderBrush" Value="{StaticResource B.Acento}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tarjeta de un estilo de un clic (Limpia, Redondeada, Círculo, Con borde Corillo). Tag="True" = la escogida. -->
+    <Style x:Key="TarjetaEstilo" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="10" Padding="6,8,6,6" Margin="0,0,6,0">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Activo}"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource B.Acento}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
+                            <Setter Property="Foreground" Value="{StaticResource B.Texto}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Botón de opción en fila (Cuadrada / Redondeada / Círculo) -->
+    <Style x:Key="Segmento" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="8,5" Margin="2">
+                        <ContentPresenter HorizontalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Activo}"/>
+                            <Setter Property="Foreground" Value="{StaticResource B.Texto}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Muestra de color del borde. Tag="True" = la escogida. -->
+    <Style x:Key="MuestraColor" TargetType="Button">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Margin" Value="0,0,6,0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Ellipse x:Name="Anillo" Stroke="Transparent" StrokeThickness="2"/>
+                        <Ellipse Margin="4" Fill="{TemplateBinding Background}" Stroke="#33FFFFFF" StrokeThickness="1"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Anillo" Property="Stroke" Value="#55FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Anillo" Property="Stroke" Value="{StaticResource B.Texto}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ============ Listas (escenas y fuentes) ============ -->
     <Style x:Key="ListaLimpia" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent"/>

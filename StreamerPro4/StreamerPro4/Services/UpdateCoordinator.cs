@@ -79,7 +79,7 @@ public sealed class UpdateCoordinator
         });
 
         // 3. Buscar versión nueva (no en la prueba de transmisión).
-        if (_o.AutoTest) return;
+        if (_o.StudioAutoTest) return;
         if (_o.AutoTestUpdate) { await AutoTestUpdateAsync(); return; }
         await Task.Delay(TimeSpan.FromSeconds(4));
         await CheckAsync(manual: false, owner: null);

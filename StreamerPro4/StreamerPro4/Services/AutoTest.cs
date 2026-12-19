@@ -11,6 +11,8 @@ public static class AutoTestNames
 {
     public const string Game = "Juego de prueba", Voice = "Voz de prueba", Noise = "Ruido de prueba", QuietVoice = "Voz baja de prueba";
     public const string Video = "Video de prueba";
+    /// <summary>Un video que hace de cámara (el runner no tiene webcam).</summary>
+    public const string Camera = "Cámara de prueba";
 }
 
 /// <summary>
@@ -19,7 +21,7 @@ public static class AutoTestNames
 /// 4) transmite N segundos al canal de pruebas, 5) para, 6) abre Ajustes, Créditos y Agregar fuente para capturarlos,
 /// 7) escribe autotest.json y sale con 0 solo si hubo bytes, cuadros, 0 perdidos, vista previa y medidores vivos.
 /// </summary>
-public sealed class AutoTest
+public sealed partial class AutoTest
 {
     readonly MainWindow _window;
     readonly StudioViewModel _vm;
@@ -162,6 +164,7 @@ public sealed class AutoTest
             {
                 Shot("02-en-vivo.png"); shotTaken = true;
                 await CheckPreviewOff();
+                await CheckCamera();
             }
         }
         long meterUpdates = _vm.Mixer.Sum(m => m.Meter?.Updates ?? 0) - meterStart;

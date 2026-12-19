@@ -79,7 +79,7 @@ public sealed class AppSettings
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image, Music }
+public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image, Music, Camera }
 
 /// <summary>Una fuente guardada. Settings son los ajustes de libobs que importan (monitor_id, window, device_id...).</summary>
 public sealed class SourceConfig
@@ -96,6 +96,10 @@ public sealed class SourceConfig
     /// <summary>«Qué baja cuando hablas»: si «bajar cuando hablo» le baja el volumen. Falta en escenas viejas = sí (como antes).</summary>
     public bool Duck { get; set; } = true;
     public Dictionary<string, string> Settings { get; set; } = new();
+    /// <summary>Posición y tamaño en el lienzo. Falta = pantalla completa, ajustada sin deformar (como siempre).</summary>
+    public SourceTransform? Transform { get; set; }
+    /// <summary>Forma, sombra y borde (la cámara). Falta = sin estilo, como siempre.</summary>
+    public SourceStyle? Style { get; set; }
 
     /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
     public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput or SourceKind.Music;
@@ -145,7 +149,15 @@ public sealed class SceneCollection
         Audio ??= new();
         Ducking = (Ducking ?? new()).Normalize();
         if (Scenes.Count == 0) Scenes.Add(new SceneConfig { Name = "Principal" });
-        foreach (var s in Scenes) s.Sources ??= new();
+        foreach (var s in Scenes)
+        {
+            s.Sources ??= new();
+            foreach (var src in s.Sources)
+            {
+                src.Transform = src.Transform?.Normalized();
+                src.Style = src.Style?.Normalize();
+            }
+        }
         if (!Scenes.Any(s => s.Name == CurrentScene)) CurrentScene = Scenes[0].Name;
         return this;
     }

@@ -17,6 +17,7 @@ public static class SourceFactory
         SourceKind.Music => SourceTypes.Media, // la misma fuente de FFmpeg, un archivo a la vez
         SourceKind.Color => SourceTypes.Color,
         SourceKind.Image => SourceTypes.Image,
+        SourceKind.Camera => SourceTypes.Camera,
         _ => SourceTypes.Color,
     };
 
@@ -71,6 +72,23 @@ public static class SourceFactory
                 break;
             case SourceKind.Image:
                 s["file"] = Get("file");
+                break;
+            case SourceKind.Camera:
+                // dshow_input (win-dshow). Sin resolución escogida: la que la cámara prefiere (lo de fábrica de OBS).
+                s["video_device_id"] = Get("video_device_id");
+                s["last_video_device_id"] = Get("video_device_id");
+                if (Get("resolution") != "")
+                {
+                    s["res_type"] = 1; // personalizada
+                    s["resolution"] = Get("resolution");
+                    s["last_resolution"] = Get("resolution");
+                    // fps: «30» → intervalo en unidades de 100 ns; sin fps escogidos, los del lienzo.
+                    s["frame_interval"] = int.TryParse(Get("fps"), out int fps) && fps > 0 ? 10_000_000L / fps : -1L;
+                    s["video_format"] = 0; // cualquiera
+                }
+                else s["res_type"] = 0;
+                // Soltar la cámara cuando no se ve (escena sin ella u ojo apagado): otra app la puede usar y no gasta.
+                s["deactivate_when_not_showing"] = true;
                 break;
         }
         return s;

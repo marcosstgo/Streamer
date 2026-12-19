@@ -11,6 +11,7 @@ public static class SourceTypes
     public const string Media = "ffmpeg_source";
     public const string Color = "color_source_v3";
     public const string Image = "image_source";
+    public const string Camera = "dshow_input";
 }
 
 /// <summary>Filtros de audio de obs-filters (OBS 33.0.3) y los nombres de sus ajustes.</summary>
@@ -39,6 +40,21 @@ public static class ObsCatalog
 
     public static IReadOnlyList<WindowInfo> Windows(ObsEngine engine, bool forGame) =>
         WindowInfo.Parse(Read(engine, forGame ? SourceTypes.Game : SourceTypes.Window, "window"));
+
+    /// <summary>Cámaras (video_device_id de dshow_input). La fuente de prueba no tiene cámara escogida: no abre ninguna.</summary>
+    public static IReadOnlyList<PropertyItem> Cameras(ObsEngine engine) =>
+        PropertyLists.RealItems(Read(engine, SourceTypes.Camera, "video_device_id"));
+
+    /// <summary>
+    /// Resoluciones que da una cámara («1280x720», …). dshow_input las llena cuando cambia el dispositivo
+    /// (DeviceSelectionChanged): se le avisa con obs_property_modified sobre unos ajustes con esa cámara, sin abrirla.
+    /// </summary>
+    public static IReadOnlyList<string> CameraResolutions(ObsEngine engine, string deviceId)
+    {
+        using var probe = ObsSource.Create(engine, SourceTypes.Camera, "sp4-catalogo", null, isPrivate: true);
+        return probe?.GetListItemsAfter("video_device_id", deviceId, "resolution").Select(i => i.Value).Where(v => v.Length > 0).ToList()
+            ?? (IReadOnlyList<string>)Array.Empty<string>();
+    }
 
     public static IReadOnlyList<AudioDeviceInfo> AudioDevices(ObsEngine engine, bool output) =>
         AudioDeviceInfo.Parse(Read(engine, output ? SourceTypes.AudioOutput : SourceTypes.AudioInput, "device_id"));

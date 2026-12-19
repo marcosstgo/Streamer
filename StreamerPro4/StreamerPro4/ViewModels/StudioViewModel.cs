@@ -268,6 +268,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
         if (!src.Config.Visible) src.Item?.SetVisible(false);
+        if (src.Config.Transform != null || src.Config.Style?.IsActive == true) ApplyLayout(src);
+        // El audio de la cámara (si trae micrófono) no entra a la mezcla: el micrófono va por «Micrófono» en el mezclador.
+        if (src.Config.Kind == SourceKind.Camera) src.Obs.Muted = true;
         if (src.Config.Kind == SourceKind.Monitor && !src.Config.Settings.ContainsKey("monitor_id"))
         {
             // Sin monitor escogido la captura queda negra: usar el principal.
@@ -436,6 +439,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
         RemoveFilters(s.Config.Id);
+        RemoveStyle(s.Config.Id);
+        _laidOutSize.Remove(s.Config.Id);
         _hwProbe.Remove(s.Config.Id);
         s.Item?.Remove();
         s.Obs?.Remove();
@@ -638,8 +643,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             if (Engine.ResetVideo(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps)))
             {
-                foreach (var sc in Scenes)
-                    foreach (var s in sc.Sources) s.Item?.FitToCanvas();
+                RelayoutAll(); // lo guardado está en fracciones del lienzo: cada fuente queda en su sitio
                 AddActivity(L.F("s.act.lienzo", Settings.Width, Settings.Height, Settings.Fps), "info");
             }
             else Banner = L.T("s.error.lienzo");
@@ -763,6 +767,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
 
             RefreshDetails();
+            RelayoutChanged();
             if (_hwProbe.Count > 0) ProbeNewVideos();
             foreach (var ch in _channels.Values.ToList()) ch.Music?.Watch();
 
@@ -866,6 +871,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             _stream?.Dispose();
             DetachPreview();
             ReleaseFilters();
+            ReleaseStyles();
             foreach (var ch in _channels.Values)
             {
                 ch.Music?.Dispose();

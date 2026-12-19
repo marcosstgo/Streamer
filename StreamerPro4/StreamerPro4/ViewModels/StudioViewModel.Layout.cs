@@ -1,0 +1,248 @@
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+using StreamerPro4.Services;
+
+namespace StreamerPro4.ViewModels;
+
+/// <summary>
+/// Posición, tamaño y estilo de las fuentes en el lienzo. Lo guardado (Transform) es la caja donde va la fuente; lo que
+/// se ve es la fuente encajada en esa caja sin deformar (o estirada, con Shift). Sin Transform ni estilo, la fuente va a
+/// pantalla completa igual que siempre (FitToCanvas), sin un paso de más.
+/// </summary>
+public sealed partial class StudioViewModel
+{
+    /// <summary>Filtros de estilo (forma, sombra, borde) por Id de fuente. Solo existen mientras el estilo esté prendido.</summary>
+    readonly Dictionary<string, ObsFilter> _style = new();
+    /// <summary>Tamaño de la fuente con el que se acomodó por última vez (si cambia, p. ej. la cámara arranca, se reacomoda).</summary>
+    readonly Dictionary<string, (int W, int H)> _laidOutSize = new();
+
+    /// <summary>Tamaño propio de la fuente (sin el margen del filtro de estilo). 0×0 si todavía no da imagen.</summary>
+    static (int W, int H) SourceSize(SourceVM s) => s.Obs == null ? (0, 0) : (s.Obs.BaseWidth, s.Obs.BaseHeight);
+
+    static bool IsVisual(SourceConfig c) => !c.IsAudioOnly;
+
+    /// <summary>Lo que se ve de la fuente en el lienzo (píxeles): para los tiradores y para pegar.</summary>
+    public LayoutRect VisibleRect(SourceVM s)
+    {
+        var (cw, ch) = ObsEngine.Canvas;
+        var (w, h) = SourceSize(s);
+        bool circle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
+        double aspect = LayoutMath.ContentAspect(w, h, circle);
+        var box = s.Config.Transform?.ToCanvas(cw, ch) ?? new LayoutRect(0, 0, cw, ch);
+        return LayoutMath.Visible(box, aspect, s.Config.Transform?.Stretch == true && !circle);
+    }
+
+    /// <summary>Acomoda la fuente en libobs según lo guardado (caja y filtro de estilo).</summary>
+    void ApplyLayout(SourceVM s)
+    {
+        if (Engine == null || s.Obs == null || s.Item == null || !IsVisual(s.Config)) return;
+        var (cw, ch) = ObsEngine.Canvas;
+        var size = SourceSize(s);
+        _laidOutSize[s.Config.Id] = size;
+        var style = s.Config.Style is { IsActive: true } st ? st : null;
+        if (s.Config.Transform == null && style == null)
+        {
+            RemoveStyle(s.Config.Id);
+            s.Item.FitToCanvas(); // como siempre
+            return;
+        }
+        var visible = VisibleRect(s);
+        bool stretch = s.Config.Transform?.Stretch == true && style?.IsCircle != true;
+        var box = LayoutMath.BoundsFor(visible, style != null);
+        if (style != null) ApplyStyle(s, style, box, cw, ch);
+        else RemoveStyle(s.Config.Id);
+        s.Item.SetBox(box.X, box.Y, box.W, box.H, stretch);
+    }
+
+    void ApplyStyle(SourceVM s, SourceStyle st, LayoutRect box, int canvasW, int canvasH)
+    {
+        SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
+        // El grosor se guarda pensando en un lienzo de 1080 de alto: en 720p sale proporcional.
+        var look = new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, st.BorderWidth * canvasH / 1080.0, r, g, b, box.W, box.H);
+        if (_style.TryGetValue(s.Config.Id, out var f) && f.IsAlive) { ObsStyleFilter.Set(f, look); return; }
+        f = ObsStyleFilter.Add(Engine!, s.Obs!, look);
+        if (f == null)
+        {
+            AppLog.Warn($"No se pudo poner el estilo en «{s.Config.Name}» (filtro {ObsStyleFilter.TypeId} {(ObsStyleFilter.IsRegistered ? "registrado" : "sin registrar")})");
+            return;
+        }
+        _style[s.Config.Id] = f;
+        AppLog.Info($"Estilo en «{s.Config.Name}»: {st.Shape}, sombra {(st.Shadow ? "sí" : "no")}, borde {(st.Border ? $"{st.BorderWidth:0} px {st.BorderColor}" : "no")}");
+    }
+
+    void RemoveStyle(string id)
+    {
+        if (_style.Remove(id, out var f)) f.Remove();
+    }
+
+    /// <summary>Cada segundo: si una fuente con caja o estilo cambió de tamaño (la cámara arrancó, otra resolución), se reacomoda.</summary>
+    void RelayoutChanged()
+    {
+        foreach (var sc in Scenes)
+            foreach (var s in sc.Sources)
+            {
+                if (s.Config.Transform == null && s.Config.Style?.IsActive != true) continue;
+                if (s.Obs == null || s.Item == null) continue;
+                var size = SourceSize(s);
+                if (!_laidOutSize.TryGetValue(s.Config.Id, out var last) || last != size) ApplyLayout(s);
+            }
+    }
+
+    /// <summary>El lienzo cambió de tamaño: todo se reacomoda (lo guardado está en fracciones del lienzo).</summary>
+    void RelayoutAll()
+    {
+        foreach (var sc in Scenes)
+            foreach (var s in sc.Sources) ApplyLayout(s);
+    }
+
+    // ================================================================ lo que hace la interfaz
+
+    /// <summary>Se avisa cuando cambia la posición, el tamaño o el estilo de la fuente escogida (para los botones).</summary>
+    public event Action? LayoutChanged;
+
+    /// <summary>
+    /// Mueve o cambia el tamaño de una fuente a <paramref name="visible"/> (lo que se ve, píxeles del lienzo).
+    /// <paramref name="final"/> = se soltó el ratón: se guarda y se anota. Mientras se arrastra no se espera al motor
+    /// (cada movimiento pisa al anterior) y no se escribe el disco.
+    /// </summary>
+    public void SetVisibleRect(SourceVM s, LayoutRect visible, bool stretch, bool final)
+    {
+        if (Engine == null) return;
+        var (cw, ch) = ObsEngine.Canvas;
+        s.Config.Transform = SourceTransform.FromCanvas(visible, cw, ch, stretch);
+        if (final)
+        {
+            ApplyLayout(s);
+            Save();
+            AppLog.InfoDebounced("mover-" + s.Config.Id, $"Fuente «{s.Config.Name}»: {visible.X:0},{visible.Y:0} {visible.W:0}×{visible.H:0}{(stretch ? " (libre)" : "")}");
+            LayoutChanged?.Invoke();
+            return;
+        }
+        QueueLiveLayout(s);
+    }
+
+    SourceVM? _livePending;
+    bool _liveBusy;
+
+    /// <summary>Al arrastrar: un solo cambio en vuelo hacia el motor; el último gana (nada se encola de más).</summary>
+    async void QueueLiveLayout(SourceVM s)
+    {
+        _livePending = s;
+        if (_liveBusy) return;
+        _liveBusy = true;
+        try
+        {
+            while (_livePending is { } p)
+            {
+                _livePending = null;
+                if (p.Item == null || p.Obs == null) continue;
+                var (cw, ch) = ObsEngine.Canvas;
+                var style = p.Config.Style is { IsActive: true } st ? st : null;
+                var visible = VisibleRect(p);
+                var box = LayoutMath.BoundsFor(visible, style != null);
+                if (style != null && _style.TryGetValue(p.Config.Id, out var f))
+                {
+                    SourceStyle.TryParseColor(style.BorderColor, out byte r, out byte g, out byte b);
+                    ObsStyleFilter.Set(f, new StyleLook(style.IsCircle, style.Radius, style.Shadow, style.Softness, style.Border,
+                        style.BorderWidth * ch / 1080.0, r, g, b, box.W, box.H));
+                }
+                await p.Item.SetBoxAsync(box.X, box.Y, box.W, box.H, p.Config.Transform?.Stretch == true && style?.IsCircle != true);
+            }
+        }
+        catch (Exception ex) { AppLog.Warn("Mover fuente: " + ex.Message); }
+        finally { _liveBusy = false; }
+    }
+
+    /// <summary>«Pantalla completa»: como siempre, ajustada al lienzo sin deformar.</summary>
+    public void FullScreen(SourceVM s)
+    {
+        s.Config.Transform = null;
+        ApplyLayout(s);
+        Save();
+        AppLog.Info($"Fuente «{s.Config.Name}»: pantalla completa");
+        LayoutChanged?.Invoke();
+    }
+
+    /// <summary>«Centrar»: el mismo tamaño, en el medio del lienzo.</summary>
+    public void CenterSource(SourceVM s)
+    {
+        var (cw, ch) = ObsEngine.Canvas;
+        var c = LayoutMath.Center(VisibleRect(s), cw, ch);
+        SetVisibleRect(s, c, s.Config.Transform?.Stretch == true, final: true);
+    }
+
+    /// <summary>Plantillas de un clic: las cuatro esquinas (25 % del ancho, con margen) o pantalla completa.</summary>
+    public void ApplyTemplate(SourceVM s, LayoutTemplate t)
+    {
+        if (t == LayoutTemplate.Full) { FullScreen(s); return; }
+        var (cw, ch) = ObsEngine.Canvas;
+        var (w, h) = SourceSize(s);
+        bool circle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
+        var r = LayoutMath.Template(t, cw, ch, LayoutMath.ContentAspect(w, h, circle), circle)!.Value;
+        SetVisibleRect(s, r, false, final: true);
+    }
+
+    /// <summary>Qué plantilla tiene ahora (para marcar el botón).</summary>
+    public LayoutTemplate? CurrentTemplate(SourceVM s)
+    {
+        if (s.Config.Transform == null) return LayoutTemplate.Full;
+        var (cw, ch) = ObsEngine.Canvas;
+        var (w, h) = SourceSize(s);
+        bool circle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
+        return LayoutMath.MatchTemplate(VisibleRect(s), cw, ch, LayoutMath.ContentAspect(w, h, circle), circle);
+    }
+
+    /// <summary>
+    /// Cambia el estilo (forma, sombra, borde). Al pasar a círculo o salir de él, la caja se ajusta a la nueva forma
+    /// con el mismo centro y alto, para que no brinque. <paramref name="final"/> = guardar (los deslizadores guardan al soltar).
+    /// </summary>
+    public void SetStyle(SourceVM s, SourceStyle style, bool final = true)
+    {
+        bool wasCircle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
+        var before = VisibleRect(s);
+        var corner = CurrentTemplate(s);
+        s.Config.Style = style.Normalize();
+        bool isCircle = style.IsActive && style.IsCircle;
+        if (wasCircle != isCircle && s.Config.Transform != null)
+        {
+            var (cw, ch) = ObsEngine.Canvas;
+            var (w, h) = SourceSize(s);
+            double aspect = LayoutMath.ContentAspect(w, h, isCircle);
+            // En una esquina de plantilla se queda en esa esquina (con el tamaño de plantilla de la forma nueva);
+            // si no, mismo centro y mismo alto, para que no brinque.
+            var r = corner is { } c && c != LayoutTemplate.Full
+                ? LayoutMath.Template(c, cw, ch, aspect, isCircle)!.Value
+                : LayoutMath.Reshape(before, aspect);
+            s.Config.Transform = SourceTransform.FromCanvas(r, cw, ch);
+        }
+        ApplyLayout(s);
+        if (final)
+        {
+            Save();
+            AppLog.InfoDebounced("estilo-" + s.Config.Id, $"Estilo de «{s.Config.Name}»: {(style.IsActive ? $"{style.Shape}, radio {style.Radius:0.00}, sombra {(style.Shadow ? $"sí ({style.Softness:0.00})" : "no")}, borde {(style.Border ? $"{style.BorderWidth:0} px {style.BorderColor}" : "no")}" : "limpia")}");
+        }
+        LayoutChanged?.Invoke();
+    }
+
+    /// <summary>La fuente de imagen que está encima en ese punto del lienzo (la de más arriba en la lista), o null.</summary>
+    public SourceVM? HitTest(double x, double y)
+    {
+        foreach (var s in SelectedScene?.Sources ?? new())
+        {
+            if (!s.Config.Visible || s.Obs == null || !IsVisual(s.Config)) continue;
+            var (w, h) = SourceSize(s);
+            if (w <= 0 || h <= 0) continue;
+            if (VisibleRect(s).Contains(x, y)) return s;
+        }
+        return null;
+    }
+
+    /// <summary>¿Tiene filtro de estilo puesto? (autotest)</summary>
+    public bool HasStyleFilter(string id) => _style.TryGetValue(id, out var f) && f.IsAlive;
+
+    void ReleaseStyles()
+    {
+        foreach (var f in _style.Values) f.Dispose();
+        _style.Clear();
+    }
+}

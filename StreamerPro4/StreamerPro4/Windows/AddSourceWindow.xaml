@@ -36,8 +36,34 @@
         </StackPanel>
 
         <Border Grid.Row="2" Style="{StaticResource Tarjeta}" Margin="24,0,24,0" Padding="8">
+            <DockPanel>
+            <!-- Solo cámara: resolución y cuadros por segundo (de fábrica, lo que la cámara prefiera) -->
+            <Grid x:Name="FilaCamara" DockPanel.Dock="Bottom" Margin="6,10,6,4" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="110"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource s.camara.resolucion}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="Resolucion" SelectionChanged="Resolucion_Changed">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Title}"/></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="{DynamicResource s.camara.fps}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="Cuadros">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Title}"/></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
             <Grid>
-                <ListBox x:Name="Opciones" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}" MouseDoubleClick="Agregar_Click">
+                <ListBox x:Name="Opciones" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}" MouseDoubleClick="Agregar_Click"
+                         SelectionChanged="Opciones_Changed">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
@@ -58,6 +84,7 @@
                 </ListBox>
                 <TextBlock x:Name="Vacio" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="30" Text="{DynamicResource s.agregar.buscando}"/>
             </Grid>
+            </DockPanel>
         </Border>
 
         <Border Grid.Row="3" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14" Margin="0,16,0,0">

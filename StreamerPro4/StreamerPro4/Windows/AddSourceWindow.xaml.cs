@@ -28,6 +28,13 @@ public partial class AddSourceWindow : Window
         EtiquetaLista.Text = L.T("s.agregar.lista." + k);
         Nombre.Text = L.T("s.tipo." + k);
         Loaded += async (_, _) => await LoadAsync();
+        if (kind == SourceKind.Camera)
+        {
+            FilaCamara.Visibility = Visibility.Visible;
+            Cuadros.ItemsSource = new[] { new Option("30", "30 fps", "", ""), new Option("60", "60 fps", "", "") };
+            Cuadros.SelectedIndex = 0;
+            Cuadros.IsEnabled = false;
+        }
     }
 
     async Task LoadAsync()
@@ -63,6 +70,10 @@ public partial class AddSourceWindow : Window
                 foreach (var w in ObsCatalog.Windows(engine, kind == SourceKind.Game))
                     list.Add(new Option(w.Id, w.Title, w.Executable, kind == SourceKind.Game ? Glyphs.Game : Glyphs.Window));
                 break;
+            case SourceKind.Camera:
+                foreach (var c in ObsCatalog.Cameras(engine))
+                    list.Add(new Option(c.Value, c.Name, "", Glyphs.Camera));
+                break;
             case SourceKind.AudioOutput:
             case SourceKind.AudioInput:
                 foreach (var d in ObsCatalog.AudioDevices(engine, kind == SourceKind.AudioOutput))
@@ -71,6 +82,21 @@ public partial class AddSourceWindow : Window
         }
         return list;
     }
+
+    /// <summary>Cámara escogida: sus resoluciones (se leen sin abrir la cámara).</summary>
+    async void Opciones_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_kind != SourceKind.Camera || Opciones.SelectedItem is not Option o) return;
+        var engine = _engine;
+        var res = await Task.Run(() => ObsCatalog.CameraResolutions(engine, o.Value));
+        var items = new List<Option> { new("", L.T("s.camara.auto"), "", "") };
+        foreach (var r in res.Distinct()) items.Add(new Option(r, r.Replace("x", " × "), "", ""));
+        Resolucion.ItemsSource = items;
+        Resolucion.SelectedIndex = 0;
+    }
+
+    void Resolucion_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+        Cuadros.IsEnabled = Resolucion.SelectedItem is Option { Value.Length: > 0 };
 
     async void Recargar_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
@@ -96,6 +122,18 @@ public partial class AddSourceWindow : Window
             SourceKind.Window or SourceKind.Game => "window",
             _ => "device_id",
         };
+        if (_kind == SourceKind.Camera)
+        {
+            key = "video_device_id";
+            if (Resolucion.SelectedItem is Option { Value.Length: > 0 } r)
+            {
+                cfg.Settings["resolution"] = r.Value;
+                cfg.Settings["fps"] = (Cuadros.SelectedItem as Option)?.Value ?? "30";
+            }
+            // Cámara nueva: abajo a la derecha, redondeada y con sombra (todo se cambia con un clic).
+            var (cw, ch) = ObsEngine.Canvas;
+            CameraDefaults.Apply(cfg, cw, ch);
+        }
         if (o.Value.Length > 0) cfg.Settings[key] = o.Value;
         cfg.Settings["label"] = o.Title;
         Result = cfg;

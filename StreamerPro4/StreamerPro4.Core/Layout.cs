@@ -1,0 +1,293 @@
+namespace StreamerPro4.Core;
+
+/// <summary>
+/// Dónde va una fuente en el lienzo: el rectángulo que se ve (lo que encierran los tiradores), en fracciones del lienzo
+/// (0..1), así sigue en su sitio si se cambia el lienzo de 1080p a 720p. Falta (null) = pantalla completa, ajustada al
+/// lienzo sin deformar (como siempre).
+/// </summary>
+public sealed class SourceTransform
+{
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double W { get; set; } = 1;
+    public double H { get; set; } = 1;
+    /// <summary>Tamaño libre (con Shift): se estira sin guardar la proporción.</summary>
+    public bool Stretch { get; set; }
+
+    public LayoutRect ToCanvas(double canvasW, double canvasH) => new(X * canvasW, Y * canvasH, W * canvasW, H * canvasH);
+
+    public static SourceTransform FromCanvas(LayoutRect r, double canvasW, double canvasH, bool stretch = false) => new()
+    {
+        X = r.X / canvasW, Y = r.Y / canvasH, W = r.W / canvasW, H = r.H / canvasH, Stretch = stretch,
+    };
+
+    public SourceTransform Clone() => new() { X = X, Y = Y, W = W, H = H, Stretch = Stretch };
+
+    /// <summary>Valores raros (archivo editado a mano): null = pantalla completa.</summary>
+    public SourceTransform? Normalized()
+    {
+        bool ok(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+        if (!ok(X) || !ok(Y) || !ok(W) || !ok(H) || W < 0.005 || H < 0.005 || W > 20 || H > 20 || Math.Abs(X) > 20 || Math.Abs(Y) > 20) return null;
+        return this;
+    }
+}
+
+/// <summary>Formas de la cámara.</summary>
+public static class StyleShapes
+{
+    public const string Square = "square", Rounded = "rounded", Circle = "circle";
+}
+
+/// <summary>
+/// Estilo de una fuente (la cámara): forma, sombra y borde. Lo dibuja un solo efecto de la tarjeta de video
+/// (filtro «sp4_estilo»). Falta (null) o «Limpia» (cuadrada, sin sombra ni borde) = sin filtro: no cuesta nada.
+/// </summary>
+public sealed class SourceStyle
+{
+    public const string CorilloOrange = "#FF5A1F";
+    public const double MinRadius = 0.02, MaxRadius = 0.5, DefaultRadius = 0.12;
+    public const double MinBorder = 1, MaxBorder = 24, DefaultBorder = 6;
+
+    public string Shape { get; set; } = StyleShapes.Rounded;
+    /// <summary>Esquinas: fracción del lado más corto (0.5 = lados redondos).</summary>
+    public double Radius { get; set; } = DefaultRadius;
+    public bool Shadow { get; set; } = true;
+    /// <summary>Suavidad de la sombra, 0..1.</summary>
+    public double Softness { get; set; } = 0.5;
+    public bool Border { get; set; }
+    /// <summary>Grosor del borde en píxeles de un lienzo de 1080 de alto (en 720p sale proporcional).</summary>
+    public double BorderWidth { get; set; } = DefaultBorder;
+    /// <summary>#RRGGBB.</summary>
+    public string BorderColor { get; set; } = CorilloOrange;
+
+    /// <summary>Necesita el filtro (si no, la fuente se dibuja como siempre, sin pasos de más).</summary>
+    public bool IsActive => Shape is StyleShapes.Rounded or StyleShapes.Circle || Shadow || Border;
+    public bool IsCircle => Shape == StyleShapes.Circle;
+
+    public SourceStyle Clone() => (SourceStyle)MemberwiseClone();
+
+    public SourceStyle Normalize()
+    {
+        if (Shape is not (StyleShapes.Square or StyleShapes.Rounded or StyleShapes.Circle)) Shape = StyleShapes.Rounded;
+        Radius = Clamp(Radius, MinRadius, MaxRadius, DefaultRadius);
+        Softness = Clamp(Softness, 0, 1, 0.5);
+        BorderWidth = Clamp(BorderWidth, MinBorder, MaxBorder, DefaultBorder);
+        if (!TryParseColor(BorderColor, out _, out _, out _)) BorderColor = CorilloOrange;
+        return this;
+    }
+
+    static double Clamp(double v, double lo, double hi, double def) => double.IsNaN(v) || double.IsInfinity(v) ? def : Math.Clamp(v, lo, hi);
+
+    public static bool TryParseColor(string? hex, out byte r, out byte g, out byte b)
+    {
+        r = g = b = 0;
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        string h = hex.Trim().TrimStart('#');
+        if (h.Length != 6 || !uint.TryParse(h, System.Globalization.NumberStyles.HexNumber, null, out uint v)) return false;
+        r = (byte)(v >> 16); g = (byte)(v >> 8); b = (byte)v;
+        return true;
+    }
+
+    // ---- estilos de un clic
+
+    public const string PresetClean = "limpia", PresetRounded = "redondeada", PresetCircle = "circulo", PresetCorillo = "borde";
+
+    public static SourceStyle Preset(string id) => id switch
+    {
+        PresetClean => new SourceStyle { Shape = StyleShapes.Square, Shadow = false, Border = false },
+        PresetCircle => new SourceStyle { Shape = StyleShapes.Circle, Shadow = true, Border = false },
+        PresetCorillo => new SourceStyle { Shape = StyleShapes.Rounded, Shadow = true, Border = true, BorderWidth = DefaultBorder, BorderColor = CorilloOrange },
+        _ => new SourceStyle(), // redondeada con sombra: lo de fábrica de una cámara nueva
+    };
+
+    /// <summary>Qué estilo de un clic es (o null si se afinó a mano).</summary>
+    public string? MatchingPreset()
+    {
+        foreach (var id in new[] { PresetClean, PresetRounded, PresetCircle, PresetCorillo })
+        {
+            var p = Preset(id);
+            if (p.Shape == Shape && p.Shadow == Shadow && p.Border == Border
+                && (Shape != StyleShapes.Rounded || Math.Abs(p.Radius - Radius) < 0.005)
+                && (!Border || string.Equals(p.BorderColor, BorderColor, StringComparison.OrdinalIgnoreCase))) return id;
+        }
+        return null;
+    }
+}
+
+/// <summary>Plantillas de posición de un clic.</summary>
+public enum LayoutTemplate { TopLeft, TopRight, BottomLeft, BottomRight, Full }
+
+public readonly record struct LayoutRect(double X, double Y, double W, double H)
+{
+    public double Right => X + W;
+    public double Bottom => Y + H;
+    public double CenterX => X + W / 2;
+    public double CenterY => Y + H / 2;
+    public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;
+    public LayoutRect Offset(double dx, double dy) => new(X + dx, Y + dy, W, H);
+    public LayoutRect Inflate(double dx, double dy) => new(X - dx, Y - dy, W + 2 * dx, H + 2 * dy);
+}
+
+/// <summary>Cuentas de la posición y el tamaño (sin libobs ni interfaz: se prueban solas).</summary>
+public static class LayoutMath
+{
+    /// <summary>Ancho de una cámara en las plantillas de esquina: 25 % del lienzo.</summary>
+    public const double TemplateWidth = 0.25;
+    /// <summary>Un círculo de diámetro ≈ 19 % del ancho ocupa más o menos lo mismo que un 16:9 del 25 %.</summary>
+    public const double TemplateCircle = 0.19;
+    /// <summary>Margen de las plantillas: 3 % del alto del lienzo (32 px en 1080p).</summary>
+    public const double TemplateMargin = 0.03;
+    /// <summary>
+    /// Espacio alrededor de una fuente con estilo para que quepa la sombra (fracción del lado corto). El filtro dibuja
+    /// la sombra ahí; la caja de OBS es el rectángulo visible agrandado esto por cada lado.
+    /// </summary>
+    public const double StylePad = 0.36;
+
+    /// <summary>Encaja algo de proporción <paramref name="aspect"/> (ancho/alto) dentro de <paramref name="box"/>, centrado.</summary>
+    public static LayoutRect Fit(LayoutRect box, double aspect)
+    {
+        if (aspect <= 0 || double.IsNaN(aspect) || box.W <= 0 || box.H <= 0) return box;
+        double w = box.W, h = w / aspect;
+        if (h > box.H) { h = box.H; w = h * aspect; }
+        return new LayoutRect(box.X + (box.W - w) / 2, box.Y + (box.H - h) / 2, w, h);
+    }
+
+    /// <summary>El rectángulo que se ve: estirado tal cual o encajado sin deformar.</summary>
+    public static LayoutRect Visible(LayoutRect r, double aspect, bool stretch) => stretch ? r : Fit(r, aspect);
+
+    /// <summary>Proporción de lo que se ve de una fuente (el círculo es cuadrado). 16:9 si todavía no se sabe su tamaño.</summary>
+    public static double ContentAspect(int sourceW, int sourceH, bool circle) =>
+        circle ? 1.0 : sourceW > 0 && sourceH > 0 ? (double)sourceW / sourceH : 16.0 / 9.0;
+
+    /// <summary>
+    /// La caja (bounds) que se le da a OBS para que lo visible quede en <paramref name="visible"/>: igual, o agrandada
+    /// por el espacio de la sombra si la fuente tiene estilo.
+    /// </summary>
+    public static LayoutRect BoundsFor(LayoutRect visible, bool styled)
+    {
+        if (!styled) return visible;
+        double pad = StylePad * Math.Min(visible.W, visible.H);
+        return visible.Inflate(pad, pad);
+    }
+
+    /// <summary>Plantilla de posición: esquina con margen (25 % del ancho; el círculo un poco más chico) o pantalla completa (null).</summary>
+    public static LayoutRect? Template(LayoutTemplate t, double canvasW, double canvasH, double aspect, bool circle)
+    {
+        if (t == LayoutTemplate.Full) return null;
+        double w = (circle ? TemplateCircle : TemplateWidth) * canvasW;
+        double h = circle ? w : w / (aspect > 0 ? aspect : 16.0 / 9.0);
+        double m = TemplateMargin * canvasH;
+        double x = t is LayoutTemplate.TopLeft or LayoutTemplate.BottomLeft ? m : canvasW - m - w;
+        double y = t is LayoutTemplate.TopLeft or LayoutTemplate.TopRight ? m : canvasH - m - h;
+        return new LayoutRect(x, y, w, h);
+    }
+
+    /// <summary>Qué plantilla es (o null). Para marcar el botón escogido.</summary>
+    public static LayoutTemplate? MatchTemplate(LayoutRect? r, double canvasW, double canvasH, double aspect, bool circle)
+    {
+        if (r == null) return LayoutTemplate.Full;
+        foreach (var t in new[] { LayoutTemplate.TopLeft, LayoutTemplate.TopRight, LayoutTemplate.BottomLeft, LayoutTemplate.BottomRight })
+        {
+            var p = Template(t, canvasW, canvasH, aspect, circle)!.Value;
+            double tol = canvasH * 0.004;
+            if (Math.Abs(p.X - r.Value.X) < tol && Math.Abs(p.Y - r.Value.Y) < tol && Math.Abs(p.W - r.Value.W) < tol && Math.Abs(p.H - r.Value.H) < tol) return t;
+        }
+        return null;
+    }
+
+    /// <summary>Lo mismo de tamaño, centrado en el lienzo.</summary>
+    public static LayoutRect Center(LayoutRect r, double canvasW, double canvasH) =>
+        new((canvasW - r.W) / 2, (canvasH - r.H) / 2, r.W, r.H);
+
+    /// <summary>Otra proporción (p. ej. de redondeada a círculo) con el mismo centro y el mismo alto.</summary>
+    public static LayoutRect Reshape(LayoutRect r, double aspect)
+    {
+        double h = r.H, w = h * aspect;
+        return new LayoutRect(r.CenterX - w / 2, r.CenterY - h / 2, w, h);
+    }
+
+    /// <summary>Guías a las que se pegó (para dibujarlas): centro vertical y horizontal del lienzo.</summary>
+    public readonly record struct SnapResult(LayoutRect Rect, bool CenterX, bool CenterY, bool Snapped);
+
+    /// <summary>
+    /// Pega al mover: bordes del lienzo y centro. <paramref name="threshold"/> en píxeles del lienzo
+    /// (la interfaz le pasa unos 8 px de pantalla convertidos).
+    /// </summary>
+    public static SnapResult SnapMove(LayoutRect r, double canvasW, double canvasH, double threshold)
+    {
+        double dx = Best(new[] { (0 - r.X), (canvasW - r.Right), (canvasW / 2 - r.CenterX) }, threshold, out int ix);
+        double dy = Best(new[] { (0 - r.Y), (canvasH - r.Bottom), (canvasH / 2 - r.CenterY) }, threshold, out int iy);
+        var moved = r.Offset(dx, dy);
+        return new SnapResult(moved, ix == 2, iy == 2, ix >= 0 || iy >= 0);
+    }
+
+    static double Best(double[] deltas, double threshold, out int index)
+    {
+        index = -1;
+        double best = threshold;
+        for (int i = 0; i < deltas.Length; i++)
+            if (Math.Abs(deltas[i]) <= best) { best = Math.Abs(deltas[i]); index = i; }
+        return index < 0 ? 0 : deltas[index];
+    }
+
+    /// <summary>Esquinas: 0 arriba-izquierda, 1 arriba-derecha, 2 abajo-izquierda, 3 abajo-derecha.</summary>
+    public static (double X, double Y) Corner(LayoutRect r, int corner) => corner switch
+    {
+        0 => (r.X, r.Y),
+        1 => (r.Right, r.Y),
+        2 => (r.X, r.Bottom),
+        _ => (r.Right, r.Bottom),
+    };
+
+    /// <summary>
+    /// Cambiar el tamaño arrastrando una esquina hasta (<paramref name="px"/>, <paramref name="py"/>): la esquina opuesta
+    /// se queda quieta. Con <paramref name="aspect"/> &gt; 0 guarda la proporción (manda el lado que más se movió);
+    /// con 0 es libre (Shift). Se pega a los bordes y al centro del lienzo. Nunca más chico que <paramref name="minSize"/>.
+    /// </summary>
+    public static LayoutRect ResizeFromCorner(LayoutRect start, int corner, double px, double py, double aspect,
+        double canvasW, double canvasH, double threshold, double minSize = 16)
+    {
+        var (ax, ay) = Corner(start, 3 - corner); // la opuesta, fija
+        // Pegar la esquina que se arrastra a bordes y centro.
+        px = SnapValue(px, new[] { 0, canvasW / 2, canvasW }, threshold);
+        py = SnapValue(py, new[] { 0, canvasH / 2, canvasH }, threshold);
+        double w = Math.Max(minSize, Math.Abs(px - ax));
+        double h = Math.Max(minSize, Math.Abs(py - ay));
+        if (aspect > 0)
+        {
+            // El lado que más creció (en proporción) manda.
+            if (w / aspect >= h) h = w / aspect; else w = h * aspect;
+        }
+        bool left = corner is 0 or 2, top = corner is 0 or 1;
+        double x = left ? ax - w : ax;
+        double y = top ? ay - h : ay;
+        return new LayoutRect(x, y, w, h);
+    }
+
+    static double SnapValue(double v, double[] targets, double threshold)
+    {
+        foreach (var t in targets) if (Math.Abs(v - t) <= threshold) return t;
+        return v;
+    }
+
+    /// <summary>De un punto de la vista previa (píxeles) al lienzo, con las barras del encaje (letterbox).</summary>
+    public static (double X, double Y) PreviewToCanvas(double px, double py, (int X, int Y, int W, int H) letterbox, int canvasW, int canvasH)
+    {
+        if (letterbox.W <= 0 || letterbox.H <= 0) return (0, 0);
+        return ((px - letterbox.X) * canvasW / letterbox.W, (py - letterbox.Y) * canvasH / letterbox.H);
+    }
+
+    public static (double X, double Y) CanvasToPreview(double cx, double cy, (int X, int Y, int W, int H) letterbox, int canvasW, int canvasH) =>
+        (letterbox.X + cx * letterbox.W / canvasW, letterbox.Y + cy * letterbox.H / canvasH);
+}
+
+/// <summary>Cómo llega una cámara nueva: abajo a la derecha (25 % del ancho), redondeada y con sombra, sin borde.</summary>
+public static class CameraDefaults
+{
+    public static void Apply(SourceConfig cfg, double canvasW, double canvasH)
+    {
+        cfg.Style = new SourceStyle();
+        var r = LayoutMath.Template(LayoutTemplate.BottomRight, canvasW, canvasH, 16.0 / 9.0, false)!.Value;
+        cfg.Transform = SourceTransform.FromCanvas(r, canvasW, canvasH);
+    }
+}

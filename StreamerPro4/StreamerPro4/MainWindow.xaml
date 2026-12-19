@@ -349,6 +349,9 @@
                                         <MenuItem Header="{DynamicResource s.tipo.media}" InputGestureText="{DynamicResource s.menu.video.desc}" Tag="Media" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE714;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.tipo.camera}" InputGestureText="{DynamicResource s.menu.camara.desc}" Tag="Camera" Click="MenuFuente_Click">
+                                            <MenuItem.Icon><TextBlock Text="&#xE960;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.image}" InputGestureText="{DynamicResource s.menu.imagen.desc}" Tag="Image" Click="MenuFuente_Click"
                                                   ToolTip="{DynamicResource s.menu.imagen.ayuda}">
                                             <MenuItem.Icon><TextBlock Text="&#xEB9F;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
@@ -401,13 +404,159 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Grid Margin="16,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Border x:Name="EtiquetaPrograma" CornerRadius="6" Background="{StaticResource B.Elevado}" Padding="8,3">
                                         <TextBlock x:Name="TextoPrograma" Text="{DynamicResource s.vista.programa}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource B.Texto2}"/>
                                     </Border>
                                     <TextBlock Text="{Binding SelectedScene.Name}" FontWeight="SemiBold" FontSize="14" Margin="12,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <!-- Posición y estilo de la fuente escogida (se ve solo si es de imagen) -->
+                                <StackPanel x:Name="BarraFuente" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Margin="10,0" Visibility="Collapsed">
+                                    <Button x:Name="PlantillaArribaIzq" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="TopLeft" ToolTip="{DynamicResource s.pos.arribaizq}">
+                                        <Border Width="7" Height="4" CornerRadius="1" Background="{StaticResource B.Acento}" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                    </Button>
+                                    <Button x:Name="PlantillaArribaDer" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="TopRight" ToolTip="{DynamicResource s.pos.arribader}">
+                                        <Border Width="7" Height="4" CornerRadius="1" Background="{StaticResource B.Acento}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                    </Button>
+                                    <Button x:Name="PlantillaAbajoIzq" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="BottomLeft" ToolTip="{DynamicResource s.pos.abajoizq}">
+                                        <Border Width="7" Height="4" CornerRadius="1" Background="{StaticResource B.Acento}" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                                    </Button>
+                                    <Button x:Name="PlantillaAbajoDer" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="BottomRight" ToolTip="{DynamicResource s.pos.abajoder}">
+                                        <Border Width="7" Height="4" CornerRadius="1" Background="{StaticResource B.Acento}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                    </Button>
+                                    <Button x:Name="PlantillaCompleta" Style="{StaticResource BotonPlantilla}" Tag="" Click="Plantilla_Click" CommandParameter="Full" ToolTip="{DynamicResource s.pos.completa}">
+                                        <Border CornerRadius="1" Background="{StaticResource B.Acento}" Opacity="0.85"/>
+                                    </Button>
+                                    <Button Style="{StaticResource BotonIcono}" Content="&#xE1D9;" Click="Centrar_Click" ToolTip="{DynamicResource s.pos.centrar}" Margin="2,0,0,0"/>
+                                    <ToggleButton x:Name="BotonEstilo" Margin="4,0,0,0" Height="30" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{DynamicResource s.estilo.ayuda}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="9,0">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE790;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" Margin="0,0,7,0"/>
+                                                        <TextBlock Text="{DynamicResource s.estilo}" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource B.Texto}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                    <Popup x:Name="PanelEstilo" IsOpen="{Binding IsChecked, ElementName=BotonEstilo}" PlacementTarget="{Binding ElementName=BotonEstilo}"
+                                           Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Opened="PanelEstilo_Opened">
+                                        <Border Width="344" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource s.estilo}" FontWeight="SemiBold" FontSize="14"/>
+                                                <TextBlock Text="{DynamicResource s.estilo.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,12"/>
+
+                                                <!-- Estilos de un clic, con una miniatura de cómo se ve -->
+                                                <UniformGrid Columns="4" Margin="0,0,-6,0">
+                                                    <Button x:Name="EstiloLimpia" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="limpia">
+                                                        <StackPanel>
+                                                            <Grid Height="34" Margin="0,0,0,6">
+                                                                <Rectangle Width="44" Height="26" Fill="#5B6B8C"/>
+                                                            </Grid>
+                                                            <TextBlock Text="{DynamicResource s.estilo.limpia}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button x:Name="EstiloRedondeada" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="redondeada">
+                                                        <StackPanel>
+                                                            <Grid Height="34" Margin="0,0,0,6">
+                                                                <Rectangle Width="44" Height="26" Fill="#5B6B8C" RadiusX="6" RadiusY="6">
+                                                                    <Rectangle.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.6"/></Rectangle.Effect>
+                                                                </Rectangle>
+                                                            </Grid>
+                                                            <TextBlock Text="{DynamicResource s.estilo.redondeada}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button x:Name="EstiloCirculo" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="circulo">
+                                                        <StackPanel>
+                                                            <Grid Height="34" Margin="0,0,0,6">
+                                                                <Ellipse Width="28" Height="28" Fill="#5B6B8C">
+                                                                    <Ellipse.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.6"/></Ellipse.Effect>
+                                                                </Ellipse>
+                                                            </Grid>
+                                                            <TextBlock Text="{DynamicResource s.estilo.circulo}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button x:Name="EstiloBorde" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="borde">
+                                                        <StackPanel>
+                                                            <Grid Height="34" Margin="0,0,0,6">
+                                                                <Rectangle Width="44" Height="26" Fill="#5B6B8C" RadiusX="6" RadiusY="6" Stroke="#FF5A1F" StrokeThickness="2">
+                                                                    <Rectangle.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.6"/></Rectangle.Effect>
+                                                                </Rectangle>
+                                                            </Grid>
+                                                            <TextBlock Text="{DynamicResource s.estilo.borde}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </UniformGrid>
+
+                                                <!-- Afinar -->
+                                                <Border Height="1" Background="{StaticResource B.Borde}" Margin="0,14,0,12"/>
+                                                <TextBlock Text="{DynamicResource s.estilo.forma}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
+                                                <Border Background="{StaticResource B.Tarjeta}" CornerRadius="9" Padding="1">
+                                                    <UniformGrid Columns="3">
+                                                        <RadioButton x:Name="FormaCuadrada" Style="{StaticResource Segmento}" GroupName="forma" Content="{DynamicResource s.estilo.cuadrada}" Checked="Forma_Checked"/>
+                                                        <RadioButton x:Name="FormaRedondeada" Style="{StaticResource Segmento}" GroupName="forma" Content="{DynamicResource s.estilo.redondeada}" Checked="Forma_Checked"/>
+                                                        <RadioButton x:Name="FormaCirculo" Style="{StaticResource Segmento}" GroupName="forma" Content="{DynamicResource s.estilo.circulo}" Checked="Forma_Checked"/>
+                                                    </UniformGrid>
+                                                </Border>
+                                                <StackPanel x:Name="FilaEsquinas">
+                                                    <Grid Margin="0,10,0,2">
+                                                        <TextBlock Text="{DynamicResource s.estilo.esquinas}" Style="{StaticResource T.Tenue}"/>
+                                                        <TextBlock x:Name="TextoEsquinas" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                    </Grid>
+                                                    <Slider x:Name="Esquinas" Style="{StaticResource Deslizador}" Minimum="0.02" Maximum="0.5" SmallChange="0.01" LargeChange="0.05" ValueChanged="EstiloSlider_Changed"/>
+                                                </StackPanel>
+
+                                                <CheckBox x:Name="Sombra" Style="{StaticResource Interruptor}" Margin="0,14,0,0" Checked="EstiloCheck_Changed" Unchecked="EstiloCheck_Changed">
+                                                    <TextBlock Text="{DynamicResource s.estilo.sombra}" FontSize="12.5" FontWeight="Medium"/>
+                                                </CheckBox>
+                                                <StackPanel x:Name="FilaSombra">
+                                                    <Grid Margin="0,8,0,2">
+                                                        <TextBlock Text="{DynamicResource s.estilo.suavidad}" Style="{StaticResource T.Tenue}"/>
+                                                        <TextBlock x:Name="TextoSuavidad" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                    </Grid>
+                                                    <Slider x:Name="Suavidad" Style="{StaticResource Deslizador}" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" ValueChanged="EstiloSlider_Changed"/>
+                                                </StackPanel>
+
+                                                <CheckBox x:Name="Borde" Style="{StaticResource Interruptor}" Margin="0,14,0,0" Checked="EstiloCheck_Changed" Unchecked="EstiloCheck_Changed">
+                                                    <TextBlock Text="{DynamicResource s.estilo.bordeop}" FontSize="12.5" FontWeight="Medium"/>
+                                                </CheckBox>
+                                                <StackPanel x:Name="FilaBorde">
+                                                    <Grid Margin="0,8,0,2">
+                                                        <TextBlock Text="{DynamicResource s.estilo.grosor}" Style="{StaticResource T.Tenue}"/>
+                                                        <TextBlock x:Name="TextoGrosor" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                    </Grid>
+                                                    <Slider x:Name="Grosor" Style="{StaticResource Deslizador}" Minimum="1" Maximum="24" SmallChange="1" LargeChange="2"
+                                                            IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="EstiloSlider_Changed"/>
+                                                    <StackPanel x:Name="Colores" Orientation="Horizontal" Margin="0,8,0,0">
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#FF5A1F" CommandParameter="#FF5A1F" Click="Color_Click" ToolTip="Corillo"/>
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#FFFFFF" CommandParameter="#FFFFFF" Click="Color_Click"/>
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#0B0E14" CommandParameter="#0B0E14" Click="Color_Click"/>
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#2FD39A" CommandParameter="#2FD39A" Click="Color_Click"/>
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#3B82F6" CommandParameter="#3B82F6" Click="Color_Click"/>
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#A855F7" CommandParameter="#A855F7" Click="Color_Click"/>
+                                                        <Button Style="{StaticResource MuestraColor}" Background="#F7B23B" CommandParameter="#F7B23B" Click="Color_Click"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Popup>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE9D9;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.Texto3}" Margin="0,0,6,0"/>
                                     <TextBlock Text="{Binding FpsText}" Style="{StaticResource T.Suave}" Typography.NumeralAlignment="Tabular"/>
                                     <TextBlock Text=" fps" Style="{StaticResource T.Tenue}"/>

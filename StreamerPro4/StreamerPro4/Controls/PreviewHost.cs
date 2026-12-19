@@ -9,10 +9,14 @@ namespace StreamerPro4.Controls;
 /// WPF no puede pintar encima de ella (problema de «airspace»): todo lo demás va alrededor.
 /// El tamaño se reporta en píxeles físicos (el proceso es Per-Monitor DPI Aware v2).
 /// </summary>
+public enum PreviewCursor { Arrow, Move, SizeNwse, SizeNesw, Hand }
+
 public sealed class PreviewHost : HwndHost
 {
     const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
-    const int WM_SIZE = 0x0005, WM_ERASEBKGND = 0x0014;
+    const int WM_SIZE = 0x0005, WM_ERASEBKGND = 0x0014, WM_SETCURSOR = 0x0020, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201,
+        WM_LBUTTONUP = 0x0202, WM_MOUSELEAVE = 0x02A3, WM_CAPTURECHANGED = 0x0215, WM_RBUTTONUP = 0x0205;
+    const int MK_SHIFT = 0x0004;
     const string ClassName = "StreamerPro4Preview";
     static bool _registered;
     static IntPtr _brush;
@@ -27,6 +31,18 @@ public sealed class PreviewHost : HwndHost
     public event Action? Destroying;
 
     public IntPtr Hwnd => _hwnd;
+
+    /// <summary>Ratón en la vista previa (píxeles físicos de la ventana, ¿Shift?).</summary>
+    public event Action<int, int, bool>? PointerDown;
+    public event Action<int, int, bool>? PointerMove;
+    public event Action<int, int, bool>? PointerUp;
+    public event Action? PointerLeave;
+    /// <summary>Clic derecho (para el menú de la fuente).</summary>
+    public event Action<int, int>? ContextRequested;
+
+    /// <summary>Qué flecha del ratón se ve en la vista previa.</summary>
+    public PreviewCursor PointerCursor { get; set; } = PreviewCursor.Arrow;
+    bool _tracking;
 
     /// <summary>Color de fondo mientras libobs no ha dibujado (0xRRGGBB).</summary>
     public static uint BackgroundRgb { get; set; } = 0x07090D;
@@ -59,6 +75,60 @@ public sealed class PreviewHost : HwndHost
                 long lp = lParam.ToInt64();
                 Resized?.Invoke((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF));
                 break;
+            case WM_LBUTTONDOWN:
+            {
+                var (x, y) = Point(lParam);
+                SetCapture(hwnd);
+                PointerDown?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
+                handled = true;
+                return IntPtr.Zero;
+            }
+            case WM_MOUSEMOVE:
+            {
+                if (!_tracking)
+                {
+                    var tme = new TRACKMOUSEEVENT { cbSize = (uint)Marshal.SizeOf<TRACKMOUSEEVENT>(), dwFlags = 0x00000002, hwndTrack = hwnd };
+                    _tracking = TrackMouseEvent(ref tme);
+                }
+                var (x, y) = Point(lParam);
+                PointerMove?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
+                handled = true;
+                return IntPtr.Zero;
+            }
+            case WM_LBUTTONUP:
+            {
+                var (x, y) = Point(lParam);
+                ReleaseCapture();
+                PointerUp?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
+                handled = true;
+                return IntPtr.Zero;
+            }
+            case WM_RBUTTONUP:
+            {
+                var (x, y) = Point(lParam);
+                ContextRequested?.Invoke(x, y);
+                handled = true;
+                return IntPtr.Zero;
+            }
+            case WM_MOUSELEAVE:
+                _tracking = false;
+                PointerLeave?.Invoke();
+                break;
+            case WM_SETCURSOR:
+                if ((lParam.ToInt64() & 0xFFFF) == 1) // HTCLIENT
+                {
+                    SetCursor(LoadCursorW(IntPtr.Zero, PointerCursor switch
+                    {
+                        PreviewCursor.Move => 32646,     // IDC_SIZEALL
+                        PreviewCursor.SizeNwse => 32642, // IDC_SIZENWSE
+                        PreviewCursor.SizeNesw => 32643, // IDC_SIZENESW
+                        PreviewCursor.Hand => 32649,     // IDC_HAND
+                        _ => 32512,                      // IDC_ARROW
+                    }));
+                    handled = true;
+                    return new IntPtr(1);
+                }
+                break;
             case WM_ERASEBKGND:
                 // libobs pinta todo el área: no borrar evita el parpadeo al cambiar de tamaño.
                 handled = true;
@@ -72,6 +142,22 @@ public sealed class PreviewHost : HwndHost
         try { Destroying?.Invoke(); } catch { }
         DestroyWindow(hwnd.Handle);
         _hwnd = IntPtr.Zero;
+    }
+
+    static (int X, int Y) Point(IntPtr lParam)
+    {
+        long lp = lParam.ToInt64();
+        return ((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
+    }
+
+    /// <summary>Cambia la flecha ya (sin esperar a que el ratón se mueva).</summary>
+    public void ApplyCursor()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        SetCursor(LoadCursorW(IntPtr.Zero, PointerCursor switch
+        {
+            PreviewCursor.Move => 32646, PreviewCursor.SizeNwse => 32642, PreviewCursor.SizeNesw => 32643, PreviewCursor.Hand => 32649, _ => 32512,
+        }));
     }
 
     static void EnsureClass()
@@ -109,6 +195,15 @@ public sealed class PreviewHost : HwndHost
         public string lpszClassName;
         public IntPtr hIconSm;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct TRACKMOUSEEVENT { public uint cbSize; public uint dwFlags; public IntPtr hwndTrack; public uint dwHoverTime; }
+
+    [DllImport("user32")] static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT tme);
+    [DllImport("user32")] static extern IntPtr SetCapture(IntPtr hwnd);
+    [DllImport("user32")] static extern bool ReleaseCapture();
+    [DllImport("user32")] static extern IntPtr SetCursor(IntPtr cursor);
+    [DllImport("user32")] static extern IntPtr LoadCursorW(IntPtr instance, int id);
 
     [StructLayout(LayoutKind.Sequential)]
     struct RECT { public int Left, Top, Right, Bottom; }

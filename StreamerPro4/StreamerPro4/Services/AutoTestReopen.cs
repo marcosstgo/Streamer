@@ -1,0 +1,101 @@
+using System.IO;
+using System.Text.Json;
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+using StreamerPro4.ViewModels;
+
+namespace StreamerPro4.Services;
+
+/// <summary>
+/// --autotest-reopen: la app se abre otra vez con los datos que dejó --autotest (sin borrarlos ni transmitir) y revisa
+/// que la cámara de prueba volvió en el mismo sitio, del mismo tamaño y con el mismo estilo (círculo con borde Corillo),
+/// en escenas.json y en libobs, y que en el lienzo el borde sale naranja donde debe. Escribe autotest-reabrir.json.
+/// </summary>
+public sealed class AutoTestReopen
+{
+    readonly MainWindow _window;
+    readonly StudioViewModel _vm;
+    readonly AppOptions _o;
+    readonly Dictionary<string, object> _result = new();
+    readonly List<string> _failures = new();
+
+    public AutoTestReopen(MainWindow window, StudioViewModel vm, AppOptions o) { _window = window; _vm = vm; _o = o; }
+
+    public async Task RunAsync()
+    {
+        int code = 1;
+        _ = Task.Delay(TimeSpan.FromSeconds(120)).ContinueWith(_ => { AppLog.Error("Autotest (reabrir): se acabó el tiempo"); Environment.Exit(21); });
+        try { code = await RunCore(); }
+        catch (Exception ex) { AppLog.Error("Autotest (reabrir) falló", ex); _failures.Add("excepción: " + ex.Message); code = 1; }
+        _result["ok"] = code == 0;
+        _result["fallas"] = _failures;
+        File.WriteAllText(Path.Combine(_o.OutDir, "autotest-reabrir.json"), JsonSerializer.Serialize(_result, new JsonSerializerOptions { WriteIndented = true }));
+        AppLog.Info($"Autotest (reabrir) terminado: {(code == 0 ? "BIEN" : "FALLÓ: " + string.Join("; ", _failures))}");
+        App.ExitCode = code;
+        _window.Close();
+        await Task.Delay(30000);
+        Environment.Exit(code == 0 ? 22 : code);
+    }
+
+    async Task<int> RunCore()
+    {
+        _window.Width = 1600; _window.Height = 900; _window.Left = 0; _window.Top = 0;
+        for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
+        if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenFile + " (¿corrió --autotest?)"); return 3; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var root = doc.RootElement;
+        string id = root.GetProperty("id").GetString() ?? "";
+        var t = root.GetProperty("transform").Deserialize<SourceTransform>()!;
+        var st = root.GetProperty("style").Deserialize<SourceStyle>()!;
+        double[] vis = root.GetProperty("visible").Deserialize<double[]>()!;
+        double[] box = root.GetProperty("caja").Deserialize<double[]>()!;
+
+        var cam = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == id);
+        if (cam == null) { _failures.Add("la cámara de prueba no volvió"); return 4; }
+        _vm.SelectedScene = _vm.Scenes.First(s => s.Sources.Contains(cam));
+        for (int i = 0; i < 20 && (cam.Obs?.BaseWidth ?? 0) == 0; i++) await Task.Delay(250);
+        await Task.Delay(2000); // el reloj de 1 s la reacomoda con su tamaño real
+        var ct = cam.Config.Transform;
+        var cs = cam.Config.Style;
+        _result["guardado"] = new { transform = ct, style = cs };
+        bool sameT = ct != null && Math.Abs(ct.X - t.X) < 1e-9 && Math.Abs(ct.Y - t.Y) < 1e-9 && Math.Abs(ct.W - t.W) < 1e-9 && Math.Abs(ct.H - t.H) < 1e-9 && ct.Stretch == t.Stretch;
+        bool sameS = cs != null && cs.Shape == st.Shape && cs.Shadow == st.Shadow && cs.Border == st.Border && cs.BorderColor == st.BorderColor
+            && Math.Abs(cs.BorderWidth - st.BorderWidth) < 1e-9 && Math.Abs(cs.Radius - st.Radius) < 1e-9 && Math.Abs(cs.Softness - st.Softness) < 1e-9;
+        if (!sameT) _failures.Add("la posición guardada cambió al volver a abrir");
+        if (!sameS) _failures.Add("el estilo guardado cambió al volver a abrir");
+
+        var v = _vm.VisibleRect(cam);
+        var b = cam.Item?.GetBox() ?? default;
+        _result["visible"] = $"{v.X:0.0},{v.Y:0.0} {v.W:0.0}x{v.H:0.0} (antes {vis[0]:0.0},{vis[1]:0.0} {vis[2]:0.0}x{vis[3]:0.0})";
+        _result["caja_obs"] = $"{b.X:0.0},{b.Y:0.0} {b.W:0.0}x{b.H:0.0} (antes {box[0]:0.0},{box[1]:0.0} {box[2]:0.0}x{box[3]:0.0})";
+        _result["filtro_estilo"] = _vm.HasStyleFilter(id);
+        if (Math.Abs(v.X - vis[0]) > 0.5 || Math.Abs(v.Y - vis[1]) > 0.5 || Math.Abs(v.W - vis[2]) > 0.5 || Math.Abs(v.H - vis[3]) > 0.5)
+            _failures.Add($"la cámara no quedó en el mismo sitio: {_result["visible"]}");
+        if (Math.Abs(b.X - box[0]) > 0.5 || Math.Abs(b.Y - box[1]) > 0.5 || Math.Abs(b.W - box[2]) > 0.5 || Math.Abs(b.H - box[3]) > 0.5)
+            _failures.Add($"la caja en libobs cambió: {_result["caja_obs"]}");
+        if (!_vm.HasStyleFilter(id)) _failures.Add("no se volvió a poner el filtro de estilo");
+        if (_vm.CurrentTemplate(cam) != LayoutTemplate.TopLeft) _failures.Add($"la plantilla ya no es arriba a la izquierda ({_vm.CurrentTemplate(cam)})");
+
+        // El borde naranja del círculo en el lienzo (arriba, abajo, izquierda, derecha).
+        var shot = CanvasShot.Grab(_vm.Engine!);
+        if (shot == null) _failures.Add("no se pudo leer el lienzo");
+        else
+        {
+            var (_, ch) = ObsEngine.Canvas;
+            double half = st.BorderWidth * ch / 1080.0 / 2;
+            var pts = new[] { (v.CenterX, v.Y + half), (v.CenterX, v.Bottom - half), (v.X + half, v.CenterY), (v.Right - half, v.CenterY) };
+            var colors = pts.Select(p => shot.At(p.Item1, p.Item2)).ToList();
+            _result["borde_rgb"] = colors.Select(c => $"{c.R},{c.G},{c.B}").ToList();
+            if (!colors.All(c => c.R > 200 && c.G is > 50 and < 140 && c.B < 90)) _failures.Add("el borde del círculo no salió naranja al volver a abrir");
+            shot.Save(Path.Combine(_o.OutDir, "50-reabierta-lienzo.png"));
+            shot.SaveZoom(Path.Combine(_o.OutDir, "50b-reabierta-cerca.png"), v.CenterX + v.W * 0.3536, v.CenterY + v.H * 0.3536, 64, 6);
+        }
+        _vm.SelectedSource = cam;
+        await Task.Delay(500);
+        bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
+        AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
+        return _failures.Count == 0 ? 0 : 5;
+    }
+}
