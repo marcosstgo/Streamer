@@ -182,6 +182,52 @@ Por dentro no usa VLC: es una sola `ffmpeg_source` con `looping=false`. Cuando t
 con `obs_source_update`, que reinicia la fuente con el archivo nuevo (no se llama a libobs dentro del aviso: cambiar el
 archivo destruye ese hilo y se trancaría). Un vigilante salta un archivo que nunca arrancó.
 
+## Vertical (9:16)
+
+Arriba de la vista previa, **Formato: Horizontal | Horizontal + Vertical | Vertical** (de fábrica Horizontal; se cambia
+sin estar en vivo y se guarda en `ajustes.json` como `Format`). Con los dos, las vistas previas van lado a lado a la
+misma altura (el vertical ≈ un tercio del ancho; si la ventana es estrecha, pestañas). Cada una tiene su etiqueta
+(«Horizontal · Corillo», «Vertical · …») y su punto EN VIVO. Un clic en una vista previa la hace el **lienzo activo**
+(borde naranja suave): Agregar fuente, las plantillas, Estilo, Centrar y los tiradores van a ese lienzo. El ojo de la
+lista apaga la fuente en los dos; en el vertical hay además un ojo propio en la barra.
+
+**Plantillas verticales** (con dibujito): Cámara arriba ⅓ + juego abajo ⅔ (de fábrica), Juego arriba + cámara abajo,
+Mitad y mitad, Juego completo + cámara flotante (círculo con borde Corillo) y Solo el juego. El juego **llena** su franja
+recortando (`obs_sceneitem_set_crop`), centrado de fábrica; arrastrarlo escoge qué parte se ve, Ctrl + arrastrar mueve
+la región. El juego es lo que el público ve de fondo en el horizontal (la más grande, la de más arriba en la lista);
+lo grande que no es ni cámara ni juego (otro video, una capa de pantalla completa) empieza escondido en el vertical, los
+logos chicos quedan en su sitio proporcional. Cada escena guarda su vertical en `escenas.json` (`Vertical`: plantilla,
+sitio, recorte y estilo por fuente); se arma con la plantilla la primera vez, y cambiar de formato nunca lo borra.
+
+**Cómo está hecho**: un **segundo lienzo de libobs** (`obs_canvas_create_private`, API de canvas de OBS 33) de
+1080×1920 con su propia mezcla de video, sus escenas (`obs_canvas_scene_create`) y su textura para la vista previa
+(`obs_render_canvas_texture`). Se escogió así y no con una escena gigante recortada o un segundo `obs_reset_video`
+porque libobs solo tiene un lienzo principal: el canvas da otro tamaño y otro codificador sin tocar el horizontal, y
+**solo existe si el formato lo pide** (en Horizontal no hay lienzo, ni escenas, ni codificador: costo cero, lo verifica
+el autotest). Cada fuente entra al vertical como un **espejo** (`sp4_espejo`, fuente propia que dibuja la original con
+`obs_source_video_render` y la reporta como activa): la captura es **una sola**, pero el vertical tiene su propio sitio,
+recorte y estilo (el estilo del horizontal no se hereda; el del vertical es otro `sp4_estilo` sobre el espejo). En
+«Horizontal + Vertical» el audio lo mezcla solo el lienzo principal (si no, saldría doble) y cada salida tiene su AAC; en
+«Vertical» lo mezcla el lienzo vertical y el principal no tiene programa ni codificador.
+
+**Salida**: H.264 1080×1920 CBR (4500 kbps de fábrica), sin cuadros B, clave cada 2 s, AAC 48 kHz 160 kbps; NVENC si
+hay, si no x264. SALIR EN VIVO arranca las dos y TERMINAR para las dos; si el vertical se cae, el horizontal sigue y el
+panel Transmisión ofrece **Reintentar** (cada salida con su estado, kbps y perdidos). Reconexión con los mismos ajustes.
+
+**Ajustes → Vertical**: un destino a la vez. **Corillo** automático (`…/live/<canal>_v` con la misma clave; en el CI
+`pruebas/<nombre>_v`), **TikTok** (servidor y clave se pegan en cada transmisión porque cambian; se recuerdan los
+últimos), **YouTube** (`rtmp://a.rtmp.youtube.com/live2` + su clave), **Instagram/Facebook**
+(`rtmps://live-api-s.facebook.com:443/rtmp/` + clave) y **Personalizado**. Cada clave va cifrada con DPAPI aparte
+(`vertical-<destino>`) y nunca sale en el registro. «Solo grabar en disco» queda para más adelante (la app aún no graba).
+
+**Medido en el CI** (run 50464504099; runner sin tarjeta: libobs dibuja con WARP en el CPU y los dos codificadores son
+x264 superfast, así que es el peor caso): solo horizontal en vivo, cuadro de libobs **29.6 ms**; con los dos lienzos sin
+transmitir **73 ms**; los dos en vivo **105 ms**, CPU 92 %, 1346 de 1998 cuadros con retraso en el dibujo, pero **0
+cuadros saltados y 0 perdidos** en las dos salidas (horizontal 3341 kbps, vertical 5003 kbps; ffprobe del `_v`: H.264
+Main 1080×1920 30 fps, sin cuadros B, AAC 48 kHz). Cortar solo el vertical: el horizontal siguió a 3124 kbps. «Vertical»
+solo: codificadores `sp4-video-v` y `sp4-audio-v`, nada del horizontal. **Falta medir en la PC** con tarjeta y NVENC
+doble (dos sesiones de NVENC), y probar TikTok de verdad.
+
 ## Cómo está armado
 
 ```
@@ -256,4 +302,5 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
-- No graba a disco todavía.
+- No graba a disco todavía (tampoco «Solo grabar» el vertical).
+- Vertical: falta medirlo en la PC con NVENC doble y probar TikTok, YouTube e Instagram de verdad (el CI solo sale a Corillo).
