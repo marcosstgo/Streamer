@@ -12,6 +12,7 @@ public partial class SettingsWindow : Window
     readonly StudioViewModel _vm;
     static readonly (int W, int H)[] Resolutions = { (1920, 1080), (1280, 720), (2560, 1440), (1600, 900), (3840, 2160) };
 
+    // Una clave por plataforma: «guardada» solo si la plataforma que se ve tiene la suya.
     bool _hasKey, _borrarClave;
 
     void ActualizarClaveUI()
@@ -19,11 +20,12 @@ public partial class SettingsWindow : Window
         bool escribiendo = Clave.Password.Length > 0;
         MarcaClave.Visibility = _hasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
         BorrarClave.Visibility = _hasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
-        bool otra = _shown != null && _startPlatform != null && _shown.Id != _startPlatform.Id && !escribiendo && _hasKey;
-        EstadoClave.Text = otra ? L.T("s.aj.clave.otra")
-            : _borrarClave ? L.T("s.aj.clave.seborra")
+        var p = _shown ?? _startPlatform;
+        string nombre = p == null ? "" : p.Id == Platforms.Custom ? L.T("s.destino.personalizado") : p.Name;
+        EstadoClave.Text = _borrarClave ? L.T("s.aj.clave.seborra")
             : _hasKey ? (escribiendo ? L.T("s.aj.clave.nueva") : L.T("s.aj.clave.guardada"))
-            : L.T("s.aj.clave.cifrada");
+            : escribiendo ? L.T("s.aj.clave.cifrada")
+            : L.F("s.aj.clave.falta", nombre);
     }
 
     void Clave_PasswordChanged(object sender, RoutedEventArgs e) { if (Clave.Password.Length > 0) _borrarClave = false; ActualizarClaveUI(); }
@@ -45,8 +47,7 @@ public partial class SettingsWindow : Window
         Canal.Text = s.Channel;
         Plataforma.ItemsSource = Platforms.All.Select(p => new PlatformItem(p, p.Id == Platforms.Custom ? L.T("s.destino.personalizado") : p.Name)).ToList();
         SelectPlatform(_startPlatform.Id);
-        bool hasKey = !string.IsNullOrEmpty(s.ProtectedKey);
-        _hasKey = hasKey;
+        _hasKey = s.HasKey(_startPlatform.Id);
         ActualizarClaveUI();
 
         var list = Resolutions.ToList();
@@ -111,6 +112,13 @@ public partial class SettingsWindow : Window
 
         ConsejoBitrate.Text = p.MaxKbps > 0 ? L.F("s.aj.bitrate.consejo", p.Name, p.MaxKbps) : "";
         ConsejoBitrate.Visibility = p.MaxKbps > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (before == null || before.Id != p.Id)
+        {
+            // Otra plataforma: su propia clave. Lo escrito para la anterior no se pasa a esta.
+            _hasKey = _vm.Settings.HasKey(p.Id);
+            _borrarClave = false;
+            if (before != null) Clave.Clear();
+        }
         ActualizarClaveUI();
     }
 

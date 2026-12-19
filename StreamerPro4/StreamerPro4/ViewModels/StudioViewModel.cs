@@ -608,19 +608,23 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     // ================================================================ ajustes
 
-    public string CurrentKey() => KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.ProtectedKey) : "");
+    /// <summary>La clave de la plataforma escogida (nunca la de otra).</summary>
+    public string CurrentKey() => KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(Settings.Platform)) : "");
 
     /// <summary>Guarda los ajustes nuevos. Si cambió el lienzo o los fps, reinicia el video de libobs y reajusta las fuentes.</summary>
     public void ApplySettings(AppSettings updated, string? newKey)
     {
         bool videoChanged = updated.Width != Settings.Width || updated.Height != Settings.Height || updated.Fps != Settings.Fps;
-        if (newKey == "") updated.ProtectedKey = ""; // «Borrar» en Ajustes
+        // Una clave por plataforma: lo que se escribe (o «Borrar») es solo para la plataforma escogida; las demás se quedan.
+        updated.ProtectedKeys = new(Settings.ProtectedKeys ?? new());
+        updated.ProtectedKey = "";
+        string platformId = Platforms.Get(updated.Platform)?.Id ?? Platforms.Detect(updated.ServerUrl).Id;
+        if (newKey == "") updated.ProtectedKeys.Remove(platformId); // «Borrar» en Ajustes
         else if (newKey != null && OperatingSystem.IsWindows())
         {
-            updated.ProtectedKey = SecretProtector.Protect(newKey);
+            updated.ProtectedKeys[platformId] = SecretProtector.Protect(newKey);
             AppLog.Redactor.AddSecret(newKey);
         }
-        else updated.ProtectedKey = Settings.ProtectedKey;
         string oldLang = Settings.Language;
         updated.PreviewEnabled = Settings.PreviewEnabled; // se cambia con el botón de la vista previa, no en Ajustes
         Settings = updated.Normalize();
@@ -637,7 +641,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             else Banner = L.T("s.error.lienzo");
         }
         RaiseSettingsTexts();
-        AppLog.Info($"Ajustes guardados: plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave {(string.IsNullOrEmpty(Settings.ProtectedKey) ? "no" : "sí (cifrada)")}");
+        AppLog.Info($"Ajustes guardados: plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
     }
 
     void RaiseSettingsTexts()
@@ -667,7 +671,16 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         string key = CurrentKey();
         var (target, channel) = Platforms.Resolve(Settings);
         if (!StreamTarget.IsValidServer(target)) { Banner = L.T("s.error.servidor"); return false; }
-        if (string.IsNullOrWhiteSpace(channel) && string.IsNullOrWhiteSpace(key)) { Banner = L.T("s.error.faltaclave"); return false; }
+        var platform = Platforms.Get(Settings.Platform) ?? Platforms.Detect(Settings.ServerUrl);
+        if (platform.Id == Platforms.Corillo && string.IsNullOrWhiteSpace(channel)) { Banner = L.T("s.error.faltaclave"); return false; }
+        // Sin clave para esta plataforma no se sale (nunca se usa la de otra). Personalizado con canal puede no llevarla.
+        if (string.IsNullOrWhiteSpace(key) && !(platform.Id == Platforms.Custom && !string.IsNullOrWhiteSpace(channel)))
+        {
+            Banner = L.F("s.error.faltaclave.de", platform.Id == Platforms.Custom ? L.T("s.destino.personalizado") : platform.Name);
+            AddActivity(Banner, "warn");
+            AppLog.Warn($"No se sale en vivo: falta la clave de {platform.Id}");
+            return false;
+        }
         AppLog.Redactor.AddSecret(key);
         var (server, streamKey) = StreamTarget.Build(target, channel, key);
         var req = new StreamRequest

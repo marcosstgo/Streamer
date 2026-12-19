@@ -127,7 +127,8 @@
     <sys:String x:Key="s.error.ultimaescena">At least one scene must remain.</sys:String>
     <sys:String x:Key="s.error.lienzo">Could not change the canvas (is a stream active?).</sys:String>
     <sys:String x:Key="s.error.servidor">The server address is not valid (it must start with rtmp:// or rtmps://).</sys:String>
-    <sys:String x:Key="s.error.faltaclave">Channel or key missing: set them in Settings.</sys:String>
+    <sys:String x:Key="s.error.faltaclave">Corillo channel missing: set it in Settings.</sys:String>
+    <sys:String x:Key="s.error.faltaclave.de">{0} stream key missing: set it in Settings (each platform has its own).</sys:String>
     <sys:String x:Key="s.error.nosalio">Could not go live: {0}</sys:String>
     <sys:String x:Key="s.error.caida">The stream stopped: {0}</sys:String>
     <sys:String x:Key="s.confirmar.quitarescena">Remove scene “{0}” and its sources?</sys:String>
@@ -258,7 +259,7 @@
     <sys:String x:Key="s.aj.servidor.fijo">Server: {0}</sys:String>
     <sys:String x:Key="s.aj.kick.ayuda">Paste the server and key from your Kick dashboard (Channel → Stream URL and Key).</sys:String>
     <sys:String x:Key="s.aj.custom.ayuda">rtmp:// or rtmps://. Channel is optional.</sys:String>
-    <sys:String x:Key="s.aj.clave.otra">Each platform has its own key: type the new one when you switch.</sys:String>
+    <sys:String x:Key="s.aj.clave.falta">{0} stream key missing. It is stored encrypted (DPAPI); only your Windows user can read it.</sys:String>
     <sys:String x:Key="s.aj.bitrate.consejo">{0} recommends up to {1} kbps.</sys:String>
     <sys:String x:Key="s.vista.apagar">Turn off the preview (saves resources)</sys:String>
     <sys:String x:Key="s.vista.prender">Turn on the preview</sys:String>

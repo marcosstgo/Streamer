@@ -14,8 +14,15 @@ public sealed class AppSettings
     public string? Platform { get; set; }
     public string ServerUrl { get; set; } = CorilloServer;
     public string Channel { get; set; } = "";
-    /// <summary>Clave del canal cifrada con DPAPI (CurrentUser), en base64. Nunca en texto plano.</summary>
+    /// <summary>
+    /// Clave de la plataforma escogida, cifrada con DPAPI (CurrentUser), en base64. Nunca en texto plano.
+    /// Desde la beta 4 la fuente de verdad es <see cref="ProtectedKeys"/>; este campo es una copia de la clave de la
+    /// plataforma escogida (así una versión vieja que solo lee este campo sigue funcionando). En ajustes viejos es la
+    /// única clave y al leerlos pasa a la plataforma escogida (casi siempre Corillo).
+    /// </summary>
     public string ProtectedKey { get; set; } = "";
+    /// <summary>Una clave por plataforma (id de <see cref="Platforms"/> → clave cifrada con DPAPI en base64). Falta = ninguna.</summary>
+    public Dictionary<string, string> ProtectedKeys { get; set; } = new();
     public int Width { get; set; } = 1920;
     public int Height { get; set; } = 1080;
     public int Fps { get; set; } = 30;
@@ -46,7 +53,28 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;
         if (Language is not ("es" or "en")) Language = "es";
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
+        ProtectedKeys ??= new();
+        foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);
+        // Ajustes viejos (una sola clave, sin la lista): la clave es de la plataforma que estaba escogida.
+        // Con la lista ya armada, ProtectedKey es solo una copia y nunca se pasa a otra plataforma.
+        if (!string.IsNullOrEmpty(ProtectedKey) && ProtectedKeys.Count == 0) ProtectedKeys[Platform] = ProtectedKey;
+        ProtectedKey = GetProtectedKey(Platform);
         return this;
+    }
+
+    /// <summary>La clave cifrada de una plataforma ("" si no tiene). Nunca devuelve la de otra plataforma.</summary>
+    public string GetProtectedKey(string? platformId) =>
+        platformId != null && ProtectedKeys != null && ProtectedKeys.TryGetValue(platformId, out var k) && k != null ? k : "";
+
+    public bool HasKey(string? platformId) => GetProtectedKey(platformId).Length > 0;
+
+    /// <summary>Guarda (o borra, con "") la clave cifrada de una plataforma.</summary>
+    public void SetProtectedKey(string platformId, string protectedValue)
+    {
+        ProtectedKeys ??= new();
+        if (string.IsNullOrEmpty(protectedValue)) ProtectedKeys.Remove(platformId);
+        else ProtectedKeys[platformId] = protectedValue;
+        if (platformId == Platform) ProtectedKey = protectedValue ?? "";
     }
 }
 

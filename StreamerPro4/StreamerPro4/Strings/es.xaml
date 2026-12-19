@@ -127,7 +127,8 @@
     <sys:String x:Key="s.error.ultimaescena">Tiene que quedar al menos una escena.</sys:String>
     <sys:String x:Key="s.error.lienzo">No se pudo cambiar el lienzo (¿hay una transmisión activa?).</sys:String>
     <sys:String x:Key="s.error.servidor">La dirección del servidor no es válida (tiene que empezar con rtmp:// o rtmps://).</sys:String>
-    <sys:String x:Key="s.error.faltaclave">Falta el canal o la clave: ábrelos en Ajustes.</sys:String>
+    <sys:String x:Key="s.error.faltaclave">Falta el canal de Corillo: escríbelo en Ajustes.</sys:String>
+    <sys:String x:Key="s.error.faltaclave.de">Falta la clave de {0}: escríbela en Ajustes (cada plataforma tiene la suya).</sys:String>
     <sys:String x:Key="s.error.nosalio">No se pudo salir en vivo: {0}</sys:String>
     <sys:String x:Key="s.error.caida">La transmisión se detuvo: {0}</sys:String>
     <sys:String x:Key="s.confirmar.quitarescena">¿Quitar la escena «{0}» y sus fuentes?</sys:String>
@@ -258,7 +259,7 @@
     <sys:String x:Key="s.aj.servidor.fijo">Servidor: {0}</sys:String>
     <sys:String x:Key="s.aj.kick.ayuda">Pega el servidor y la clave de tu panel de Kick (Channel → Stream URL and Key).</sys:String>
     <sys:String x:Key="s.aj.custom.ayuda">rtmp:// o rtmps://. El canal es opcional.</sys:String>
-    <sys:String x:Key="s.aj.clave.otra">Cada plataforma tiene su clave: al cambiar de plataforma, escribe la nueva.</sys:String>
+    <sys:String x:Key="s.aj.clave.falta">Falta la clave de {0}. Se guarda cifrada (DPAPI) y solo tu usuario de Windows la puede leer.</sys:String>
     <sys:String x:Key="s.aj.bitrate.consejo">{0} recomienda hasta {1} kbps.</sys:String>
     <sys:String x:Key="s.vista.apagar">Apagar la vista previa (ahorra recursos)</sys:String>
     <sys:String x:Key="s.vista.prender">Prender la vista previa</sys:String>
