@@ -338,6 +338,20 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_source_video_render(IntPtr source);
     [DllImport(Lib)] public static extern IntPtr obs_source_get_ref(IntPtr source);
 
+    // --- El audio de una fuente compuesta (el espejo con audio, como hace una escena: obs-scene.c scene_audio_render) ---
+    /// <summary>Fuente que compone otras y mezcla su audio con audio_render (obs-source.h OBS_SOURCE_COMPOSITE).</summary>
+    public const uint OBS_SOURCE_COMPOSITE = 1 << 6;
+    public const int MAX_AUDIO_MIXES = 6;
+    public const int AUDIO_OUTPUT_FRAMES = 1024;
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_audio_pending(IntPtr source);
+    [DllImport(Lib)] public static extern ulong obs_source_get_audio_timestamp(IntPtr source);
+    /// <summary>struct obs_source_audio_mix = float* [MAX_AUDIO_MIXES][MAX_AUDIO_CHANNELS] (punteros a los búferes de la fuente).</summary>
+    [DllImport(Lib)] public static extern void obs_source_get_audio_mix(IntPtr source, IntPtr* mix);
+
+    // --- La mezcla final (lo mismo que recibe el codificador de audio): solo para medir en las pruebas ---
+    [DllImport(Lib)] public static extern void obs_add_raw_audio_callback(nuint mixIdx, IntPtr conversion, delegate* unmanaged[Cdecl]<IntPtr, nuint, IntPtr, void> callback, IntPtr param);
+    [DllImport(Lib)] public static extern void obs_remove_raw_audio_callback(nuint mixIdx, delegate* unmanaged[Cdecl]<IntPtr, nuint, IntPtr, void> callback, IntPtr param);
+
     // --- Leer un lienzo que no es el principal (pruebas) ---
     public const uint GS_CLEAR_COLOR = 1;
     [DllImport(Lib)] public static extern IntPtr gs_texrender_create(int format, int zsformat);

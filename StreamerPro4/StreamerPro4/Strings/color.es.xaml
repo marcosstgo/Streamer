@@ -63,6 +63,8 @@
     <sys:String x:Key="s.camara.ajustes">Ajustes de captura</sys:String>
     <sys:String x:Key="s.camara.leyendo">Leyendo lo que da el aparato…</sys:String>
     <sys:String x:Key="s.camara.sinmodos">El aparato no dio su lista de resoluciones: se usa la que prefiera.</sys:String>
+    <sys:String x:Key="s.camara.guardada">(guardada)</sys:String>
+    <sys:String x:Key="s.camara.sinverificar">No se pudo leer la lista del aparato: se conserva lo guardado ({0} a {1} fps).</sys:String>
     <sys:String x:Key="s.camara.modos">{0} resoluciones que da el aparato</sys:String>
     <sys:String x:Key="s.camara.capturadora">Capturadora</sys:String>
     <sys:String x:Key="s.camara.sugerencia">Parece una capturadora. Recomendado: «Mantener activa», así la imagen no tarda al cambiar de escena.</sys:String>

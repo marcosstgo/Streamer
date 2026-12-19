@@ -28,7 +28,7 @@
         <Border Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14" Margin="0,16,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.cancelar}" Click="Cancelar_Click" MinWidth="100" IsCancel="True"/>
-                <Button Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.guardar}" Click="Guardar_Click" MinWidth="120" Margin="10,0,0,0" IsDefault="True"/>
+                <Button x:Name="BotonGuardar" Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.guardar}" Click="Guardar_Click" MinWidth="120" Margin="10,0,0,0" IsDefault="True"/>
             </StackPanel>
         </Border>
     </StackPanel>

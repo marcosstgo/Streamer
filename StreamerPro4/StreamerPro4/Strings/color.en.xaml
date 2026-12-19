@@ -63,6 +63,8 @@
     <sys:String x:Key="s.camara.ajustes">Capture settings</sys:String>
     <sys:String x:Key="s.camara.leyendo">Reading what the device offers…</sys:String>
     <sys:String x:Key="s.camara.sinmodos">The device did not list its resolutions: using its preferred one.</sys:String>
+    <sys:String x:Key="s.camara.guardada">(saved)</sys:String>
+    <sys:String x:Key="s.camara.sinverificar">Could not read the device list: keeping the saved setting ({0} at {1} fps).</sys:String>
     <sys:String x:Key="s.camara.modos">{0} resolutions offered by the device</sys:String>
     <sys:String x:Key="s.camara.capturadora">Capture card</sys:String>
     <sys:String x:Key="s.camara.sugerencia">Looks like a capture card. Recommended: “Keep active”, so the picture is instant when you switch scenes.</sys:String>

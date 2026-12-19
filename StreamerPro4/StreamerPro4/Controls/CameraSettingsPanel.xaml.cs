@@ -18,6 +18,15 @@ public partial class CameraSettingsPanel : UserControl
     IReadOnlyList<CameraMode> _modes = Array.Empty<CameraMode>();
     string _deviceName = "";
     bool _loading;
+    int _loadSeq;
+    string? _loadedDevice;
+    bool _unverifiedSaved;
+
+    /// <summary>¿Ya están los modos y lo guardado del aparato <paramref name="deviceId"/>? (Agregar y Guardar esperan esto.)</summary>
+    public bool IsLoadedFor(string deviceId) => _loadedDevice == deviceId;
+
+    /// <summary>¿Lo guardado no se pudo comprobar con el aparato (lista vacía o desconectado)? Se conserva tal cual.</summary>
+    public bool KeepsUnverifiedSaved => _unverifiedSaved;
 
     public CameraSettingsPanel()
     {
@@ -33,9 +42,14 @@ public partial class CameraSettingsPanel : UserControl
     /// <summary>Los modos que dio el aparato (para el autotest se le pueden dar unos inventados).</summary>
     public IReadOnlyList<CameraMode> Modes => _modes;
 
-    /// <summary>Lee los modos del aparato (en otro hilo) y pone lo guardado (<paramref name="current"/>) o lo de fábrica.</summary>
-    public async Task LoadAsync(ObsEngine engine, string deviceId, string deviceName, IReadOnlyDictionary<string, string>? current, int canvasFps)
+    /// <summary>
+    /// Lee los modos del aparato (en otro hilo) y pone lo guardado (<paramref name="current"/>) o lo de fábrica.
+    /// Si mientras tanto se pidió otro aparato, esta respuesta vieja se descarta (devuelve false) y no toca el panel.
+    /// </summary>
+    public async Task<bool> LoadAsync(ObsEngine engine, string deviceId, string deviceName, IReadOnlyDictionary<string, string>? current, int canvasFps)
     {
+        int seq = ++_loadSeq;
+        _loadedDevice = null;
         _deviceName = deviceName;
         TextoModos.Text = L.T("s.camara.leyendo");
         var modes = await Task.Run(() =>
@@ -43,9 +57,19 @@ public partial class CameraSettingsPanel : UserControl
             try { return ObsCatalog.CameraModes(engine, deviceId).Select(m => new CameraMode(m.Width, m.Height, m.Fps, m.Formats)).ToList(); }
             catch (Exception ex) { AppLog.Warn("Modos de la cámara: " + ex.Message); return new List<CameraMode>(); }
         });
+        if (seq != _loadSeq)
+        {
+            AppLog.Info($"Cámara «{deviceName}»: lectura vieja descartada (ya se escogió otro aparato)");
+            return false;
+        }
         AppLog.Info($"Cámara «{deviceName}»: {modes.Count} resoluciones ({string.Join(", ", modes.Take(8).Select(m => $"{m.Resolution}@{string.Join("/", m.Fps.Select(CaptureDevices.FpsText))}"))}{(modes.Count > 8 ? ", …" : "")})");
         SetModes(modes, current, canvasFps, deviceName);
+        _loadedDevice = deviceId;
+        return true;
     }
+
+    /// <summary>Invalida cualquier lectura en curso (al cambiar de aparato a uno que no es cámara, o al cerrar).</summary>
+    public void CancelLoad() { _loadSeq++; _loadedDevice = null; }
 
     /// <summary>Pone la lista de modos y escoge lo guardado o, si no hay nada guardado, lo de fábrica.</summary>
     public void SetModes(IReadOnlyList<CameraMode> modes, IReadOnlyDictionary<string, string>? current, int canvasFps, string? deviceName = null)
@@ -65,6 +89,15 @@ public partial class CameraSettingsPanel : UserControl
                 if (current.TryGetValue(CameraKeys.Fps, out var f)) double.TryParse(f, NumberStyles.Float, CultureInfo.InvariantCulture, out fps);
             }
             else if (current == null && CaptureDevices.PickDefault(_modes, canvasFps) is { } d) { res = d.Mode.Resolution; fps = d.Fps; }
+            // Lo guardado que el aparato no confirmó (no dio su lista, o está desconectado): se conserva tal cual, marcado
+            // «(guardada)», en vez de cambiarlo a Automático sin avisar.
+            _unverifiedSaved = res != null && items.FindIndex(o => o.Value == res) < 0;
+            if (_unverifiedSaved)
+            {
+                items.Add(new Option(res!, $"{res!.Replace("x", " × ")} {L.T("s.camara.guardada")}"));
+                Resolucion.ItemsSource = null;
+                Resolucion.ItemsSource = items;
+            }
             Resolucion.SelectedIndex = Math.Max(0, items.FindIndex(o => o.Value == res));
             FillFps(fps > 0 ? fps : canvasFps >= 50 ? 60 : 30);
 
@@ -76,7 +109,9 @@ public partial class CameraSettingsPanel : UserControl
             UsarAudio.IsChecked = current != null && current.TryGetValue(CameraKeys.UseAudio, out var a) && a == "true";
             bool advanced = new[] { CameraKeys.Format, CameraKeys.Range, CameraKeys.Space, CameraKeys.Buffering }.Any(key => current?.TryGetValue(key, out var v) == true && v != "");
             if (advanced) Avanzado.IsExpanded = true;
-            TextoModos.Text = _modes.Count == 0 ? (deviceName == null ? "" : L.T("s.camara.sinmodos")) : L.F("s.camara.modos", _modes.Count);
+            TextoModos.Text = _unverifiedSaved
+                ? L.F("s.camara.sinverificar", res!.Replace("x", " × "), (Cuadros.SelectedItem as Option)?.Value ?? "30")
+                : _modes.Count == 0 ? (deviceName == null ? "" : L.T("s.camara.sinmodos")) : L.F("s.camara.modos", _modes.Count);
             AvisoHdr.Visibility = _modes.Any(m => m.HasP010) ? Visibility.Visible : Visibility.Collapsed;
             RefreshSuggestion();
         }
@@ -94,7 +129,9 @@ public partial class CameraSettingsPanel : UserControl
     void FillFps(double want)
     {
         var mode = _modes.FirstOrDefault(m => m.Resolution == (Resolucion.SelectedItem as Option)?.Value);
-        var list = (mode?.Fps.Count > 0 ? mode.Fps : new[] { 60.0, 30.0 }).Distinct().OrderByDescending(f => f).ToList();
+        // Sin modo comprobado (Automático, o lo guardado que el aparato no confirmó): 60 y 30, más lo que se quería
+        // (un 59.94 o 25 guardado no se cambia solo).
+        var list = (mode?.Fps.Count > 0 ? mode.Fps : new[] { 60.0, 30.0, want }.Where(f => f > 0)).Distinct().OrderByDescending(f => f).ToList();
         var items = list.Select(f => new Option(CaptureDevices.FpsText(f), $"{CaptureDevices.FpsText(f)} fps")).ToList();
         Cuadros.ItemsSource = items;
         // El más cercano a lo que se quería (59.94 cuenta como 60).

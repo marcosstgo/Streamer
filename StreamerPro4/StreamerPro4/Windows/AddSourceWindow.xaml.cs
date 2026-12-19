@@ -65,7 +65,7 @@ public partial class AddSourceWindow : Window
         if (list.Count > 0) Opciones.SelectedIndex = 0;
         Vacio.Text = L.T(_kind == SourceKind.Camera ? "s.agregar.vacio.camera" : "s.agregar.vacio");
         Vacio.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        BotonAgregar.IsEnabled = list.Count > 0;
+        BotonAgregar.IsEnabled = list.Count > 0 && Opciones.SelectedItem is Option sel && ReadyToAdd(sel);
     }
 
     static List<Option> Build(ObsEngine engine, SourceKind kind)
@@ -105,10 +105,18 @@ public partial class AddSourceWindow : Window
     /// <summary>Cámara escogida: sus resoluciones y cuadros por segundo reales (se leen sin abrir la cámara).</summary>
     async void Opciones_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (_kind != SourceKind.Camera || Opciones.SelectedItem is not Option o) return;
-        await PanelCamara.LoadAsync(_engine, o.Value, o.Title, null, _canvasFps);
+        if (_kind != SourceKind.Camera) return;
+        if (Opciones.SelectedItem is not Option o) { PanelCamara.CancelLoad(); BotonAgregar.IsEnabled = false; return; }
+        // Agregar espera a que el panel sea de este aparato (y, en consola, con su audio y «Mantener activa» puestos).
+        // Si se escoge otro mientras se lee, la lectura vieja se descarta y no toca el panel.
+        BotonAgregar.IsEnabled = false;
+        if (!await PanelCamara.LoadAsync(_engine, o.Value, o.Title, null, _canvasFps)) return;
         if (_console) PanelCamara.PresetConsole();
+        BotonAgregar.IsEnabled = Opciones.SelectedItem is Option cur && cur.Value == o.Value;
     }
+
+    /// <summary>¿Lo escogido está listo para agregarse? (una cámara: su panel ya terminó de leer el aparato)</summary>
+    bool ReadyToAdd(Option o) => _kind != SourceKind.Camera || PanelCamara.IsLoadedFor(o.Value);
 
     async void Recargar_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
@@ -127,6 +135,8 @@ public partial class AddSourceWindow : Window
     void Agregar_Click(object sender, RoutedEventArgs e)
     {
         if (Opciones.SelectedItem is not Option o) return;
+        // También el doble clic de la lista: una cámara no se agrega antes de que su panel termine de leerla.
+        if (!ReadyToAdd(o)) return;
         var cfg = new SourceConfig { Kind = _kind, Name = string.IsNullOrWhiteSpace(Nombre.Text) ? o.Title : Nombre.Text.Trim() };
         string key = _kind switch
         {

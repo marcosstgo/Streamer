@@ -79,6 +79,42 @@ public sealed class AppSettings
             ? GetProtectedKey(Platforms.Corillo)
             : GetProtectedKey(VerticalDestinations.KeyId(VerticalPlatform));
 
+    /// <summary>
+    /// Lo que se escoge en la ventana Ajustes (SettingsWindow arma un AppSettings nuevo solo con esto). Las claves cifradas
+    /// (ProtectedKey/ProtectedKeys) las pone ApplySettings aparte. Todo lo demás vive fuera de Ajustes y está en
+    /// <see cref="KeptOutsideSettings"/>: una prueba exige que cada ajuste nuevo esté en una de las dos listas.
+    /// </summary>
+    public static readonly string[] OwnedBySettingsWindow =
+    {
+        nameof(Platform), nameof(ServerUrl), nameof(Channel), nameof(Width), nameof(Height), nameof(Fps), nameof(BitrateKbps),
+        nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
+        nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
+        nameof(VerticalBitrateKbps), nameof(ProtectedKey), nameof(ProtectedKeys),
+    };
+
+    /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos).</summary>
+    public static readonly string[] KeptOutsideSettings =
+    {
+        nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
+        nameof(RecentBorderColors),
+    };
+
+    /// <summary>
+    /// Copia de <paramref name="current"/> todo lo que no se edita en Ajustes (<see cref="KeptOutsideSettings"/>), para que
+    /// guardar Ajustes no lo borre. Las listas se copian (no se comparten).
+    /// </summary>
+    public AppSettings KeepOutsideSettingsFrom(AppSettings current)
+    {
+        foreach (var name in KeptOutsideSettings)
+        {
+            var prop = typeof(AppSettings).GetProperty(name)!;
+            object? v = prop.GetValue(current);
+            if (prop.PropertyType == typeof(List<string>)) v = v is List<string> list ? new List<string>(list) : new List<string>();
+            prop.SetValue(this, v);
+        }
+        return this;
+    }
+
     /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
     public AppSettings Normalize()
     {

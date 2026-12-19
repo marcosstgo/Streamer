@@ -36,6 +36,41 @@ public sealed partial class AutoTest
         if (encoders.Any(e => e.EndsWith("-v"))) _failures.Add($"vertical: en «Horizontal» hay un codificador del vertical ({when})");
     }
 
+    /// <summary>
+    /// El audio del «Video de prueba» (tono de 660 Hz) en la mezcla que recibe el codificador (pista 1), solo: todo lo demás
+    /// del mezclador se silencia mientras se mide (la voz silenciada tampoco dispara «Bajar al hablar»), y después vuelve
+    /// como estaba. Así se compara el mismo sonido en «Horizontal», «Horizontal + Vertical» y «Vertical».
+    /// </summary>
+    async Task<(double Rms, double Peak)> MeasureVideoAudio(string label, Dictionary<string, object> r)
+    {
+        var eng = _vm.Engine!;
+        var video = _vm.Scenes.SelectMany(sc => sc.Sources).FirstOrDefault(x => x.Name == AutoTestNames.Video);
+        if (video?.Obs == null) { _failures.Add("audio del video: no está el «Video de prueba»"); return (-100, -100); }
+        var muted = new List<(ObsSource Src, bool Was)>();
+        foreach (var ch in _vm.Mixer)
+            if (ch.Obs != null && !ReferenceEquals(ch.Obs, video.Obs) && ch.Config.Id != video.Config.Id) { muted.Add((ch.Obs, ch.Obs.Muted)); ch.Obs.Muted = true; }
+        bool videoWasMuted = video.Obs.Muted;
+        video.Obs.Muted = false;
+        try
+        {
+            if (video.Obs.MediaState is MediaState.Ended or MediaState.Stopped) video.Obs.MediaRestart();
+            using var meter = ObsMixMeter.Start(eng);
+            if (meter == null) { _failures.Add("audio del video: no se pudo medir la mezcla"); return (-100, -100); }
+            await Task.Delay(1500);
+            meter.Reset();
+            await Task.Delay(3000);
+            var (rms, peak, n) = meter.Read();
+            r["audio_video_" + label] = new { rms_dbfs = rms, pico_dbfs = peak, muestras = n, estado_video = video.Obs.MediaState.ToString() };
+            AppLog.Info($"Autotest audio del video ({label}): RMS {rms} dBFS, pico {peak} dBFS ({n} muestras, {video.Obs.MediaState})");
+            return (rms, peak);
+        }
+        finally
+        {
+            video.Obs.Muted = videoWasMuted;
+            foreach (var (src, was) in muted) src.Muted = was;
+        }
+    }
+
     async Task CheckVertical()
     {
         var r = new Dictionary<string, object>();
@@ -43,6 +78,10 @@ public sealed partial class AutoTest
         var eng = _vm.Engine!;
         try
         {
+            // ---- 0. El audio del video en «Horizontal» (la referencia)
+            var (audioH, _) = await MeasureVideoAudio("horizontal", r);
+            if (audioH < -45) _failures.Add($"audio del video: en «Horizontal» no se oye el video ({audioH} dBFS): la prueba no sirve");
+
             // ---- 1. «Horizontal + Vertical»: el lienzo nace con la plantilla de fábrica
             var sw = Stopwatch.StartNew();
             bool ok = _window.SelectFormat(OutputFormat.Both);
@@ -70,6 +109,9 @@ public sealed partial class AutoTest
             if (cam != null) r["camara_estilo_vertical"] = _vm.HasVerticalStyleFilter(cam);
             if (cam != null && _vm.HasVerticalStyleFilter(cam)) _failures.Add("vertical: la cámara heredó el estilo del horizontal");
             Shot("60-formato-ambos.png");
+            // Con los dos, el audio sale una vez (el lienzo vertical no mezcla): igual que en «Horizontal», no 6 dB más.
+            var (audioB, _) = await MeasureVideoAudio("ambos", r);
+            if (Math.Abs(audioB - audioH) > 1.5) _failures.Add($"audio del video: en «Horizontal + Vertical» va a {audioB} dBFS y en «Horizontal» a {audioH} (¿doble o perdido?)");
 
             // Lo que sale: la cámara arriba (un tercio) y el juego abajo, llenos (sin barras negras).
             var shot = CanvasShot.Grab(vc);
@@ -272,7 +314,10 @@ public sealed partial class AutoTest
             else
             {
                 AppLog.Info("Autotest: SOLO VERTICAL EN VIVO");
-                await Task.Delay(12000);
+                // Lo que se oye en «Vertical»: el video tiene que sonar igual que en «Horizontal» (su espejo entrega el audio).
+                var (audioV, _) = await MeasureVideoAudio("vertical", r);
+                if (audioV < audioH - 1.5 || audioV > audioH + 1.5) _failures.Add($"audio del video: en «Vertical» va a {audioV} dBFS y en «Horizontal» a {audioH}");
+                await Task.Delay(9000);
                 var encV = await Task.Run(eng.LiveEncoderNames);
                 r["codificadores_solo_vertical"] = encV;
                 if (encV.Contains("sp4-video") || !encV.Contains("sp4-video-v")) _failures.Add("vertical: en «Vertical» existe el codificador horizontal (o falta el vertical)");
@@ -285,6 +330,13 @@ public sealed partial class AutoTest
                 r["solo_vertical_totales"] = new { bytes = tv?.Bytes ?? 0, perdidos = tv?.Dropped ?? -1, codificador = tv?.Encoder ?? "" };
                 if (tv == null || tv.Bytes == 0 || tv.Dropped != 0) _failures.Add($"vertical: «Vertical» terminó con {tv?.Dropped} perdidos / {tv?.Bytes} bytes");
             }
+            // Antes del arreglo (espejos sin audio): la misma medida, para ver la diferencia en el informe.
+            _vm.MirrorAudioOffForTest = true;
+            _vm.RebuildVerticalForTest();
+            var (audioVOld, _) = await MeasureVideoAudio("vertical_espejo_sin_audio", r);
+            _vm.MirrorAudioOffForTest = false;
+            _vm.RebuildVerticalForTest();
+            r["audio_video_resumen"] = new { horizontal = audioH, ambos = audioB, vertical = r.ContainsKey("audio_video_vertical") ? r["audio_video_vertical"] : "no midió", vertical_sin_arreglo = audioVOld };
 
             // ---- 8. De vuelta a «Horizontal»: todo lo del vertical se va
             ok = _window.SelectFormat(OutputFormat.Horizontal);

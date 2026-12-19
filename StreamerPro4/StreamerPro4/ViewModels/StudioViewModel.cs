@@ -722,13 +722,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             }
         }
         string oldLang = Settings.Language;
-        updated.PreviewEnabled = Settings.PreviewEnabled; // se cambia con el botón de la vista previa, no en Ajustes
-        updated.Format = Settings.Format;                 // se cambia arriba de la vista previa
-        // Lo que se guarda fuera de Ajustes (galería de LUTs, consejo de «Escuchar») no se pierde al guardar Ajustes.
-        updated.LutFolder = Settings.LutFolder;
-        updated.LutFavorites = new(Settings.LutFavorites ?? new());
-        updated.LastLut = Settings.LastLut;
-        updated.MonitorHintShown = Settings.MonitorHintShown;
+        // Lo que se guarda fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejo de
+        // «Escuchar») no se pierde al guardar Ajustes: la lista está en AppSettings.KeptOutsideSettings.
+        updated.KeepOutsideSettingsFrom(Settings);
         bool monitorChanged = updated.MonitorDeviceId != Settings.MonitorDeviceId;
         Settings = updated.Normalize();
         Store.SaveSettings(Settings);

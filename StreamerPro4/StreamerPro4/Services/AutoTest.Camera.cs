@@ -266,8 +266,55 @@ public sealed partial class AutoTest
             var render1 = await Task.Run(eng.GetRenderStats);
             r["cuadros_atrasados_durante"] = render1.LaggedFrames - render0.LaggedFrames;
             r["cuadros_saltados_durante"] = render1.SkippedFrames - render0.SkippedFrames;
+            await CheckCameraSettingsSafety(r);
         }
         catch (Exception ex) { _failures.Add("cámara: " + ex.Message); AppLog.Error("Autotest cámara", ex); }
+    }
+
+    /// <summary>
+    /// Ajustes de captura sin perder nada (revisión de Copilot, PR #3):
+    /// - una lectura vieja de otro aparato no pisa la del aparato escogido (#2);
+    /// - si el aparato no da su lista (desconectado), la resolución y los fps guardados se conservan (#3);
+    /// - «Guardar» no se puede usar mientras se lee el aparato (#8); y «Agregar» espera al aparato escogido (#7).
+    /// </summary>
+    async Task CheckCameraSettingsSafety(Dictionary<string, object> r)
+    {
+        var eng = _vm.Engine!;
+        var saved = new Dictionary<string, string>
+        {
+            [CameraKeys.Resolution] = "1920x1080", [CameraKeys.Fps] = "59.94", [CameraKeys.KeepActive] = "true", [CameraKeys.UseAudio] = "true",
+            ["video_device_id"] = "sp4-prueba-desconectada:\\?\\nada", ["label"] = "Capturadora desconectada",
+        };
+        // #2: dos lecturas seguidas; la primera termina después y se descarta.
+        var panel = new Controls.CameraSettingsPanel();
+        var first = panel.LoadAsync(eng, "sp4-prueba-a", "A", null, 30);
+        var second = panel.LoadAsync(eng, "sp4-prueba-b", "B", saved, 30);
+        bool firstApplied = await first, secondApplied = await second;
+        var got = panel.Collect();
+        r["lectura_vieja"] = new { primera_aplicada = firstApplied, segunda_aplicada = secondApplied, listo_a = panel.IsLoadedFor("sp4-prueba-a"), listo_b = panel.IsLoadedFor("sp4-prueba-b") };
+        if (firstApplied || !secondApplied || panel.IsLoadedFor("sp4-prueba-a") || !panel.IsLoadedFor("sp4-prueba-b"))
+            _failures.Add("cámara: una lectura vieja de otro aparato no se descartó");
+        // #3: el aparato no dio lista: lo guardado se conserva tal cual.
+        r["guardado_sin_verificar"] = got;
+        if (!got.TryGetValue(CameraKeys.Resolution, out var res) || res != "1920x1080" || !got.TryGetValue(CameraKeys.Fps, out var fps) || fps != "59.94"
+            || !got.ContainsKey(CameraKeys.KeepActive) || !got.ContainsKey(CameraKeys.UseAudio) || !panel.KeepsUnverifiedSaved)
+            _failures.Add($"cámara: sin lista del aparato se perdió lo guardado ({string.Join(", ", got.Select(kv => kv.Key + "=" + kv.Value))})");
+
+        // #8: la ventana de una capturadora guardada: «Guardar» apagado hasta que termina de leer.
+        var cfg = new SourceConfig { Kind = SourceKind.Camera, Name = "Capturadora desconectada", Settings = new(saved) };
+        var w = new Windows.CameraSettingsWindow(_vm, new SourceVM(cfg, () => { }), loadDevice: true) { Owner = _window };
+        bool before = w.CanSave;
+        w.Show();
+        for (int i = 0; i < 40 && !w.CanSave; i++) await Task.Delay(100);
+        bool after = w.CanSave;
+        var inWindow = w.SettingsPanel.Collect();
+        Shot("44-camara-sin-lista-guardada.png");
+        w.Close();
+        r["guardar_mientras_lee"] = new { antes = before, despues = after, resolucion = inWindow.GetValueOrDefault(CameraKeys.Resolution), fps = inWindow.GetValueOrDefault(CameraKeys.Fps) };
+        if (before) _failures.Add("cámara: «Guardar» se podía usar antes de leer el aparato");
+        if (!after) _failures.Add("cámara: «Guardar» no se habilitó al terminar de leer");
+        if (inWindow.GetValueOrDefault(CameraKeys.Resolution) != "1920x1080") _failures.Add("cámara: la ventana de ajustes perdió la resolución guardada");
+        AppLog.Info($"Autotest ajustes de captura: lectura vieja descartada {!firstApplied}, guardado conservado {res}@{got.GetValueOrDefault(CameraKeys.Fps)}, Guardar antes/después {before}/{after}");
     }
 
     async Task CheckHandles(SourceVM cam, Dictionary<string, object> r)

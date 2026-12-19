@@ -181,7 +181,11 @@ public sealed partial class StudioViewModel
             var s = sc.Sources[i];
             s.VConfig = layout.Get(s.Config.Id);
             if (s.Obs == null || s.Config.IsAudioOnly || s.VConfig == null) continue;
-            var mirror = ObsMirror.Create(Engine, s.Obs, "espejo " + s.Config.Name);
+            // En «Vertical» (el lienzo vertical mezcla el audio) el espejo entrega el audio de su fuente (video, capturadora,
+            // juego con audio): la escena horizontal ya no está en el programa. En «Horizontal + Vertical» no: el audio
+            // sale una vez, de la escena horizontal. Una fuente sin audio no aporta nada (libobs la da por pendiente).
+            bool withAudio = _vCanvas.MixesAudio && !MirrorAudioOffForTest;
+            var mirror = ObsMirror.Create(Engine, s.Obs, "espejo " + s.Config.Name, withAudio);
             if (mirror == null) { AppLog.Warn($"Vertical: no se pudo poner «{s.Config.Name}»"); continue; }
             s.VMirror = mirror;
             s.VItem = vs.Add(mirror, fit: false);
@@ -199,6 +203,12 @@ public sealed partial class StudioViewModel
     }
 
     /// <summary>Lo que cambió en las fuentes de una escena (agregar, borrar, subir, bajar): el vertical se pone al día.</summary>
+    /// <summary>Solo pruebas: arma los espejos sin audio (como antes del arreglo), para medir la diferencia.</summary>
+    internal bool MirrorAudioOffForTest { get; set; }
+
+    /// <summary>Solo pruebas: vuelve a armar la escena vertical del programa (p. ej. tras cambiar MirrorAudioOffForTest).</summary>
+    internal void RebuildVerticalForTest() => VerticalSourcesChanged(SelectedScene);
+
     void VerticalSourcesChanged(SceneVM? sc)
     {
         if (sc == null || _vCanvas == null) return;

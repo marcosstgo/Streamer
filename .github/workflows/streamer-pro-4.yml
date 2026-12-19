@@ -169,6 +169,18 @@ jobs:
             ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels,has_b_frames" -of json "rtmp://media.corillo.live/pruebas/$($env:STREAM_NAME)_v" | Out-File -Encoding utf8 "$env:OUT\probe-vertical.json"
             ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,width,height" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe-ambos-horizontal.json"
           } else { Write-Host "El vertical no llegó a EN VIVO" }
+          # «Vertical» solo: el nivel del audio que llega al servidor (volumedetect), para el informe.
+          $sok = $false
+          for ($i = 0; $i -lt 100 -and -not $p.HasExited; $i++) {
+            Start-Sleep 2
+            if ((Test-Path "$env:OUT\sp4.log") -and (Select-String -Path "$env:OUT\sp4.log" -Pattern 'Autotest: SOLO VERTICAL EN VIVO' -Quiet)) { $sok = $true; break }
+          }
+          if ($sok) {
+            foreach ($path in @("$($env:STREAM_NAME)_v", $env:STREAM_NAME)) {
+              $vd = ffmpeg -hide_banner -nostats -rw_timeout 8000000 -i "rtmp://media.corillo.live/pruebas/$path" -t 4 -vn -af volumedetect -f null - 2>&1 | Select-String 'mean_volume|max_volume' | ForEach-Object { $_.Line -replace '^.*\] ', '' }
+              if ($vd) { "pruebas/<nombre>$($path.Substring($env:STREAM_NAME.Length)): $($vd -join ' · ')" | Out-File -Encoding utf8 "$env:OUT\volumen-solo-vertical.txt"; Write-Host "Volumen en el servidor (solo vertical, $path): $vd"; break }
+            }
+          }
           $p.WaitForExit(600000) | Out-Null
           if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
           # Volver a abrir con los mismos datos (sin transmitir): la cámara de prueba vuelve en su sitio y con su estilo.
@@ -261,6 +273,8 @@ jobs:
             if ($vv.codec_name -ne 'h264' -or $vv.width -ne 1080 -or $vv.height -ne 1920 -or $va.codec_name -ne 'aac') { Write-Host "ffprobe del vertical no vio H264 1080x1920 + AAC"; $code = 44 }
             if ($hv.codec_name -ne 'h264') { Write-Host "ffprobe no vio el horizontal mientras salía el vertical"; if ($code -eq 0) { $code = 45 } }
           } else { Write-Host "Sin ffprobe del vertical"; if ($code -eq 0) { $code = 46 } }
+          if (Test-Path "$env:OUT\volumen-solo-vertical.txt") { $summary += "- volumen en el servidor con «Vertical» solo: $(Get-Content "$env:OUT\volumen-solo-vertical.txt" -Raw)`n" }
+          if ($j.vertical.audio_video_resumen) { $summary += "- audio del video en la mezcla (dBFS RMS): $($j.vertical.audio_video_resumen | ConvertTo-Json -Compress -Depth 4)`n" }
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
 
