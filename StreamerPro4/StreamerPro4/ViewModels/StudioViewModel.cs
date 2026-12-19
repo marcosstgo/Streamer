@@ -112,8 +112,14 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     /// <summary>Mensaje de error visible (null = oculto).</summary>
     public string? Banner { get => _banner; set => Set(ref _banner, value); }
 
-    public string DestinationText => StreamTarget.Describe(Settings.ServerUrl, Settings.Channel);
-    public string PlatformText => Settings.ServerUrl.Contains("corillo.live", StringComparison.OrdinalIgnoreCase) ? "Corillo" : L.T("s.destino.personalizado");
+    /// <summary>Dirección completa sin la clave («rtmp://media.corillo.live/live/marcos»): registro y tooltip.</summary>
+    public string DestinationText
+    {
+        get { var (server, channel) = Platforms.Resolve(Settings); return StreamTarget.Describe(server, channel); }
+    }
+    /// <summary>Lo que cabe en la tarjeta: el canal en Corillo («katatonia»), el servidor corto en las demás.</summary>
+    public string DestinationShort => Platforms.ShortText(Settings);
+    public string PlatformText => Platforms.Get(Settings.Platform) is { } p && p.Id != Platforms.Custom ? p.Name : L.T("s.destino.personalizado");
     public string CanvasText => $"{Settings.Width}×{Settings.Height}  ·  {Settings.Fps} fps  ·  {Settings.BitrateKbps} kbps";
     public string EngineText => EngineState switch
     {
@@ -201,6 +207,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         foreach (var a in audio) _channels[a.Config.Id] = a;
         AssignAudioChannels();
         RefreshDuckingTriggers();
+        RefreshDuckTargets();
         ApplyDucking();
 
         EngineState = EngineState.Ready;
@@ -238,6 +245,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             var ruido = File(AutoTestNames.Noise, "ruido.wav", true);
             ruido.NoiseSuppression = true;
             c.Audio.Add(juego); c.Audio.Add(voz); c.Audio.Add(ruido);
+            // Una voz más bajita (−25 dBFS de pico) para probar «Calibrar».
+            if (System.IO.File.Exists(Path.Combine(dir, "voz-baja.wav"))) c.Audio.Add(File(AutoTestNames.QuietVoice, "voz-baja.wav", false));
             c.Ducking = new DuckingConfig { Enabled = false, TriggerId = voz.Id };
         }
     }
@@ -274,7 +283,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     AudioChannelVM BuildChannel(SourceConfig cfg, bool global)
     {
-        var ch = new AudioChannelVM(cfg, global, Save) { NoiseChanged = ApplyNoise };
+        var ch = new AudioChannelVM(cfg, global, Save) { NoiseChanged = ApplyNoise, HwDecodeChanged = ApplyHwDecode };
         if (cfg.Kind == SourceKind.Music)
         {
             // Escoge la canción (la última que sonó, saltando las que faltan) antes de crear la fuente.
@@ -340,6 +349,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         scene.Obs?.Dispose();
         Scenes.Remove(scene);
         Collection.Scenes.Remove(scene.Config);
+        RefreshDuckTargets();
+        ApplyDucking();
         Save();
         return true;
     }
@@ -351,6 +362,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         bool current = Collection.CurrentScene == scene.Name;
         scene.Name = name;
         if (current) Collection.CurrentScene = name;
+        RefreshDuckTargets();
         Save();
     }
 
@@ -394,6 +406,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         CreateInScene(scene, vm);
         scene.Sources.Insert(0, vm);
         SelectedSource = vm;
+        // Video nuevo: cuando FFmpeg lo abra se sabe su tamaño; si pasa de 1080p se lee con la tarjeta.
+        if (cfg.Kind == SourceKind.Media && !cfg.Settings.ContainsKey("hw_decode")) _hwProbe[cfg.Id] = 0;
         RebuildMixer();
         ApplyDucking();
         RefreshDetails();
@@ -418,6 +432,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
         RemoveFilters(s.Config.Id);
+        _hwProbe.Remove(s.Config.Id);
         s.Item?.Remove();
         s.Obs?.Remove();
         s.Item = null; s.Obs = null;
@@ -463,7 +478,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (s.Obs == null || s.Config.Kind != SourceKind.Media) continue;
             if (!_channels.TryGetValue(s.Config.Id, out var ch))
             {
-                ch = new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs) };
+                ch = new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs), HwDecodeChanged = ApplyHwDecode };
                 s.Obs.Volume = (float)s.Config.Volume;
                 s.Obs.Muted = s.Config.Muted;
                 _channels[s.Config.Id] = ch;
@@ -473,20 +488,70 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         // Soltar medidores de videos que ya no están en la escena actual.
         foreach (var (id, ch) in _channels.ToList())
             if (!ch.IsGlobal && !wanted.Contains(ch)) { ch.Meter?.Dispose(); _channels.Remove(id); }
-        Mixer.Clear();
-        foreach (var ch in wanted) Mixer.Add(ch);
+        // Solo se rehace si cambió (rehacerla de gusto hace que la interfaz pierda lo que estaba escogido).
+        if (!wanted.SequenceEqual(Mixer))
+        {
+            Mixer.Clear();
+            foreach (var ch in wanted) Mixer.Add(ch);
+        }
         RefreshDuckingTriggers();
+        RefreshDuckTargets();
     }
 
     /// <summary>Animación del mezclador: se llama en cada cuadro de la interfaz.</summary>
     public void TickMeters(double dt)
     {
         foreach (var ch in Mixer) ch.Tick(dt);
+        TickDuckMeter(dt);
     }
 
     void RefreshDetails()
     {
         foreach (var s in SelectedScene?.Sources ?? new()) s.RefreshDetail();
+    }
+
+    // ================================================================ videos: leer con la tarjeta
+
+    /// <summary>Videos recién agregados esperando a que FFmpeg diga su tamaño (Id → segundos esperando).</summary>
+    readonly Dictionary<string, int> _hwProbe = new();
+
+    /// <summary>
+    /// Video nuevo: más grande que 1920×1080 → se lee con la tarjeta (hw_decode); hasta 1080p se queda con el CPU,
+    /// como siempre. Solo para videos que se agregan (los guardados no se tocan); si en 10 s no abre, se deja como está.
+    /// </summary>
+    void ProbeNewVideos()
+    {
+        foreach (var id in _hwProbe.Keys.ToList())
+        {
+            var src = Scenes.SelectMany(sc => sc.Sources).FirstOrDefault(s => s.Config.Id == id);
+            if (src?.Obs == null || src.Config.Settings.ContainsKey("hw_decode")) { _hwProbe.Remove(id); continue; }
+            int w = src.Obs.Width, h = src.Obs.Height;
+            if (w <= 0 || h <= 0)
+            {
+                if (++_hwProbe[id] >= 10) _hwProbe.Remove(id);
+                continue;
+            }
+            _hwProbe.Remove(id);
+            bool big = HwDecodeAuto.ShouldUse(w, h);
+            src.Config.Settings["hw_decode"] = big ? "true" : "false";
+            AppLog.Info($"Video nuevo «{src.Config.Name}»: {w}x{h}, leer con la tarjeta: {(big ? "sí" : "no")}");
+            if (big)
+            {
+                src.Obs.Update(new ObsSettings { ["hw_decode"] = true });
+                AddActivity(L.F("s.act.gpu.auto", src.Config.Name, w, h), "info");
+            }
+            if (_channels.TryGetValue(id, out var ch)) ch.RaiseHwDecode();
+            Save();
+        }
+    }
+
+    /// <summary>Cambia hw_decode en la fuente: FFmpeg vuelve a abrir el archivo (si la tarjeta no puede, lee con el CPU).</summary>
+    void ApplyHwDecode(AudioChannelVM ch)
+    {
+        _hwProbe.Remove(ch.Config.Id);
+        if (ch.Obs == null) return;
+        ch.Obs.Update(new ObsSettings { ["hw_decode"] = ch.HwDecode });
+        AppLog.Info($"«{ch.Name}»: leer con la tarjeta {(ch.HwDecode ? "sí" : "no")}");
     }
 
     // ================================================================ vista previa
@@ -496,6 +561,41 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Engine == null || EngineState != EngineState.Ready || _display != null) return;
         _display = ObsDisplay.Create(Engine, hwnd, width, height, Controls.PreviewHost.BackgroundRgb);
         if (_display != null) AppLog.Info($"Vista previa conectada ({width}x{height} px)");
+        UpdateDisplayEnabled();
+    }
+
+    /// <summary>«Apagar vista previa» (como «Disable preview» de OBS): no se dibuja; la transmisión sigue igual.</summary>
+    public bool PreviewOn
+    {
+        get => Settings.PreviewEnabled;
+        set
+        {
+            if (Settings.PreviewEnabled == value) return;
+            Settings.PreviewEnabled = value;
+            Raise();
+            UpdateDisplayEnabled();
+            try { Store?.SaveSettings(Settings); } catch (Exception ex) { AppLog.Error("No se pudieron guardar los ajustes", ex); }
+            AppLog.Info($"Vista previa {(value ? "prendida" : "apagada")}");
+        }
+    }
+
+    bool _minimized;
+    /// <summary>Ventana minimizada: tampoco se dibuja la vista previa.</summary>
+    public void SetMinimized(bool minimized)
+    {
+        if (_minimized == minimized) return;
+        _minimized = minimized;
+        UpdateDisplayEnabled();
+    }
+
+    /// <summary>Si libobs está dibujando la vista previa ahora mismo (para el autotest).</summary>
+    public bool PreviewDrawing { get; private set; }
+
+    void UpdateDisplayEnabled()
+    {
+        bool on = Settings.PreviewEnabled && !_minimized;
+        _display?.SetEnabled(on);
+        PreviewDrawing = _display != null && on;
     }
 
     public void ResizePreview(int width, int height) => _display?.Resize(width, height);
@@ -522,6 +622,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         }
         else updated.ProtectedKey = Settings.ProtectedKey;
         string oldLang = Settings.Language;
+        updated.PreviewEnabled = Settings.PreviewEnabled; // se cambia con el botón de la vista previa, no en Ajustes
         Settings = updated.Normalize();
         Store.SaveSettings(Settings);
         if (Settings.Language != oldLang) L.Apply(Settings.Language);
@@ -536,13 +637,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             else Banner = L.T("s.error.lienzo");
         }
         RaiseSettingsTexts();
-        AppLog.Info($"Ajustes guardados: {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave {(string.IsNullOrEmpty(Settings.ProtectedKey) ? "no" : "sí (cifrada)")}");
+        AppLog.Info($"Ajustes guardados: plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave {(string.IsNullOrEmpty(Settings.ProtectedKey) ? "no" : "sí (cifrada)")}");
     }
 
     void RaiseSettingsTexts()
     {
-        Raise(nameof(DestinationText)); Raise(nameof(PlatformText)); Raise(nameof(CanvasText)); Raise(nameof(EngineText));
-        Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
+        Raise(nameof(DestinationText)); Raise(nameof(DestinationShort)); Raise(nameof(PlatformText)); Raise(nameof(CanvasText)); Raise(nameof(EngineText));
+        Raise(nameof(StatusText)); Raise(nameof(LiveButtonText)); Raise(nameof(PreviewOn));
     }
 
     public void Save()
@@ -564,10 +665,11 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Engine == null || EngineState != EngineState.Ready || LiveState != LiveState.Idle) return false;
         Banner = null;
         string key = CurrentKey();
-        if (!StreamTarget.IsValidServer(Settings.ServerUrl)) { Banner = L.T("s.error.servidor"); return false; }
-        if (string.IsNullOrWhiteSpace(Settings.Channel) && string.IsNullOrWhiteSpace(key)) { Banner = L.T("s.error.faltaclave"); return false; }
+        var (target, channel) = Platforms.Resolve(Settings);
+        if (!StreamTarget.IsValidServer(target)) { Banner = L.T("s.error.servidor"); return false; }
+        if (string.IsNullOrWhiteSpace(channel) && string.IsNullOrWhiteSpace(key)) { Banner = L.T("s.error.faltaclave"); return false; }
         AppLog.Redactor.AddSecret(key);
-        var (server, streamKey) = StreamTarget.Build(Settings.ServerUrl, Settings.Channel, key);
+        var (server, streamKey) = StreamTarget.Build(target, channel, key);
         var req = new StreamRequest
         {
             Server = server,
@@ -643,6 +745,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
 
             RefreshDetails();
+            if (_hwProbe.Count > 0) ProbeNewVideos();
             foreach (var ch in _channels.Values.ToList()) ch.Music?.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;

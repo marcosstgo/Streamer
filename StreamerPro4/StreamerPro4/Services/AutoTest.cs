@@ -9,7 +9,8 @@ namespace StreamerPro4.Services;
 /// <summary>Nombres de las fuentes de la prueba de mezcla (--audio).</summary>
 public static class AutoTestNames
 {
-    public const string Game = "Juego de prueba", Voice = "Voz de prueba", Noise = "Ruido de prueba";
+    public const string Game = "Juego de prueba", Voice = "Voz de prueba", Noise = "Ruido de prueba", QuietVoice = "Voz baja de prueba";
+    public const string Video = "Video de prueba";
 }
 
 /// <summary>
@@ -103,6 +104,16 @@ public sealed class AutoTest
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
         Shot("01-estudio.png");
 
+        // RTMPS (Kick y Facebook): la salida rtmp_output de este OBS lo tiene que hablar.
+        bool rtmps = _vm.Engine!.SupportsProtocol("RTMPS");
+        _result["rtmps"] = rtmps;
+        AppLog.Info($"Autotest: RTMPS {(rtmps ? "sí" : "NO")} (RTMP {(_vm.Engine.SupportsProtocol("RTMP") ? "sí" : "no")})");
+        if (!rtmps) _failures.Add("este OBS no habla RTMPS (Kick y Facebook no funcionarían)");
+
+        // Imagen con transparencia encima del video, y leer el video con la tarjeta (y volver).
+        await CheckImage();
+        await CheckHwDecode();
+
         // 2. En vivo con el botón de la interfaz
         var start = DateTime.Now;
         await _vm.StartLiveAsync();
@@ -123,7 +134,11 @@ public sealed class AutoTest
             await Task.Delay(5000);
             AppLog.Info($"Autotest: t={(DateTime.Now - liveStart).TotalSeconds:0}s estado={_vm.LiveState} kbps={_vm.KbpsText} perdidos={_vm.DroppedText} cpu={_vm.CpuText} fps={_vm.FpsText}");
             if (!_vm.IsLive) { _failures.Add("se cayó la transmisión: " + (_vm.Banner ?? "?")); break; }
-            if (!shotTaken && (DateTime.Now - liveStart).TotalSeconds >= 15) { Shot("02-en-vivo.png"); shotTaken = true; }
+            if (!shotTaken && (DateTime.Now - liveStart).TotalSeconds >= 15)
+            {
+                Shot("02-en-vivo.png"); shotTaken = true;
+                await CheckPreviewOff();
+            }
         }
         long meterUpdates = _vm.Mixer.Sum(m => m.Meter?.Updates ?? 0) - meterStart;
         _result["medidores_actualizaciones"] = meterUpdates;
@@ -161,6 +176,32 @@ public sealed class AutoTest
         Shot(credits, "05-creditos.png");
         credits.Close();
 
+        // Ajustes con la lista de plataformas: Twitch (servidor fijo) y Kick (servidor a la vista para pegar).
+        var platforms = _window.OpenSettings(modal: false);
+        await Task.Delay(800);
+        platforms.SelectPlatform(Platforms.Twitch);
+        await Task.Delay(700);
+        Shot(platforms, "04b-ajustes-twitch.png");
+        platforms.SelectPlatform(Platforms.Kick);
+        await Task.Delay(700);
+        Shot(platforms, "04c-ajustes-kick.png");
+        platforms.Close(); // sin guardar
+
+        // Menú «Agregar fuente» (con Imagen).
+        _window.OpenSourceMenu();
+        await Task.Delay(1000);
+        ShotPopup(_window.SourceMenu, "08-agregar-fuente.png");
+        _window.SourceMenu.IsOpen = false;
+
+        // Mezclador a 1280×720.
+        _window.Width = 1280; _window.Height = 720;
+        await Task.Delay(1500);
+        Shot("10-estudio-1280x720.png");
+        _result["mezclador_1280"] = MixerLayout();
+        _window.Width = 1600; _window.Height = 900;
+        await Task.Delay(1000);
+        _result["mezclador_1600"] = MixerLayout();
+
         var add = _window.AddSourceOfKind(SourceKind.Game, modal: false);
         if (add != null)
         {
@@ -175,9 +216,22 @@ public sealed class AutoTest
         Shot(music, "07-agregar-musica.png");
         music.Close();
 
-        // 5. Escena nueva y quitarla: ejercita crear/soltar escenas en libobs.
+        // 5. Escena nueva y quitarla: ejercita crear/soltar escenas en libobs. «Qué baja» no se debe perder al cambiar
+        //    de escena ni al guardar (se lee de nuevo escenas.json).
+        var video = _vm.Scenes.SelectMany(sc => sc.Sources).FirstOrDefault(x => x.Name == AutoTestNames.Video);
+        var vt = video == null ? null : _vm.DuckTargetFor(video.Config.Id);
+        if (vt != null) vt.Duck = false;
         _vm.AddScene();
         await Task.Delay(800);
+        if (vt != null)
+        {
+            var again = _vm.DuckTargetFor(video!.Config.Id);
+            var saved = _vm.Store.LoadScenes()?.Scenes.SelectMany(sc => sc.Sources).FirstOrDefault(x => x.Id == video.Config.Id);
+            _result["que_baja_tras_cambiar_escena"] = new { mismo_interruptor = ReferenceEquals(again, vt), marcado = again?.Duck, guardado = saved?.Duck };
+            if (again == null || again.Duck || !ReferenceEquals(again, vt)) _failures.Add("«Qué baja»: el interruptor del video se perdió al cambiar de escena");
+            if (saved == null || saved.Duck) _failures.Add("«Qué baja»: no se guardó en escenas.json");
+            vt.Duck = true;
+        }
         if (_vm.SelectedScene != null && _vm.Scenes.Count > 1) _vm.RemoveScene(_vm.SelectedScene);
         _result["escenas_despues"] = _vm.Scenes.Count;
 
@@ -200,13 +254,17 @@ public sealed class AutoTest
     /// Toca la «voz» (4 s de tono a −15 dBFS) y mide el «juego»: antes, durante (de 1 a 3 s) y después.
     /// Devuelve cuánto bajó y en cuánto tiempo volvió a menos de 3 dB de donde estaba.
     /// </summary>
-    async Task<Dictionary<string, object>> Burst(AudioChannelVM game, AudioChannelVM voice, string label)
+    async Task<Dictionary<string, object>> Burst(AudioChannelVM game, AudioChannelVM voice, string label, AudioChannelVM? other = null)
     {
+        var bOther = other == null ? null : Level(other, 1.5);
         double before = await Level(game, 1.5);
+        double otherBefore = bOther == null ? 0 : await bOther;
         var t0 = DateTime.Now;
         voice.Obs?.MediaRestart();
         await Task.Delay(1000);
+        var dOther = other == null ? null : Level(other, 2.0);
         double during = await Level(game, 2.0);
+        double otherDuring = dOther == null ? 0 : await dOther;
         while ((DateTime.Now - t0).TotalSeconds < 4.0) await Task.Delay(20);
         // La voz se acabó: cuánto tarda el juego en volver (a menos de 3 dB de antes), hasta 4 s.
         var tEnd = DateTime.Now;
@@ -219,8 +277,11 @@ public sealed class AutoTest
         await Task.Delay(500);
         double after = await Level(game, 1.0);
         double drop = Math.Round(before - during, 1);
-        AppLog.Info($"Autotest mezcla [{label}]: juego antes {before} dB, con voz {during} dB (bajó {drop} dB), después {after} dB, volvió en {recoverMs:0} ms");
-        return new() { ["antes_db"] = before, ["con_voz_db"] = during, ["bajo_db"] = drop, ["despues_db"] = after, ["volvio_ms"] = Math.Round(recoverMs) };
+        AppLog.Info($"Autotest mezcla [{label}]: juego antes {before} dB, con voz {during} dB (bajó {drop} dB), después {after} dB, volvió en {recoverMs:0} ms"
+            + (other == null ? "" : $"; «{other.Name}» antes {otherBefore} dB, con voz {otherDuring} dB (bajó {Math.Round(otherBefore - otherDuring, 1)} dB)"));
+        var r = new Dictionary<string, object> { ["antes_db"] = before, ["con_voz_db"] = during, ["bajo_db"] = drop, ["despues_db"] = after, ["volvio_ms"] = Math.Round(recoverMs) };
+        if (other != null) { r["otro"] = other.Name; r["otro_antes_db"] = otherBefore; r["otro_con_voz_db"] = otherDuring; r["otro_bajo_db"] = Math.Round(otherBefore - otherDuring, 1); }
+        return r;
     }
 
     async Task CheckAudioMix()
@@ -296,6 +357,41 @@ public sealed class AutoTest
         double drop8 = (double)d8["bajo_db"];
         if (Math.Abs(drop8 - 8) > 4 || drop8 > drop15 - 3) _failures.Add($"mezcla: con 8 dB el juego bajó {drop8} dB");
 
+        _vm.DuckingReductionDb = 15;
+        await Task.Delay(300);
+
+        // 4b. «Qué baja cuando hablas»: el video desmarcado no baja (ni lleva compresor); el juego sí.
+        var video = _vm.Mixer.FirstOrDefault(m => m.IsSceneVideo && m.Name == AutoTestNames.Video);
+        var vt = video == null ? null : _vm.DuckTargetFor(video.Config.Id);
+        if (video == null || vt == null) _failures.Add("mezcla: el video no sale en «Qué baja cuando hablas»");
+        else
+        {
+            mix["que_baja_canales"] = _vm.DuckTargets.Select(t => $"{t.Label}={(t.Duck ? "sí" : "no")}").ToList();
+            bool filterBefore = _vm.HasDuckFilter(video.Config.Id);
+            vt.Duck = false;
+            await Task.Delay(300);
+            bool filterOff = _vm.HasDuckFilter(video.Config.Id);
+            var sel = await Burst(game, voice, "video desmarcado", video);
+            mix["video_desmarcado"] = sel;
+            mix["compresor_video_marcado_desmarcado"] = $"{filterBefore} -> {filterOff}";
+            double gameDrop = (double)sel["bajo_db"], videoDrop = (double)sel["otro_bajo_db"];
+            if (!filterBefore) _failures.Add("mezcla: el video marcado no tenía compresor");
+            if (filterOff) _failures.Add("mezcla: al desmarcar el video no se le quitó el compresor");
+            if (Math.Abs(gameDrop - 15) > 4) _failures.Add($"mezcla: con el video desmarcado el juego bajó {gameDrop} dB");
+            if (Math.Abs(videoDrop) > 2) _failures.Add($"mezcla: el video desmarcado bajó {videoDrop} dB");
+            vt.Duck = true;
+            await Task.Delay(300);
+            var sel2 = await Burst(game, voice, "video marcado otra vez", video);
+            mix["video_marcado"] = sel2;
+            if (!_vm.HasDuckFilter(video.Config.Id)) _failures.Add("mezcla: al marcar el video otra vez no volvió el compresor");
+            if ((double)sel2["otro_bajo_db"] < 8) _failures.Add($"mezcla: el video marcado solo bajó {sel2["otro_bajo_db"]} dB");
+        }
+
+        // 4c. Una voz más bajita (−25 dBFS) con la sensibilidad de fábrica baja poco; con «Calibrar» llega a lo escogido.
+        var quiet = Ch(AutoTestNames.QuietVoice);
+        if (quiet?.Obs == null) _failures.Add("mezcla: falta la voz baja de prueba");
+        else await CheckCalibration(mix, game, voice, quiet);
+
         // 5. Apagar en vivo y dejar los ajustes de fábrica.
         _vm.DuckingReductionDb = 15;
         _vm.DuckingEnabled = false;
@@ -303,6 +399,182 @@ public sealed class AutoTest
         var off2 = await Burst(game, voice, "apagado otra vez");
         mix["apagado_otra_vez"] = off2;
         if (Math.Abs((double)off2["bajo_db"]) > 2) _failures.Add($"mezcla: apagado otra vez, el juego bajó {off2["bajo_db"]} dB");
+    }
+
+    async Task CheckCalibration(Dictionary<string, object> mix, AudioChannelVM game, AudioChannelVM voice, AudioChannelVM quiet)
+    {
+        _vm.DuckingTrigger = quiet;
+        _vm.DuckingVoiceDb = DuckingConfig.NominalVoiceDb;
+        await Task.Delay(300);
+        var low = await Burst(game, quiet, "voz baja, sensibilidad de fábrica");
+        mix["voz_baja_sin_calibrar"] = low;
+        double lowDrop = (double)low["bajo_db"];
+        if (lowDrop > _vm.DuckingReductionDb - 5) _failures.Add($"mezcla: la voz baja sin calibrar bajó {lowDrop} dB (esperaba poco)");
+
+        // «Calibrar» con el panel ⚙ abierto (captura del panel con el medidor y la rayita del umbral).
+        _window.OpenDuckingPanel(true);
+        await Task.Delay(400);
+        var cal = _vm.CalibrateAsync(5);
+        await Task.Delay(150);
+        quiet.Obs?.MediaRestart();
+        double? measured = await cal;
+        mix["calibrado_db"] = measured ?? double.NaN;
+        mix["sensibilidad_db"] = _vm.DuckingVoiceDb;
+        mix["calibrar_texto"] = _vm.CalibrationText;
+        mix["umbral_calibrado_db"] = Math.Round(_vm.DuckingThresholdDb, 1);
+        AppLog.Info($"Autotest mezcla: calibrar con la voz baja → {measured?.ToString("0.0") ?? "nada"} dB («{_vm.CalibrationText}»), umbral {_vm.DuckingThresholdDb:0.0} dB");
+        // Tono de −25 dBFS de pico: el medidor (y el compresor) lo ven en ≈ −28 (con −15 vieron ≈ −18).
+        if (measured == null || measured < -31 || measured > -25) _failures.Add($"mezcla: calibrar midió {measured?.ToString("0.0") ?? "nada"} dB (esperaba ≈ −28)");
+
+        // Captura del panel mientras la voz suena (medidor arriba de la rayita, «bajando»).
+        quiet.Obs?.MediaRestart();
+        await Task.Delay(1500);
+        mix["panel_bajando"] = _vm.DuckingActive;
+        mix["panel_medidor_db"] = Math.Round(_vm.DuckMeterDb, 1);
+        ShotPopup(_window.DuckingPopup.Child, "09-bajar-panel.png");
+        if (!_vm.DuckingActive) _failures.Add("mezcla: el panel no marcó «bajando» con la voz sonando");
+        await Task.Delay(3500);
+        _window.OpenDuckingPanel(false);
+
+        var cald = await Burst(game, quiet, $"voz baja calibrada ({_vm.DuckingVoiceDb:0} dB)");
+        mix["voz_baja_calibrada"] = cald;
+        double calDrop = (double)cald["bajo_db"];
+        if (Math.Abs(calDrop - _vm.DuckingReductionDb) > 2) _failures.Add($"mezcla: calibrada, la voz baja bajó {calDrop} dB (esperaba {_vm.DuckingReductionDb:0} ± 2)");
+
+        // Dejarlo como estaba.
+        _vm.DuckingVoiceDb = DuckingConfig.NominalVoiceDb;
+        _vm.DuckingTrigger = voice;
+        await Task.Delay(300);
+    }
+
+    /// <summary>
+    /// Agrega un PNG de 1280×720 generado aquí: transparente (pero de color naranja con alfa 0) salvo un cuadro naranja
+    /// opaco en el centro. Si la transparencia se respeta, en la vista previa el centro sale naranja y los lados muestran
+    /// el video; si se perdiera, todo saldría naranja.
+    /// </summary>
+    async Task CheckImage()
+    {
+        var img = new Dictionary<string, object>();
+        _result["imagen"] = img;
+        try
+        {
+            string path = Path.Combine(_o.OutDir, "capa-transparente.png");
+            int W = 1280, H = 720;
+            var px = new byte[W * H * 4];
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    int i = (y * W + x) * 4;
+                    bool solid = x >= W * 3 / 10 && x < W * 7 / 10 && y >= H * 3 / 10 && y < H * 7 / 10;
+                    px[i] = 0; px[i + 1] = 140; px[i + 2] = 255; px[i + 3] = (byte)(solid ? 255 : 0); // BGRA naranja
+                }
+            var bmp = System.Windows.Media.Imaging.BitmapSource.Create(W, H, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, W * 4);
+            Screenshot.SavePng(bmp, path);
+
+            _vm.AddSource(MainWindow.FileSource(SourceKind.Image, path));
+            await Task.Delay(2500);
+            var src = _vm.Sources.FirstOrDefault(x => x.Config.Kind == SourceKind.Image);
+            img["fuente"] = src == null ? "no" : $"{src.Obs?.Width}x{src.Obs?.Height}";
+            if (src?.Obs == null || src.Obs.Width != W) { _failures.Add("imagen: no se creó o no cargó el PNG"); return; }
+
+            IntPtr main = new System.Windows.Interop.WindowInteropHelper(_window).Handle;
+            var shot = Screenshot.Capture(main);
+            if (shot == null) { _failures.Add("imagen: no se pudo capturar la ventana"); return; }
+            Screenshot.SavePng(shot, Path.Combine(_o.OutDir, "01b-imagen-encima.png"));
+            var (px0, py0, pw, ph) = Screenshot.RectIn(_window.PreviewHwnd, main);
+            var (lx, ly, lw, lh) = Obs.ObsDisplay.Letterbox(_vm.Settings.Width, _vm.Settings.Height, pw, ph);
+            (int R, int G, int B) At(double fx, double fy) => Screenshot.AverageColor(shot, px0 + lx + (int)(lw * fx), py0 + ly + (int)(lh * fy));
+            static bool Orange((int R, int G, int B) c) => c.R > 200 && c.G is > 95 and < 185 && c.B < 80;
+            var center = At(0.5, 0.5);
+            var left = At(0.08, 0.5);
+            var right = At(0.92, 0.5);
+            var corner = At(0.15, 0.15);
+            img["centro_rgb"] = $"{center.R},{center.G},{center.B}";
+            img["izquierda_rgb"] = $"{left.R},{left.G},{left.B}";
+            img["derecha_rgb"] = $"{right.R},{right.G},{right.B}";
+            img["esquina_rgb"] = $"{corner.R},{corner.G},{corner.B}";
+            img["vista_previa_px"] = $"{pw}x{ph} (lienzo en {lw}x{lh}+{lx}+{ly})";
+            bool ok = Orange(center) && !Orange(left) && !Orange(right) && !Orange(corner);
+            img["transparencia_ok"] = ok;
+            AppLog.Info($"Autotest imagen: centro {img["centro_rgb"]}, izquierda {img["izquierda_rgb"]}, derecha {img["derecha_rgb"]}, esquina {img["esquina_rgb"]} → {(ok ? "bien" : "MAL")}");
+            if (!Orange(center)) _failures.Add($"imagen: el centro no salió naranja ({img["centro_rgb"]})");
+            if (Orange(left) || Orange(right) || Orange(corner)) _failures.Add("imagen: la parte transparente tapó el video");
+        }
+        catch (Exception ex) { _failures.Add("imagen: " + ex.Message); }
+    }
+
+    /// <summary>«Leer con la tarjeta» en el video de prueba: prenderlo no lo rompe (el runner no tiene GPU: OBS lee con el CPU).</summary>
+    async Task CheckHwDecode()
+    {
+        var ch = _vm.Mixer.FirstOrDefault(m => m.IsSceneVideo && m.Name == AutoTestNames.Video);
+        if (ch?.Obs == null) { _failures.Add("tarjeta: no está el video de prueba"); return; }
+        var r = new Dictionary<string, object> { ["de_fabrica"] = ch.HwDecode };
+        _result["leer_con_tarjeta"] = r;
+        if (ch.HwDecode) _failures.Add("tarjeta: el video de prueba (720p) empezó con la tarjeta");
+        ch.HwDecode = true;
+        await Task.Delay(3000);
+        r["prendido_estado"] = ch.Obs.MediaState.ToString();
+        r["prendido_tamano"] = $"{ch.Obs.Width}x{ch.Obs.Height}";
+        long m0 = ch.Meter?.Updates ?? 0;
+        await Task.Delay(1000);
+        r["prendido_audio_medidor"] = (ch.Meter?.Updates ?? 0) - m0;
+        bool playing = ch.Obs.MediaState == Obs.MediaState.Playing && ch.Obs.Width == 1280;
+        ch.HwDecode = false;
+        await Task.Delay(2000);
+        r["apagado_estado"] = ch.Obs.MediaState.ToString();
+        AppLog.Info($"Autotest tarjeta: prendido {r["prendido_estado"]} {r["prendido_tamano"]}, apagado {r["apagado_estado"]}");
+        if (!playing) _failures.Add($"tarjeta: con «leer con la tarjeta» el video quedó {r["prendido_estado"]} {r["prendido_tamano"]}");
+        if (ch.Obs.MediaState != Obs.MediaState.Playing) _failures.Add("tarjeta: al apagarlo el video no siguió");
+    }
+
+    /// <summary>Apagar la vista previa en vivo: la transmisión sigue; se mide el tiempo de cuadro de libobs con y sin ella.</summary>
+    async Task CheckPreviewOff()
+    {
+        var r = new Dictionary<string, object>();
+        _result["vista_previa_apagada"] = r;
+        async Task<double> FrameMs()
+        {
+            var v = new List<double>();
+            for (int i = 0; i < 8; i++) { v.Add(await Task.Run(_vm.Engine!.AverageFrameTimeMs)); await Task.Delay(500); }
+            v.Sort();
+            return Math.Round(v[v.Count / 2], 2);
+        }
+        var before = await Task.Run(_vm.Engine!.GetRenderStats);
+        r["cuadro_ms_prendida"] = await FrameMs();
+        _vm.PreviewOn = false;
+        await Task.Delay(1500);
+        r["dibujando_apagada"] = _vm.PreviewDrawing;
+        Shot("02b-vista-previa-apagada.png");
+        r["cuadro_ms_apagada"] = await FrameMs();
+        bool live = _vm.IsLive;
+        _vm.PreviewOn = true;
+        await Task.Delay(1000);
+        r["dibujando_prendida"] = _vm.PreviewDrawing;
+        var after = await Task.Run(_vm.Engine!.GetRenderStats);
+        r["en_vivo_con_ella_apagada"] = live;
+        r["cuadros_saltados_mientras"] = after.SkippedFrames - before.SkippedFrames;
+        AppLog.Info($"Autotest vista previa: tiempo de cuadro prendida {r["cuadro_ms_prendida"]} ms, apagada {r["cuadro_ms_apagada"]} ms; en vivo: {live}");
+        if (_vm.PreviewDrawing == false || (bool)r["dibujando_apagada"]) _failures.Add("vista previa: no se apagó o no volvió");
+        if (!live) _failures.Add("vista previa: al apagarla se cayó la transmisión");
+    }
+
+    /// <summary>Cómo quedaron las tarjetas del mezclador (columnas y ancho).</summary>
+    object MixerLayout()
+    {
+        var sv = (System.Windows.Controls.ScrollViewer)_window.FindName("MezcladorScroll");
+        var (cols, w) = Controls.FitWrapPanel.Layout(_vm.Mixer.Count, sv.ViewportWidth, 184, 292, 12);
+        bool hscroll = sv.ExtentWidth > sv.ViewportWidth + 1;
+        AppLog.Info($"Autotest mezclador {_window.Width}x{_window.Height}: {_vm.Mixer.Count} canales, {cols} columnas de {w:0} px, ancho {sv.ViewportWidth:0}, barra horizontal: {hscroll}");
+        if (hscroll) _failures.Add($"mezclador: barra horizontal a {_window.Width}x{_window.Height}");
+        if (cols < Math.Min(4, _vm.Mixer.Count) && _window.Width >= 1600) _failures.Add($"mezclador: a 1600 solo caben {cols} canales por fila");
+        return new { canales = _vm.Mixer.Count, columnas = cols, ancho_tarjeta = Math.Round(w), ancho = Math.Round(sv.ViewportWidth), alto = Math.Round(sv.ActualHeight) };
+    }
+
+    void ShotPopup(System.Windows.DependencyObject? visual, string file)
+    {
+        var hwnd = visual is System.Windows.Media.Visual v && System.Windows.PresentationSource.FromVisual(v) is System.Windows.Interop.HwndSource hs ? hs.Handle : IntPtr.Zero;
+        bool ok = Screenshot.SaveScreenRegion(hwnd, Path.Combine(_o.OutDir, file), 6);
+        AppLog.Info($"Captura {file}: {(ok ? "ok" : "falló")}");
     }
 
     void CheckMusic()

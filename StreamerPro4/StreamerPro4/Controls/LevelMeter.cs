@@ -27,6 +27,12 @@ public sealed class LevelMeter : FrameworkElement
     public double RightPeakDb { get => (double)GetValue(RightPeakDbProperty); set => SetValue(RightPeakDbProperty, value); }
     public bool IsMuted { get => (bool)GetValue(IsMutedProperty); set => SetValue(IsMutedProperty, value); }
 
+    /// <summary>Rayita fija en este nivel (p. ej. el umbral de «bajar cuando hablo»). NaN = sin rayita.</summary>
+    public static readonly DependencyProperty MarkerDbProperty = DependencyProperty.Register(nameof(MarkerDb), typeof(double), typeof(LevelMeter),
+        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double MarkerDb { get => (double)GetValue(MarkerDbProperty); set => SetValue(MarkerDbProperty, value); }
+    static readonly Brush MarkerBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x45)));
+
     static readonly Brush Bright = MakeScale(1.0, false);
     static readonly Brush Dim = MakeScale(0.16, false);
     static readonly Brush MutedBright = MakeScale(1.0, true);
@@ -61,6 +67,11 @@ public sealed class LevelMeter : FrameworkElement
         double bar = (h - gap) / 2;
         DrawBar(dc, 0, w, bar, LeftDb, LeftPeakDb);
         DrawBar(dc, bar + gap, w, bar, RightDb, RightPeakDb);
+        if (!double.IsNaN(MarkerDb))
+        {
+            double mx = Math.Clamp(w * Pos(MarkerDb), 1, w - 2);
+            dc.DrawRectangle(MarkerBrush, null, new Rect(mx - 1, -2, 2.5, h + 4));
+        }
     }
 
     void DrawBar(DrawingContext dc, double y, double w, double h, double db, double peakDb)

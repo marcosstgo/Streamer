@@ -47,26 +47,30 @@
             <Border Style="{StaticResource Tarjeta}" Padding="18,16">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource s.aj.destino}" Style="{StaticResource T.Seccion}" Margin="0,0,0,14"/>
-                    <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                    <TextBlock Text="{DynamicResource s.aj.plataforma}" Style="{StaticResource Etiqueta}"/>
+                    <ComboBox x:Name="Plataforma" SelectionChanged="Plataforma_Changed">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <!-- Servidor: fijo (se muestra) o escrito (Kick y Personalizado) -->
+                    <TextBlock x:Name="ServidorFijo" Style="{StaticResource Ayuda}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <StackPanel x:Name="PanelServidor" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
                         <TextBox x:Name="Servidor"/>
-                        <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Margin="8,0,0,0" Click="Corillo_Click" Content="Corillo"/>
-                    </Grid>
+                        <TextBlock x:Name="AyudaServidor" Style="{StaticResource Ayuda}"/>
+                    </StackPanel>
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="14"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel>
+                        <StackPanel x:Name="PanelCanal">
                             <TextBlock Text="{DynamicResource s.aj.canal}" Style="{StaticResource Etiqueta}"/>
                             <TextBox x:Name="Canal"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="2">
+                        <StackPanel x:Name="PanelClave" Grid.Column="2">
                             <TextBlock Text="{DynamicResource s.aj.clave}" Style="{StaticResource Etiqueta}"/>
                             <Grid>
                                 <PasswordBox x:Name="Clave" PasswordChanged="Clave_PasswordChanged"/>
@@ -118,6 +122,7 @@
                         </StackPanel>
                     </Grid>
                     <TextBlock Text="{DynamicResource s.aj.video.ayuda}" Style="{StaticResource Ayuda}"/>
+                    <TextBlock x:Name="ConsejoBitrate" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}"/>
 
                     <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
                     <StackPanel Orientation="Horizontal">

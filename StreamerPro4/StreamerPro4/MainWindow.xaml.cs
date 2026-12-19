@@ -54,6 +54,7 @@ public partial class MainWindow : Window
             UpdateLiveVisuals();
             await _vm.InitializeAsync();
             CargandoMotor.Visibility = _vm.EngineState == EngineState.Ready ? Visibility.Collapsed : Visibility.Visible;
+            UpdatePreviewPlaceholder();
             Grafica.Reference = _vm.Settings.BitrateKbps;
             TryAttachPreview();
             UpdateEmptyHint();
@@ -66,6 +67,8 @@ public partial class MainWindow : Window
             Raiz.Padding = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
             BotonMaximizar.Content = WindowState == WindowState.Maximized ? "" : "";
         };
+        // Minimizada no se ve: que libobs no dibuje la vista previa.
+        StateChanged += (_, _) => _vm.SetMinimized(WindowState == WindowState.Minimized);
         CompositionTarget.Rendering += OnFrame;
         Closing += OnClosing;
     }
@@ -97,12 +100,20 @@ public partial class MainWindow : Window
                 UpdateLiveVisuals();
                 if (_vm.LiveState == LiveState.Connecting) Grafica.Clear();
                 break;
+            case nameof(StudioViewModel.PreviewOn):
+                UpdatePreviewPlaceholder();
+                break;
             case nameof(StudioViewModel.SelectedScene):
             case nameof(StudioViewModel.Sources):
                 UpdateEmptyHint();
                 break;
         }
     }
+
+    void UpdatePreviewPlaceholder() =>
+        VistaApagada.Visibility = _vm.EngineState == EngineState.Ready && !_vm.PreviewOn ? Visibility.Visible : Visibility.Collapsed;
+
+    void PrenderVista_Click(object s, RoutedEventArgs e) => _vm.PreviewOn = true;
 
     void UpdateEmptyHint()
     {
@@ -237,16 +248,16 @@ public partial class MainWindow : Window
     public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true)
     {
         if (_vm.Engine == null) return null;
-        if (kind == SourceKind.Media)
+        if (kind is SourceKind.Media or SourceKind.Image)
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = L.T("s.archivo.filtro"), Title = L.T("s.tipo.media") };
-            if (dlg.ShowDialog(this) != true) return null;
-            _vm.AddSource(new SourceConfig
+            bool image = kind == SourceKind.Image;
+            var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Kind = SourceKind.Media,
-                Name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName),
-                Settings = { ["local_file"] = dlg.FileName, ["label"] = System.IO.Path.GetFileName(dlg.FileName) },
-            });
+                Filter = L.T(image ? "s.imagen.filtro" : "s.archivo.filtro"),
+                Title = L.T(image ? "s.imagen.titulo" : "s.tipo.media"),
+            };
+            if (dlg.ShowDialog(this) != true) return null;
+            _vm.AddSource(FileSource(kind, dlg.FileName));
             return null;
         }
         if (kind == SourceKind.Music)
@@ -261,6 +272,18 @@ public partial class MainWindow : Window
         return null;
     }
 
+    /// <summary>Fuente de un archivo: video («local_file») o imagen («file»; image_source de OBS, con transparencia).</summary>
+    public static SourceConfig FileSource(SourceKind kind, string path) => new()
+    {
+        Kind = kind,
+        Name = System.IO.Path.GetFileNameWithoutExtension(path),
+        Settings =
+        {
+            [kind == SourceKind.Image ? "file" : "local_file"] = path,
+            ["label"] = System.IO.Path.GetFileName(path),
+        },
+    };
+
     void FuenteQuitar_Click(object s, RoutedEventArgs e)
     {
         if (_vm.SelectedSource is { } src && Confirm(L.F("s.confirmar.quitarfuente", src.Name))) _vm.RemoveSource(src);
@@ -272,7 +295,17 @@ public partial class MainWindow : Window
             _vm.RemoveAudio(ch);
     }
 
-    void BajarAjustes_Closed(object? s, EventArgs e) => BajarAjustes.IsChecked = false;
+    void BajarAjustes_Closed(object? s, EventArgs e) { BajarAjustes.IsChecked = false; _vm.DuckPanelOpen = false; }
+    void BajarAjustes_Opened(object? s, EventArgs e) => _vm.DuckPanelOpen = true;
+    async void Calibrar_Click(object s, RoutedEventArgs e) => await _vm.CalibrateAsync();
+
+    // Para las capturas del autotest: el panel ⚙ de «bajar cuando hablo» y el menú «Agregar fuente».
+    public System.Windows.Controls.Primitives.Popup DuckingPopup => PanelBajar;
+    public void OpenDuckingPanel(bool open) => BajarAjustes.IsChecked = open;
+    public System.Windows.Controls.ContextMenu SourceMenu => MenuFuentes;
+    public void OpenSourceMenu() { MenuFuentes.PlacementTarget = BotonAgregarFuente; MenuFuentes.IsOpen = true; }
+    /// <summary>Rectángulo de la vista previa en píxeles de la ventana (para leer un píxel de la captura).</summary>
+    public IntPtr PreviewHwnd => Vista.Hwnd;
 
     static MusicPlayer? MusicOf(object s) => ((s as FrameworkElement)?.DataContext as AudioChannelVM)?.Music;
     void MusicaAnterior_Click(object s, RoutedEventArgs e) => MusicOf(s)?.Previous();

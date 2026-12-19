@@ -20,6 +20,7 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
+        <c:ZeroToVisibleConverter x:Key="CeroVisible"/>
 
         <!-- Plantilla de un elemento de la lista de escenas -->
         <DataTemplate x:Key="PlantillaEscena" DataType="{x:Type vm:SceneVM}">
@@ -69,7 +70,7 @@
 
         <!-- Canal del mezclador -->
         <DataTemplate x:Key="PlantillaCanal" DataType="{x:Type vm:AudioChannelVM}">
-            <Border Width="292" Margin="0,0,12,0" CornerRadius="12" Background="#0F131C" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="14,11,10,11">
+            <Border CornerRadius="12" Background="#0F131C" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="14,11,10,11">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -137,6 +138,14 @@
                             <Binding Path="IsMic"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
                         </CheckBox.Visibility>
                         <TextBlock Text="{DynamicResource s.mezcla.ruido}" FontSize="12" Foreground="{StaticResource B.Texto2}"/>
+                    </CheckBox>
+                    <!-- Video de una escena: leer con la tarjeta (hw_decode) -->
+                    <CheckBox Grid.Row="1" Margin="0,6,4,0" Style="{StaticResource Interruptor}" IsChecked="{Binding HwDecode}"
+                              ToolTip="{DynamicResource s.mezcla.gpu.ayuda}">
+                        <CheckBox.Visibility>
+                            <Binding Path="IsSceneVideo"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                        </CheckBox.Visibility>
+                        <TextBlock Text="{DynamicResource s.mezcla.gpu}" FontSize="12" Foreground="{StaticResource B.Texto2}" TextTrimming="CharacterEllipsis"/>
                     </CheckBox>
                     <c:LevelMeter Grid.Row="2" Height="11" Margin="0,8,4,8"
                                   LeftDb="{Binding LeftDb}" RightDb="{Binding RightDb}"
@@ -324,6 +333,10 @@
                                         <MenuItem Header="{DynamicResource s.tipo.media}" InputGestureText="{DynamicResource s.menu.video.desc}" Tag="Media" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE714;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.tipo.image}" InputGestureText="{DynamicResource s.menu.imagen.desc}" Tag="Image" Click="MenuFuente_Click"
+                                                  ToolTip="{DynamicResource s.menu.imagen.ayuda}">
+                                            <MenuItem.Icon><TextBlock Text="&#xEB9F;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.music}" InputGestureText="{DynamicResource s.menu.musica.desc}" Tag="Music" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE8D6;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
@@ -383,11 +396,34 @@
                                     <TextBlock Text="{Binding FpsText}" Style="{StaticResource T.Suave}" Typography.NumeralAlignment="Tabular"/>
                                     <TextBlock Text=" fps" Style="{StaticResource T.Tenue}"/>
                                     <TextBlock Text="{Binding LagText}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" Margin="8,0,0,0"/>
+                                    <!-- Apagar la vista previa (como «Disable preview» de OBS): el stream sigue igual -->
+                                    <ToggleButton x:Name="BotonVistaPrevia" IsChecked="{Binding PreviewOn}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <ToggleButton.Style>
+                                            <Style TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">
+                                                <Setter Property="Content" Value="&#xED1A;"/>
+                                                <Setter Property="ToolTip" Value="{DynamicResource s.vista.prender}"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter Property="Content" Value="&#xE7B3;"/>
+                                                        <Setter Property="ToolTip" Value="{DynamicResource s.vista.apagar}"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ToggleButton.Style>
+                                    </ToggleButton>
                                 </StackPanel>
                             </Grid>
                             <Border x:Name="MarcoEscenario" Grid.Row="1" Background="{StaticResource B.Escenario}" Margin="10,0,10,10" CornerRadius="10" BorderBrush="#10FFFFFF" BorderThickness="1">
                                 <Grid Margin="6">
-                                    <c:PreviewHost x:Name="Vista"/>
+                                    <c:PreviewHost x:Name="Vista" Visibility="{Binding PreviewOn, Converter={StaticResource BoolVis}}"/>
+                                    <!-- Vista previa apagada (la ventana de D3D está escondida: WPF puede dibujar aquí) -->
+                                    <StackPanel x:Name="VistaApagada" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+                                        <TextBlock Text="&#xED1A;" Style="{StaticResource T.Icono}" FontSize="26" Foreground="{StaticResource B.Texto3}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource s.vista.apagada}" FontSize="14" FontWeight="Medium" Margin="0,10,0,0" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource s.vista.apagada.sub}" Style="{StaticResource T.Tenue}" Margin="0,3,0,0" HorizontalAlignment="Center"/>
+                                        <Button Style="{StaticResource BotonSecundario}" Margin="0,14,0,0" Padding="14,7" HorizontalAlignment="Center" Click="PrenderVista_Click"
+                                                Content="{DynamicResource s.vista.prender}"/>
+                                    </StackPanel>
                                     <StackPanel x:Name="CargandoMotor" VerticalAlignment="Center" HorizontalAlignment="Center">
                                         <TextBlock Text="{Binding StatusText}" Style="{StaticResource T.Suave}" HorizontalAlignment="Center"/>
                                     </StackPanel>
@@ -412,10 +448,10 @@
                                     </CheckBox>
                                     <ToggleButton x:Name="BajarAjustes" Style="{StaticResource IconoAlternar}" Content="&#xE713;" Margin="6,0,0,0"
                                                   ToolTip="{DynamicResource s.mezcla.bajar.ajustes}"/>
-                                    <Popup IsOpen="{Binding IsChecked, ElementName=BajarAjustes}" PlacementTarget="{Binding ElementName=BajarAjustes}"
+                                    <Popup x:Name="PanelBajar" IsOpen="{Binding IsChecked, ElementName=BajarAjustes}" PlacementTarget="{Binding ElementName=BajarAjustes}"
                                            Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
-                                           Closed="BajarAjustes_Closed">
-                                        <Border Width="300" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1"
+                                           Opened="BajarAjustes_Opened" Closed="BajarAjustes_Closed">
+                                        <Border Width="340" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1"
                                                 CornerRadius="12" Padding="16,14">
                                             <StackPanel>
                                                 <TextBlock Text="{DynamicResource s.mezcla.bajar}" FontWeight="SemiBold"/>
@@ -439,15 +475,84 @@
                                                 </Grid>
                                                 <Slider Style="{StaticResource Deslizador}" Minimum="100" Maximum="1500" SmallChange="50" LargeChange="100"
                                                         IsSnapToTickEnabled="True" TickFrequency="50" Value="{Binding DuckingReleaseMs}"/>
+
+                                                <!-- Sensibilidad: el nivel de tu voz; el umbral sale de aquí -->
+                                                <Grid Margin="0,12,0,2">
+                                                    <TextBlock Text="{DynamicResource s.mezcla.bajar.sens}" Style="{StaticResource T.Tenue}"/>
+                                                    <TextBlock Text="{Binding DuckingVoiceText}" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                </Grid>
+                                                <Slider Style="{StaticResource Deslizador}" Minimum="-35" Maximum="-10" SmallChange="1" LargeChange="3"
+                                                        IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding DuckingVoiceDb}"/>
+                                                <TextBlock Text="{DynamicResource s.mezcla.bajar.sens.ayuda}" Style="{StaticResource T.Tenue}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                <Grid Margin="0,8,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Button x:Name="BotonCalibrar" Style="{StaticResource BotonSecundario}" Padding="12,6" Click="Calibrar_Click"
+                                                            IsEnabled="{Binding CanCalibrate}" ToolTip="{DynamicResource s.mezcla.bajar.calibrar.ayuda}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="&#xE720;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,7,0"/>
+                                                            <TextBlock Text="{DynamicResource s.mezcla.bajar.calibrar}"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource T.Tenue}">
+                                                                <Setter Property="Text" Value="{Binding CalibrationText}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding CalibrationText}" Value="">
+                                                                        <Setter Property="Text" Value="{DynamicResource s.mezcla.bajar.calibrar.ayuda}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Grid>
+                                                <!-- El micrófono ahora, con la rayita del umbral -->
+                                                <Grid Margin="0,10,0,0" ToolTip="{DynamicResource s.mezcla.bajar.medidor}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <c:LevelMeter Height="9" VerticalAlignment="Center" LeftDb="{Binding DuckMeterDb}" RightDb="{Binding DuckMeterDb}"
+                                                                  LeftPeakDb="{Binding DuckMeterDb}" RightPeakDb="{Binding DuckMeterDb}" MarkerDb="{Binding DuckingThresholdDb}"/>
+                                                    <TextBlock Grid.Column="1" Text="{DynamicResource s.mezcla.bajar.ahora}" FontSize="11.5" FontWeight="SemiBold" Margin="8,0,0,0"
+                                                               Foreground="{StaticResource B.AcentoClaro}" MinWidth="52"
+                                                               Visibility="{Binding DuckingActive, Converter={StaticResource BoolVis}}"/>
+                                                </Grid>
+
+                                                <!-- Qué baja cuando hablas -->
+                                                <TextBlock Text="{DynamicResource s.mezcla.bajar.que}" Style="{StaticResource T.Tenue}" Margin="0,14,0,4"/>
+                                                <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                                                    <ItemsControl ItemsSource="{Binding DuckTargets}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <CheckBox Style="{StaticResource Interruptor}" IsChecked="{Binding Duck}" Margin="0,3,0,3" ToolTip="{Binding Label}">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.Texto2}" Margin="0,0,7,0"/>
+                                                                        <TextBlock Text="{Binding Label}" FontSize="12.5" TextTrimming="CharacterEllipsis" MaxWidth="230"/>
+                                                                    </StackPanel>
+                                                                </CheckBox>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                                <TextBlock Text="{DynamicResource s.mezcla.bajar.quevacio}" Style="{StaticResource T.Tenue}" FontSize="12">
+                                                    <TextBlock.Visibility>
+                                                        <Binding Path="DuckTargets.Count" Converter="{StaticResource CeroVisible}"/>
+                                                    </TextBlock.Visibility>
+                                                </TextBlock>
                                             </StackPanel>
                                         </Border>
                                     </Popup>
                                 </StackPanel>
                             </Grid>
-                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <!-- Las tarjetas se encogen para caber; si no caben, pasan a otra fila (hasta dos a la vista). -->
+                            <ScrollViewer x:Name="MezcladorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="236">
                                 <ItemsControl ItemsSource="{Binding Mixer}" ItemTemplate="{StaticResource PlantillaCanal}">
                                     <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        <ItemsPanelTemplate><c:FitWrapPanel MinItemWidth="184" MaxItemWidth="292" Spacing="12"/></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>
                             </ScrollViewer>
@@ -480,7 +585,7 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding PlatformText}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding DestinationText}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding DestinationShort}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DestinationText}"/>
                                     </StackPanel>
                                     <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE70F;" Click="Ajustes_Click" ToolTip="{DynamicResource s.menu.ajustes}"/>
                                 </Grid>

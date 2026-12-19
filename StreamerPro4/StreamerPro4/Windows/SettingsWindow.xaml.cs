@@ -19,7 +19,9 @@ public partial class SettingsWindow : Window
         bool escribiendo = Clave.Password.Length > 0;
         MarcaClave.Visibility = _hasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
         BorrarClave.Visibility = _hasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
-        EstadoClave.Text = _borrarClave ? L.T("s.aj.clave.seborra")
+        bool otra = _shown != null && _startPlatform != null && _shown.Id != _startPlatform.Id && !escribiendo && _hasKey;
+        EstadoClave.Text = otra ? L.T("s.aj.clave.otra")
+            : _borrarClave ? L.T("s.aj.clave.seborra")
             : _hasKey ? (escribiendo ? L.T("s.aj.clave.nueva") : L.T("s.aj.clave.guardada"))
             : L.T("s.aj.clave.cifrada");
     }
@@ -38,8 +40,11 @@ public partial class SettingsWindow : Window
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         var s = vm.Settings;
 
+        _startPlatform = Platforms.Get(s.Platform) ?? Platforms.Detect(s.ServerUrl);
         Servidor.Text = s.ServerUrl;
         Canal.Text = s.Channel;
+        Plataforma.ItemsSource = Platforms.All.Select(p => new PlatformItem(p, p.Id == Platforms.Custom ? L.T("s.destino.personalizado") : p.Name)).ToList();
+        SelectPlatform(_startPlatform.Id);
         bool hasKey = !string.IsNullOrEmpty(s.ProtectedKey);
         _hasKey = hasKey;
         ActualizarClaveUI();
@@ -67,7 +72,47 @@ public partial class SettingsWindow : Window
         }
     }
 
-    void Corillo_Click(object sender, RoutedEventArgs e) => Servidor.Text = AppSettings.CorilloServer;
+    /// <summary>Un renglón de la lista de plataformas (nombre traducido).</summary>
+    public sealed record PlatformItem(PlatformInfo Info, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
+    readonly PlatformInfo _startPlatform;
+    PlatformInfo Selected => (Plataforma.SelectedItem as PlatformItem)?.Info ?? Platforms.All[0];
+
+    /// <summary>Escoge una plataforma (también lo usa el autotest para la captura).</summary>
+    public void SelectPlatform(string id) =>
+        Plataforma.SelectedItem = ((IEnumerable<PlatformItem>)Plataforma.ItemsSource).FirstOrDefault(i => i.Info.Id == id);
+
+    PlatformInfo? _shown;
+
+    void Plataforma_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        var p = Selected;
+        var before = _shown;
+        _shown = p;
+        // Al cambiar a Kick o Personalizado, el campo se llena con lo que toca (el guardado si era de esa plataforma).
+        if (p.ServerEditable && before != null && before.Id != p.Id)
+            Servidor.Text = p.Id == _startPlatform.Id ? _vm.Settings.ServerUrl : p.Server;
+        else if (p.Id == Platforms.Kick && Platforms.IsCorillo(Servidor.Text)) Servidor.Text = p.Server;
+
+        PanelServidor.Visibility = p.ServerEditable ? Visibility.Visible : Visibility.Collapsed;
+        ServidorFijo.Visibility = p.ServerEditable ? Visibility.Collapsed : Visibility.Visible;
+        string fixedServer = Platforms.ServerFor(p, p.Id == _startPlatform.Id ? _vm.Settings.ServerUrl : "");
+        ServidorFijo.Text = L.F("s.aj.servidor.fijo", fixedServer);
+        ServidorFijo.ToolTip = fixedServer;
+        AyudaServidor.Text = p.Id == Platforms.Kick ? L.T("s.aj.kick.ayuda") : L.T("s.aj.custom.ayuda");
+
+        // Canal solo en Corillo y Personalizado; si no hay canal, la clave usa todo el ancho.
+        PanelCanal.Visibility = p.UsesChannel ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumn(PanelClave, p.UsesChannel ? 2 : 0);
+        Grid.SetColumnSpan(PanelClave, p.UsesChannel ? 1 : 3);
+
+        ConsejoBitrate.Text = p.MaxKbps > 0 ? L.F("s.aj.bitrate.consejo", p.Name, p.MaxKbps) : "";
+        ConsejoBitrate.Visibility = p.MaxKbps > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ActualizarClaveUI();
+    }
 
     void Cancelar_Click(object sender, RoutedEventArgs e) => Finish(false);
 
@@ -79,13 +124,19 @@ public partial class SettingsWindow : Window
 
     void Guardar_Click(object sender, RoutedEventArgs e)
     {
-        string server = StreamTarget.NormalizeServer(Servidor.Text);
+        var platform = Selected;
+        string typed = StreamTarget.NormalizeServer(Servidor.Text);
+        // Lo que se guarda: lo escrito en Kick y Personalizado; en las demás, su servidor (Corillo conserva el de
+        // pruebas si era de corillo.live).
+        string server = platform.ServerEditable ? Platforms.ServerFor(platform, typed)
+            : Platforms.ServerFor(platform, platform.Id == _startPlatform.Id ? _vm.Settings.ServerUrl : "");
         if (!StreamTarget.IsValidServer(server)) { ShowError(L.T("s.error.servidor")); return; }
         if (!int.TryParse(Bitrate.Text.Trim(), out int kbps) || kbps < 500 || kbps > 50000) { ShowError(L.T("s.aj.error.bitrate")); return; }
         var (w, h) = Resolucion.SelectedItem is ComboBoxItem { Tag: ValueTuple<int, int> r } ? r : (1920, 1080);
 
         var updated = new AppSettings
         {
+            Platform = platform.Id,
             ServerUrl = server,
             Channel = Canal.Text.Trim().Trim('/'),
             Width = w,

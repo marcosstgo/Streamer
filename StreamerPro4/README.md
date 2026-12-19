@@ -70,14 +70,55 @@ silenciar o bajar el video, o reclamar derechos).
   porque Sonar ya pone sus niveles. El deslizador se mueve igual que siempre.
 - **Quitar ruido** (interruptor en cada micrófono): filtro `noise_suppress_filter_v2` de OBS con RNNoise. Apagado de
   fábrica: nunca se prende solo (Sonar ya trae ClearCast).
-- **Bajar el juego cuando hablo** (interruptor arriba del mezclador, apagado de fábrica): un `compressor_filter` de OBS
-  en todo lo que no es micrófono, con sidechain en el micrófono escogido (el primero si no se escoge). En ⚙: el
-  micrófono, **Cuánto baja** (6–20 dB, 15 de fábrica) y **Qué tan rápido vuelve** (0.1–1.5 s, 0.4 de fábrica).
-  Compresión 10:1, ataque 10 ms; el umbral sale de «Cuánto baja» para una voz normal (pico −15 dBFS):
-  umbral = −15 − baja/0.9 (con 15 dB, −31.7 dB). Con voz más fuerte baja un poco más. Todo cambia en vivo.
-- Se guarda en `escenas.json` (`Ducking` y `NoiseSuppression` de cada fuente); escenas viejas abren con todo apagado.
-- El autotest (`--audio CARPETA`) lo mide transmitiendo: ruido blanco con y sin RNNoise, y un «juego» que baja cuando
-  suena la «voz» (apagado, 15 dB, 8 dB y apagado otra vez).
+- **Bajar el audio cuando hablo** (interruptor arriba del mezclador, apagado de fábrica): un `compressor_filter` de OBS
+  con sidechain en el micrófono escogido (el primero si no se escoge). En ⚙: el micrófono, **Cuánto baja** (6–20 dB,
+  15 de fábrica), **Qué tan rápido vuelve** (0.1–1.5 s, 0.4 de fábrica), **Sensibilidad del micrófono** y
+  **Qué baja cuando hablas**. Compresión 10:1, ataque 10 ms. Todo cambia en vivo.
+  - **Qué baja cuando hablas**: un interruptor por canal (audio del sistema, música, videos; los videos con el nombre de
+    su escena). Desmarcado = a ese canal se le quita el compresor. Se guarda en cada fuente (`Duck`); falta = sí, como antes.
+  - **Sensibilidad del micrófono** (`VoiceDb`, −35 a −10 dB, −15 de fábrica): el nivel de tu voz normal. El umbral sale
+    de ahí: umbral = voz − baja/0.9 (−15 y 15 dB → −31.7 dB, igual que antes). Con un micrófono bajito (p. ej. por Sonar)
+    la referencia de −15 queda alta y casi no baja: para eso está **Calibrar** («Habla normal 5 segundos»), que lee el
+    medidor del micrófono (pico de cada bloque de ~23 ms, sin el volumen del canal: lo que ve el compresor), toma la
+    mediana de los ratos con voz y la pone como sensibilidad («Tu voz: −24 dB»).
+  - Con el panel abierto se ve el micrófono en vivo con una rayita en el umbral y «bajando» cuando pasa. Cerrado no se calcula.
+- Se guarda en `escenas.json` (`Ducking`, `NoiseSuppression` y `Duck` de cada fuente); escenas viejas abren con todo
+  apagado y, si lo prenden, bajan lo mismo que antes.
+- El autotest (`--audio CARPETA`) lo mide transmitiendo: ruido blanco con y sin RNNoise; un «juego» que baja cuando
+  suena la «voz» (apagado, 15 dB, 8 dB y apagado otra vez); el video desmarcado en «Qué baja» no baja mientras el juego
+  sí; y una voz bajita (−25 dBFS) que sin calibrar baja poco y calibrada baja lo escogido (± 2 dB).
+
+## Imagen
+
+«Agregar fuente → Imagen» (PNG, JPG, GIF, BMP o WebP; `image_source` de OBS, con transparencia). Un PNG transparente de
+1920×1080 sirve de capa encima de todo (marco, logo). Se ajusta al lienzo como las demás fuentes; moverla y cambiarle el
+tamaño viene después. El autotest pone un PNG transparente con un cuadro naranja encima del video y lee los píxeles de la
+vista previa: el centro tiene que salir naranja y los lados mostrar el video.
+
+## Plataformas
+
+En Ajustes se escoge **Corillo** (canal y clave, como siempre), **Twitch** (`rtmp://live.twitch.tv/app`, escoge solo el
+servidor más cercano), **YouTube** (`rtmp://a.rtmp.youtube.com/live2`), **Kick** (RTMPS; se pega el servidor del panel de
+Kick, viene lleno con `rtmps://fa723fc1b171.global-contribute.live-video.net:443/app`), **Facebook**
+(`rtmps://live-api-s.facebook.com:443/rtmp/`, solo RTMPS) o **Personalizado** (el servidor que escribas). Cada una muestra
+un consejo de bitrate (Twitch 6000, YouTube 9000, Kick 8000, Facebook 6000, Corillo 6000 kbps); no se impone.
+El `rtmp_output` del OBS 33 oficial de Windows habla RTMPS (el autotest lo comprueba con `obs_is_output_protocol_registered`).
+Ajustes viejos sin `Platform`: corillo.live → Corillo; otro servidor → Personalizado (sale igual que antes). La clave sigue
+cifrada con DPAPI (una sola: al cambiar de plataforma se escribe la nueva).
+
+## Videos: leer con la tarjeta
+
+Cada video de una escena tiene en su tarjeta del mezclador **Leer con la tarjeta** («Usar la tarjeta para leer el video»,
+`hw_decode` de la fuente de FFmpeg). Apagado de fábrica; un video **nuevo** de más de 1920×1080 se prende solo cuando
+FFmpeg dice su tamaño (y lo avisa en Actividad). Los videos guardados no se tocan. Si la tarjeta no puede, OBS lee con el
+CPU: `shared/media-playback/decode.c` de OBS 33.0.3 solo usa la tarjeta si `av_hwdevice_ctx_create` funciona, y si FFmpeg
+entrega cuadros normales los usa tal cual. La Música no cambia (siempre con el CPU).
+
+## Vista previa
+
+El ojo junto a los fps apaga la vista previa (como «Disable preview» de OBS: `obs_display_set_enabled`), con el aviso
+«Vista previa apagada para ahorrar recursos · el stream sigue igual» y un botón para prenderla. Se guarda en ajustes
+(`PreviewEnabled`, prendida de fábrica). Con la ventana minimizada tampoco se dibuja.
 
 Por dentro no usa VLC: es una sola `ffmpeg_source` con `looping=false`. Cuando termina una canción libobs emite
 `media_ended` (desde el hilo de FFmpeg); el aviso solo se pasa al hilo de la interfaz y desde ahí se cambia `local_file`
@@ -126,8 +167,9 @@ lienzo 1920×1080 a 6000 kbps por defecto, y la captura de juego usa `capture_mo
 (`ObsProto/medir-minimo.ps1`) → publica la app autocontenida junto a `obs\` → **prueba de humo**:
 `StreamerPro4.exe --autotest` abre la app de verdad, sale en vivo con el mismo código del botón a
 `rtmp://media.corillo.live/pruebas/sp4-ci-<run_id>` (clave del secreto `CORILLO_PRUEBAS_KEY`, guardada con DPAPI como en
-la PC), transmite 45 s, exige bytes > 0, 0 cuadros perdidos, vista previa creada y medidores moviéndose, y guarda
-capturas de la ventana, Ajustes, Créditos, Agregar fuente y Agregar música (artefacto **sp4-autotest**). También agrega
+la PC), transmite 150 s, exige bytes > 0, 0 cuadros perdidos, vista previa creada y medidores moviéndose, y guarda
+capturas de la ventana, Ajustes (también con Twitch y Kick), Créditos, el menú Agregar fuente, Agregar juego, Agregar
+música, el panel ⚙ de bajar al hablar, la vista previa apagada y la ventana a 1280×720 (artefacto **sp4-autotest**). También agrega
 una fuente **Música** con dos tonos de 5 s generados con FFmpeg (mp3 y wav, más un .txt que se debe ignorar) y exige que
 haya pasado sola a la segunda canción por `media_ended`, que su medidor se mueva y que respondan anterior/siguiente/pausa. `ffprobe` lee el canal desde
 fuera mientras transmite. En el runner no hay GPU: libobs dibuja con WARP (por CPU), la pantalla virtual es de 1920×1080 y se usa x264 a 720p

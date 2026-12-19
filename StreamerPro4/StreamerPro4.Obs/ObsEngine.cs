@@ -229,6 +229,12 @@ public sealed unsafe class ObsEngine : IDisposable
             video == IntPtr.Zero ? 0 : video_output_get_total_frames(video));
     });
 
+    /// <summary>Tiempo promedio de un cuadro en el hilo de gráficos de libobs (ms), vista previa incluida.</summary>
+    public double AverageFrameTimeMs() => Invoke(() => obs_get_average_frame_time_ns() / 1_000_000.0);
+
+    /// <summary>¿Hay una salida que hable este protocolo? («RTMPS»: lo necesitan Kick y Facebook.)</summary>
+    public bool SupportsProtocol(string protocol) => Invoke(() => obs_is_output_protocol_registered(protocol));
+
     /// <summary>Pone una fuente (o escena) en un canal de salida: 0 = programa, 1..5 = audio global.</summary>
     public void SetOutputSource(int channel, ObsSource? source) =>
         Invoke(() => obs_set_output_source((uint)channel, source?.Handle ?? IntPtr.Zero));

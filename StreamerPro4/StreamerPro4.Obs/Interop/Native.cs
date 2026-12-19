@@ -85,6 +85,8 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern IntPtr obs_get_audio();
     [DllImport(Lib)] public static extern double obs_get_active_fps();
     [DllImport(Lib)] public static extern uint obs_get_lagged_frames();
+    [DllImport(Lib)] public static extern ulong obs_get_average_frame_time_ns();
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_is_output_protocol_registered([MarshalAs(UnmanagedType.LPUTF8Str)] string protocol);
     [DllImport(Lib)] public static extern uint obs_get_total_frames();
     [DllImport(Lib)] public static extern uint video_output_get_skipped_frames(IntPtr video);
     [DllImport(Lib)] public static extern uint video_output_get_total_frames(IntPtr video);

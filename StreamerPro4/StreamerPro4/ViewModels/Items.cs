@@ -136,6 +136,28 @@ public sealed class AudioChannelVM : ObservableObject
     }
     /// <summary>Audio global (escritorio/micrófono) o de una fuente de la escena (video).</summary>
     public bool IsGlobal { get; }
+
+    /// <summary>Video de una escena: lleva «Leer con la tarjeta».</summary>
+    public bool IsSceneVideo => !IsGlobal && Config.Kind == SourceKind.Media;
+    /// <summary>Lo llama el estudio para cambiar hw_decode en libobs (la fuente vuelve a abrir el archivo).</summary>
+    public Action<AudioChannelVM>? HwDecodeChanged { get; set; }
+
+    /// <summary>«Usar la tarjeta para leer el video» (hw_decode de la fuente de FFmpeg). Falta = no (como antes).</summary>
+    public bool HwDecode
+    {
+        get => Config.Settings.TryGetValue("hw_decode", out var v) && v == "true";
+        set
+        {
+            if (HwDecode == value) return;
+            Config.Settings["hw_decode"] = value ? "true" : "false";
+            HwDecodeChanged?.Invoke(this);
+            Raise();
+            _changed();
+        }
+    }
+
+    /// <summary>Avisa a la interfaz que hw_decode cambió desde el estudio (detección automática).</summary>
+    public void RaiseHwDecode() => Raise(nameof(HwDecode));
     readonly Action _changed;
 
     public AudioChannelVM(SourceConfig config, bool isGlobal, Action changed)
@@ -217,4 +239,33 @@ public sealed class AudioChannelVM : ObservableObject
         if (hold > 0) return (peak, hold);
         return (Math.Max(-60, peak - 20 * dt), 0);
     }
+}
+
+/// <summary>Un canal en «Qué baja cuando hablas»: el interruptor guarda Duck en la fuente y pone o quita el compresor.</summary>
+public sealed class DuckTargetVM : ObservableObject
+{
+    public SourceConfig Config { get; }
+    readonly Action<DuckTargetVM> _changed;
+
+    public DuckTargetVM(SourceConfig config, Action<DuckTargetVM> changed) { Config = config; _changed = changed; }
+
+    public string Glyph => Glyphs.For(Config.Kind);
+
+    string _label = "";
+    /// <summary>Nombre del canal; los videos llevan además la escena («Intro · Principal»).</summary>
+    public string Label { get => _label; set => Set(ref _label, value); }
+
+    public bool Duck
+    {
+        get => Config.Duck;
+        set
+        {
+            if (Config.Duck == value) return;
+            Config.Duck = value;
+            Raise();
+            _changed(this);
+        }
+    }
+
+    public override string ToString() => Label;
 }

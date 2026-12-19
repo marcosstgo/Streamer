@@ -104,6 +104,8 @@ jobs:
           New-Item -ItemType Directory -Force mezcla | Out-Null
           ffmpeg -hide_banner -loglevel error -f lavfi -i "aevalsrc=0.2512*sin(2*PI*440*t):s=48000:d=10" -ac 2 -c:a pcm_s16le mezcla\juego.wav
           ffmpeg -hide_banner -loglevel error -f lavfi -i "aevalsrc=0.1778*sin(2*PI*1000*t):s=48000:d=4" -ac 2 -c:a pcm_s16le mezcla\voz.wav
+          # Voz bajita (−25 dBFS de pico) para «Calibrar»: sin calibrar casi no baja; calibrada, baja lo escogido.
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "aevalsrc=0.05623*sin(2*PI*1000*t):s=48000:d=4" -ac 2 -c:a pcm_s16le mezcla\voz-baja.wav
           ffmpeg -hide_banner -loglevel error -f lavfi -i "anoisesrc=color=white:amplitude=0.1:r=48000:d=10" -ac 2 -c:a pcm_s16le mezcla\ruido.wav
           Get-ChildItem mezcla | Format-Table Name, Length
 
@@ -116,7 +118,7 @@ jobs:
           $video = (Resolve-Path prueba.mp4).Path
           $musica = (Resolve-Path musica).Path
           $mezcla = (Resolve-Path mezcla).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','70','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--out',"`"$env:OUT`"")
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -128,7 +130,7 @@ jobs:
             Start-Sleep 8
             ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe.json"
           } else { Write-Host "La app no llegó a EN VIVO" }
-          $p.WaitForExit(240000) | Out-Null
+          $p.WaitForExit(420000) | Out-Null
           if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
           # El repo es público: tachar la clave y las IP antes de mostrar o subir nada.
           foreach ($f in Get-ChildItem $env:OUT -File -Include *.log,*.json -Recurse) {
@@ -142,7 +144,7 @@ jobs:
           Write-Host "---- música (sp4.log)"
           Select-String -Path "$env:OUT\sp4.log" -Pattern 'Tocando:|Música|música' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
           Write-Host "---- mezcla (sp4.log)"
-          Select-String -Path "$env:OUT\sp4.log" -Pattern 'mezcla|Bajar al hablar|Filtro de ruido|obs-filters' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+          Select-String -Path "$env:OUT\sp4.log" -Pattern 'mezcla|Bajar al hablar|Filtro de ruido|obs-filters|Calibrar|imagen|tarjeta|vista previa|mezclador|RTMPS|MP:' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
           Write-Host "---- autotest.json"
           Get-Content "$env:OUT\autotest.json" -ErrorAction SilentlyContinue
           Write-Host "Código de salida: $code"
@@ -151,8 +153,14 @@ jobs:
             $j = Get-Content "$env:OUT\autotest.json" -Raw | ConvertFrom-Json
             if ($j.mezcla) {
               $m = $j.mezcla
+              $summary += "- qué baja: video desmarcado bajó $($m.video_desmarcado.otro_bajo_db) dB mientras el juego bajó $($m.video_desmarcado.bajo_db) dB; marcado otra vez bajó $($m.video_marcado.otro_bajo_db) dB`n"
+              $summary += "- calibrar: voz de −25 dBFS sin calibrar bajó $($m.voz_baja_sin_calibrar.bajo_db) dB; calibrar midió $($m.calibrado_db) dB; calibrada bajó $($m.voz_baja_calibrada.bajo_db) dB (umbral $($m.umbral_calibrado_db) dB)`n"
               $summary += "- mezcla: ruido quitado por RNNoise $($m.ruido_quitado_db) dB; bajar al hablar apagado $($m.apagado.bajo_db) dB, a 15 dB → bajó $($m.prendido_15.bajo_db) dB (volvió en $($m.prendido_15.volvio_ms) ms), a 8 dB → bajó $($m.prendido_8.bajo_db) dB, apagado otra vez $($m.apagado_otra_vez.bajo_db) dB`n"
             }
+            if ($j.imagen) { $summary += "- imagen PNG transparente: centro $($j.imagen.centro_rgb), lados $($j.imagen.izquierda_rgb) / $($j.imagen.derecha_rgb) → transparencia $($j.imagen.transparencia_ok)`n" }
+            if ($j.leer_con_tarjeta) { $summary += "- leer con la tarjeta: prendido $($j.leer_con_tarjeta.prendido_estado) $($j.leer_con_tarjeta.prendido_tamano), apagado $($j.leer_con_tarjeta.apagado_estado)`n" }
+            if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
+            $summary += "- RTMPS: $($j.rtmps); mezclador 1600: $($j.mezclador_1600.columnas) columnas de $($j.mezclador_1600.ancho_tarjeta) px; 1280: $($j.mezclador_1280.columnas) columnas`n"
             if ($j.musica) { $summary += "- música: $($j.musica.canciones) canciones, $($j.musica.empezadas) empezadas, $($j.musica.avances_por_fin) avances por media_ended, tocadas [$($j.musica.tocadas -join ',')]`n" }
             $summary += "- bytes: $($j.bytes), cuadros: $($j.cuadros), perdidos: $($j.perdidos), ~$($j.kbps_promedio) kbps, $($j.codificador)`n- vista previa: $($j.vista_previa), medidores: $($j.medidores_actualizaciones) actualizaciones`n- fallas: $($j.fallas -join '; ')`n"
           }
