@@ -250,7 +250,7 @@ public partial class MainWindow : Window
         if (sender is MenuItem { Tag: string tag } && Enum.TryParse<SourceKind>(tag, out var kind)) AddSourceOfKind(kind);
     }
 
-    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true)
+    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true, bool console = false)
     {
         if (_vm.Engine == null) return null;
         if (kind is SourceKind.Media or SourceKind.Image)
@@ -271,7 +271,7 @@ public partial class MainWindow : Window
             if (m.ShowDialog() == true && m.Result != null) _vm.AddSource(m.Result);
             return null;
         }
-        var w = new AddSourceWindow(_vm.Engine, kind) { Owner = this };
+        var w = new AddSourceWindow(_vm.Engine, kind, console, _vm.Settings.Fps) { Owner = this };
         if (!modal) { w.Show(); return w; }
         if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result);
         return null;

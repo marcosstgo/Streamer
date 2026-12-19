@@ -77,6 +77,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -89,6 +90,13 @@
                         <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Texto2}" FontSize="14" Margin="0,0,9,0"/>
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding DeviceText}"/>
+                        <!-- Retraso del audio (sync offset): abre la fila; con un retraso puesto se queda abierta -->
+                        <ToggleButton Grid.Column="2" Style="{StaticResource IconoAlternar}" Content="&#xE916;" IsChecked="{Binding DelayOpen}"
+                                      ToolTip="{DynamicResource s.mezcla.retraso.ayuda}">
+                            <ToggleButton.Visibility>
+                                <Binding Path="CanDelay"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                            </ToggleButton.Visibility>
+                        </ToggleButton>
                         <ToggleButton Grid.Column="3" IsChecked="{Binding Muted}" ToolTip="{DynamicResource s.mezcla.silenciar}">
                             <ToggleButton.Style>
                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">
@@ -166,6 +174,27 @@
                         <Slider Style="{StaticResource Deslizador}" Value="{Binding Fader}" Margin="-4,0,0,0"/>
                         <TextBlock Grid.Column="1" Text="{Binding DbText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center" Margin="6,0,4,0"
                                    MinWidth="50" TextAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                    </Grid>
+                    <!-- Retraso del audio: para cuadrar la voz con una cámara o capturadora que llega atrasada -->
+                    <Grid Grid.Row="4" Margin="0,6,4,0">
+                        <Grid.Visibility>
+                            <Binding Path="DelayOpen"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                        </Grid.Visibility>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{DynamicResource s.mezcla.retraso}" FontSize="12" Foreground="{StaticResource B.Texto2}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{DynamicResource s.mezcla.retraso.ayuda}"/>
+                        <RepeatButton Grid.Column="1" Style="{StaticResource BotonIconoRepetir}" Content="&#xE738;" CommandParameter="-10" Click="Retraso_Click" Delay="350" Interval="60"
+                                      ToolTip="{DynamicResource s.mezcla.retraso.menos}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding DelayText}" MinWidth="62" TextAlignment="Center" VerticalAlignment="Center" FontSize="12"
+                                   Typography.NumeralAlignment="Tabular" Foreground="{StaticResource B.Texto}" MouseLeftButtonDown="RetrasoCero_Click"
+                                   ToolTip="{DynamicResource s.mezcla.retraso.cero}"/>
+                        <RepeatButton Grid.Column="3" Style="{StaticResource BotonIconoRepetir}" Content="&#xE710;" CommandParameter="10" Click="Retraso_Click" Delay="350" Interval="60"
+                                      ToolTip="{DynamicResource s.mezcla.retraso.mas}"/>
                     </Grid>
                 </Grid>
             </Border>
@@ -351,6 +380,10 @@
                                         </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.camera}" InputGestureText="{DynamicResource s.menu.camara.desc}" Tag="Camera" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE960;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.consola.menu}" InputGestureText="{DynamicResource s.consola.menu.desc}" Click="MenuConsola_Click"
+                                                  ToolTip="{DynamicResource s.consola.menu.ayuda}">
+                                            <MenuItem.Icon><TextBlock Text="&#xE7FC;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.image}" InputGestureText="{DynamicResource s.menu.imagen.desc}" Tag="Image" Click="MenuFuente_Click"
                                                   ToolTip="{DynamicResource s.menu.imagen.ayuda}">
@@ -584,6 +617,38 @@
                                             </StackPanel>
                                         </Border>
                                     </Popup>
+                                    <!-- Color: LUT y ajustes rápidos (apagado = sin filtro) -->
+                                    <ToggleButton x:Name="BotonColor" Margin="2,0,0,0" Height="30" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{DynamicResource s.color.ayuda}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="9,0">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE2B1;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" Margin="0,0,7,0"/>
+                                                        <TextBlock Text="{DynamicResource s.color}" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource B.Texto}"/>
+                                                        <Ellipse x:Name="Punto" Width="6" Height="6" Fill="{StaticResource B.Acento}" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="Tag" Value="True">
+                                                        <Setter TargetName="Punto" Property="Visibility" Value="Visible"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                    <Popup x:Name="PanelColor" IsOpen="{Binding IsChecked, ElementName=BotonColor}" PlacementTarget="{Binding ElementName=BotonColor}"
+                                           Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                                           Opened="PanelColor_Opened" Closed="PanelColor_Closed">
+                                        <c:ColorPanel x:Name="ContenidoColor"/>
+                                    </Popup>
+                                    <!-- Cámara o capturadora: ajustes de captura -->
+                                    <Button x:Name="BotonCaptura" Style="{StaticResource BotonIcono}" Content="&#xE713;" Click="Captura_Click" ToolTip="{DynamicResource s.camara.ajustes}" Margin="2,0,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE9D9;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.Texto3}" Margin="0,0,6,0"/>

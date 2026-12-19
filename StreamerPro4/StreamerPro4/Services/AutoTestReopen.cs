@@ -95,9 +95,32 @@ public sealed class AutoTestReopen
         _vm.SelectedSource = cam;
         await Task.Delay(500);
         CheckVertical();
+        CheckColor();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
+    }
+
+    /// <summary>El LUT, su intensidad y los ajustes que dejó --autotest en la cámara de prueba vuelven, con sus filtros.</summary>
+    void CheckColor()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenColorFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenColorFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string id = e.GetProperty("id").GetString() ?? "";
+        string lut = e.GetProperty("lut").GetString() ?? "";
+        double amount = e.GetProperty("amount").GetDouble(), exposure = e.GetProperty("exposure").GetDouble();
+        var s = _vm.Scenes.SelectMany(x => x.Sources).FirstOrDefault(x => x.Config.Id == id);
+        var c = s?.Config.Color;
+        _result["color"] = new
+        {
+            lut = c?.Lut, intensidad = c?.Amount, exposicion = c?.Exposure, lut_esperado = lut, intensidad_esperada = amount,
+            filtro_lut = _vm.HasLutFilter(id), filtro_ajustes = _vm.HasAdjustFilter(id),
+        };
+        if (c == null || c.Lut != lut || Math.Abs(c.Amount - amount) > 1e-9 || Math.Abs(c.Exposure - exposure) > 1e-9)
+            _failures.Add($"color: al reabrir el LUT o la intensidad cambiaron ({c?.Lut} {c?.Amount} {c?.Exposure})");
+        if (!_vm.HasLutFilter(id) || !_vm.HasAdjustFilter(id)) _failures.Add("color: al reabrir no se pusieron los filtros de color");
     }
 
     /// <summary>El formato y el vertical que dejó --autotest (plantilla y punto de recorte del juego) vuelven igual.</summary>

@@ -179,6 +179,38 @@ public sealed class AudioChannelVM : ObservableObject
         }
     }
 
+    /// <summary>Lo llama el estudio para poner el retraso en libobs (sync_offset).</summary>
+    public Action<AudioChannelVM>? DelayChanged { get; set; }
+
+    /// <summary>
+    /// Retraso del audio en milisegundos (−2000..2000; positivo = el audio sale más tarde, para cuadrarlo con una
+    /// cámara o capturadora que llega atrasada). 0 = como siempre, no se guarda nada.
+    /// </summary>
+    public int DelayMs
+    {
+        get => CameraKeys.AudioDelay(Config);
+        set
+        {
+            value = Math.Clamp(value, -2000, 2000);
+            if (DelayMs == value) return;
+            if (value == 0) Config.Settings.Remove(CameraKeys.AudioDelayMs);
+            else Config.Settings[CameraKeys.AudioDelayMs] = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            DelayChanged?.Invoke(this);
+            Raise(); Raise(nameof(DelayText)); Raise(nameof(HasDelay));
+            _changed();
+        }
+    }
+
+    public string DelayText => DelayMs == 0 ? "0 ms" : $"{DelayMs:+0;−0} ms";
+    public bool HasDelay => DelayMs != 0;
+
+    bool _delayOpen;
+    /// <summary>La fila del retraso se ve si se abrió con el reloj o si ya tiene un retraso puesto.</summary>
+    public bool DelayOpen { get => _delayOpen || HasDelay; set { _delayOpen = value; Raise(); } }
+
+    /// <summary>Música no lleva retraso (no hay imagen con la que cuadrarla).</summary>
+    public bool CanDelay => !IsMusic;
+
     /// <summary>Avisa a la interfaz que hw_decode cambió desde el estudio (detección automática).</summary>
     public void RaiseHwDecode() => Raise(nameof(HwDecode));
     readonly Action _changed;

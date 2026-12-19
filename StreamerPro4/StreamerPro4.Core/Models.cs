@@ -38,6 +38,15 @@ public sealed class AppSettings
     /// <summary>Vista previa prendida. Apagada no se dibuja (ahorra GPU); la transmisión sigue igual. Falta = prendida.</summary>
     public bool PreviewEnabled { get; set; } = true;
 
+    // ---- Color (LUT). Falta en ajustes viejos = sin carpeta ni favoritos.
+
+    /// <summary>«Mi carpeta» de LUTs (.cube y .png) que se escoge una vez en la galería.</summary>
+    public string? LutFolder { get; set; }
+    /// <summary>LUTs con estrella (id «incluido:…» o ruta del archivo).</summary>
+    public List<string> LutFavorites { get; set; } = new();
+    /// <summary>El último LUT que se escogió (la galería lo marca).</summary>
+    public string? LastLut { get; set; }
+
     // ---- Vertical (9:16). Todo falta en ajustes viejos = solo horizontal, como siempre.
 
     /// <summary>horizontal (de fábrica), ambos o vertical (<see cref="OutputFormats"/>).</summary>
@@ -75,6 +84,8 @@ public sealed class AppSettings
         Format = OutputFormats.ToId(OutputFormats.Parse(Format));
         VerticalPlatform = VerticalDestinations.Get(VerticalPlatform).Id;
         VerticalServers ??= new();
+        LutFavorites = (LutFavorites ?? new()).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList();
+        if (string.IsNullOrWhiteSpace(LutFolder)) LutFolder = null;
         if (VerticalBitrateKbps < 500 || VerticalBitrateKbps > 20000) VerticalBitrateKbps = 4500;
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
@@ -124,6 +135,8 @@ public sealed class SourceConfig
     public SourceTransform? Transform { get; set; }
     /// <summary>Forma, sombra y borde (la cámara). Falta = sin estilo, como siempre.</summary>
     public SourceStyle? Style { get; set; }
+    /// <summary>Color: LUT, intensidad y ajustes rápidos (cámara, video, imagen). Falta = sin filtros de color, como siempre.</summary>
+    public SourceColor? Color { get; set; }
 
     /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
     public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput or SourceKind.Music;
@@ -182,6 +195,7 @@ public sealed class SceneCollection
             {
                 src.Transform = src.Transform?.Normalized();
                 src.Style = src.Style?.Normalize();
+                src.Color = src.Color?.Normalize().OrNull();
             }
             s.Vertical = s.Vertical?.Normalize();
         }

@@ -64,6 +64,11 @@ jobs:
           # win-dshow trae la fuente «Cámara» (dshow_input): sin él no hay cámara.
           if (-not (Test-Path "$env:PKG\obs\core\win-dshow\win-dshow.dll")) { Write-Host "FALTA win-dshow en el paquete"; Get-ChildItem "$env:OBS_FULL" -Recurse -Filter "win-dshow*" | Select-Object -First 5 FullName; exit 1 }
           Get-ChildItem "$env:PKG\obs\core\win-dshow" -Recurse -File | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
+          # Color: el LUT (clut_filter) y los ajustes (color_filter_v2) usan estos dos efectos de obs-filters.
+          foreach ($fx in 'color_grade_filter.effect', 'color_correction_filter.effect') {
+            $hit = Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -Filter $fx | Select-Object -First 1
+            if ($hit) { Write-Host "ok  $fx" } else { Write-Host "FALTA $fx en obs-filters"; exit 1 }
+          }
           Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -File | Select-Object -First 15 | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
 
       - name: Publicar Streamer Pro 4 (autocontenido, junto a obs\)
@@ -78,6 +83,10 @@ jobs:
           $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
           foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force; Write-Host "ayudante junto al exe: $($a.Name)" }
           if (-not (Test-Path "$env:PKG\obs-nvenc-test.exe")) { Write-Host "FALTA obs-nvenc-test.exe en el paquete"; exit 1 }
+          # Los 10 LUT incluidos (cámaras en Log y looks de Corillo) van en luts\ junto al .exe.
+          $luts = @(Get-ChildItem "$env:PKG\luts" -Filter *.cube -ErrorAction SilentlyContinue)
+          Write-Host "LUTs en el paquete: $($luts.Count) ($([math]::Round(($luts | Measure-Object Length -Sum).Sum / 1MB, 1)) MB)"
+          if ($luts.Count -ne 10) { Write-Host "FALTAN LUTs en el paquete"; exit 1 }
           $mb = (Get-ChildItem $env:PKG -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
           Write-Host ("Paquete: {0:N1} MB" -f $mb)
           "Paquete StreamerPro4-pc: $([math]::Round($mb,1)) MB sin comprimir" >> $env:GITHUB_STEP_SUMMARY
@@ -97,7 +106,11 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
           # «Cámara» de prueba (el runner no tiene webcam): 1280×720 a 30 fps como una webcam, con otra imagen que el juego.
           ffmpeg -hide_banner -loglevel error -f lavfi -i "gradients=s=1280x720:r=30:d=30:speed=0.02" -c:v libx264 -pix_fmt yuv420p camara.mp4
-          Get-Item prueba.mp4, camara.mp4 | Format-Table Name, Length
+          # Color: barras y grises «grabados en S-Log3 / S-Gamut3.Cine» (fórmulas de Sony, copia propia en Python, no la de
+          # la app), en YUV 4:4:4 de rango limitado BT.709 sin pérdida, para medir el LUT en el lienzo.
+          python .github/scripts/video-slog3.py slog3.ppm
+          ffmpeg -hide_banner -loglevel error -loop 1 -framerate 30 -i slog3.ppm -t 10 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv444p" -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -qp 0 -preset veryfast slog3.mp4
+          Get-Item prueba.mp4, camara.mp4, slog3.mp4 | Format-Table Name, Length
           # Música: dos tonos de 5 s (mp3 y wav) y un archivo que no es audio (se debe ignorar).
           New-Item -ItemType Directory -Force musica | Out-Null
           ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=5" -ac 2 -c:a libmp3lame -b:a 128k "musica\01 Tono 440.mp3"
@@ -124,7 +137,8 @@ jobs:
           $musica = (Resolve-Path musica).Path
           $mezcla = (Resolve-Path mezcla).Path
           $camara = (Resolve-Path camara.mp4).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--out',"`"$env:OUT`"")
+          $slog3 = (Resolve-Path slog3.mp4).Path
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--color-video',"`"$slog3`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -138,7 +152,7 @@ jobs:
           } else { Write-Host "La app no llegó a EN VIVO" }
           # Vertical: con «Horizontal + Vertical» salen los dos a la vez (pruebas/<nombre> y pruebas/<nombre>_v); leer los dos desde fuera.
           $vok = $false
-          for ($i = 0; $i -lt 150 -and -not $p.HasExited; $i++) {
+          for ($i = 0; $i -lt 200 -and -not $p.HasExited; $i++) {
             Start-Sleep 3
             if ((Test-Path "$env:OUT\sp4.log") -and (Select-String -Path "$env:OUT\sp4.log" -Pattern 'Autotest: VERTICAL EN VIVO' -Quiet)) { $vok = $true; break }
           }
@@ -192,6 +206,12 @@ jobs:
               $summary += "- estilo: cuadro $($c.costo.cuadro_ms_con_estilo) ms con estilo, $($c.costo.cuadro_ms_sin_estilo) ms sin él (diferencia $($c.costo.diferencia_ms) ms); el filtro corre $($c.costo.dibujos_por_segundo_con_estilo)/s con estilo y $($c.costo.dibujos_por_segundo_sin_estilo)/s sin él`n"
               if ($c.pixeles) { $summary += "- píxeles: redondeada esquina $($c.pixeles.redondeada.esquina), sombra $($c.pixeles.redondeada.sombra_debajo) contra $($c.pixeles.redondeada.fondo_lejos), suavizados $($c.pixeles.redondeada.pixeles_suavizados_en_esquina); borde $($c.pixeles.borde.izquierda)`n" }
               if ($c.tiradores) { $summary += "- tiradores: mover $($c.tiradores.mover); agrandar $($c.tiradores.agrandar); libre $($c.tiradores.libre); centro $($c.tiradores.pegar_centro)`n" }
+            }
+            if ($j.color) {
+              $co = $j.color
+              $summary += "- color (S-Log3 → 709 en el lienzo): gris 18 % $($co.gris_18), negro $($co.negro), blanco 90 % $($co.blanco_90); rojo $($co.barras.rojo.despues); al 50 % el blanco $($co.intensidad_50_blanco.mitad)`n"
+              $summary += "- color, costo: cuadro $($co.costo.cuadro_ms_sin_color) ms sin color, $($co.costo.cuadro_ms_con_lut) ms con LUT, $($co.costo.cuadro_ms_lut_y_ajustes) ms con LUT y ajustes (diferencias $($co.costo.diferencia_lut_ms) / $($co.costo.diferencia_lut_y_ajustes_ms) ms); filtros sin color: $($co.costo.filtros_sin_color)`n"
+              $summary += "- galería: $($co.galeria.miniaturas)/$($co.galeria.esperadas) miniaturas (foto de la fuente: $($co.galeria.foto_de_la_fuente)); PNG sepia $($co.png_sepia_gris); capturadora de fábrica $($co.capturadora_de_fabrica.resolution) a $($co.capturadora_de_fabrica.fps); retraso en libobs $($co.retraso_ms.en_libobs) ms`n"
             }
             $summary += "- volver a abrir: $reabrir`n"
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }

@@ -60,7 +60,7 @@ public sealed partial class AutoTest
         try
         {
             // Vigilante: si algo se cuelga, salir con error igual.
-            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 420)).ContinueWith(_ =>
+            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 600)).ContinueWith(_ =>
             {
                 AppLog.Error("Autotest: se acabó el tiempo");
                 Environment.Exit(21);
@@ -198,6 +198,9 @@ public sealed partial class AutoTest
 
         await CheckLogDebounce();
 
+        // Color con LUT (video en S-Log3, píxeles en el lienzo, galería, costo) y capturadoras.
+        await CheckColor();
+
         // Salida vertical (9:16): formatos, plantillas, recorte, los dos en vivo, cortar solo el vertical, solo vertical.
         await CheckVertical();
 
@@ -280,6 +283,9 @@ public sealed partial class AutoTest
         }
         if (_vm.SelectedScene != null && _vm.Scenes.Count > 1) _vm.RemoveScene(_vm.SelectedScene);
         _result["escenas_despues"] = _vm.Scenes.Count;
+
+        // Lo último: color en la cámara de prueba, para ver que vuelve al reabrir.
+        await LeaveColorForReopen();
 
         return _failures.Count == 0 ? 0 : 10;
     }

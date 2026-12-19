@@ -27,6 +27,7 @@ public partial class MainWindow
             if (e.PropertyName == nameof(StudioViewModel.SelectedSource)) RefreshSourceBar();
         };
         _vm.LayoutChanged += RefreshSourceBar;
+        _vm.ColorChanged += s => { if (s == VisualSelected) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : ""; };
         RefreshSourceBar();
     }
 
@@ -46,6 +47,7 @@ public partial class MainWindow
         BotonCentrar.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
         BotonEstilo.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
         BarraFuente.Visibility = s == null && !vertical ? Visibility.Collapsed : Visibility.Visible;
+        RefreshColorButtons(s);
         if (vertical)
         {
             var vt = _vm.CurrentVerticalTemplate();

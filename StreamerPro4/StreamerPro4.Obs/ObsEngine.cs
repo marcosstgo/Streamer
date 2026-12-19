@@ -280,8 +280,35 @@ public sealed unsafe class ObsEngine : IDisposable
         }
     });
 
+    /// <summary>
+    /// Una foto chiquita de una fuente (p. ej. 96 px de ancho), <b>sin</b> los filtros que se pasan (color y estilo): para
+    /// las miniaturas de la galería de LUTs. Los filtros se apagan y se vuelven a prender dentro del candado de gráficos,
+    /// así que ningún cuadro del stream ni de la vista previa sale sin ellos. null si la fuente todavía no da imagen.
+    /// </summary>
+    public (int W, int H, byte[] Rgba)? GrabSource(ObsSource source, int width, IEnumerable<ObsFilter>? bypass = null) => Invoke(() =>
+    {
+        if (!source.IsAlive) return ((int, int, byte[])?)null;
+        uint sw = obs_source_get_base_width(source.Handle), sh = obs_source_get_base_height(source.Handle);
+        if (sw == 0 || sh == 0) return null;
+        int w = Math.Clamp(width, 8, (int)sw), h = Math.Max(2, (int)Math.Round(w * (double)sh / sw));
+        var off = (bypass ?? Array.Empty<ObsFilter>()).Where(f => f.IsAlive).Select(f => f.Handle).ToList();
+        var was = new List<bool>();
+        return GrabCore(() =>
+        {
+            foreach (var f in off) { was.Add(obs_source_enabled(f)); obs_source_set_enabled(f, false); }
+            try
+            {
+                gs_blend_state_push();
+                gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
+                obs_source_video_render(source.Handle);
+                gs_blend_state_pop();
+            }
+            finally { for (int i = 0; i < was.Count; i++) obs_source_set_enabled(off[i], was[i]); }
+        }, w, h, sw, sh);
+    });
+
     /// <summary>Dibuja un lienzo que no es el principal en una textura y la copia a la memoria (RGBA). En el hilo del motor.</summary>
-    internal (int W, int H, byte[] Rgba)? GrabCore(Action render, int w, int h)
+    internal (int W, int H, byte[] Rgba)? GrabCore(Action render, int w, int h, float orthoW = 0, float orthoH = 0)
     {
         obs_enter_graphics();
         IntPtr tr = IntPtr.Zero, surf = IntPtr.Zero;
@@ -291,7 +318,7 @@ public sealed unsafe class ObsEngine : IDisposable
             if (tr == IntPtr.Zero || !gs_texrender_begin(tr, (uint)w, (uint)h)) return null;
             float* black = stackalloc float[4] { 0, 0, 0, 1 };
             gs_clear(GS_CLEAR_COLOR, black, 0, 0);
-            gs_ortho(0, w, 0, h, -100.0f, 100.0f);
+            gs_ortho(0, orthoW > 0 ? orthoW : w, 0, orthoH > 0 ? orthoH : h, -100.0f, 100.0f);
             render();
             gs_texrender_end(tr);
             IntPtr tex = gs_texrender_get_texture(tr);

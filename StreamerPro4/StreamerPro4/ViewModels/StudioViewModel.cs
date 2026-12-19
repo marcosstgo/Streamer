@@ -270,9 +270,11 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
         if (!src.Config.Visible) src.Item?.SetVisible(false);
+        if (src.Config.Color?.IsActive == true) ApplyColor(src); // antes que el estilo: LUT → ajustes → estilo
         if (src.Config.Transform != null || src.Config.Style?.IsActive == true) ApplyLayout(src);
         // El audio de la cámara (si trae micrófono) no entra a la mezcla: el micrófono va por «Micrófono» en el mezclador.
-        if (src.Config.Kind == SourceKind.Camera) src.Obs.Muted = true;
+        // Una capturadora con «usar el audio del HDMI» sí entra, con su tarjeta en el mezclador.
+        if (src.Config.Kind == SourceKind.Camera) ApplyCameraAudio(src);
         if (src.Config.Kind == SourceKind.Monitor && !src.Config.Settings.ContainsKey("monitor_id"))
         {
             // Sin monitor escogido la captura queda negra: usar el principal.
@@ -288,7 +290,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     AudioChannelVM BuildChannel(SourceConfig cfg, bool global)
     {
-        var ch = new AudioChannelVM(cfg, global, Save) { NoiseChanged = ApplyNoise, HwDecodeChanged = ApplyHwDecode };
+        var ch = new AudioChannelVM(cfg, global, Save) { NoiseChanged = ApplyNoise, HwDecodeChanged = ApplyHwDecode, DelayChanged = ApplyAudioDelay };
         var obsCfg = cfg;
         if (cfg.Kind == SourceKind.Music)
         {
@@ -305,6 +307,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             ch.Obs.Volume = (float)cfg.Volume;
             ch.Obs.Muted = cfg.Muted;
+            if (CameraKeys.AudioDelay(cfg) != 0) ch.Obs.SyncOffsetMs = CameraKeys.AudioDelay(cfg);
             ch.Meter = ObsVolMeter.Attach(Engine!, ch.Obs);
             ApplyNoise(ch);
         }
@@ -450,6 +453,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _vLaidOutSize.Remove(s.Config.Id);
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
         RemoveFilters(s.Config.Id);
+        RemoveColor(s.Config.Id);
         RemoveStyle(s.Config.Id);
         _laidOutSize.Remove(s.Config.Id);
         _hwProbe.Remove(s.Config.Id);
@@ -496,12 +500,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (_channels.TryGetValue(cfg.Id, out var ch)) wanted.Add(ch);
         foreach (var s in SelectedScene?.Sources ?? new())
         {
-            if (s.Obs == null || s.Config.Kind != SourceKind.Media) continue;
+            if (s.Obs == null || !HasSceneAudio(s)) continue;
             if (!_channels.TryGetValue(s.Config.Id, out var ch))
             {
-                ch = new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs), HwDecodeChanged = ApplyHwDecode };
+                ch = new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs, Meter = ObsVolMeter.Attach(Engine!, s.Obs), HwDecodeChanged = ApplyHwDecode, DelayChanged = ApplyAudioDelay };
                 s.Obs.Volume = (float)s.Config.Volume;
                 s.Obs.Muted = s.Config.Muted;
+                if (CameraKeys.AudioDelay(s.Config) != 0) s.Obs.SyncOffsetMs = CameraKeys.AudioDelay(s.Config);
                 _channels[s.Config.Id] = ch;
             }
             wanted.Add(ch);
@@ -968,6 +973,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             DetachVerticalPreview();
             DestroyVertical();
             ReleaseFilters();
+            ReleaseColors();
             ReleaseStyles();
             foreach (var ch in _channels.Values)
             {

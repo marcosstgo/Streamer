@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="color.en.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
     <!-- Textos de la interfaz (inglés). Generado desde la misma lista que es.xaml: mismas claves. -->
     <sys:String x:Key="s.aceptar">OK</sys:String>
     <sys:String x:Key="s.cancelar">Cancel</sys:String>

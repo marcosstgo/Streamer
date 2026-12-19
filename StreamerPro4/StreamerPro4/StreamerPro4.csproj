@@ -29,6 +29,8 @@
     <Resource Include="Assets\streamerpro.png" />
     <Resource Include="Assets\streamer.ico" />
     <None Include="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\Outfit-OFL.txt" />
+    <!-- LUTs incluidos (generados por StreamerPro4.Core/LogCurves.cs; la prueba ColorTests revisa que sean idénticos). -->
+    <None Include="luts\*.cube" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\StreamerPro4.Core\StreamerPro4.Core.csproj" />

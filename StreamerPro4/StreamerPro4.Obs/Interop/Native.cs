@@ -144,6 +144,9 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern nuint obs_source_filter_count(IntPtr source);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_enabled(IntPtr source);
     [DllImport(Lib)] public static extern void obs_source_set_enabled(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool enabled);
+    // Retraso del audio de una fuente (nanosegundos; positivo = el audio sale más tarde).
+    [DllImport(Lib)] public static extern void obs_source_set_sync_offset(IntPtr source, long offset);
+    [DllImport(Lib)] public static extern long obs_source_get_sync_offset(IntPtr source);
 
     // --- Control de medios (obs.h 33.0.3, «Media controls») y señales de la fuente ---
     // enum obs_media_state (obs-source.h): NONE, PLAYING, OPENING, BUFFERING, PAUSED, STOPPED, ENDED, ERROR.
@@ -164,6 +167,8 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern nuint obs_property_list_item_count(IntPtr p);
     [DllImport(Lib)] public static extern IntPtr obs_property_list_item_name(IntPtr p, nuint idx);
     [DllImport(Lib)] public static extern IntPtr obs_property_list_item_string(IntPtr p, nuint idx);
+    [DllImport(Lib)] public static extern long obs_property_list_item_int(IntPtr p, nuint idx);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_property_list_item_disabled(IntPtr p, nuint idx);
 
     // --- Escenas ---
     [DllImport(Lib)] public static extern IntPtr obs_scene_create([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
@@ -196,7 +201,7 @@ internal static unsafe class Native
     public const uint OBS_SOURCE_SRGB = 1 << 15;
     public const int GS_RGBA = 3, GS_BGRX = 4;
     public const int OBS_NO_DIRECT_RENDERING = 0;
-    public const int GS_BLEND_ONE = 1, GS_BLEND_INVSRCALPHA = 5;
+    public const int GS_BLEND_ZERO = 0, GS_BLEND_ONE = 1, GS_BLEND_INVSRCALPHA = 5;
     [DllImport(Lib)] public static extern void obs_register_source_s(obs_source_info* info, nuint size);
     [DllImport(Lib)] public static extern IntPtr obs_filter_get_target(IntPtr filter);
     [DllImport(Lib)] public static extern IntPtr obs_filter_get_parent(IntPtr filter);

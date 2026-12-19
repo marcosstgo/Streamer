@@ -77,18 +77,26 @@ public static class SourceFactory
                 // dshow_input (win-dshow). Sin resolución escogida: la que la cámara prefiere (lo de fábrica de OBS).
                 s["video_device_id"] = Get("video_device_id");
                 s["last_video_device_id"] = Get("video_device_id");
-                if (Get("resolution") != "")
+                if (Get(CameraKeys.Resolution) != "")
                 {
                     s["res_type"] = 1; // personalizada
-                    s["resolution"] = Get("resolution");
-                    s["last_resolution"] = Get("resolution");
-                    // fps: «30» → intervalo en unidades de 100 ns; sin fps escogidos, los del lienzo.
-                    s["frame_interval"] = int.TryParse(Get("fps"), out int fps) && fps > 0 ? 10_000_000L / fps : -1L;
-                    s["video_format"] = 0; // cualquiera
+                    s["resolution"] = Get(CameraKeys.Resolution);
+                    s["last_resolution"] = Get(CameraKeys.Resolution);
+                    // fps: «30» o «59.94» → intervalo en unidades de 100 ns; sin fps escogidos, los del lienzo.
+                    s["frame_interval"] = double.TryParse(Get(CameraKeys.Fps), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out double fps) && fps > 0 ? CaptureDevices.Interval(fps) : -1L;
+                    s["video_format"] = CameraKeys.DshowFormat(Get(CameraKeys.Format)); // 0 = cualquiera
                 }
                 else s["res_type"] = 0;
+                // «Avanzado» (sin escoger = automático, lo de fábrica de OBS).
+                s["color_range"] = CameraKeys.DshowRange(Get(CameraKeys.Range));
+                s["color_space"] = CameraKeys.DshowSpace(Get(CameraKeys.Space));
+                s["buffering"] = CameraKeys.DshowBuffering(Get(CameraKeys.Buffering));
                 // Soltar la cámara cuando no se ve (escena sin ella u ojo apagado): otra app la puede usar y no gasta.
-                s["deactivate_when_not_showing"] = true;
+                // «Mantener activa» (capturadoras): no se suelta, así al cambiar de escena no tarda en volver la imagen.
+                s["deactivate_when_not_showing"] = Get(CameraKeys.KeepActive) != "true";
+                // El audio del aparato (HDMI de una capturadora) sale por la fuente; si no se usa, se silencia en el estudio.
+                s["audio_output_mode"] = 0; // capturarlo (el estudio decide si entra a la mezcla)
                 break;
         }
         return s;
