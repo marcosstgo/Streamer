@@ -166,7 +166,7 @@ public sealed class AutoTestReopen
             if (favTile?.IsFavorite != true) _failures.Add("galería: al reabrir el favorito no salió marcado");
             await gal.ScrollToFolderAsync();
             await gal.WaitVisibleThumbsAsync(10000);
-            Screenshot.Save(gal, Path.Combine(_o.OutDir, "51-reabierta-galeria.png"));
+            await Screenshot.SaveSettledAsync(gal, Path.Combine(_o.OutDir, "51-reabierta-galeria.png"));
         }
         finally { gal.Close(); }
     }

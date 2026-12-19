@@ -20,6 +20,12 @@ public sealed partial class AutoTest
 
     FakeLutLibrary? _lutLib;
 
+    async Task ShotSettled(System.Windows.Window w, string file)
+    {
+        bool ok = await Screenshot.SaveSettledAsync(w, Path.Combine(_o.OutDir, file));
+        AppLog.Info($"Captura {file}: {(ok ? "ok" : "falló")}");
+    }
+
     static double MB(long b) => Math.Round(b / 1048576.0, 1);
 
     static long PrivateBytes()
@@ -100,13 +106,13 @@ public sealed partial class AutoTest
             if (gal.Chip != LutChip.SLog3) Falla($"con S-Log3 puesto abrió en {gal.Chip} (esperaba SLog3)");
             g["filtro_slog3"] = new { mostrados = gal.ShownFolderCount, esperados = lib.SLog3 };
             if (gal.ShownFolderCount != lib.SLog3) Falla($"«Para S-Log3» muestra {gal.ShownFolderCount} (esperaba {lib.SLog3})");
-            Shot(gal, "62-galeria-luts.png");
+            await ShotSettled(gal, "62-galeria-luts.png");
             var t0 = Stopwatch.StartNew();
             await gal.ScrollToFolderAsync();
             await gal.WaitVisibleThumbsAsync(15000);
             g["bajar_a_mi_carpeta_ms"] = Math.Round(t0.Elapsed.TotalMilliseconds);
             g["grupos_slog3"] = gal.ShownGroups;
-            Shot(gal, "62b-galeria-grupos-y-filtros.png");
+            await ShotSettled(gal, "62b-galeria-grupos-y-filtros.png");
 
             // ---- Los otros filtros
             var chips = new Dictionary<string, object>();
@@ -136,7 +142,7 @@ public sealed partial class AutoTest
             var noske = new { mostrados = gal.ShownFolderCount, esperados = lib.Noske, grupos = gal.ShownGroups };
             if (gal.ShownFolderCount != lib.Noske) Falla($"buscar «noske»: {gal.ShownFolderCount} (esperaba {lib.Noske})");
             if (!gal.ShownGroups.SequenceEqual(new[] { "Tom Noske iPhone", "Tom Noske iPhone › Extras" })) Falla($"buscar «noske»: grupos {string.Join(" / ", gal.ShownGroups)}");
-            Shot(gal, "62c-galeria-buscar.png");
+            await ShotSettled(gal, "62c-galeria-buscar.png");
             gal.Search("powergrade noche");
             await Task.Delay(100);
             var pgn = new { mostrados = gal.ShownFolderCount, esperados = lib.PowerGradeNoche, grupos = gal.ShownGroups };
@@ -153,7 +159,7 @@ public sealed partial class AutoTest
             gal.Search("Roto");
             await gal.WaitVisibleThumbsAsync(10000);
             var broken = gal.Find(lib.BrokenPath);
-            Shot(gal, "62e-galeria-no-se-pudo-leer.png");
+            await ShotSettled(gal, "62e-galeria-no-se-pudo-leer.png");
             g["cubo_65"] = new { tamano = big.Size, leer_ms = Math.Round(ms65), miniatura = bigTile?.Thumb != null, roto = bigTile?.Failed };
             g["cubo_roto"] = new { sale = broken != null, no_se_pudo_leer = broken?.Failed };
             if (big.Size != 65 || bigTile?.Thumb == null || bigTile.Failed) Falla("el 65³ no hizo su miniatura");
@@ -187,7 +193,7 @@ public sealed partial class AutoTest
                 cubos_en_cache_mb = MB(LutGalleryWindow.ParsedCacheBytes),
             };
             AppLog.Info($"Autotest galería: recorrer {steps} pasos, bloqueo {stallScroll:0} ms, {gal.ThumbsDone - doneBefore} miniaturas al pasar, memoria +{MB(memScroll - memBefore)} MB");
-            Shot(gal, "62f-galeria-al-final.png");
+            await ShotSettled(gal, "62f-galeria-al-final.png");
             if (stallScroll > 1500) Falla($"recorrer la lista trabó la interfaz {stallScroll:0} ms");
             if (memScroll - memBefore > 500L << 20) Falla($"recorrer subió la memoria {MB(memScroll - memBefore)} MB");
 
