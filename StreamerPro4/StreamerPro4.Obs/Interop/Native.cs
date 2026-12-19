@@ -148,6 +148,18 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_source_set_sync_offset(IntPtr source, long offset);
     [DllImport(Lib)] public static extern long obs_source_get_sync_offset(IntPtr source);
 
+    // --- Escuchar (monitoreo de audio, obs.h de 33.0.3). enum obs_monitoring_type: 0 NONE, 1 MONITOR_ONLY, 2 MONITOR_AND_OUTPUT.
+    public const int OBS_MONITORING_TYPE_NONE = 0;
+    public const int OBS_MONITORING_TYPE_MONITOR_ONLY = 1;
+    public const int OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT = 2;
+    [DllImport(Lib)] public static extern void obs_source_set_monitoring_type(IntPtr source, int type);
+    [DllImport(Lib)] public static extern int obs_source_get_monitoring_type(IntPtr source);
+    /// <summary>typedef bool (*obs_enum_audio_device_cb)(void *data, const char *name, const char *id);</summary>
+    [DllImport(Lib)] public static extern void obs_enum_audio_monitoring_devices(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, byte> cb, IntPtr data);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool obs_set_audio_monitoring_device([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+    [DllImport(Lib)] public static extern void obs_get_audio_monitoring_device(out IntPtr name, out IntPtr id);
+
     // --- Control de medios (obs.h 33.0.3, «Media controls») y señales de la fuente ---
     // enum obs_media_state (obs-source.h): NONE, PLAYING, OPENING, BUFFERING, PAUSED, STOPPED, ENDED, ERROR.
     public const int OBS_MEDIA_STATE_NONE = 0, OBS_MEDIA_STATE_PLAYING = 1, OBS_MEDIA_STATE_OPENING = 2, OBS_MEDIA_STATE_BUFFERING = 3,

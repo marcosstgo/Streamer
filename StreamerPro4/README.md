@@ -92,6 +92,33 @@ silenciar o bajar el video, o reclamar derechos).
   suena la «voz» (apagado, 15 dB, 8 dB y apagado otra vez); el video desmarcado en «Qué baja» no baja mientras el juego
   sí; y una voz bajita (−25 dBFS) que sin calibrar baja poco y calibrada baja lo escogido (± 2 dB).
 
+## Escuchar 🎧 (monitoreo)
+
+Para oír tú mismo, al momento y a la par con la vista previa, un video o la música que suena en Streamer Pro (p. ej.
+para comentar un recap en vivo; corillo.live tiene retraso).
+
+- **🎧 en cada tarjeta del mezclador**, junto al silencio: «Escuchar en tus audífonos (no cambia lo que sale al
+  stream)». Por dentro es `obs_source_set_monitoring_type`: prendido = `OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT`,
+  apagado = `NONE`. **Apagado de fábrica en todo** (para que no haga eco); se guarda por fuente (`Monitor` en
+  `escenas.json`; falta = apagado).
+- A un video o una música nuevos les sale **una sola vez** el consejo «¿Quieres escucharlo? Toca 🎧» (no lo prende;
+  un clic lo cierra). Queda anotado en `ajustes.json` (`MonitorHintShown`).
+- **Audio del escritorio** con 🎧: avisa «Esto puede hacer eco: tu escritorio ya se escucha», pero se deja.
+- **Ajustes → Audio → Escuchar por**: el aparato donde suena (`obs_set_audio_monitoring_device`), con
+  «Predeterminado de Windows» primero y los aparatos de `obs_enum_audio_monitoring_devices` con su nombre completo
+  (los canales de Sonar salen como «SteelSeries Sonar - Media», «… - Gaming», etc.). Se guarda en `ajustes.json`
+  (`MonitorDeviceId` y `MonitorDeviceName`); si el aparato guardado no está conectado sigue en la lista con su nombre.
+  Sin aparatos (una PC sin sonido) la lista trae solo el predeterminado y lo dice.
+- **Volumen al escuchar = el deslizador de la fuente** (así lo hace OBS), y el silencio también la calla. libobs no
+  tiene un volumen global de monitoreo, así que no hay deslizador aparte.
+- **Sincronía:** el monitoreo de OBS en Windows cuadra el audio de un video (`ffmpeg_source`) con el cuadro que se está
+  mostrando (si se adelanta lo aguanta, si se atrasa bota audio; margen de 75 ms) y le suma el retraso de la fuente. No se
+  agrega ningún búfer ni se cambia el búfer de audio de libobs: lo que sale a la transmisión queda igual.
+- El autotest lo prueba en vivo: nada prendido de fábrica; el video y el juego quedan en tipo 2 al prenderlos y 0 al
+  apagarlos; el nivel que sale no cambia (±1 dB); el escritorio avisa del eco; la lista de aparatos responde (en el
+  runner puede venir vacía); «Escuchar por» se guarda y libobs lo usa; y al reabrir el video vuelve con 🎧.
+  Capturas `12-escuchar-mezclador.png` y `13-ajustes-escuchar-por.png`.
+
 ## Imagen
 
 «Agregar fuente → Imagen» (PNG, JPG, GIF, BMP o WebP; `image_source` de OBS, con transparencia). Un PNG transparente de

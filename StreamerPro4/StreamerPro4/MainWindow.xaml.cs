@@ -294,6 +294,12 @@ public partial class MainWindow : Window
         if (_vm.SelectedSource is { } src && Confirm(L.F("s.confirmar.quitarfuente", src.Name))) _vm.RemoveSource(src);
     }
 
+    /// <summary>El consejo «¿Quieres escucharlo? Toca 🎧»: un clic lo cierra (no prende nada).</summary>
+    void ConsejoEscuchar_Click(object s, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((s as FrameworkElement)?.DataContext is AudioChannelVM ch) ch.ShowMonitorHint = false;
+    }
+
     void AudioQuitar_Click(object s, RoutedEventArgs e)
     {
         if ((s as FrameworkElement)?.DataContext is AudioChannelVM ch && Confirm(L.F("s.confirmar.quitarfuente", ch.Name)))

@@ -78,11 +78,13 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
@@ -97,7 +99,19 @@
                                 <Binding Path="CanDelay"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
                             </ToggleButton.Visibility>
                         </ToggleButton>
-                        <ToggleButton Grid.Column="3" IsChecked="{Binding Muted}" ToolTip="{DynamicResource s.mezcla.silenciar}">
+                        <!-- Escuchar 🎧: se oye en tus audífonos; lo que sale al stream no cambia (apagado de fábrica) -->
+                        <ToggleButton Grid.Column="3" IsChecked="{Binding Monitor}" Content="&#xE7F6;" ToolTip="{DynamicResource s.mezcla.escuchar.ayuda}">
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource B.AcentoClaro}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                        </ToggleButton>
+                        <ToggleButton Grid.Column="4" IsChecked="{Binding Muted}" ToolTip="{DynamicResource s.mezcla.silenciar}">
                             <ToggleButton.Style>
                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">
                                     <Setter Property="Content" Value="&#xE767;"/>
@@ -111,7 +125,7 @@
                             </ToggleButton.Style>
                         </ToggleButton>
                         <!-- Quitar: solo audios globales (los de un video se quitan quitando el video). -->
-                        <Button Grid.Column="4" Style="{StaticResource BotonIcono}" Content="&#xE74D;" Click="AudioQuitar_Click"
+                        <Button Grid.Column="5" Style="{StaticResource BotonIcono}" Content="&#xE74D;" Click="AudioQuitar_Click"
                                 ToolTip="{DynamicResource s.quitar}" Margin="2,0,0,0">
                             <Button.Visibility>
                                 <Binding Path="IsGlobal"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
@@ -196,6 +210,24 @@
                         <RepeatButton Grid.Column="3" Style="{StaticResource BotonIconoRepetir}" Content="&#xE710;" CommandParameter="10" Click="Retraso_Click" Delay="350" Interval="60"
                                       ToolTip="{DynamicResource s.mezcla.retraso.mas}"/>
                     </Grid>
+                    <!-- Escuchar: consejo de una sola vez (videos y música) y aviso de eco (audio del escritorio) -->
+                    <StackPanel Grid.Row="5">
+                        <Border Background="{StaticResource B.AcentoSuave}" CornerRadius="7" Padding="9,5" Margin="0,8,4,0" Cursor="Hand"
+                                MouseLeftButtonUp="ConsejoEscuchar_Click" ToolTip="{DynamicResource s.mezcla.escuchar.ayuda}">
+                            <Border.Visibility>
+                                <Binding Path="ShowMonitorHint"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                            </Border.Visibility>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7F6;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="{DynamicResource s.mezcla.escuchar.consejo}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding MonitorWarning}" FontSize="12" Foreground="{StaticResource B.Aviso}" TextWrapping="Wrap" Margin="0,8,4,0">
+                            <TextBlock.Visibility>
+                                <Binding Path="HasMonitorWarning"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                    </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>

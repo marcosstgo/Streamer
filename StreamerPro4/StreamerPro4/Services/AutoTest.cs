@@ -154,6 +154,8 @@ public sealed partial class AutoTest
 
         // Mezcla en vivo (mientras transmite): filtro de ruido y «bajar el juego cuando hablo».
         if (!string.IsNullOrEmpty(_o.AudioTestDir)) await CheckAudioMix();
+        // Escuchar 🎧: se prende y se apaga en libobs y lo que sale al stream no cambia.
+        await CheckMonitoring();
         bool shotTaken = false;
         while ((DateTime.Now - liveStart).TotalSeconds < _o.Seconds)
         {

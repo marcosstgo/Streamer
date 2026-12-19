@@ -345,4 +345,15 @@
     <sys:String x:Key="s.aj.v.error.servidor">The vertical server must start with rtmp:// or rtmps://.</sys:String>
     <sys:String x:Key="s.v.quitar">Shown in the vertical · click to hide it there</sys:String>
     <sys:String x:Key="s.v.mostrar">Not in the vertical · click to show it</sys:String>
+    <!-- Listen 🎧 (audio monitoring) -->
+    <sys:String x:Key="s.mezcla.escuchar.ayuda">Listen in your headphones (doesn't change what goes to the stream). Plays at this fader's volume.</sys:String>
+    <sys:String x:Key="s.mezcla.escuchar.consejo">Want to hear it? Tap 🎧</sys:String>
+    <sys:String x:Key="s.mezcla.escuchar.eco">This may echo: you already hear your desktop.</sys:String>
+    <sys:String x:Key="s.act.escuchar.on">Listening to “{0}” in your headphones</sys:String>
+    <sys:String x:Key="s.act.escuchar.eco">“{0}”: this may echo, you already hear your desktop</sys:String>
+    <sys:String x:Key="s.aj.audio">Audio</sys:String>
+    <sys:String x:Key="s.aj.escuchar">Listen through</sys:String>
+    <sys:String x:Key="s.aj.escuchar.predeterminado">Windows default</sys:String>
+    <sys:String x:Key="s.aj.escuchar.ayuda">Where sources with 🎧 on play (for example “SteelSeries Sonar - Media”). What goes to the stream doesn't change. Listening volume follows each mixer fader.</sys:String>
+    <sys:String x:Key="s.aj.escuchar.ninguno">No sound devices found: the Windows default will be used.</sys:String>
 </ResourceDictionary>

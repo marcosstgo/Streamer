@@ -67,6 +67,7 @@ public partial class SettingsWindow : Window
         Detectado.Text = EncoderChoice.IsNvenc(auto) ? L.T("s.aj.cod.hay.nvenc") : L.T("s.aj.cod.no.nvenc");
 
         InitVertical(focusVertical);
+        InitAudio();
 
         if (!vm.CanEditVideo)
         {
@@ -174,12 +175,44 @@ public partial class SettingsWindow : Window
             if (vs.Length > 0 && !StreamTarget.IsValidServer(vs)) { ShowError(L.T("s.aj.v.error.servidor")); return; }
             updated.VerticalServers[vd.Id] = vs;
         }
+        var dev = EscucharPor.SelectedItem as DeviceItem ?? new DeviceItem(_vm.Settings.MonitorDeviceName, _vm.Settings.MonitorDeviceId);
+        updated.MonitorDeviceId = dev.Id;
+        updated.MonitorDeviceName = dev.Id == AudioMonitoring.DefaultId ? AudioMonitoring.DefaultName : dev.Name;
         string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
         _vm.ApplySettings(updated, newKey, newVKey);
         Clave.Clear();
         VClave.Clear();
         Finish(true);
     }
+
+    // ================================================================ audio: «Escuchar por»
+
+    /// <summary>Un aparato de salida para «Escuchar por» (nombre completo, p. ej. «SteelSeries Sonar - Media»).</summary>
+    public sealed record DeviceItem(string Name, string Id)
+    {
+        public override string ToString() => Name;
+    }
+
+    /// <summary>Aparatos que ofrece la lista (para el autotest).</summary>
+    public IReadOnlyList<DeviceItem> MonitorDevices { get; private set; } = Array.Empty<DeviceItem>();
+
+    void InitAudio()
+    {
+        var list = _vm.MonitoringDeviceChoices();
+        MonitorDevices = list.Select(d => new DeviceItem(d.Name, d.Id)).ToList();
+        EscucharPor.ItemsSource = MonitorDevices;
+        EscucharPor.SelectedItem = MonitorDevices.FirstOrDefault(d => d.Id == _vm.Settings.MonitorDeviceId) ?? MonitorDevices[0];
+        // Solo «Predeterminado» = libobs no encontró aparatos de salida (p. ej. una PC sin sonido): se dice, no falla.
+        EscucharSinAparatos.Visibility = MonitorDevices.Count <= 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Escoge el aparato (autotest).</summary>
+    public void SelectMonitorDevice(string id) => EscucharPor.SelectedItem = MonitorDevices.FirstOrDefault(d => d.Id == id) ?? EscucharPor.SelectedItem;
+
+    /// <summary>Lleva la vista a la sección de audio y abre la lista (autotest: captura).</summary>
+    public void ShowAudioSection(bool open) { SeccionAudio.BringIntoView(); UpdateLayout(); EscucharPor.IsDropDownOpen = open; }
+
+    public void SaveForTest() => Guardar_Click(this, new RoutedEventArgs());
 
     // ================================================================ vertical
 

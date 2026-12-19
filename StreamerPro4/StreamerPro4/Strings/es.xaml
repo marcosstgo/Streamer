@@ -345,4 +345,15 @@
     <sys:String x:Key="s.aj.v.error.servidor">El servidor del vertical tiene que empezar con rtmp:// o rtmps://.</sys:String>
     <sys:String x:Key="s.v.quitar">Se ve en el vertical · toca para quitarla de ahí</sys:String>
     <sys:String x:Key="s.v.mostrar">No sale en el vertical · toca para ponerla</sys:String>
+    <!-- Escuchar 🎧 (monitoreo de audio) -->
+    <sys:String x:Key="s.mezcla.escuchar.ayuda">Escuchar en tus audífonos (no cambia lo que sale al stream). Se oye al volumen de este deslizador.</sys:String>
+    <sys:String x:Key="s.mezcla.escuchar.consejo">¿Quieres escucharlo? Toca 🎧</sys:String>
+    <sys:String x:Key="s.mezcla.escuchar.eco">Esto puede hacer eco: tu escritorio ya se escucha.</sys:String>
+    <sys:String x:Key="s.act.escuchar.on">Escuchando «{0}» en tus audífonos</sys:String>
+    <sys:String x:Key="s.act.escuchar.eco">«{0}»: esto puede hacer eco, tu escritorio ya se escucha</sys:String>
+    <sys:String x:Key="s.aj.audio">Audio</sys:String>
+    <sys:String x:Key="s.aj.escuchar">Escuchar por</sys:String>
+    <sys:String x:Key="s.aj.escuchar.predeterminado">Predeterminado de Windows</sys:String>
+    <sys:String x:Key="s.aj.escuchar.ayuda">Dónde suenan las fuentes con 🎧 prendido (por ejemplo «SteelSeries Sonar - Media»). Lo que sale al stream no cambia. El volumen al escuchar es el de cada deslizador del mezclador.</sys:String>
+    <sys:String x:Key="s.aj.escuchar.ninguno">No se encontraron aparatos de sonido: se usará el predeterminado de Windows.</sys:String>
 </ResourceDictionary>

@@ -209,6 +209,23 @@ public sealed class ObsSource : IDisposable
         return modes;
     });
 
+    /// <summary>
+    /// «Escuchar» (monitoreo de OBS): true = OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT (se oye en el aparato de
+    /// «Escuchar por» y sigue saliendo a la transmisión igual); false = OBS_MONITORING_TYPE_NONE.
+    /// </summary>
+    public bool Monitoring
+    {
+        get => Handle != IntPtr.Zero && obs_source_get_monitoring_type(Handle) == OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT;
+        set
+        {
+            var h = Handle;
+            if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_monitoring_type(h, value ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE));
+        }
+    }
+
+    /// <summary>El tipo de monitoreo tal como lo tiene libobs (0 nada, 1 solo escuchar, 2 escuchar y transmitir).</summary>
+    public int MonitoringType => Handle == IntPtr.Zero ? 0 : obs_source_get_monitoring_type(Handle);
+
     /// <summary>Retraso del audio en milisegundos (sync_offset; positivo = el audio sale más tarde, para cuadrar con una imagen atrasada).</summary>
     public int SyncOffsetMs
     {

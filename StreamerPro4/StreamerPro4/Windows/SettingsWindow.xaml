@@ -197,6 +197,24 @@
                 </StackPanel>
             </Border>
 
+            <!-- Audio: «Escuchar por» (el aparato donde suena 🎧 de cada fuente; no cambia lo que sale al stream) -->
+            <Border x:Name="SeccionAudio" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="&#xE7F6;" Style="{StaticResource T.Icono}" FontSize="14" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.audio}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.escuchar}" Style="{StaticResource Etiqueta}"/>
+                    <ComboBox x:Name="EscucharPor">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource s.aj.escuchar.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="EscucharSinAparatos" Text="{DynamicResource s.aj.escuchar.ninguno}" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Aviso}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
             <!-- Conexión e idioma -->
             <Border Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>

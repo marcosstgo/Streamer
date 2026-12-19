@@ -179,6 +179,35 @@ public sealed class AudioChannelVM : ObservableObject
         }
     }
 
+    /// <summary>Lo llama el estudio para prender o apagar «Escuchar» en libobs.</summary>
+    public Action<AudioChannelVM>? MonitorChanged { get; set; }
+
+    /// <summary>
+    /// «Escuchar» 🎧: se oye en tus audífonos (monitoreo de OBS «escuchar y transmitir»); lo que sale al stream no cambia.
+    /// Falta = apagado (nunca se prende solo, para que no haga eco). Se guarda en la fuente (<c>Monitor</c>).
+    /// </summary>
+    public bool Monitor
+    {
+        get => Config.Monitor;
+        set
+        {
+            if (Config.Monitor == value) return;
+            Config.Monitor = value;
+            if (value) ShowMonitorHint = false;
+            MonitorChanged?.Invoke(this);
+            Raise(); Raise(nameof(MonitorWarning)); Raise(nameof(HasMonitorWarning));
+            _changed();
+        }
+    }
+
+    bool _monitorHint;
+    /// <summary>Consejo de una sola vez en videos y música: «¿Quieres escucharlo? Toca 🎧» (no lo prende).</summary>
+    public bool ShowMonitorHint { get => _monitorHint; set => Set(ref _monitorHint, value); }
+
+    /// <summary>Audio del escritorio con «Escuchar» prendido: puede hacer eco (se permite igual).</summary>
+    public bool HasMonitorWarning => Config.Monitor && AudioMonitoring.EchoRisk(Config.Kind);
+    public string? MonitorWarning => HasMonitorWarning ? L.T("s.mezcla.escuchar.eco") : null;
+
     /// <summary>Lo llama el estudio para poner el retraso en libobs (sync_offset).</summary>
     public Action<AudioChannelVM>? DelayChanged { get; set; }
 

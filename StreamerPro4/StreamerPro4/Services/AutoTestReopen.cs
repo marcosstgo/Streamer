@@ -96,10 +96,33 @@ public sealed class AutoTestReopen
         await Task.Delay(500);
         CheckVertical();
         CheckColor();
+        CheckMonitor();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
         await CheckGallery(cam);
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
+    }
+
+    /// <summary>«Escuchar» que dejó --autotest: el video con 🎧 (y en libobs MONITOR_AND_OUTPUT), el juego sin él, y el aparato.</summary>
+    void CheckMonitor()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenMonitorFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenMonitorFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string videoId = e.GetProperty("video").GetString() ?? "", gameId = e.GetProperty("juego").GetString() ?? "", dev = e.GetProperty("aparato").GetString() ?? "";
+        var video = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == videoId);
+        var game = _vm.ChannelFor(gameId);
+        var libobsDev = _vm.Engine!.GetMonitoringDevice();
+        _result["escuchar"] = new
+        {
+            video_guardado = video?.Config.Monitor, video_tipo_libobs = video?.Obs?.MonitoringType,
+            juego_guardado = game?.Config.Monitor, juego_tipo_libobs = game?.Obs?.MonitoringType,
+            aparato = _vm.Settings.MonitorDeviceId, aparato_esperado = dev, aparato_libobs = libobsDev.Id,
+        };
+        if (video == null || !video.Config.Monitor || video.Obs?.MonitoringType != 2) _failures.Add("escuchar: al reabrir el video no volvió con 🎧 prendido");
+        if (gameId.Length > 0 && (game == null || game.Config.Monitor || game.Obs?.MonitoringType != 0)) _failures.Add("escuchar: al reabrir el juego no quedó apagado");
+        if (_vm.Settings.MonitorDeviceId != dev || libobsDev.Id != dev) _failures.Add($"escuchar: al reabrir «Escuchar por» es {_vm.Settings.MonitorDeviceId} / libobs {libobsDev.Id} (esperaba {dev})");
     }
 
     /// <summary>El LUT, su intensidad y los ajustes que dejó --autotest en la cámara de prueba vuelven, con sus filtros.</summary>

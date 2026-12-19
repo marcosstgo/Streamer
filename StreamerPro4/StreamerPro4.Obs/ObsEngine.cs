@@ -367,6 +367,40 @@ public sealed unsafe class ObsEngine : IDisposable
         return 1;
     }
 
+    /// <summary>
+    /// Aparatos de salida para «Escuchar por» (obs_enum_audio_monitoring_devices): nombre completo e id de WASAPI.
+    /// Sin aparatos (p. ej. el runner del CI) devuelve una lista vacía. No incluye «Predeterminado» (id «default»).
+    /// </summary>
+    public List<(string Name, string Id)> MonitoringDevices() => Invoke(() =>
+    {
+        var list = new List<(string, string)>();
+        var h = GCHandle.Alloc(list);
+        try { obs_enum_audio_monitoring_devices(&CollectMonitorDevice, GCHandle.ToIntPtr(h)); }
+        finally { h.Free(); }
+        return list;
+    });
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static byte CollectMonitorDevice(IntPtr param, IntPtr name, IntPtr id)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(param).Target is List<(string, string)> l) l.Add((Str(name) ?? "?", Str(id) ?? ""));
+        }
+        catch { }
+        return 1;
+    }
+
+    /// <summary>Por dónde se oye «Escuchar» (obs_set_audio_monitoring_device). id «default» = el predeterminado de Windows.</summary>
+    public bool SetMonitoringDevice(string name, string id) => Invoke(() => obs_set_audio_monitoring_device(name, id));
+
+    /// <summary>El aparato de «Escuchar» que tiene libobs ahora (nombre, id).</summary>
+    public (string Name, string Id) GetMonitoringDevice() => Invoke(() =>
+    {
+        obs_get_audio_monitoring_device(out IntPtr n, out IntPtr i);
+        return (Str(n) ?? "", Str(i) ?? "");
+    });
+
     /// <summary>¿Hay una salida que hable este protocolo? («RTMPS»: lo necesitan Kick y Facebook.)</summary>
     public bool SupportsProtocol(string protocol) => Invoke(() => obs_is_output_protocol_registered(protocol));
 
