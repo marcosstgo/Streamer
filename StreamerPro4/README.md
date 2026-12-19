@@ -206,6 +206,11 @@ nuevos, Mini 4 Pro, Osmo Pocket 3) **no tiene fórmula publicada**: no se incluy
 **Contraste suave** (negros y blancos más suaves) y **Noche gamer** (levanta las sombras con detalle y calma los colores
 saturados y brillantes de los LED sin tocar la piel). Las pruebas miden que cada uno haga lo que dice.
 
+**Costo medido** (CI, run 50467710259; un video de 1920×1080 a pantalla completa; el runner no tiene tarjeta y libobs
+dibuja con WARP en el CPU, así que es el peor caso): cuadro sin color **11 ms**, con LUT **35 ms** (+28 ms), con LUT y
+ajustes **51 ms** (+45 ms); mediana de 3 rondas alternadas. **Apagado = 0 filtros** (ni un paso de más). En una tarjeta de
+verdad un LUT es una lectura de textura 3D por píxel: se espera que no se note, pero falta medirlo en la PC de Marcos.
+
 ## Cámaras y capturadoras
 
 **+ Agregar fuente → Cámara**: la resolución y los cuadros por segundo salen de lo que **el aparato dice que da** (las
