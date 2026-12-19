@@ -258,7 +258,7 @@ public class LayoutTests
 
     [Theory]
     [InlineData(0.0, 720)]
-    [InlineData(0.205, 720)]
+    [InlineData(0.22, 720)]
     [InlineData(0.34, 1080)]
     [InlineData(0.07, 243)]
     public void Pad_matches_the_filter(double fraction, int minSide) =>

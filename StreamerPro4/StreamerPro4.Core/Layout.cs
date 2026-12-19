@@ -68,7 +68,7 @@ public sealed class SourceStyle
     /// Espacio alrededor para que quepa la sombra, en fracción del lado corto: su corrimiento más tres veces su
     /// desenfoque (más allá es invisible). Sin sombra, nada. Menos espacio = menos píxeles que dibujar.
     /// </summary>
-    public double PadFraction => Shadow ? 0.07 + 0.27 * Math.Clamp(Softness, 0, 1) : 0.0;
+    public double PadFraction => Shadow ? 0.08 + 0.28 * Math.Clamp(Softness, 0, 1) : 0.0;
 
     public SourceStyle Clone() => (SourceStyle)MemberwiseClone();
 

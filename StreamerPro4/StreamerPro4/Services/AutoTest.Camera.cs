@@ -176,26 +176,41 @@ public sealed partial class AutoTest
                 }
             }
 
-            // Costo: con estilo (redondeada + sombra, lo de fábrica) contra «Limpia» (sin filtro). Y apagado no corre.
-            int n0 = ObsStyleFilter.Renders;
-            await Task.Delay(2000);
-            int perSecOn = (ObsStyleFilter.Renders - n0) / 2;
-            double msOn = await FrameMedianMs();
-            _vm.SetStyle(cam, SourceStyle.Preset(SourceStyle.PresetClean));
-            await Task.Delay(800);
-            n0 = ObsStyleFilter.Renders;
-            await Task.Delay(2000);
-            int perSecOff = (ObsStyleFilter.Renders - n0) / 2;
-            double msOff = await FrameMedianMs();
-            // Solo la forma (redondeada, sin sombra ni borde): separa el costo del paso por textura del de la sombra.
+            // Costo: con estilo (redondeada + sombra, lo de fábrica) contra «Limpia» (sin filtro), alternando tres veces
+            // (el runner está ocupado con x264 y WARP: un solo par de medidas sale con mucho ruido). Y apagado no corre.
+            var on = new List<double>(); var off = new List<double>(); var shape = new List<double>();
+            int perSecOn = 0, perSecOff = 0;
             var shapeOnly = SourceStyle.Preset(SourceStyle.PresetRounded);
             shapeOnly.Shadow = false;
-            _vm.SetStyle(cam, shapeOnly);
-            await Task.Delay(800);
-            double msShape = await FrameMedianMs();
+            for (int round = 0; round < 3; round++)
+            {
+                _vm.SetStyle(cam, SourceStyle.Preset(SourceStyle.PresetClean));
+                await Task.Delay(700);
+                int n0 = ObsStyleFilter.Renders;
+                off.Add(await FrameMedianMs(6));
+                if (round == 0) perSecOff = ObsStyleFilter.Renders - n0;
+                _vm.SetStyle(cam, SourceStyle.Preset(SourceStyle.PresetRounded));
+                await Task.Delay(700);
+                n0 = ObsStyleFilter.Renders;
+                var t0 = DateTime.Now;
+                on.Add(await FrameMedianMs(6));
+                if (round == 0) perSecOn = (int)((ObsStyleFilter.Renders - n0) / Math.Max(0.5, (DateTime.Now - t0).TotalSeconds));
+                _vm.SetStyle(cam, shapeOnly);
+                await Task.Delay(700);
+                shape.Add(await FrameMedianMs(6));
+            }
             _vm.SetStyle(cam, SourceStyle.Preset(SourceStyle.PresetRounded));
-            r["costo"] = new { cuadro_ms_con_estilo = msOn, cuadro_ms_solo_forma = msShape, cuadro_ms_sin_estilo = msOff, diferencia_ms = Math.Round(msOn - msOff, 3), dibujos_por_segundo_con_estilo = perSecOn, dibujos_por_segundo_sin_estilo = perSecOff, nota = "runner sin tarjeta: libobs dibuja con WARP (el CPU hace de tarjeta)" };
-            AppLog.Info($"Autotest cámara: tiempo de cuadro con estilo {msOn:0.000} ms, solo la forma {msShape:0.000} ms, sin estilo {msOff:0.000} ms; el filtro se dibuja {perSecOn}/s con estilo y {perSecOff}/s sin él");
+            static double Med(List<double> v) { var c = v.OrderBy(x => x).ToList(); return Math.Round(c[c.Count / 2], 3); }
+            double msOn = Med(on), msOff = Med(off), msShape = Med(shape);
+            var diffs = on.Zip(off, (a, b) => a - b).ToList();
+            r["costo"] = new
+            {
+                cuadro_ms_con_estilo = msOn, cuadro_ms_solo_forma = msShape, cuadro_ms_sin_estilo = msOff,
+                diferencia_ms = Med(diffs), rondas_con = on, rondas_sin = off, rondas_forma = shape,
+                dibujos_por_segundo_con_estilo = perSecOn, dibujos_en_rondas_sin_estilo = perSecOff,
+                nota = "runner sin tarjeta: libobs dibuja con WARP (el CPU hace de tarjeta) y el CPU está casi lleno con x264",
+            };
+            AppLog.Info($"Autotest cámara: tiempo de cuadro (mediana de 3 rondas) con estilo {msOn:0.000} ms, solo la forma {msShape:0.000} ms, sin estilo {msOff:0.000} ms, diferencia {Med(diffs):0.000} ms; el filtro se dibuja {perSecOn}/s con estilo y {perSecOff} veces sin él");
             if (perSecOn < 10) _failures.Add($"cámara: el filtro de estilo casi no se dibuja ({perSecOn}/s)");
             if (perSecOff != 0) _failures.Add($"cámara: sin estilo el filtro sigue corriendo ({perSecOff}/s)");
 

@@ -213,7 +213,8 @@ public static unsafe class ObsStyleFilter
             gs_effect_set_float(_pShadowA, look.Shadow ? 0.6f : 0f);
             double soft = Math.Clamp(look.Softness, 0, 1);
             gs_effect_set_float(_pSigma, (float)Math.Max(0.5, (0.02 + 0.08 * soft) * m));
-            v[0] = 0; v[1] = (float)((0.01 + 0.03 * soft) * m); gs_effect_set_vec2(_pShadowOff, v);
+            // Corrimiento hacia abajo (luz de arriba). Corrimiento + 3 desenfoques = SourceStyle.PadFraction.
+            v[0] = 0; v[1] = (float)((0.02 + 0.04 * soft) * m); gs_effect_set_vec2(_pShadowOff, v);
             // Achicada mucho (p. ej. 1080p a un 25 %): 4 muestras por píxel para que la imagen no titile.
             gs_effect_set_float(_pBox, scale < 0.75 ? (float)(0.25 / scale) : 0f);
 
