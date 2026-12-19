@@ -1,0 +1,47 @@
+using StreamerPro4.Core;
+
+namespace StreamerPro4.ViewModels;
+
+/// <summary>Los dos lienzos que se editan en la vista previa.</summary>
+public enum CanvasKind { Horizontal, Vertical }
+
+/// <summary>
+/// Lo que la vista previa necesita de un lienzo para mover y cambiar el tamaño de las fuentes con el ratón.
+/// El horizontal y el vertical lo implementan con las mismas reglas (pegar, esquinas, Shift libre); el vertical además
+/// deja mover lo que se ve dentro de la región (el recorte) cuando la fuente llena su región.
+/// </summary>
+public interface ICanvasEditor
+{
+    CanvasKind Kind { get; }
+    (int W, int H) CanvasSize { get; }
+    LayoutRect VisibleRect(SourceVM s);
+    SourceVM? HitTest(double x, double y);
+    void SetVisibleRect(SourceVM s, LayoutRect visible, bool stretch, bool final);
+    bool IsCircle(SourceVM s);
+    bool IsStretch(SourceVM s);
+    /// <summary>¿Arrastrar adentro mueve el recorte (y no la fuente)? Solo en el vertical, con la fuente llenando su región.</summary>
+    bool PansCrop(SourceVM s);
+    /// <summary>Mueve el recorte <paramref name="dx"/>, <paramref name="dy"/> (lienzo) desde <paramref name="startFocus"/>.</summary>
+    void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final);
+    (double X, double Y) Focus(SourceVM s);
+    /// <summary>¿Se ve en este lienzo? (para escogerla y dibujarle los tiradores)</summary>
+    bool Shows(SourceVM s);
+}
+
+/// <summary>El lienzo horizontal (el de siempre): pasa todo al estudio.</summary>
+sealed class HorizontalEditor : ICanvasEditor
+{
+    readonly StudioViewModel _vm;
+    public HorizontalEditor(StudioViewModel vm) { _vm = vm; }
+    public CanvasKind Kind => CanvasKind.Horizontal;
+    public (int W, int H) CanvasSize => Obs.ObsEngine.Canvas;
+    public LayoutRect VisibleRect(SourceVM s) => _vm.VisibleRect(s);
+    public SourceVM? HitTest(double x, double y) => _vm.HitTest(x, y);
+    public void SetVisibleRect(SourceVM s, LayoutRect visible, bool stretch, bool final) => _vm.SetVisibleRect(s, visible, stretch, final);
+    public bool IsCircle(SourceVM s) => s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
+    public bool IsStretch(SourceVM s) => s.Config.Transform?.Stretch == true;
+    public bool PansCrop(SourceVM s) => false;
+    public void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final) { }
+    public (double X, double Y) Focus(SourceVM s) => (0.5, 0.5);
+    public bool Shows(SourceVM s) => s.Config.Visible && s.Obs != null && !s.Config.IsAudioOnly;
+}

@@ -20,10 +20,27 @@ public sealed record StyleLook(
     double BorderPx,        // grosor en píxeles del lienzo
     byte R, byte G, byte B, // color del borde (sRGB)
     double BoxW, double BoxH,  // tamaño de la caja de la escena (píxeles del lienzo): de ahí sale la escala
-    double PadFraction)        // espacio para la sombra, fracción del lado corto (SourceStyle.PadFraction)
+    double PadFraction,        // espacio para la sombra, fracción del lado corto (SourceStyle.PadFraction)
+    double Zoom = 1,           // acercar dentro de la forma (1..3)
+    double FocusX = 0.5,       // qué parte de la fuente va al centro (fracciones de la fuente)
+    double FocusY = 0.5)
 {
     /// <summary>Píxeles de la fuente por cada lado. La misma cuenta que LayoutMath.PadPixels (hay una prueba).</summary>
     public static uint PadPixels(double fraction, uint minSide) => (uint)Math.Ceiling(fraction * minSide) + 2;
+
+    /// <summary>
+    /// Esquina de arriba a la izquierda (píxeles de la fuente) de lo que se ve con el acercamiento, y el zoom ya metido en
+    /// 1..3. La misma cuenta que ZoomMath.Window del núcleo (hay una prueba).
+    /// </summary>
+    public static (double X, double Y, double Zoom) Window(double sw, double sh, double vw, double vh, double zoom, double fx, double fy)
+    {
+        double z = double.IsNaN(zoom) || double.IsInfinity(zoom) ? 1 : Math.Clamp(zoom, 1, 3);
+        if (double.IsNaN(fx) || double.IsInfinity(fx)) fx = 0.5;
+        if (double.IsNaN(fy) || double.IsInfinity(fy)) fy = 0.5;
+        double w = Math.Min(sw, Math.Max(1e-6, vw / z)), h = Math.Min(sh, Math.Max(1e-6, vh / z));
+        double cx = Math.Clamp(fx * sw, w / 2, sw - w / 2), cy = Math.Clamp(fy * sh, h / 2, sh - h / 2);
+        return (cx - w / 2, cy - h / 2, z);
+    }
 }
 
 /// <summary>
@@ -56,7 +73,7 @@ public static unsafe class ObsStyleFilter
     static int _renders;
 
     // parámetros del efecto (se buscan una vez)
-    static IntPtr _pOut, _pShape, _pSrc, _pCrop, _pPad, _pRadius, _pAa, _pBorderW, _pBorderCol, _pShadowA, _pSigma, _pShadowOff, _pBox;
+    static IntPtr _pOut, _pShape, _pSrc, _pCrop, _pZoomInv, _pPad, _pRadius, _pAa, _pBorderW, _pBorderCol, _pShadowA, _pSigma, _pShadowOff, _pBox;
 
     /// <summary>Cuántas veces se dibujó el filtro (para el autotest: prueba de que de verdad corre en la tarjeta).</summary>
     public static int Renders => _renders;
@@ -184,7 +201,7 @@ public static unsafe class ObsStyleFilter
             if (!Instances.TryGetValue(data, out var inst)) return;
             IntPtr src = inst.Source;
             var look = inst.Look;
-            if (look == null || _effectFailed || !EnsureEffect() || !Geometry(inst, look, out uint sw, out uint sh, out uint cw, out uint ch, out uint pad))
+            if (ObsMirror.Bypassing || look == null || _effectFailed || !EnsureEffect() || !Geometry(inst, look, out uint sw, out uint sh, out uint cw, out uint ch, out uint pad))
             {
                 obs_source_skip_video_filter(src);
                 return;
@@ -202,7 +219,12 @@ public static unsafe class ObsStyleFilter
             v[0] = ow; v[1] = oh; gs_effect_set_vec2(_pOut, v);
             v[0] = cw; v[1] = ch; gs_effect_set_vec2(_pShape, v);
             v[0] = sw; v[1] = sh; gs_effect_set_vec2(_pSrc, v);
-            v[0] = (sw - cw) / 2f; v[1] = (sh - ch) / 2f; gs_effect_set_vec2(_pCrop, v);
+            // Acercar: la forma enseña una ventana de la fuente (cw/zoom × ch/zoom) centrada en el foco y metida en la
+            // fuente. A 1× y en el centro es lo de siempre (el círculo, el cuadrado del medio). Mismo paso, una
+            // multiplicación más por píxel.
+            var (wx, wy, zoom) = StyleLook.Window(sw, sh, cw, ch, look.Zoom, look.FocusX, look.FocusY);
+            v[0] = (float)wx; v[1] = (float)wy; gs_effect_set_vec2(_pCrop, v);
+            gs_effect_set_float(_pZoomInv, (float)(1.0 / zoom));
             gs_effect_set_float(_pPad, pad);
             double radius = look.Circle ? m / 2 : Math.Clamp(look.Radius, 0, 0.5) * m;
             gs_effect_set_float(_pRadius, (float)radius);
@@ -216,7 +238,9 @@ public static unsafe class ObsStyleFilter
             // Corrimiento hacia abajo (luz de arriba). Corrimiento + 3 desenfoques = SourceStyle.PadFraction.
             v[0] = 0; v[1] = (float)((0.02 + 0.04 * soft) * m); gs_effect_set_vec2(_pShadowOff, v);
             // Achicada mucho (p. ej. 1080p a un 25 %): 4 muestras por píxel para que la imagen no titile.
-            gs_effect_set_float(_pBox, scale < 0.75 ? (float)(0.25 / scale) : 0f);
+            // Con zoom cada píxel de la fuente se ve más grande: cuenta la escala de verdad.
+            double eff = scale * zoom;
+            gs_effect_set_float(_pBox, eff < 0.75 ? (float)(0.25 / eff) : 0f);
 
             gs_blend_state_push();
             gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA); // el efecto da alfa premultiplicado
@@ -246,7 +270,7 @@ public static unsafe class ObsStyleFilter
         }
         if (err != null) bfree(err);
         IntPtr P(string n) { byte[] b = Encoding.UTF8.GetBytes(n + "\0"); fixed (byte* p = b) return gs_effect_get_param_by_name(e, p); }
-        _pOut = P("out_size"); _pShape = P("shape_size"); _pSrc = P("src_size"); _pCrop = P("crop_off"); _pPad = P("pad");
+        _pOut = P("out_size"); _pShape = P("shape_size"); _pSrc = P("src_size"); _pCrop = P("crop_off"); _pZoomInv = P("zoom_inv"); _pPad = P("pad");
         _pRadius = P("radius"); _pAa = P("aa"); _pBorderW = P("border_w"); _pBorderCol = P("border_col");
         _pShadowA = P("shadow_a"); _pSigma = P("shadow_sigma"); _pShadowOff = P("shadow_off"); _pBox = P("box_tap");
         _effect = e;
@@ -265,6 +289,7 @@ uniform float2 out_size;
 uniform float2 shape_size;
 uniform float2 src_size;
 uniform float2 crop_off;
+uniform float zoom_inv;
 uniform float pad;
 uniform float radius;
 uniform float aa;
@@ -334,7 +359,7 @@ float4 PSStyle(VertData v_in) : TARGET
 	// calcula la sombra: menos trabajo por píxel (SampleLevel deja saltar de verdad; no hay mipmaps).
 	float4 fg = float4(0.0, 0.0, 0.0, 0.0);
 	if (cov > 0.0) {
-		float4 cam = sample_cam(crop_off + px - float2(pad, pad));
+		float4 cam = sample_cam(crop_off + (px - float2(pad, pad)) * zoom_inv);
 		float bcov = border_w > 0.0 ? saturate(0.5 + (d + border_w) / aa) : 0.0;
 		fg = lerp(cam, float4(border_col.rgb, 1.0), bcov) * cov;
 		if (fg.a >= 0.999)

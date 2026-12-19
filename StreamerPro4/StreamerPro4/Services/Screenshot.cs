@@ -18,6 +18,24 @@ public static class Screenshot
         return src != null && SavePng(src, path);
     }
 
+    /// <summary>
+    /// Igual que <see cref="Save"/>, pero después de que WPF dibuje lo último que cambió: PrintWindow toma el último
+    /// cuadro presentado y, en el runner sin tarjeta (WARP), ese cuadro llega tarde (la captura salía un paso atrás).
+    /// </summary>
+    public static async Task<bool> SaveSettledAsync(Window window, string path)
+    {
+        await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        var tcs = new TaskCompletionSource();
+        int frames = 0;
+        EventHandler h = (_, _) => { if (++frames >= 4) tcs.TrySetResult(); };
+        System.Windows.Media.CompositionTarget.Rendering += h;
+        window.InvalidateVisual();
+        await Task.WhenAny(tcs.Task, Task.Delay(2000));
+        System.Windows.Media.CompositionTarget.Rendering -= h;
+        await Task.Delay(700);
+        return Save(window, path);
+    }
+
     /// <summary>Captura una ventana con PrintWindow (incluye D3D11). null si no se pudo.</summary>
     public static BitmapSource? Capture(IntPtr hwnd)
     {

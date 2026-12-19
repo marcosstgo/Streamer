@@ -60,7 +60,7 @@ public sealed partial class AutoTest
         try
         {
             // Vigilante: si algo se cuelga, salir con error igual.
-            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 180)).ContinueWith(_ =>
+            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 600)).ContinueWith(_ =>
             {
                 AppLog.Error("Autotest: se acabó el tiempo");
                 Environment.Exit(21);
@@ -154,6 +154,8 @@ public sealed partial class AutoTest
 
         // Mezcla en vivo (mientras transmite): filtro de ruido y «bajar el juego cuando hablo».
         if (!string.IsNullOrEmpty(_o.AudioTestDir)) await CheckAudioMix();
+        // Escuchar 🎧: se prende y se apaga en libobs y lo que sale al stream no cambia.
+        await CheckMonitoring();
         bool shotTaken = false;
         while ((DateTime.Now - liveStart).TotalSeconds < _o.Seconds)
         {
@@ -163,6 +165,7 @@ public sealed partial class AutoTest
             if (!shotTaken && (DateTime.Now - liveStart).TotalSeconds >= 15)
             {
                 Shot("02-en-vivo.png"); shotTaken = true;
+                await CheckHorizontalHasNoVertical("en_vivo");
                 await CheckPreviewOff();
                 await CheckCamera();
             }
@@ -196,6 +199,12 @@ public sealed partial class AutoTest
         if (t != null && t.Dropped != 0) _failures.Add($"{t.Dropped} cuadros perdidos");
 
         await CheckLogDebounce();
+
+        // Color con LUT (video en S-Log3, píxeles en el lienzo, galería, costo) y capturadoras.
+        await CheckColor();
+
+        // Salida vertical (9:16): formatos, plantillas, recorte, los dos en vivo, cortar solo el vertical, solo vertical.
+        await CheckVertical();
 
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
@@ -276,6 +285,12 @@ public sealed partial class AutoTest
         }
         if (_vm.SelectedScene != null && _vm.Scenes.Count > 1) _vm.RemoveScene(_vm.SelectedScene);
         _result["escenas_despues"] = _vm.Scenes.Count;
+
+        // Lista de videos (en una escena aparte, sin transmitir).
+        await CheckVideoPlaylist();
+
+        // Lo último: color en la cámara de prueba, para ver que vuelve al reabrir.
+        await LeaveColorForReopen();
 
         return _failures.Count == 0 ? 0 : 10;
     }

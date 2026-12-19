@@ -67,6 +67,33 @@ prende, la música empieza al salir en vivo y se pausa al terminar. Se guarda po
 **La música que suena en una transmisión tiene que tener licencia para usarse en vivo** (si no, la plataforma puede
 silenciar o bajar el video, o reclamar derechos).
 
+## Lista de videos
+
+**+ Agregar fuente → Video o archivo** pregunta **Un archivo** (como siempre: un video en bucle) o **Una carpeta
+(lista)**: toca los videos de la carpeta uno tras otro (mp4, mkv, mov, webm, flv, ts, m4v y avi; lo demás se ignora).
+Opciones: orden **Por nombre** o **Al azar**, **Repetir la lista** (prendido de fábrica) y **Entre videos**: **Cambio rápido**
+(de fábrica) o **1 segundo en negro**.
+
+- Es la misma `ffmpeg_source` de siempre (sin VLC ni otro plugin): al llegar `media_ended` se cambia `local_file`, igual
+  que en «Música» (el mismo `MusicPlayer`). La fuente y su elemento de escena son los mismos, así que la **posición,
+  tamaño, estilo y color no cambian** al pasar de un video a otro (un video de otro tamaño cabe en la misma caja).
+- **Cambio rápido** (antes «Sin pausa»): el siguiente entra en cuanto termina el anterior, pero **puede verse un instante
+  de negro**: con `clear_on_media_end` y `looping` apagados, `ffmpeg_source_start` borra la imagen al abrir el archivo
+  nuevo (`obs_source_output_video(s->source, NULL)`, obs-ffmpeg-source.c L327–330 de OBS 33.0.3), así que el último
+  cuadro no tapa el cambio. Quitar ese hueco pediría una segunda fuente que precargue el siguiente (duplicaría la
+  decodificación); por ahora no se promete. **Con pausa**: la fuente se limpia al terminar y el
+  siguiente entra a los 1000 ms.
+- **Leer con la tarjeta** se decide solo por cada video (más de 1920×1080 → tarjeta), cuando FFmpeg dice su tamaño. Si
+  se cambia a mano en la tarjeta, se queda así para toda la lista (`hw_decode_manual`).
+- La tarjeta del mezclador trae lo mismo que Música: el video que suena, «n / total», ⏮ ⏯ ⏭, **Empezar la lista al salir
+  en vivo** (apagado de fábrica) y 🎧. **Nunca toca sola**: al abrir la app queda escogido el último video, en pausa y
+  sin leer nada, hasta ▶.
+- En `escenas.json`: `playlist`, `folder`, `shuffle`, `repeat`, `gap_ms`, `track` / `track_file` (el video actual) y
+  `play_on_live`, en la fuente.
+- El autotest (`--video-list`, tres videos de 3 s, el segundo de 640×360) lo agrega en una escena aparte con la caja en
+  una esquina: abre en pausa, pasa solo al segundo, ⏭ ⏭ da la vuelta, ⏮ vuelve, del último pasa solo al primero, la caja
+  no cambia con el video chico y al reabrir vuelve en pausa en el mismo video. Captura `14-lista-videos.png`.
+
 ## Mezcla de audio
 
 - **Niveles de fábrica (solo fuentes nuevas; lo guardado no se toca):** micrófono 0 dB; audio del sistema (juego, apps)
@@ -91,6 +118,33 @@ silenciar o bajar el video, o reclamar derechos).
 - El autotest (`--audio CARPETA`) lo mide transmitiendo: ruido blanco con y sin RNNoise; un «juego» que baja cuando
   suena la «voz» (apagado, 15 dB, 8 dB y apagado otra vez); el video desmarcado en «Qué baja» no baja mientras el juego
   sí; y una voz bajita (−25 dBFS) que sin calibrar baja poco y calibrada baja lo escogido (± 2 dB).
+
+## Escuchar 🎧 (monitoreo)
+
+Para oír tú mismo, al momento y a la par con la vista previa, un video o la música que suena en Streamer Pro (p. ej.
+para comentar un recap en vivo; corillo.live tiene retraso).
+
+- **🎧 en cada tarjeta del mezclador**, junto al silencio: «Escuchar en tus audífonos (no cambia lo que sale al
+  stream)». Por dentro es `obs_source_set_monitoring_type`: prendido = `OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT`,
+  apagado = `NONE`. **Apagado de fábrica en todo** (para que no haga eco); se guarda por fuente (`Monitor` en
+  `escenas.json`; falta = apagado).
+- A un video o una música nuevos les sale **una sola vez** el consejo «¿Quieres escucharlo? Toca 🎧» (no lo prende;
+  un clic lo cierra). Queda anotado en `ajustes.json` (`MonitorHintShown`).
+- **Audio del escritorio** con 🎧: avisa «Esto puede hacer eco: tu escritorio ya se escucha», pero se deja.
+- **Ajustes → Audio → Escuchar por**: el aparato donde suena (`obs_set_audio_monitoring_device`), con
+  «Predeterminado de Windows» primero y los aparatos de `obs_enum_audio_monitoring_devices` con su nombre completo
+  (los canales de Sonar salen como «SteelSeries Sonar - Media», «… - Gaming», etc.). Se guarda en `ajustes.json`
+  (`MonitorDeviceId` y `MonitorDeviceName`); si el aparato guardado no está conectado sigue en la lista con su nombre.
+  Sin aparatos (una PC sin sonido) la lista trae solo el predeterminado y lo dice.
+- **Volumen al escuchar = el deslizador de la fuente** (así lo hace OBS), y el silencio también la calla. libobs no
+  tiene un volumen global de monitoreo, así que no hay deslizador aparte.
+- **Sincronía:** el monitoreo de OBS en Windows cuadra el audio de un video (`ffmpeg_source`) con el cuadro que se está
+  mostrando (si se adelanta lo aguanta, si se atrasa bota audio; margen de 75 ms) y le suma el retraso de la fuente. No se
+  agrega ningún búfer ni se cambia el búfer de audio de libobs: lo que sale a la transmisión queda igual.
+- El autotest lo prueba en vivo: nada prendido de fábrica; el video y el juego quedan en tipo 2 al prenderlos y 0 al
+  apagarlos; el nivel que sale no cambia (±1 dB); el escritorio avisa del eco; la lista de aparatos responde (en el
+  runner puede venir vacía); «Escuchar por» se guarda y libobs lo usa; y al reabrir el video vuelve con 🎧.
+  Capturas `12-escuchar-mezclador.png` y `13-ajustes-escuchar-por.png`.
 
 ## Imagen
 
@@ -132,9 +186,9 @@ No hay recorte (crop) todavía.
 ## Cámara
 
 **+ Agregar fuente → Cámara** (`dshow_input` de `win-dshow`, que ahora va en el paquete; el CI falla si falta).
-Se escoge la cámara y la resolución (de fábrica la que la cámara prefiera; si se escoge una, 30 o 60 fps). La cámara se
-suelta cuando no se ve (`deactivate_when_not_showing`): otra escena, ojo apagado o quitarla. El audio que traiga la
-cámara no entra a la mezcla (el micrófono va por **Micrófono**). Una cámara nueva llega **abajo a la derecha, redondeada
+Se escoge la cámara, la resolución y los fps que el aparato da (ver «Cámaras y capturadoras»). La cámara se
+suelta cuando no se ve (`deactivate_when_not_showing`): otra escena, ojo apagado o quitarla (salvo con «Mantener activa»).
+El audio que traiga la cámara no entra a la mezcla de fábrica (el micrófono va por **Micrófono**). Una cámara nueva llega **abajo a la derecha, redondeada
 y con sombra, sin borde**; todo se cambia con un clic.
 
 **Estilo** (botón en la barra de la vista previa, sirve para cualquier fuente de imagen): estilos de un clic **Limpia**,
@@ -161,6 +215,130 @@ forma» cueste igual que con sombra dice que en WARP lo caro es el paso por una 
 tarjeta de verdad es un dibujo más de un rectángulo de ~400×260 px: se espera despreciable, **falta medirlo en la PC**.
 En todas las corridas: 0 cuadros perdidos al transmitir, y con «Limpia» el filtro no se dibuja ni una vez.
 
+**Colores del borde** (una fila que pasa a dos como mucho): primero los de Corillo, sacados de la web
+(`public/assets/player2.css` y el logo La Ronda): **naranja Corillo `#FF5A1F`** (el primero y más grande), rojo en vivo
+`#FF2D55`, naranja La Ronda `#FF6A3D`, amarillo `#FFD23F` y noche `#06143F`; después blanco, cian, rosa, verde azulado,
+negro, verde, azul y morado. El último es **«+»**: un color propio con un campo de tono y saturación, brillo, el hex
+(`#RRGGBB`, Enter) y **Usar**; recuerda los **últimos 3** (en `ajustes.json`, `RecentBorderColors`). Con un color propio
+puesto, el «+» se llena con él.
+
+### Acercar dentro de la forma
+
+Para cuando sobra pared arriba de la cabeza: en **Estilo**, **Acercar** (100 % a 300 %) y **Encuadre** (un cuadrito con
+la forma de la fuente: el rectángulo naranja es lo que se ve y el punto su centro; se arrastra para escoger qué parte
+se ve) con **Centrar**. En la vista previa: la **rueda del ratón sobre la fuente escogida** acerca o aleja alrededor del
+ratón (el punto debajo del ratón se queda quieto) y **Alt + arrastrar** mueve el encuadre (como mover una foto detrás
+de un marco). Arrastrar sin Alt sigue moviendo la fuente y las esquinas siguen cambiando el tamaño. El panel lo dice:
+«Rueda: acercar · Alt + arrastrar: encuadre». Se ve al momento; la rueda y el deslizador guardan medio segundo después
+del último cambio. Sirve para cualquier fuente con estilo (cámara, video, imagen) y el vertical tiene el suyo.
+
+- La forma no cambia de tamaño: adentro se ve una ventana de la fuente de (vista ÷ zoom), con su centro en el foco y
+  **nunca fuera de la fuente** (el foco se queda en lo posible). La vista es la fuente entera, el cuadrado del centro en
+  el círculo (a 100 % el círculo se puede correr a los lados) o la franja del vertical.
+- **Con forma** (redondeada, círculo, con borde): en el **mismo paso** del filtro `sp4_estilo`, con lectura bilineal; es
+  una multiplicación más por píxel (`crop_off + (px − pad) × 1/zoom`). Achicada, las 4 muestras cuentan el zoom.
+- **«Limpia»**: con el **recorte (crop) del elemento** de la escena, que es gratis: sigue **sin filtro**. A 100 % no hay recorte.
+- **Vertical**: su propio zoom y encuadre (no toca el horizontal). La franja que se llena recorta la ventana acercada; a
+  100 % manda el punto de recorte de siempre. Cambiar de plantilla no pierde el zoom (la burbuja flotante lo hereda).
+- Se guarda en el estilo de cada lienzo en `escenas.json` (`Zoom`, `FocusX`, `FocusY`); un archivo viejo abre a 100 %
+  centrado. Cambiar de estilo de un clic no pierde el zoom.
+
+**Costo medido** (CI, run 50511445344; la cámara de prueba en círculo con borde, transmitiendo con x264; WARP en el CPU,
+el peor caso): cuadro a 100 % **54.6 ms**, a 160 % **52.6 ms** (−1.9 ms: ruido; mediana de 3 rondas alternadas); el
+filtro se dibuja igual en los dos (139 contra 141 veces). Es el mismo paso: acercar **no cuesta**. «Limpia» acercada: 0
+filtros. Falta medirlo en la PC.
+
+## Color (LUT) para cámaras en Log
+
+Botón **Color** en la barra de la vista previa (cualquier fuente de imagen menos «Color»). Apagado de fábrica: **sin nada
+puesto no hay filtro** en la fuente (el CI lo comprueba contando los filtros de libobs).
+
+- **LUT** (`clut_filter` de OBS, `.cube` o `.png` de 512×512) con **intensidad** de 0 a 100 % (`clut_amount`). «Quitar»
+  quita el filtro. «Usar …» pone el último LUT que se escogió en cualquier fuente.
+- **Ajustes rápidos** (cerrados de fábrica): exposición, contraste, temperatura y saturación con `color_filter_v2`. Solo
+  se pone el filtro si alguno no está en el medio.
+- **Antes / después**: un clic lo deja (sin color en todas las fuentes, no se guarda); aguantado, vuelve al soltar.
+- Orden en libobs: **LUT → ajustes → estilo** (forma, sombra, borde), así la sombra y el borde no se tiñen. El vertical
+  usa la misma fuente: sale con el mismo color.
+- Se guarda por fuente en `escenas.json` (`Color`: `Lut`, `Amount`, `Exposure`, `Contrast`, `Temperature`,
+  `Saturation`); la carpeta, los favoritos y el último LUT en `ajustes.json`. Un `escenas.json` viejo abre igual (sin color).
+
+**Galería de LUTs**: «Incluidos» en dos grupos, **Cámara (Log → normal)** y **Looks de Corillo**, y después **Mi carpeta**
+(se escoge una vez, p. ej. `D:\Luts`; salen los `.cube` y `.png` de esa carpeta **y de todas sus subcarpetas**). Lo normal
+es **sin LUT**: la cámara entra en Rec.709 y el panel Color lo dice («Sin LUT (señal normal Rec.709)»); un LUT es un look
+creativo o la conversión de una cámara en Log.
+
+- **Búsqueda** en otro hilo (sale «Buscando LUTs…» y luego «330 LUTs en 60 carpetas»), tope de 2000, sin carpetas ocultas
+  ni del sistema, sin seguir enlaces (junctions / symlinks que dan vueltas), y lo que no se puede leer por permisos se salta.
+- **Un grupo por subcarpeta** con la ruta desde la raíz («PGS Slog3 Contemporary › Slog3») y cuántos tiene; clic lo pliega.
+- **Buscar** por nombre o carpeta (cada palabra, sin mayúsculas ni acentos: «powergrade noche»).
+- **Filtros por entrada**: «Todos», «Para S-Log3», «Para Rec.709», «Para V-Log», adivinados por el nombre y las carpetas
+  (`slog`, `s-log3`, `sgamut` → S-Log3; `vlog`, `v-log` → V-Log; `709`, `rec 709` → Rec.709). Manda la parte más cercana
+  al archivo: `PGS Slog3 Contemporary\Rec 709\X.cube` es para Rec.709; y en una misma parte lo Log gana a 709
+  («Slog3 to Rec709» es para S-Log3). La galería abre en **«Para Rec.709»**, salvo que la fuente ya tenga una conversión
+  de Log (el S-Log3 o V-Log incluido, o un LUT de una carpeta de Log): entonces abre en esa entrada.
+- **Miniaturas de la fuente de verdad**: una sola foto chiquita de la fuente (192 px, sin color ni estilo) y el cubo se
+  aplica en el CPU, sin filtros en libobs. Es **una sola lista virtual**: solo existen las filas que se ven y solo se hacen
+  las miniaturas que se ven (y media pantalla alrededor), en **2 hilos de prioridad baja**; al bajar rápido, la cola se
+  cambia por lo nuevo. Se guardan en `%LOCALAPPDATA%\StreamerPro4\lut-thumbs\` (PNG de unos KB, nombre = hash de ruta,
+  fecha, tamaño y una huella gruesa de la foto de la fuente; más de 4000 → se borran las más viejas) y en memoria; los
+  cubos leídos quedan en memoria con tope de 64 MB (un 33³ son 431 KB, un 65³ 3.3 MB).
+- Un `.cube` roto sale con «No se pudo leer» y no se puede poner; los 65³ cargan (el lector de `.cube` no usa `Split`).
+- Un clic lo pone (la galería se queda para probar otros), estrella de favorito arriba. Favoritos, último LUT y carpeta en
+  `ajustes.json`. La carpeta se vigila (`FileSystemWatcher` con subcarpetas) **solo mientras la galería está abierta**.
+
+**Los incluidos** (`luts\` junto al .exe, 33³, unos 0.75 MB cada uno): los genera `StreamerPro4.Core/LogCurves.cs` con
+las fórmulas que publica cada fabricante (no son copias de sus .cube): curva Log → luz lineal, gama de la cámara → Rec.709
+(matriz sacada de las primarias xy publicadas, blanco D65), exposición para que el **gris del 18 % quede en 0.42**, hombro
+suave desde 0.5 y gamma 2.4. Los colores fuera de 709 se llevan hacia el gris en vez de recortarse, y en las sombras el
+color se apaga poco a poco (ahí casi todo es ruido de color). La prueba `ColorTests` regenera los diez y exige que sean
+idénticos a los del repo (`SP4_REGENERAR_LUTS=1 dotnet test` los vuelve a escribir).
+
+| LUT | Fórmula y gama | 18 % (nivel en Log → 709) | negro | blanco 90 % | tinte máx. en la rampa |
+|---|---|---|---|---|---|
+| Sony S-Log3 | S-Log3 / S-Gamut3.Cine | 0.406 → 0.420 | 0.012 | 0.805 | 1.0/255 |
+| Panasonic V-Log | V-Log / V-Gamut | 0.421 → 0.418 | 0.022 | 0.803 | 2.1/255 |
+| Canon C-Log3 | Canon Log 3 / Cinema Gamut | 0.343 → 0.420 | 0.001 | 0.811 | 3.2/255 |
+| Fujifilm F-Log | F-Log / F-Gamut (= BT.2020) | 0.463 → 0.420 | 0.012 | 0.809 | 0.5/255 |
+| Nikon N-Log | N-Log / N-Gamut (= BT.2020) | 0.352 → 0.419 | 0.023 | 0.809 | 0.9/255 |
+| DJI D-Log | D-Log / D-Gamut | 0.393 → 0.419 | 0.014 | 0.811 | 1.3/255 |
+
+(«negro» = lo que sale con la tapa puesta; la rampa va de −8 a +6 pasos y siempre sube.) **D-Log M** (el de los DJI
+nuevos, Mini 4 Pro, Osmo Pocket 3) **no tiene fórmula publicada**: no se incluye; quien lo use puede poner el .cube de DJI en
+«Mi carpeta». Tampoco F-Log2 (Fujifilm publicó la curva, queda para después).
+
+**Looks de Corillo** (sobre una imagen ya normal): **Cálido** (piel con vida, blancos limpios), **Frío** (azulito),
+**Contraste suave** (negros y blancos más suaves) y **Noche gamer** (levanta las sombras con detalle y calma los colores
+saturados y brillantes de los LED sin tocar la piel). Las pruebas miden que cada uno haga lo que dice.
+
+**Costo medido** (CI, run 50467710259; un video de 1920×1080 a pantalla completa; el runner no tiene tarjeta y libobs
+dibuja con WARP en el CPU, así que es el peor caso): cuadro sin color **11 ms**, con LUT **35 ms** (+28 ms), con LUT y
+ajustes **51 ms** (+45 ms); mediana de 3 rondas alternadas. **Apagado = 0 filtros** (ni un paso de más). En una tarjeta de
+verdad un LUT es una lectura de textura 3D por píxel: se espera que no se note, pero falta medirlo en la PC de Marcos.
+
+## Cámaras y capturadoras
+
+**+ Agregar fuente → Cámara**: la resolución y los cuadros por segundo salen de lo que **el aparato dice que da** (las
+propiedades de `dshow_input`, leídas sin abrirlo: por cada resolución, sus fps y formatos). De fábrica: **la más grande
+hasta 1080p, a 60 si el lienzo va a 60 o a 30 si va a 30**. Lo demás:
+
+- **Avanzado** (cerrado): formato de video (Automático, NV12, YUY2, MJPEG), rango de color (Automático, Parcial,
+  Completo), espacio de color (Automático, 709, 601) y búfer (Automático, Sí, No; «No» = menos retraso).
+- **Mantener activa**: no suelta el aparato cuando no se ve (`deactivate_when_not_showing` apagado), así la imagen sale al
+  instante al volver a la escena. Apagado de fábrica; si el nombre parece de capturadora (Cam Link, Elgato, AVerMedia,
+  RØDE/Streamer X, «Capture», «USB Video», HDMI; las Facecam no cuentan) se sugiere con un botón.
+- **Usar el audio del aparato (HDMI)**: apagado de fábrica (se silencia como antes); prendido, sale en el mezclador con
+  su volumen.
+- Si el aparato puede mandar **P010 (HDR de 10 bits)** sale un aviso suave: la transmisión es SDR; si se ve lavado,
+  apagar el HDR en la consola o escoger NV12/YUY2.
+- Una cámara que ya está: botón ⚙ (**Ajustes de captura**) en la barra de la vista previa.
+
+**Consola / capturadora** (en + Agregar fuente): la capturadora a **pantalla completa** (sin caja ni estilo), con
+«Mantener activa» y el audio del HDMI ya puestos; las capturadoras salen primero en la lista.
+
+**Retraso del audio** en cada tarjeta del mezclador (el reloj, menos en Música): −2000 a +2000 ms de 10 en 10 (Shift: de
+50 en 50), doble clic en el número = 0. Es el `sync_offset` de libobs. Con un retraso puesto la fila se queda a la vista.
+
 ## Videos: leer con la tarjeta
 
 ## Videos: leer con la tarjeta
@@ -181,6 +359,52 @@ Por dentro no usa VLC: es una sola `ffmpeg_source` con `looping=false`. Cuando t
 `media_ended` (desde el hilo de FFmpeg); el aviso solo se pasa al hilo de la interfaz y desde ahí se cambia `local_file`
 con `obs_source_update`, que reinicia la fuente con el archivo nuevo (no se llama a libobs dentro del aviso: cambiar el
 archivo destruye ese hilo y se trancaría). Un vigilante salta un archivo que nunca arrancó.
+
+## Vertical (9:16)
+
+Arriba de la vista previa, **Formato: Horizontal | Horizontal + Vertical | Vertical** (de fábrica Horizontal; se cambia
+sin estar en vivo y se guarda en `ajustes.json` como `Format`). Con los dos, las vistas previas van lado a lado a la
+misma altura (el vertical ≈ un tercio del ancho; si la ventana es estrecha, pestañas). Cada una tiene su etiqueta
+(«Horizontal · Corillo», «Vertical · …») y su punto EN VIVO. Un clic en una vista previa la hace el **lienzo activo**
+(borde naranja suave): Agregar fuente, las plantillas, Estilo, Centrar y los tiradores van a ese lienzo. El ojo de la
+lista apaga la fuente en los dos; en el vertical hay además un ojo propio en la barra.
+
+**Plantillas verticales** (con dibujito): Cámara arriba ⅓ + juego abajo ⅔ (de fábrica), Juego arriba + cámara abajo,
+Mitad y mitad, Juego completo + cámara flotante (círculo con borde Corillo) y Solo el juego. El juego **llena** su franja
+recortando (`obs_sceneitem_set_crop`), centrado de fábrica; arrastrarlo escoge qué parte se ve, Ctrl + arrastrar mueve
+la región. El juego es lo que el público ve de fondo en el horizontal (la más grande, la de más arriba en la lista);
+lo grande que no es ni cámara ni juego (otro video, una capa de pantalla completa) empieza escondido en el vertical, los
+logos chicos quedan en su sitio proporcional. Cada escena guarda su vertical en `escenas.json` (`Vertical`: plantilla,
+sitio, recorte y estilo por fuente); se arma con la plantilla la primera vez, y cambiar de formato nunca lo borra.
+
+**Cómo está hecho**: un **segundo lienzo de libobs** (`obs_canvas_create_private`, API de canvas de OBS 33) de
+1080×1920 con su propia mezcla de video, sus escenas (`obs_canvas_scene_create`) y su textura para la vista previa
+(`obs_render_canvas_texture`). Se escogió así y no con una escena gigante recortada o un segundo `obs_reset_video`
+porque libobs solo tiene un lienzo principal: el canvas da otro tamaño y otro codificador sin tocar el horizontal, y
+**solo existe si el formato lo pide** (en Horizontal no hay lienzo, ni escenas, ni codificador: costo cero, lo verifica
+el autotest). Cada fuente entra al vertical como un **espejo** (`sp4_espejo`, fuente propia que dibuja la original con
+`obs_source_video_render` y la reporta como activa): la captura es **una sola**, pero el vertical tiene su propio sitio,
+recorte y estilo (el estilo del horizontal no se hereda; el del vertical es otro `sp4_estilo` sobre el espejo). En
+«Horizontal + Vertical» el audio lo mezcla solo el lienzo principal (si no, saldría doble) y cada salida tiene su AAC; en
+«Vertical» lo mezcla el lienzo vertical y el principal no tiene programa ni codificador.
+
+**Salida**: H.264 1080×1920 CBR (4500 kbps de fábrica), sin cuadros B, clave cada 2 s, AAC 48 kHz 160 kbps; NVENC si
+hay, si no x264. SALIR EN VIVO arranca las dos y TERMINAR para las dos; si el vertical se cae, el horizontal sigue y el
+panel Transmisión ofrece **Reintentar** (cada salida con su estado, kbps y perdidos). Reconexión con los mismos ajustes.
+
+**Ajustes → Vertical**: un destino a la vez. **Corillo** automático (`…/live/<canal>_v` con la misma clave; en el CI
+`pruebas/<nombre>_v`), **TikTok** (servidor y clave se pegan en cada transmisión porque cambian; se recuerdan los
+últimos), **YouTube** (`rtmp://a.rtmp.youtube.com/live2` + su clave), **Instagram/Facebook**
+(`rtmps://live-api-s.facebook.com:443/rtmp/` + clave) y **Personalizado**. Cada clave va cifrada con DPAPI aparte
+(`vertical-<destino>`) y nunca sale en el registro. «Solo grabar en disco» queda para más adelante (la app aún no graba).
+
+**Medido en el CI** (run 50464504099; runner sin tarjeta: libobs dibuja con WARP en el CPU y los dos codificadores son
+x264 superfast, así que es el peor caso): solo horizontal en vivo, cuadro de libobs **29.6 ms**; con los dos lienzos sin
+transmitir **73 ms**; los dos en vivo **105 ms**, CPU 92 %, 1346 de 1998 cuadros con retraso en el dibujo, pero **0
+cuadros saltados y 0 perdidos** en las dos salidas (horizontal 3341 kbps, vertical 5003 kbps; ffprobe del `_v`: H.264
+Main 1080×1920 30 fps, sin cuadros B, AAC 48 kHz). Cortar solo el vertical: el horizontal siguió a 3124 kbps. «Vertical»
+solo: codificadores `sp4-video-v` y `sp4-audio-v`, nada del horizontal. **Falta medir en la PC** con tarjeta y NVENC
+doble (dos sesiones de NVENC), y probar TikTok de verdad.
 
 ## Cómo está armado
 
@@ -242,18 +466,67 @@ Arrastra con el mismo código del ratón (mover, agrandar sin deformar, Shift li
 Mide el tiempo de cuadro de libobs con estilo y con «Limpia», y que sin estilo el filtro no se dibuja ni una vez.
 Todo en vivo: al final exige 0 cuadros perdidos. Después **`--autotest-reopen`** abre la app otra vez con los mismos datos
 (sin transmitir) y exige que la cámara de prueba vuelva en el mismo sitio, con la misma caja en libobs, el mismo estilo
-(círculo con borde) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+(círculo con borde, acercado 160 % con el foco en 0.5, 0.35) y el borde naranja en el lienzo (`autotest-reabrir.json`, capturas `50-*`).
+
+**Acercar en el CI**: la cámara de prueba en «Círculo» con borde, antes y después de 160 % con el foco en (0.5, 0.35)
+(`70-*`, `71-*`), el costo (cuadro a 100 % contra 160 %, mediana de 3 rondas alternadas), el panel y la pista (`72`,
+`73-*`). Con el código del ratón: la rueda acerca, acerca alrededor del ratón, aleja, fuera de la fuente no hace nada y
+se guarda; Alt + arrastrar mueve el encuadre sin mover la fuente; arrastrar sin Alt mueve y la esquina agranda (`74`).
+Píxeles exactos con una **imagen de coordenadas** (rojo = x, verde = y de la fuente): en el círculo a 100 % se ve el
+cuadrado 280–1000 de la fuente y a 160 % la ventana 415–865 × 27–477 (ampliación medida 1.6, centro corrido de 360 a
+252), el borde sigue naranja (`75`–`76`). «Limpia» a 160 %: recorte (240, 27, 240, 243), 0 filtros en libobs y los mismos
+píxeles (`77`); a 100 %: sin recorte. En el vertical: 2× deja la mitad de la franja, el horizontal no cambia y la burbuja
+lo hereda (`69-*`). Los colores: el naranja Corillo primero, el rojo en vivo, «+» al final, dos filas como mucho, y un
+color propio va al borde y queda en los últimos 3 (`72b`, `72c`). Al reabrir: el zoom y el foco vuelven igual (horizontal y vertical).
+
+**Color en el CI**: `.github/scripts/video-slog3.py` hace una imagen «grabada en S-Log3 / S-Gamut3.Cine» con su propia
+copia de las fórmulas de Sony (no las de la app): 7 barras (colores de 709 pasados a S-Gamut3.Cine) y 8 cartulinas grises
+de 0 a 90 %, en YUV 4:4:4 de rango limitado BT.709 sin pérdida. La app la pone a pantalla completa, le aplica el LUT de
+S-Log3 y lee los píxeles del lienzo: el gris del 18 % tiene que quedar en 0.40–0.45, el negro por debajo de 0.05, el
+blanco del 90 % entre 0.75 y 0.92, los grises sin color y subiendo, y el rojo, verde, azul y la piel en su sitio. También:
+al 50 % queda entre el Log y el LUT, más exposición aclara, «cálido» calienta, «Antes» muestra el Log sin quitar el filtro,
+un LUT en PNG de «Mi carpeta» se aplica, la galería hace sus miniaturas con la foto de la fuente sin poner filtros, el
+costo (sin color / LUT / LUT + ajustes, mediana de 3 rondas alternadas) y que sin color hay 0 filtros. Capturas `60`–`66`
+(antes y después, panel Color, galería, cada look, Avanzado de una capturadora con modos inventados y P010, modo consola y
+el retraso en el mezclador). Al final deja un look al 70 % con exposición en la cámara de prueba y `--autotest-reopen`
+exige que vuelva igual, con sus dos filtros.
+
+**Galería con una biblioteca grande en el CI** (`AutoTest.LutGallery.cs`, `FakeLutLibrary.cs`): arma una biblioteca de
+mentira como la de Marcos en `%TEMP%\sp4-luts-prueba\Luts`: **352 LUTs en 60 carpetas** (114 MB; 231 de 17³, 118 de 33³,
+un 65³, uno roto, hasta 3 niveles: `PGS Slog3 Contemporary\Slog3`, `…\Rec 709`, `EV.Film LUTs`, `Cinesol 35mm`,
+`FILMIC\Panasonic VLOG`, `Tom Noske iPhone\Extras`, `Panasonic S9 BaseLUTs`, `Vincent PowerGrade\Slog3\Noche`…), más una
+carpeta oculta, una del sistema y un junction a la raíz que no se deben contar. Lo esperado sale de cómo se arma, no del
+clasificador. Exige: cuántos y cuántos grupos, filtro de fábrica (S-Log3 con el S-Log3 puesto; Rec.709 al reabrir con un
+LUT creativo), cada filtro, plegar, buscar («noske» → 16 en 2 grupos; «powergrade noche» → 6), el 65³ con miniatura, el
+roto con «No se pudo leer», recorrer toda la lista sin trabarse, poner un LUT de una subcarpeta (el gris sale rojizo en el
+lienzo), y al reabrir la app: carpeta, favorito y último LUT en `ajustes.json` y la galería con todo marcado.
+
+Medido en el runner (run 50510005738, sin tarjeta: WARP), desde cero (sin miniaturas guardadas):
+
+| | |
+|---|---|
+| buscar los 352 (111 carpetas) | 116 ms |
+| primera pintura / carpeta dibujada / miniaturas visibles listas | 335 / 387 / 1146 ms |
+| miniaturas hechas al abrir | 14 (las que se ven y media pantalla más), 15 cubos leídos |
+| mayor bloqueo de la interfaz al abrir / al recorrer las 352 (42 pasos) | 273 / 61 ms |
+| leer el 65³ | 255 ms |
+| memoria: al abrir / después de recorrer todo | +40 MB / +85 MB (cubos en caché 34.5 MB) |
+| abrir otra vez (miniaturas del disco) | carpeta 276 ms, miniaturas visibles 448 ms, 34 de 34 del disco |
 
 Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba `--autotest --server URL --name CANAL
---seconds N --video ARCHIVO --music CARPETA --out DIR --x264-preset P`; `--autotest-reopen --out DIR`.
+--seconds N --video ARCHIVO --music CARPETA --camera-video ARCHIVO --color-video ARCHIVO --out DIR --x264-preset P`;
+`--autotest-reopen --out DIR`.
 
 ## Lo que falta (primera versión)
 
 - Cada escena tiene sus propias fuentes (no se comparten entre escenas).
-- No se puede recortar (crop) una fuente; moverla y cambiarle el tamaño sí.
+- No se puede recortar (crop) una fuente a mano; moverla, cambiarle el tamaño y acercarla dentro de la forma sí.
 - La cámara no se ha probado con una webcam de verdad (el runner no tiene): ver «Cámara». Tampoco el costo del estilo en una tarjeta de verdad.
-- El audio de la cámara sale silenciado y no tiene tarjeta en el mezclador (las webcams suelen traer un micrófono malo; el micrófono va aparte).
+- Acercar: falta probarlo en la PC con la ZV-E10 por la Streamer X (1920×1080) y la rueda de un ratón de verdad (en el CI la rueda se simula con el mismo código).
+- El audio de una cámara sale silenciado de fábrica (las webcams suelen traer un micrófono malo); en capturadoras se prende con «Usar el audio del aparato (HDMI)».
+- El color (LUT) no se ha probado con una cámara en Log de verdad (Sony ZV-E10 en S-Log3 por la RØDE Streamer X) ni con la carpeta de LUTs de Marcos: ver «Color».
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
-- No graba a disco todavía.
+- No graba a disco todavía (tampoco «Solo grabar» el vertical).
+- Vertical: falta medirlo en la PC con NVENC doble y probar TikTok, YouTube e Instagram de verdad (el CI solo sale a Corillo).

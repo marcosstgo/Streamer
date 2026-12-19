@@ -15,8 +15,8 @@ public sealed class PreviewHost : HwndHost
 {
     const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
     const int WM_SIZE = 0x0005, WM_ERASEBKGND = 0x0014, WM_SETCURSOR = 0x0020, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201,
-        WM_LBUTTONUP = 0x0202, WM_MOUSELEAVE = 0x02A3, WM_CAPTURECHANGED = 0x0215, WM_RBUTTONUP = 0x0205;
-    const int MK_SHIFT = 0x0004;
+        WM_LBUTTONUP = 0x0202, WM_MOUSELEAVE = 0x02A3, WM_CAPTURECHANGED = 0x0215, WM_RBUTTONUP = 0x0205, WM_MOUSEWHEEL = 0x020A;
+    const int MK_SHIFT = 0x0004, MK_CONTROL = 0x0008;
     const string ClassName = "StreamerPro4Preview";
     static bool _registered;
     static IntPtr _brush;
@@ -37,11 +37,17 @@ public sealed class PreviewHost : HwndHost
     public event Action<int, int, bool>? PointerMove;
     public event Action<int, int, bool>? PointerUp;
     public event Action? PointerLeave;
+    /// <summary>Rueda del ratón (píxeles de la ventana, delta: 120 por paso, positivo = hacia adelante).</summary>
+    public event Action<int, int, int>? Wheel;
     /// <summary>Clic derecho (para el menú de la fuente).</summary>
     public event Action<int, int>? ContextRequested;
 
     /// <summary>Qué flecha del ratón se ve en la vista previa.</summary>
     public PreviewCursor PointerCursor { get; set; } = PreviewCursor.Arrow;
+    /// <summary>¿Se apretó con Ctrl? (el último clic; en el vertical, Ctrl + arrastrar mueve la región en vez del recorte).</summary>
+    public bool CtrlDown { get; set; }
+    /// <summary>¿Se apretó con Alt? (el último clic; Alt + arrastrar mueve el encuadre dentro de la forma)</summary>
+    public bool AltDown { get; set; }
     bool _tracking;
 
     /// <summary>Color de fondo mientras libobs no ha dibujado (0xRRGGBB).</summary>
@@ -79,6 +85,8 @@ public sealed class PreviewHost : HwndHost
             {
                 var (x, y) = Point(lParam);
                 SetCapture(hwnd);
+                CtrlDown = (wParam.ToInt64() & MK_CONTROL) != 0;
+                AltDown = GetKeyState(0x12) < 0; // VK_MENU
                 PointerDown?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
                 handled = true;
                 return IntPtr.Zero;
@@ -100,6 +108,15 @@ public sealed class PreviewHost : HwndHost
                 var (x, y) = Point(lParam);
                 ReleaseCapture();
                 PointerUp?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
+                handled = true;
+                return IntPtr.Zero;
+            }
+            case WM_MOUSEWHEEL:
+            {
+                // Viene con coordenadas de pantalla.
+                var pt = new POINT { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+                ScreenToClient(hwnd, ref pt);
+                Wheel?.Invoke(pt.X, pt.Y, (short)((wParam.ToInt64() >> 16) & 0xFFFF));
                 handled = true;
                 return IntPtr.Zero;
             }
@@ -150,6 +167,24 @@ public sealed class PreviewHost : HwndHost
         return ((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
     }
 
+    /// <summary>
+    /// La ventana principal pasa aquí la rueda que le llega cuando el ratón está encima de la vista previa (Windows manda
+    /// la rueda a la ventana con el foco, no siempre a la que está debajo del ratón). Coordenadas de pantalla.
+    /// true si estaba encima.
+    /// </summary>
+    public bool ForwardWheel(int screenX, int screenY, int delta)
+    {
+        if (_hwnd == IntPtr.Zero || !IsWindowVisible(_hwnd)) return false;
+        var pt = new POINT { X = screenX, Y = screenY };
+        if (WindowFromPoint(pt) != _hwnd) return false;
+        ScreenToClient(_hwnd, ref pt);
+        Wheel?.Invoke(pt.X, pt.Y, delta);
+        return true;
+    }
+
+    /// <summary>Para el autotest: la rueda en un punto de la ventana.</summary>
+    public void SimulateWheel(int x, int y, int delta) => Wheel?.Invoke(x, y, delta);
+
     /// <summary>Cambia la flecha ya (sin esperar a que el ratón se mueva).</summary>
     public void ApplyCursor()
     {
@@ -199,6 +234,12 @@ public sealed class PreviewHost : HwndHost
     [StructLayout(LayoutKind.Sequential)]
     struct TRACKMOUSEEVENT { public uint cbSize; public uint dwFlags; public IntPtr hwndTrack; public uint dwHoverTime; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct POINT { public int X, Y; }
+    [DllImport("user32")] static extern bool ScreenToClient(IntPtr hwnd, ref POINT pt);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT pt);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32")] static extern short GetKeyState(int key);
     [DllImport("user32")] static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT tme);
     [DllImport("user32")] static extern IntPtr SetCapture(IntPtr hwnd);
     [DllImport("user32")] static extern bool ReleaseCapture();

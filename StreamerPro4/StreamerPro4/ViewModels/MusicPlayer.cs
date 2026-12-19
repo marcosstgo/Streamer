@@ -12,6 +12,9 @@ namespace StreamerPro4.ViewModels;
 /// (obs_source_update reinicia la fuente con el archivo nuevo). Nunca se llama a libobs desde el aviso mismo:
 /// llega desde el hilo de FFmpeg y cambiar el archivo destruye ese hilo.
 /// Todo lo demás (botones, vigilante) corre en el hilo de la interfaz.
+/// También toca las listas de videos («Video o archivo» con una carpeta): la misma fuente de FFmpeg en la escena, con
+/// su caja, estilo y color; cambia el archivo y nada más. Ahí además puede haber una pausa en negro entre videos y
+/// «Leer con la tarjeta» se decide solo por cada video (más de 1080p), a menos que se haya escogido a mano.
 /// </summary>
 public sealed class MusicPlayer : ObservableObject, IDisposable
 {
@@ -27,6 +30,12 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     bool _finished;                // se acabó la lista (sin «repetir»)
     bool _disposed;
     readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+    readonly bool _video;
+    string What => _video ? "Video" : "Música";
+    /// <summary>Textos de la interfaz: los de video dicen «videos» donde la música dice «canciones».</summary>
+    string K(string key) => _video ? key.Replace("musica", "video") : key;
+    /// <summary>Lista de videos: avisa cuando «Leer con la tarjeta» cambió solo (para el interruptor de la tarjeta).</summary>
+    public Action? HwDecodeChanged { get; set; }
 
     // Para el autotest y el registro.
     public int TracksStarted { get; private set; }
@@ -37,6 +46,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     public MusicPlayer(SourceConfig cfg, Action save, Action<string, string> activity)
     {
         _cfg = cfg; _save = save; _activity = activity;
+        _video = cfg.Kind == SourceKind.Media;
         _list = BuildList();
     }
 
@@ -78,9 +88,9 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     {
         if (_list.IsEmpty)
         {
-            Title = L.T("s.musica.vacia");
-            _activity(L.F("s.act.musicavacia", _cfg.Name), "warn");
-            AppLog.Warn($"Música «{_cfg.Name}»: no hay canciones ({Describe()})");
+            Title = L.T(K("s.musica.vacia"));
+            _activity(L.F(K("s.act.musicavacia"), _cfg.Name), "warn");
+            AppLog.Warn($"{What} «{_cfg.Name}»: no hay canciones ({Describe()})");
             _cfg.Settings[MusicKeys.TrackFile] = "";
             return false;
         }
@@ -106,7 +116,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
             // Hilo de FFmpeg: solo pasar el aviso. BeginInvoke no espera.
             Application.Current?.Dispatcher.BeginInvoke(OnEnded);
         });
-        if (_endedSignal == null) AppLog.Warn($"Música «{_cfg.Name}»: no se pudo enganchar la señal media_ended");
+        if (_endedSignal == null) AppLog.Warn($"{What} «{_cfg.Name}»: no se pudo enganchar la señal media_ended");
         var first = Get(MusicKeys.TrackFile);
         if (first.Length == 0) return;
         if (!paused) { Started(first); return; }
@@ -116,7 +126,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         Title = MusicPlaylist.TitleOf(first);
         PositionText = $"{_list.Position + 1} / {_list.Count}";
         Raise(nameof(PlayPauseGlyph));
-        AppLog.Info($"Música «{_cfg.Name}»: lista en pausa con «{Title}» ({_list.Position + 1}/{_list.Count}); no toca hasta ▶");
+        AppLog.Info($"{What} «{_cfg.Name}»: lista en pausa con «{Title}» ({_list.Position + 1}/{_list.Count}); no toca hasta ▶");
     }
 
     /// <summary>Hay algo que tocar ahora mismo (no en pausa ni terminada).</summary>
@@ -146,12 +156,12 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         var skipped = new List<string>();
         var file = _list.SkipToPlayable(f => File.Exists(f) && !_bad.Contains(f), skipped, forward);
         foreach (var s in skipped)
-            if (!_bad.Contains(s)) Warn(s, "s.act.musicafalta", "no existe");
+            if (!_bad.Contains(s)) Warn(s, K("s.act.musicafalta"), "no existe");
         if (file == null)
         {
             _finished = !_list.Repeat;
-            Title = _finished && skipped.Count == 0 ? L.T("s.musica.fin") : L.T("s.musica.ninguna");
-            if (skipped.Count > 0 || !_finished) _activity(L.F("s.act.musicaninguna", _cfg.Name), "warn");
+            Title = _finished && skipped.Count == 0 ? L.T(K("s.musica.fin")) : L.T(K("s.musica.ninguna"));
+            if (skipped.Count > 0 || !_finished) _activity(L.F(K("s.act.musicaninguna"), _cfg.Name), "warn");
             Raise(nameof(PlayPauseGlyph));
         }
         return file;
@@ -163,7 +173,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     {
         if (!_warned.Add(file)) return;
         _activity(L.F(key, MusicPlaylist.TitleOf(file)), "warn");
-        AppLog.Warn($"Música «{_cfg.Name}»: salto «{Path.GetFileName(file)}» ({why})");
+        AppLog.Warn($"{What} «{_cfg.Name}»: salto «{Path.GetFileName(file)}» ({why})");
     }
 
     void Started(string file)
@@ -180,8 +190,9 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         _cfg.Settings[MusicKeys.Track] = _list.CurrentIndex.ToString();
         _cfg.Settings[MusicKeys.TrackFile] = file;
         _save();
-        _activity(L.F("s.act.tocando", Title), "info");
-        AppLog.Info($"Tocando: {Title} ({_list.Position + 1}/{_list.Count}, «{_cfg.Name}»)");
+        _activity(L.F(K("s.act.tocando"), Title), "info");
+        AppLog.Info($"{(_video ? "Video: " : "Tocando: ")}{Title} ({_list.Position + 1}/{_list.Count}, «{_cfg.Name}»)");
+        _hwChecked = false;
     }
 
     /// <summary>Pone el archivo en la fuente. Si es el mismo que ya tenía, la reinicia (cambiar local_file al mismo no hace nada).</summary>
@@ -194,6 +205,17 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         Started(file);
     }
 
+    /// <summary>El archivo cargado ahora (null si no hay ninguno, p. ej. recién abierta en pausa).</summary>
+    public string? CurrentFile => _loaded;
+    /// <summary>Índice (en la lista en orden) del que suena o está escogido.</summary>
+    public int CurrentIndex => _list.CurrentIndex;
+    /// <summary>Veces que se cambió de archivo con ⏮ / ⏭ (para el autotest).</summary>
+    public int ButtonMoves { get; private set; }
+    /// <summary>Vueltas completas de la lista (pasó de la última a la primera).</summary>
+    public int Wraps { get; private set; }
+
+    int _gapToken;
+
     /// <summary>El aviso «media_ended» ya en el hilo de la interfaz.</summary>
     void OnEnded()
     {
@@ -205,15 +227,23 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         // Terminó casi al empezar y sin duración: el archivo no se pudo abrir o decodificar.
         if (_loaded != null && secs < 1.5 && _src.MediaDurationMs <= 0) { Failed(_loaded); return; }
         _failuresInARow = 0;
-        AppLog.Info($"Música «{_cfg.Name}»: terminó «{Title}» ({secs:0.0} s), paso a la siguiente");
-        if (Advance(forward: true)) EndedAdvances++;
+        int gap = _video ? VideoKeys.Gap(_cfg) : 0;
+        AppLog.Info($"{What} «{_cfg.Name}»: terminó «{Title}» ({secs:0.0} s), paso {(_video ? "al siguiente" : "a la siguiente")}{(gap > 0 ? $" después de {gap} ms en negro" : "")}");
+        if (gap <= 0) { if (Advance(forward: true)) EndedAdvances++; return; }
+        // Pausa en negro (la fuente ya se limpió con clear_on_media_end). Si en la pausa tocan un botón, gana el botón.
+        int token = ++_gapToken;
+        _ = Task.Delay(gap).ContinueWith(_ => Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed || token != _gapToken || _src == null || _src.MediaState is not (MediaState.Ended or MediaState.Error)) return;
+            if (Advance(forward: true)) EndedAdvances++;
+        }));
     }
 
     void Failed(string file)
     {
         _bad.Add(file);
-        Warn(file, "s.act.musicaerror", "no se pudo abrir o decodificar");
-        if (++_failuresInARow >= _list.Count) { Title = L.T("s.musica.ninguna"); _activity(L.F("s.act.musicaninguna", _cfg.Name), "warn"); return; }
+        Warn(file, K("s.act.musicaerror"), "no se pudo abrir o decodificar");
+        if (++_failuresInARow >= _list.Count) { Title = L.T(K("s.musica.ninguna")); _activity(L.F(K("s.act.musicaninguna"), _cfg.Name), "warn"); return; }
         Advance(forward: true);
     }
 
@@ -221,6 +251,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
     public void Watch()
     {
         if (_disposed || _src == null || _loaded == null || IsPaused || _finished) return;
+        if (_video && !_hwChecked) CheckHwDecode();
         if ((DateTime.UtcNow - _startedAt).TotalSeconds < 5) return;
         if (_src.MediaState == MediaState.Error) { Failed(_loaded); return; }
         if (_src.MediaState == MediaState.Playing && _src.MediaDurationMs <= 0 && (DateTime.UtcNow - _startedAt).TotalSeconds > 8)
@@ -231,18 +262,48 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         }
     }
 
+    bool _hwChecked;
+
+    /// <summary>
+    /// Lista de videos: cuando FFmpeg ya dice el tamaño del video que suena, «Leer con la tarjeta» se pone solo
+    /// (más de 1920×1080 → tarjeta; si no, CPU), como con un video suelto nuevo. Si cambia, la fuente vuelve a abrir el
+    /// archivo (en el primer segundo, casi no se nota). Escogido a mano = no se toca.
+    /// </summary>
+    void CheckHwDecode()
+    {
+        if (_cfg.Settings.TryGetValue(VideoKeys.HwManual, out var m) && m == "true") { _hwChecked = true; return; }
+        int w = _src!.BaseWidth, h = _src.BaseHeight;
+        if (w <= 0 || h <= 0)
+        {
+            if ((DateTime.UtcNow - _startedAt).TotalSeconds > 10) _hwChecked = true;
+            return;
+        }
+        _hwChecked = true;
+        bool big = HwDecodeAuto.ShouldUse(w, h);
+        bool now = _cfg.Settings.TryGetValue("hw_decode", out var v) && v == "true";
+        if (big == now) return;
+        _cfg.Settings["hw_decode"] = big ? "true" : "false";
+        AppLog.Info($"Video «{_cfg.Name}»: «{Title}» es {w}x{h}, leer con la tarjeta: {(big ? "sí" : "no")}");
+        _src.Update(new ObsSettings { ["hw_decode"] = big });
+        _startedAt = DateTime.UtcNow;
+        HwDecodeChanged?.Invoke();
+        _save();
+    }
+
     bool Advance(bool forward)
     {
+        int posBefore = _list.Position;
         bool moved = forward ? _list.Next() : _list.Previous();
+        if (moved && forward && _list.Position == 0 && posBefore == _list.Count - 1) Wraps++;
         if (!moved)
         {
             if (forward && !_list.Repeat)
             {
                 _finished = true;
-                Title = L.T("s.musica.fin");
+                Title = L.T(K("s.musica.fin"));
                 Raise(nameof(PlayPauseGlyph));
-                _activity(L.F("s.act.musicafin", _cfg.Name), "info");
-                AppLog.Info($"Música «{_cfg.Name}»: se acabó la lista");
+                _activity(L.F(K("s.act.musicafin"), _cfg.Name), "info");
+                AppLog.Info($"{What} «{_cfg.Name}»: se acabó la lista");
             }
             else if (!forward && _loaded != null) Load(_loaded); // en la primera sin repetir: empezarla de nuevo
             return false;
@@ -255,9 +316,9 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
 
     // ---- botones del mezclador ----
 
-    public void Next() { if (!_list.IsEmpty) Advance(forward: true); }
+    public void Next() { if (!_list.IsEmpty) { _gapToken++; if (Advance(forward: true)) ButtonMoves++; } }
 
-    public void Previous() { if (!_list.IsEmpty) Advance(forward: false); }
+    public void Previous() { if (!_list.IsEmpty) { _gapToken++; if (Advance(forward: false)) ButtonMoves++; } }
 
     public void TogglePause()
     {
@@ -280,7 +341,7 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         _src.MediaPlayPause(pause);
         IsPaused = pause;
         if (!pause) _startedAt = DateTime.UtcNow; // el vigilante cuenta desde que sigue
-        AppLog.Info($"Música «{_cfg.Name}»: {(pause ? "pausa" : "sigue")}");
+        AppLog.Info($"{What} «{_cfg.Name}»: {(pause ? "pausa" : "sigue")}");
     }
 
     public void Dispose()

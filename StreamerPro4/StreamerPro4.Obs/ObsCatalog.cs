@@ -21,6 +21,10 @@ public static class FilterTypes
     public const string Compressor = "compressor_filter";
     /// <summary>noise-suppress-filter.c: method = "rnnoise" | "speex", suppress_level (solo speex).</summary>
     public const string NoiseSuppress = "noise_suppress_filter_v2";
+    /// <summary>color-grade-filter.c («Aplicar LUT»): image_path (.cube o .png), clut_amount (0..1), passthrough_alpha.</summary>
+    public const string Lut = "clut_filter";
+    /// <summary>color-correction-filter.c, versión 2: gamma, contrast, brightness, saturation, hue_shift, opacity, color_multiply, color_add.</summary>
+    public const string ColorCorrection = "color_filter_v2";
 }
 
 /// <summary>
@@ -54,6 +58,16 @@ public static class ObsCatalog
         using var probe = ObsSource.Create(engine, SourceTypes.Camera, "sp4-catalogo", null, isPrivate: true);
         return probe?.GetListItemsAfter("video_device_id", deviceId, "resolution").Select(i => i.Value).Where(v => v.Length > 0).ToList()
             ?? (IReadOnlyList<string>)Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// Los modos reales de una cámara o capturadora: cada resolución con los cuadros por segundo y los formatos que acepta.
+    /// Se leen de las propiedades de dshow_input (sin abrir el aparato), como hace la ventana de OBS al escoger.
+    /// </summary>
+    public static IReadOnlyList<DeviceMode> CameraModes(ObsEngine engine, string deviceId)
+    {
+        using var probe = ObsSource.Create(engine, SourceTypes.Camera, "sp4-catalogo", null, isPrivate: true);
+        return probe?.ReadCameraModes(deviceId) ?? (IReadOnlyList<DeviceMode>)Array.Empty<DeviceMode>();
     }
 
     public static IReadOnlyList<AudioDeviceInfo> AudioDevices(ObsEngine engine, bool output) =>

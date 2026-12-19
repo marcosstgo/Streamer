@@ -38,6 +38,83 @@ public sealed class AppSettings
     /// <summary>Vista previa prendida. Apagada no se dibuja (ahorra GPU); la transmisión sigue igual. Falta = prendida.</summary>
     public bool PreviewEnabled { get; set; } = true;
 
+    // ---- «Escuchar» (monitoreo de audio). Falta en ajustes viejos = el predeterminado de Windows.
+
+    /// <summary>«Escuchar por»: id WASAPI del aparato («default» = Predeterminado de Windows).</summary>
+    public string MonitorDeviceId { get; set; } = AudioMonitoring.DefaultId;
+    /// <summary>Nombre completo del aparato (p. ej. «SteelSeries Sonar - Media»), para mostrarlo aunque no esté conectado.</summary>
+    public string MonitorDeviceName { get; set; } = AudioMonitoring.DefaultName;
+    /// <summary>Ya se mostró una vez «¿Quieres escucharlo? Toca 🎧» (videos y música).</summary>
+    public bool MonitorHintShown { get; set; }
+
+    // ---- Color (LUT). Falta en ajustes viejos = sin carpeta ni favoritos.
+
+    /// <summary>«Mi carpeta» de LUTs (.cube y .png) que se escoge una vez en la galería.</summary>
+    public string? LutFolder { get; set; }
+    /// <summary>LUTs con estrella (id «incluido:…» o ruta del archivo).</summary>
+    public List<string> LutFavorites { get; set; } = new();
+    /// <summary>El último LUT que se escogió (la galería lo marca).</summary>
+    public string? LastLut { get; set; }
+
+    /// <summary>Los últimos 3 colores de borde escogidos con «+» (#RRGGBB, el más nuevo primero).</summary>
+    public List<string> RecentBorderColors { get; set; } = new();
+
+    // ---- Vertical (9:16). Todo falta en ajustes viejos = solo horizontal, como siempre.
+
+    /// <summary>horizontal (de fábrica), ambos o vertical (<see cref="OutputFormats"/>).</summary>
+    public string Format { get; set; } = OutputFormats.Horizontal;
+    /// <summary>Destino del vertical (<see cref="VerticalDestinations"/>): uno a la vez. De fábrica, Corillo (el canal con «_v»).</summary>
+    public string VerticalPlatform { get; set; } = VerticalDestinations.Corillo;
+    /// <summary>Servidor pegado por destino (TikTok y Personalizado), para no tener que pegarlo otra vez.</summary>
+    public Dictionary<string, string> VerticalServers { get; set; } = new();
+    /// <summary>Bitrate del vertical (1080×1920): 4500 kbps de fábrica (lo que piden TikTok y Corillo).</summary>
+    public int VerticalBitrateKbps { get; set; } = 4500;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
+
+    /// <summary>La clave cifrada del destino vertical: Corillo usa la misma del canal; los demás la suya («vertical-…»).</summary>
+    public string GetVerticalProtectedKey() =>
+        VerticalDestinations.Get(VerticalPlatform).Id == VerticalDestinations.Corillo
+            ? GetProtectedKey(Platforms.Corillo)
+            : GetProtectedKey(VerticalDestinations.KeyId(VerticalPlatform));
+
+    /// <summary>
+    /// Lo que se escoge en la ventana Ajustes (SettingsWindow arma un AppSettings nuevo solo con esto). Las claves cifradas
+    /// (ProtectedKey/ProtectedKeys) las pone ApplySettings aparte. Todo lo demás vive fuera de Ajustes y está en
+    /// <see cref="KeptOutsideSettings"/>: una prueba exige que cada ajuste nuevo esté en una de las dos listas.
+    /// </summary>
+    public static readonly string[] OwnedBySettingsWindow =
+    {
+        nameof(Platform), nameof(ServerUrl), nameof(Channel), nameof(Width), nameof(Height), nameof(Fps), nameof(BitrateKbps),
+        nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
+        nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
+        nameof(VerticalBitrateKbps), nameof(ProtectedKey), nameof(ProtectedKeys),
+    };
+
+    /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos).</summary>
+    public static readonly string[] KeptOutsideSettings =
+    {
+        nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
+        nameof(RecentBorderColors),
+    };
+
+    /// <summary>
+    /// Copia de <paramref name="current"/> todo lo que no se edita en Ajustes (<see cref="KeptOutsideSettings"/>), para que
+    /// guardar Ajustes no lo borre. Las listas se copian (no se comparten).
+    /// </summary>
+    public AppSettings KeepOutsideSettingsFrom(AppSettings current)
+    {
+        foreach (var name in KeptOutsideSettings)
+        {
+            var prop = typeof(AppSettings).GetProperty(name)!;
+            object? v = prop.GetValue(current);
+            if (prop.PropertyType == typeof(List<string>)) v = v is List<string> list ? new List<string>(list) : new List<string>();
+            prop.SetValue(this, v);
+        }
+        return this;
+    }
+
     /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
     public AppSettings Normalize()
     {
@@ -52,6 +129,14 @@ public sealed class AppSettings
         if (ReconnectDelaySec is < 1 or > 60) ReconnectDelaySec = 3;
         if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;
         if (Language is not ("es" or "en")) Language = "es";
+        Format = OutputFormats.ToId(OutputFormats.Parse(Format));
+        VerticalPlatform = VerticalDestinations.Get(VerticalPlatform).Id;
+        VerticalServers ??= new();
+        LutFavorites = (LutFavorites ?? new()).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList();
+        if (string.IsNullOrWhiteSpace(LutFolder)) LutFolder = null;
+        if (string.IsNullOrWhiteSpace(MonitorDeviceId)) { MonitorDeviceId = AudioMonitoring.DefaultId; MonitorDeviceName = AudioMonitoring.DefaultName; }
+        if (string.IsNullOrWhiteSpace(MonitorDeviceName)) MonitorDeviceName = MonitorDeviceId == AudioMonitoring.DefaultId ? AudioMonitoring.DefaultName : MonitorDeviceId;
+        if (VerticalBitrateKbps < 500 || VerticalBitrateKbps > 20000) VerticalBitrateKbps = 4500;
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);
@@ -95,11 +180,18 @@ public sealed class SourceConfig
     public bool NoiseSuppression { get; set; }
     /// <summary>«Qué baja cuando hablas»: si «bajar cuando hablo» le baja el volumen. Falta en escenas viejas = sí (como antes).</summary>
     public bool Duck { get; set; } = true;
+    /// <summary>
+    /// «Escuchar» 🎧: se oye en los audífonos (monitoreo de OBS «escuchar y transmitir»). Falta = no: nunca se prende
+    /// solo, para que no haga eco.
+    /// </summary>
+    public bool Monitor { get; set; }
     public Dictionary<string, string> Settings { get; set; } = new();
     /// <summary>Posición y tamaño en el lienzo. Falta = pantalla completa, ajustada sin deformar (como siempre).</summary>
     public SourceTransform? Transform { get; set; }
     /// <summary>Forma, sombra y borde (la cámara). Falta = sin estilo, como siempre.</summary>
     public SourceStyle? Style { get; set; }
+    /// <summary>Color: LUT, intensidad y ajustes rápidos (cámara, video, imagen). Falta = sin filtros de color, como siempre.</summary>
+    public SourceColor? Color { get; set; }
 
     /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
     public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput or SourceKind.Music;
@@ -110,6 +202,8 @@ public sealed class SceneConfig
     public string Name { get; set; } = "";
     /// <summary>Fuentes de arriba (se ve encima) hacia abajo, como en la lista de la interfaz.</summary>
     public List<SourceConfig> Sources { get; set; } = new();
+    /// <summary>Dónde va cada fuente en el vertical. Falta (escenas viejas) = se arma con la plantilla la primera vez que se usa.</summary>
+    public VerticalLayout? Vertical { get; set; }
 }
 
 /// <summary>Escenas y audio global (se guarda en %APPDATA%\StreamerPro4\escenas.json).</summary>
@@ -156,7 +250,9 @@ public sealed class SceneCollection
             {
                 src.Transform = src.Transform?.Normalized();
                 src.Style = src.Style?.Normalize();
+                src.Color = src.Color?.Normalize().OrNull();
             }
+            s.Vertical = s.Vertical?.Normalize();
         }
         if (!Scenes.Any(s => s.Name == CurrentScene)) CurrentScene = Scenes[0].Name;
         return this;
@@ -180,4 +276,31 @@ public sealed class SceneCollection
 public static class HwDecodeAuto
 {
     public static bool ShouldUse(int width, int height) => width > 0 && height > 0 && (long)width * height > 1920L * 1080;
+}
+
+/// <summary>«Escuchar» (monitoreo de audio de OBS): qué fuentes reciben el consejo y cuáles pueden hacer eco.</summary>
+public static class AudioMonitoring
+{
+    /// <summary>El id que libobs entiende como «el aparato predeterminado de Windows».</summary>
+    public const string DefaultId = "default";
+    public const string DefaultName = "Default";
+
+    /// <summary>Videos y música: lo que uno normalmente quiere oír para comentarlo. Solo se sugiere, nunca se prende solo.</summary>
+    public static bool SuggestFor(SourceKind k) => k is SourceKind.Media or SourceKind.Music;
+
+    /// <summary>Audio del escritorio: ya se oye en la PC; escucharlo otra vez puede hacer eco.</summary>
+    public static bool EchoRisk(SourceKind k) => k == SourceKind.AudioOutput;
+
+    /// <summary>
+    /// La lista de «Escuchar por»: «Predeterminado de Windows» primero y luego los aparatos que da libobs, sin repetir.
+    /// Si el aparato guardado ya no está (desconectado), se agrega al final con su nombre para no perder la selección.
+    /// </summary>
+    public static List<(string Name, string Id)> DeviceList(IEnumerable<(string Name, string Id)> found, string defaultLabel, string? savedId = null, string? savedName = null)
+    {
+        var list = new List<(string, string)> { (defaultLabel, DefaultId) };
+        foreach (var (n, id) in found)
+            if (!string.IsNullOrEmpty(id) && id != DefaultId && !list.Any(x => x.Item2 == id)) list.Add((n, id));
+        if (!string.IsNullOrEmpty(savedId) && !list.Any(x => x.Item2 == savedId)) list.Add((string.IsNullOrEmpty(savedName) ? savedId : savedName, savedId));
+        return list;
+    }
 }

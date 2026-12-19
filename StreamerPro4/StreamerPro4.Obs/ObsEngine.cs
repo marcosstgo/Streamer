@@ -176,6 +176,8 @@ public sealed unsafe class ObsEngine : IDisposable
         LoadedModules = loaded;
         try { ObsStyleFilter.Register(); }
         catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[estilo] no se pudo registrar el filtro: {ex.Message}"); }
+        try { ObsMirror.Register(); }
+        catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[espejo] no se pudo registrar: {ex.Message}"); }
         SourceTypes = EnumTypes(obs_enum_source_types);
         EncoderTypes = EnumTypes(obs_enum_encoder_types);
         Emit(ObsLogLevel.Info, "[motor] codificadores: " + string.Join(", ", EncoderTypes));
@@ -203,16 +205,19 @@ public sealed unsafe class ObsEngine : IDisposable
     /// <summary>Cambia lienzo y fps. Falla (false) si hay una transmisión activa.</summary>
     public bool ResetVideo(VideoSettings video) => Invoke(() => ResetVideoCore(video) == OBS_VIDEO_SUCCESS);
 
+    /// <summary>Los ajustes de video de libobs (NV12, Rec. 709, rango parcial, conversión en la tarjeta): los mismos para cada lienzo.</summary>
+    internal obs_video_info VideoInfo(int baseW, int baseH, int outW, int outH, int fps) => new()
+    {
+        graphics_module = _graphicsModule,
+        fps_num = (uint)fps, fps_den = 1,
+        base_width = (uint)baseW, base_height = (uint)baseH,
+        output_width = (uint)outW, output_height = (uint)outH,
+        output_format = 2, adapter = 0, gpu_conversion = true, colorspace = 2, range = 1, scale_type = 2,
+    };
+
     int ResetVideoCore(VideoSettings v)
     {
-        var ovi = new obs_video_info
-        {
-            graphics_module = _graphicsModule,
-            fps_num = (uint)v.Fps, fps_den = 1,
-            base_width = (uint)v.Width, base_height = (uint)v.Height,
-            output_width = (uint)v.OutputWidth, output_height = (uint)v.OutputHeight,
-            output_format = 2, adapter = 0, gpu_conversion = true, colorspace = 2, range = 1, scale_type = 2,
-        };
+        var ovi = VideoInfo(v.Width, v.Height, v.OutputWidth, v.OutputHeight, v.Fps);
         var sw = Stopwatch.StartNew();
         int rv = obs_reset_video(ref ovi);
         Emit(ObsLogLevel.Info, $"[motor] video {v.Width}x{v.Height} → {v.OutputWidth}x{v.OutputHeight} @ {v.Fps} fps: {(rv == 0 ? "ok" : rv.ToString())} ({sw.ElapsedMilliseconds} ms)");
@@ -275,12 +280,141 @@ public sealed unsafe class ObsEngine : IDisposable
         }
     });
 
+    /// <summary>
+    /// Una foto chiquita de una fuente (p. ej. 96 px de ancho), <b>sin</b> los filtros que se pasan (color y estilo): para
+    /// las miniaturas de la galería de LUTs. Los filtros se apagan y se vuelven a prender dentro del candado de gráficos,
+    /// así que ningún cuadro del stream ni de la vista previa sale sin ellos. null si la fuente todavía no da imagen.
+    /// </summary>
+    public (int W, int H, byte[] Rgba)? GrabSource(ObsSource source, int width, IEnumerable<ObsFilter>? bypass = null) => Invoke(() =>
+    {
+        if (!source.IsAlive) return ((int, int, byte[])?)null;
+        uint sw = obs_source_get_base_width(source.Handle), sh = obs_source_get_base_height(source.Handle);
+        if (sw == 0 || sh == 0) return null;
+        int w = Math.Clamp(width, 8, (int)sw), h = Math.Max(2, (int)Math.Round(w * (double)sh / sw));
+        var off = (bypass ?? Array.Empty<ObsFilter>()).Where(f => f.IsAlive).Select(f => f.Handle).ToList();
+        var was = new List<bool>();
+        return GrabCore(() =>
+        {
+            foreach (var f in off) { was.Add(obs_source_enabled(f)); obs_source_set_enabled(f, false); }
+            try
+            {
+                gs_blend_state_push();
+                gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
+                obs_source_video_render(source.Handle);
+                gs_blend_state_pop();
+            }
+            finally { for (int i = 0; i < was.Count; i++) obs_source_set_enabled(off[i], was[i]); }
+        }, w, h, sw, sh);
+    });
+
+    /// <summary>Dibuja un lienzo que no es el principal en una textura y la copia a la memoria (RGBA). En el hilo del motor.</summary>
+    internal (int W, int H, byte[] Rgba)? GrabCore(Action render, int w, int h, float orthoW = 0, float orthoH = 0)
+    {
+        obs_enter_graphics();
+        IntPtr tr = IntPtr.Zero, surf = IntPtr.Zero;
+        try
+        {
+            tr = gs_texrender_create(GS_BGRA, 0);
+            if (tr == IntPtr.Zero || !gs_texrender_begin(tr, (uint)w, (uint)h)) return null;
+            float* black = stackalloc float[4] { 0, 0, 0, 1 };
+            gs_clear(GS_CLEAR_COLOR, black, 0, 0);
+            gs_ortho(0, orthoW > 0 ? orthoW : w, 0, orthoH > 0 ? orthoH : h, -100.0f, 100.0f);
+            render();
+            gs_texrender_end(tr);
+            IntPtr tex = gs_texrender_get_texture(tr);
+            if (tex == IntPtr.Zero) return null;
+            surf = gs_stagesurface_create((uint)w, (uint)h, GS_BGRA);
+            if (surf == IntPtr.Zero) return null;
+            gs_stage_texture(surf, tex);
+            byte* data; uint line;
+            if (!gs_stagesurface_map(surf, &data, &line)) return null;
+            var pixels = new byte[w * h * 4];
+            try
+            {
+                fixed (byte* dst = pixels)
+                    for (int y = 0; y < h; y++) Buffer.MemoryCopy(data + y * line, dst + y * w * 4, w * 4, w * 4);
+            }
+            finally { gs_stagesurface_unmap(surf); }
+            for (int i = 0; i < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]); // BGRA → RGBA
+            return (w, h, pixels);
+        }
+        finally
+        {
+            if (surf != IntPtr.Zero) gs_stagesurface_destroy(surf);
+            if (tr != IntPtr.Zero) gs_texrender_destroy(tr);
+            obs_leave_graphics();
+        }
+    }
+
+    /// <summary>Nombres de los codificadores que libobs tiene vivos (para comprobar que lo que no se usa no existe).</summary>
+    public List<string> LiveEncoderNames() => Invoke(() =>
+    {
+        var list = new List<string>();
+        var h = GCHandle.Alloc(list);
+        try { obs_enum_encoders(&CollectEncoder, GCHandle.ToIntPtr(h)); }
+        finally { h.Free(); }
+        return list;
+    });
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static byte CollectEncoder(IntPtr param, IntPtr encoder)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(param).Target is List<string> l) l.Add(Str(obs_encoder_get_name(encoder)) ?? "?");
+        }
+        catch { }
+        return 1;
+    }
+
+    /// <summary>
+    /// Aparatos de salida para «Escuchar por» (obs_enum_audio_monitoring_devices): nombre completo e id de WASAPI.
+    /// Sin aparatos (p. ej. el runner del CI) devuelve una lista vacía. No incluye «Predeterminado» (id «default»).
+    /// </summary>
+    public List<(string Name, string Id)> MonitoringDevices() => Invoke(() =>
+    {
+        var list = new List<(string, string)>();
+        var h = GCHandle.Alloc(list);
+        try { obs_enum_audio_monitoring_devices(&CollectMonitorDevice, GCHandle.ToIntPtr(h)); }
+        finally { h.Free(); }
+        return list;
+    });
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static byte CollectMonitorDevice(IntPtr param, IntPtr name, IntPtr id)
+    {
+        try
+        {
+            if (GCHandle.FromIntPtr(param).Target is List<(string, string)> l) l.Add((Str(name) ?? "?", Str(id) ?? ""));
+        }
+        catch { }
+        return 1;
+    }
+
+    /// <summary>Por dónde se oye «Escuchar» (obs_set_audio_monitoring_device). id «default» = el predeterminado de Windows.</summary>
+    public bool SetMonitoringDevice(string name, string id) => Invoke(() => obs_set_audio_monitoring_device(name, id));
+
+    /// <summary>El aparato de «Escuchar» que tiene libobs ahora (nombre, id).</summary>
+    public (string Name, string Id) GetMonitoringDevice() => Invoke(() =>
+    {
+        obs_get_audio_monitoring_device(out IntPtr n, out IntPtr i);
+        return (Str(n) ?? "", Str(i) ?? "");
+    });
+
     /// <summary>¿Hay una salida que hable este protocolo? («RTMPS»: lo necesitan Kick y Facebook.)</summary>
     public bool SupportsProtocol(string protocol) => Invoke(() => obs_is_output_protocol_registered(protocol));
 
     /// <summary>Pone una fuente (o escena) en un canal de salida: 0 = programa, 1..5 = audio global.</summary>
     public void SetOutputSource(int channel, ObsSource? source) =>
         Invoke(() => obs_set_output_source((uint)channel, source?.Handle ?? IntPtr.Zero));
+
+    /// <summary>¿Hay algo en ese canal del lienzo principal? (autotest: en «Vertical» el programa horizontal queda vacío)</summary>
+    public bool HasOutputSource(int channel) => Invoke(() =>
+    {
+        IntPtr src = obs_get_output_source((uint)channel);
+        if (src != IntPtr.Zero) obs_source_release(src);
+        return src != IntPtr.Zero;
+    });
 
     internal void SetOutputSourceRaw(int channel, IntPtr source) =>
         Invoke(() => obs_set_output_source((uint)channel, source));

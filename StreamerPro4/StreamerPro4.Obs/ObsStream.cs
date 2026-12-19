@@ -21,6 +21,10 @@ public sealed record StreamRequest
     public bool Reconnect { get; init; } = true;
     public int ReconnectRetries { get; init; } = 20;
     public int ReconnectDelaySec { get; init; } = 3;
+    /// <summary>Lienzo que se transmite: null = el principal (horizontal); si no, p. ej. el vertical.</summary>
+    public ObsCanvas? Canvas { get; init; }
+    /// <summary>Sufijo de los nombres de los objetos de libobs («-v» para el vertical): así se distinguen en el registro.</summary>
+    public string Tag { get; init; } = "";
 }
 
 /// <summary>Estado de la salida en un momento.</summary>
@@ -92,7 +96,7 @@ public sealed unsafe class ObsStream : IDisposable
         if (StartCore(req, id)) return true;
         if (EncoderChoice.IsNvenc(id))
         {
-            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida] {id} no arrancó ({LastError}); pruebo con x264");
+            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida{req.Tag}] {id} no arrancó ({LastError}); pruebo con x264");
             ReleaseAll();
             return StartCore(req, EncoderChoice.X264);
         }
@@ -127,29 +131,32 @@ public sealed unsafe class ObsStream : IDisposable
             vs["x264opts"] = "bframes=0";
         }
         IntPtr vd = vs.ToData();
-        _venc = obs_video_encoder_create(encoderId, "sp4-video", vd, IntPtr.Zero);
+        string tag = req.Tag ?? "";
+        _venc = obs_video_encoder_create(encoderId, "sp4-video" + tag, vd, IntPtr.Zero);
         obs_data_release(vd);
 
         IntPtr ad = new ObsSettings { ["bitrate"] = req.AudioBitrateKbps }.ToData();
-        _aenc = obs_audio_encoder_create("ffmpeg_aac", "sp4-audio", ad, 0, IntPtr.Zero);
+        _aenc = obs_audio_encoder_create("ffmpeg_aac", "sp4-audio" + tag, ad, 0, IntPtr.Zero);
         obs_data_release(ad);
         if (_venc == IntPtr.Zero || _aenc == IntPtr.Zero)
         {
             LastError = $"no se pudo crear el codificador ({(_venc == IntPtr.Zero ? encoderId : "AAC")})";
             return false;
         }
-        obs_encoder_set_video(_venc, obs_get_video());
+        IntPtr video = req.Canvas == null ? obs_get_video() : req.Canvas.Video;
+        if (video == IntPtr.Zero) { LastError = "el lienzo no tiene video"; return false; }
+        obs_encoder_set_video(_venc, video);
         obs_encoder_set_audio(_aenc, obs_get_audio());
 
         IntPtr sd = new ObsSettings { ["server"] = req.Server, ["key"] = req.StreamKey }.ToData();
-        _service = obs_service_create("rtmp_custom", "sp4-servicio", sd, IntPtr.Zero);
+        _service = obs_service_create("rtmp_custom", "sp4-servicio" + tag, sd, IntPtr.Zero);
         obs_data_release(sd);
 
         // OBS bota cuadros cuando el búfer de envío pasa de 700 ms (900 los P). En conexiones de casa un tropiezo de
         // 1–2 s es normal: con 2 s / 2.5 s de margen se aguanta y se pone al día después, como hacía Streamer Pro 3
         // (FFmpeg nunca botaba cuadros).
         IntPtr od = new ObsSettings { ["drop_threshold_ms"] = 2000, ["pframe_drop_threshold_ms"] = 2500 }.ToData();
-        _output = obs_output_create("rtmp_output", "sp4-salida", od, IntPtr.Zero);
+        _output = obs_output_create("rtmp_output", "sp4-salida" + tag, od, IntPtr.Zero);
         obs_data_release(od);
         if (_service == IntPtr.Zero || _output == IntPtr.Zero) { LastError = "no se pudo crear la salida RTMP"; return false; }
         obs_output_set_video_encoder(_output, _venc);
@@ -158,7 +165,7 @@ public sealed unsafe class ObsStream : IDisposable
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
         ConnectSignals();
 
-        ObsEngine.Emit(ObsLogLevel.Info, $"[salida] conectando con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
+        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
         if (!obs_output_start(_output))
         {
             LastError = Str(obs_output_get_last_error(_output)) ?? "obs_output_start falló";

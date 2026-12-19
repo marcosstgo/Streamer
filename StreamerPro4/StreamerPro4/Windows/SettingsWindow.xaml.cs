@@ -35,7 +35,7 @@ public partial class SettingsWindow : Window
         _borrarClave = true; _hasKey = false; ActualizarClaveUI();
     }
 
-    public SettingsWindow(StudioViewModel vm)
+    public SettingsWindow(StudioViewModel vm, bool focusVertical = false)
     {
         InitializeComponent();
         _vm = vm;
@@ -65,6 +65,9 @@ public partial class SettingsWindow : Window
         var types = vm.Engine?.EncoderTypes ?? Array.Empty<string>();
         string auto = EncoderChoice.Pick(types, "auto");
         Detectado.Text = EncoderChoice.IsNvenc(auto) ? L.T("s.aj.cod.hay.nvenc") : L.T("s.aj.cod.no.nvenc");
+
+        InitVertical(focusVertical);
+        InitAudio();
 
         if (!vm.CanEditVideo)
         {
@@ -160,9 +163,140 @@ public partial class SettingsWindow : Window
         };
         // Clave vacía = se queda la que había. La nueva se cifra con DPAPI al guardar y nunca se escribe en el registro.
         string? newKey = string.IsNullOrEmpty(Clave.Password) ? (_borrarClave ? "" : null) : Clave.Password;
-        _vm.ApplySettings(updated, newKey);
+        // Vertical
+        var vd = VSelected;
+        if (!int.TryParse(VBitrate.Text.Trim(), out int vkbps) || vkbps < 500 || vkbps > 20000) { ShowError(L.T("s.aj.v.error.bitrate")); return; }
+        updated.VerticalPlatform = vd.Id;
+        updated.VerticalBitrateKbps = vkbps;
+        updated.VerticalServers = new(_vm.Settings.VerticalServers ?? new());
+        if (vd.ServerEditable)
+        {
+            string vs = StreamTarget.NormalizeServer(VServidor.Text);
+            if (vs.Length > 0 && !StreamTarget.IsValidServer(vs)) { ShowError(L.T("s.aj.v.error.servidor")); return; }
+            updated.VerticalServers[vd.Id] = vs;
+        }
+        var dev = EscucharPor.SelectedItem as DeviceItem ?? new DeviceItem(_vm.Settings.MonitorDeviceName, _vm.Settings.MonitorDeviceId);
+        updated.MonitorDeviceId = dev.Id;
+        updated.MonitorDeviceName = dev.Id == AudioMonitoring.DefaultId ? AudioMonitoring.DefaultName : dev.Name;
+        string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
+        _vm.ApplySettings(updated, newKey, newVKey);
         Clave.Clear();
+        VClave.Clear();
         Finish(true);
+    }
+
+    // ================================================================ audio: «Escuchar por»
+
+    /// <summary>Un aparato de salida para «Escuchar por» (nombre completo, p. ej. «SteelSeries Sonar - Media»).</summary>
+    public sealed record DeviceItem(string Name, string Id)
+    {
+        public override string ToString() => Name;
+    }
+
+    /// <summary>Aparatos que ofrece la lista (para el autotest).</summary>
+    public IReadOnlyList<DeviceItem> MonitorDevices { get; private set; } = Array.Empty<DeviceItem>();
+
+    void InitAudio()
+    {
+        var list = _vm.MonitoringDeviceChoices();
+        MonitorDevices = list.Select(d => new DeviceItem(d.Name, d.Id)).ToList();
+        EscucharPor.ItemsSource = MonitorDevices;
+        EscucharPor.SelectedItem = MonitorDevices.FirstOrDefault(d => d.Id == _vm.Settings.MonitorDeviceId) ?? MonitorDevices[0];
+        // Solo «Predeterminado» = libobs no encontró aparatos de salida (p. ej. una PC sin sonido): se dice, no falla.
+        EscucharSinAparatos.Visibility = MonitorDevices.Count <= 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Escoge el aparato (autotest).</summary>
+    public void SelectMonitorDevice(string id) => EscucharPor.SelectedItem = MonitorDevices.FirstOrDefault(d => d.Id == id) ?? EscucharPor.SelectedItem;
+
+    /// <summary>Lleva la vista a la sección de audio y abre la lista (autotest: captura).</summary>
+    public void ShowAudioSection(bool open) { SeccionAudio.BringIntoView(); UpdateLayout(); EscucharPor.IsDropDownOpen = open; }
+
+    public void SaveForTest() => Guardar_Click(this, new RoutedEventArgs());
+
+    // ================================================================ vertical
+
+    public sealed record VerticalItemUi(VerticalDestinationInfo Info, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
+    bool _vHasKey, _vBorrarClave;
+    VerticalDestinationInfo? _vShown;
+    VerticalDestinationInfo VSelected => (VPlataforma.SelectedItem as VerticalItemUi)?.Info ?? VerticalDestinations.All[0];
+
+    void InitVertical(bool focus)
+    {
+        var s = _vm.Settings;
+        VPlataforma.ItemsSource = VerticalDestinations.All.Select(d => new VerticalItemUi(d, d.Id == VerticalDestinations.Custom ? L.T("s.destino.personalizado") : d.Name)).ToList();
+        SelectVerticalDestination(s.VerticalPlatform);
+        VBitrate.Text = s.VerticalBitrateKbps.ToString();
+        VFormatoActual.Text = L.F("s.aj.v.formato", StudioViewModel.FormatName(s.OutputFormat));
+        if (focus) Loaded += (_, _) => SeccionVertical.BringIntoView();
+    }
+
+    /// <summary>Escoge el destino del vertical (también lo usa el autotest para la captura).</summary>
+    public void SelectVerticalDestination(string id) =>
+        VPlataforma.SelectedItem = ((IEnumerable<VerticalItemUi>)VPlataforma.ItemsSource).FirstOrDefault(i => i.Info.Id == VerticalDestinations.Get(id).Id);
+
+    public void ScrollToVertical() { SeccionVertical.BringIntoView(); UpdateLayout(); }
+
+    void VPlataforma_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        var d = VSelected;
+        var before = _vShown;
+        _vShown = d;
+        bool corillo = d.Id == VerticalDestinations.Corillo;
+        VPanelServidor.Visibility = d.ServerEditable ? Visibility.Visible : Visibility.Collapsed;
+        VPanelClave.Visibility = corillo ? Visibility.Collapsed : Visibility.Visible;
+        if (d.ServerEditable) VServidor.Text = _vm.Settings.VerticalServers?.GetValueOrDefault(d.Id) ?? "";
+        if (corillo)
+        {
+            // Automático: el mismo canal con «_v» y la misma clave.
+            var probe = new AppSettings { Platform = Selected.Id, ServerUrl = _vm.Settings.ServerUrl, Channel = Canal.Text.Trim(), VerticalPlatform = d.Id };
+            var (srv, ch) = VerticalDestinations.Resolve(probe);
+            VServidorFijo.Text = L.F("s.aj.v.corillo", StreamTarget.Describe(srv, ch.Length > 0 ? ch : "<canal>_v"));
+            VServidorFijo.Visibility = Visibility.Visible;
+        }
+        else if (!d.ServerEditable)
+        {
+            VServidorFijo.Text = L.F("s.aj.servidor.fijo", d.Server);
+            VServidorFijo.Visibility = Visibility.Visible;
+        }
+        else VServidorFijo.Visibility = Visibility.Collapsed;
+        VNotaTexto.Text = d.Id switch
+        {
+            VerticalDestinations.TikTok => L.T("s.aj.v.nota.tiktok"),
+            VerticalDestinations.YouTube => L.T("s.aj.v.nota.youtube"),
+            VerticalDestinations.Instagram => L.T("s.aj.v.nota.instagram"),
+            VerticalDestinations.Custom => L.T("s.aj.v.nota.custom"),
+            _ => L.T("s.aj.v.nota.corillo"),
+        };
+        if (before == null || before.Id != d.Id)
+        {
+            _vHasKey = !corillo && _vm.Settings.HasKey(VerticalDestinations.KeyId(d.Id));
+            _vBorrarClave = false;
+            if (before != null) VClave.Clear();
+        }
+        ActualizarVClaveUI();
+    }
+
+    void ActualizarVClaveUI()
+    {
+        bool escribiendo = VClave.Password.Length > 0;
+        VMarcaClave.Visibility = _vHasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
+        VBorrarClave.Visibility = _vHasKey && !escribiendo ? Visibility.Visible : Visibility.Collapsed;
+        VEstadoClave.Text = _vBorrarClave ? L.T("s.aj.clave.seborra")
+            : _vHasKey ? (escribiendo ? L.T("s.aj.clave.nueva") : L.T("s.aj.clave.guardada"))
+            : escribiendo ? L.T("s.aj.clave.cifrada")
+            : L.F("s.aj.clave.falta", VSelected.Id == VerticalDestinations.Custom ? L.T("s.destino.personalizado") : VSelected.Name);
+    }
+
+    void VClave_PasswordChanged(object sender, RoutedEventArgs e) { if (VClave.Password.Length > 0) _vBorrarClave = false; ActualizarVClaveUI(); }
+
+    void VBorrarClave_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _vBorrarClave = true; _vHasKey = false; ActualizarVClaveUI();
     }
 
     void ShowError(string text)

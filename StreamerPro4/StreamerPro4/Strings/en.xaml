@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="color.en.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
     <!-- Textos de la interfaz (inglés). Generado desde la misma lista que es.xaml: mismas claves. -->
     <sys:String x:Key="s.aceptar">OK</sys:String>
     <sys:String x:Key="s.cancelar">Cancel</sys:String>
@@ -297,5 +300,97 @@
     <sys:String x:Key="s.estilo.bordeop">Border</sys:String>
     <sys:String x:Key="s.estilo.grosor">Thickness</sys:String>
     <sys:String x:Key="s.estilo.borde.ayuda">Corillo border (orange #FF5A1F)</sys:String>
+    <sys:String x:Key="s.estilo.acercar">Zoom</sys:String>
+    <sys:String x:Key="s.estilo.acercar.ayuda">Zoom the camera inside the shape (100 % = as it comes in)</sys:String>
+    <sys:String x:Key="s.estilo.encuadre">Framing</sys:String>
+    <sys:String x:Key="s.estilo.encuadre.centrar">Center</sys:String>
+    <sys:String x:Key="s.estilo.encuadre.ayuda">Drag the dot to choose which part shows</sys:String>
+    <sys:String x:Key="s.estilo.acercar.pista">Wheel: zoom · Alt + drag: framing</sys:String>
+    <sys:String x:Key="s.estilo.color.propio">Custom color</sys:String>
+    <sys:String x:Key="s.estilo.color.brillo">Brightness</sys:String>
+    <sys:String x:Key="s.estilo.color.hex">Hex color (#RRGGBB)</sys:String>
+    <sys:String x:Key="s.estilo.color.usar">Use</sys:String>
+    <sys:String x:Key="s.estilo.color.recientes">Recent</sys:String>
     <sys:String x:Key="s.agregar.vacio.camera">No camera found. Plug it in and press Reload.</sys:String>
+    <!-- Vertical 9:16 -->
+    <sys:String x:Key="s.formato.horizontal">Horizontal</sys:String>
+    <sys:String x:Key="s.formato.ambos">Horizontal + Vertical</sys:String>
+    <sys:String x:Key="s.formato.vertical">Vertical</sys:String>
+    <sys:String x:Key="s.formato.ayuda">What goes out: the usual horizontal, both at once (vertical for TikTok, Shorts or Reels) or only vertical. Change it while not live.</sys:String>
+    <sys:String x:Key="s.error.formatoenvivo">Change the format while not live.</sys:String>
+    <sys:String x:Key="s.error.vertical">Could not prepare the vertical canvas. Staying horizontal.</sys:String>
+    <sys:String x:Key="s.act.formato">Format: {0}</sys:String>
+    <sys:String x:Key="s.v.estado.fallo">Dropped</sys:String>
+    <sys:String x:Key="s.v.error.servidor">The vertical server ({0}) is missing: paste it in Settings → Vertical.</sys:String>
+    <sys:String x:Key="s.v.error.clave">The vertical key ({0}) is missing: paste it in Settings → Vertical, or switch the format to Horizontal.</sys:String>
+    <sys:String x:Key="s.v.act.conectando">Vertical: connecting to {0}…</sys:String>
+    <sys:String x:Key="s.v.error.nosalio">The vertical did not start ({0}). The horizontal is still live.</sys:String>
+    <sys:String x:Key="s.v.act.envivo">Vertical live on {0}</sys:String>
+    <sys:String x:Key="s.v.act.reconectando">Vertical: connection lost, reconnecting…</sys:String>
+    <sys:String x:Key="s.v.act.reconectado">Vertical: reconnected</sys:String>
+    <sys:String x:Key="s.v.error.caida">The vertical dropped: {0}. The horizontal is still live.</sys:String>
+    <sys:String x:Key="s.v.ajustes">Vertical destination</sys:String>
+    <sys:String x:Key="s.v.perdidos">dropped</sys:String>
+    <sys:String x:Key="s.v.reintentar">Retry</sys:String>
+    <sys:String x:Key="s.v.pista">Vertical: drag to choose what shows · Ctrl + drag moves the region · corners resize</sys:String>
+    <sys:String x:Key="s.v.pista.h">Click a preview to edit it: templates, style and handles act on the active canvas</sys:String>
+    <sys:String x:Key="s.v.centrarrecorte">Center what shows</sys:String>
+    <sys:String x:Key="s.vplant.camaraarriba">Camera on top (⅓) + game below (⅔)</sys:String>
+    <sys:String x:Key="s.vplant.juegoarriba">Game on top + camera below</sys:String>
+    <sys:String x:Key="s.vplant.mitad">Half and half</sys:String>
+    <sys:String x:Key="s.vplant.flotante">Full game + floating camera</sys:String>
+    <sys:String x:Key="s.vplant.solojuego">Game only</sys:String>
+    <sys:String x:Key="s.aj.v.titulo">Vertical (9:16)</sys:String>
+    <sys:String x:Key="s.aj.v.sub">Goes out when the format is “Horizontal + Vertical” or “Vertical”: 1080×1920, H.264 without B-frames, a keyframe every 2 s and AAC 160 kbps. One destination at a time.</sys:String>
+    <sys:String x:Key="s.aj.v.destino">Vertical destination</sys:String>
+    <sys:String x:Key="s.aj.v.bitrate">Bitrate (kbps)</sys:String>
+    <sys:String x:Key="s.aj.v.clave">Vertical stream key</sys:String>
+    <sys:String x:Key="s.aj.v.formato">Format now: {0}</sys:String>
+    <sys:String x:Key="s.aj.v.corillo">Automatic: {0} (same channel with “_v” and the same key)</sys:String>
+    <sys:String x:Key="s.aj.v.nota.corillo">On Corillo the vertical goes to your same channel with “_v” and uses your same key: nothing else to type.</sys:String>
+    <sys:String x:Key="s.aj.v.nota.tiktok">The server and key come from TikTok LIVE Studio or the creator panel (LIVE → Server URL and Stream key) and change every stream: paste them before going live. The last ones are remembered.</sys:String>
+    <sys:String x:Key="s.aj.v.nota.youtube">Use the key of a vertical stream in YouTube Studio (it shows as a live Short). It is separate from the horizontal key.</sys:String>
+    <sys:String x:Key="s.aj.v.nota.instagram">The key comes from Meta Live Producer (Instagram or Facebook) and changes every stream.</sys:String>
+    <sys:String x:Key="s.aj.v.nota.custom">Any RTMP or RTMPS server that accepts vertical video.</sys:String>
+    <sys:String x:Key="s.aj.v.error.bitrate">The vertical bitrate must be between 500 and 20000 kbps.</sys:String>
+    <sys:String x:Key="s.aj.v.error.servidor">The vertical server must start with rtmp:// or rtmps://.</sys:String>
+    <sys:String x:Key="s.v.quitar">Shown in the vertical · click to hide it there</sys:String>
+    <sys:String x:Key="s.v.mostrar">Not in the vertical · click to show it</sys:String>
+    <!-- Listen 🎧 (audio monitoring) -->
+    <sys:String x:Key="s.mezcla.escuchar.ayuda">Listen in your headphones (doesn't change what goes to the stream). Plays at this fader's volume.</sys:String>
+    <sys:String x:Key="s.mezcla.escuchar.consejo">Want to hear it? Tap 🎧</sys:String>
+    <sys:String x:Key="s.mezcla.escuchar.eco">This may echo: you already hear your desktop.</sys:String>
+    <sys:String x:Key="s.act.escuchar.on">Listening to “{0}” in your headphones</sys:String>
+    <sys:String x:Key="s.act.escuchar.eco">“{0}”: this may echo, you already hear your desktop</sys:String>
+    <sys:String x:Key="s.aj.audio">Audio</sys:String>
+    <sys:String x:Key="s.aj.escuchar">Listen through</sys:String>
+    <sys:String x:Key="s.aj.escuchar.predeterminado">Windows default</sys:String>
+    <sys:String x:Key="s.aj.escuchar.ayuda">Where sources with 🎧 on play (for example “SteelSeries Sonar - Media”). What goes to the stream doesn't change. Listening volume follows each mixer fader.</sys:String>
+    <sys:String x:Key="s.aj.escuchar.ninguno">No sound devices found: the Windows default will be used.</sys:String>
+    <!-- Video playlist ("Video or file" with a folder) -->
+    <sys:String x:Key="s.agregar.titulo.video">Add video</sys:String>
+    <sys:String x:Key="s.agregar.sub.video">One file, or a folder played as a playlist</sys:String>
+    <sys:String x:Key="s.video.origen">Video</sys:String>
+    <sys:String x:Key="s.video.unarchivo">One file</sys:String>
+    <sys:String x:Key="s.video.carpeta">A folder (playlist)</sys:String>
+    <sys:String x:Key="s.video.nada.ayuda">Pick a video, or a folder with several (mp4, mkv, mov, webm, flv, ts, m4v or avi) to play one after another.</sys:String>
+    <sys:String x:Key="s.video.vacia.ayuda">There are no videos here (mp4, mkv, mov, webm, flv, ts, m4v or avi). Pick another folder.</sys:String>
+    <sys:String x:Key="s.video.uno">1 video</sys:String>
+    <sys:String x:Key="s.video.n">{0} videos</sys:String>
+    <sys:String x:Key="s.video.orden">Order</sys:String>
+    <sys:String x:Key="s.video.pornombre">By name</sys:String>
+    <sys:String x:Key="s.video.alazar">Shuffle</sys:String>
+    <sys:String x:Key="s.video.entre">Between videos</sys:String>
+    <sys:String x:Key="s.video.sinpausa">Quick change</sys:String>
+    <sys:String x:Key="s.video.pausanegro">1 second of black</sys:String>
+    <sys:String x:Key="s.video.sinpausa.ayuda">Quick change goes to the next video as soon as the previous one ends; a brief black frame may show while it opens.</sys:String>
+    <sys:String x:Key="s.video.envivo">Start the playlist when going live</sys:String>
+    <sys:String x:Key="s.video.vacia">No videos in the folder</sys:String>
+    <sys:String x:Key="s.video.fin">End of playlist</sys:String>
+    <sys:String x:Key="s.video.ninguna">No video could be played</sys:String>
+    <sys:String x:Key="s.act.videovacia">“{0}”: no videos found in the folder. Pick another or put videos there.</sys:String>
+    <sys:String x:Key="s.act.videofalta">Can't find “{0}” (deleted or moved?); skipping it</sys:String>
+    <sys:String x:Key="s.act.videoerror">Couldn't play “{0}”; skipping it</sys:String>
+    <sys:String x:Key="s.act.videoninguna">“{0}”: no video in the playlist could be played</sys:String>
+    <sys:String x:Key="s.act.videofin">“{0}”: end of playlist</sys:String>
 </ResourceDictionary>

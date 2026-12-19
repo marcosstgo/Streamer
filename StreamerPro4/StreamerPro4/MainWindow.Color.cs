@@ -1,0 +1,67 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using StreamerPro4.Core;
+using StreamerPro4.Services;
+using StreamerPro4.ViewModels;
+using StreamerPro4.Windows;
+
+namespace StreamerPro4;
+
+/// <summary>Botón «Color» (LUT y ajustes), ajustes de captura de cámaras, «Consola / capturadora» y retraso del audio.</summary>
+public partial class MainWindow
+{
+    /// <summary>Fuentes que pueden llevar color: todas las de imagen menos «Color» (un color fijo).</summary>
+    static bool CanColor(SourceVM s) => !s.Config.IsAudioOnly && s.Config.Kind != SourceKind.Color;
+
+    /// <summary>Lo llama RefreshSourceBar: muestra u oculta «Color» y «Captura» para la fuente escogida.</summary>
+    void RefreshColorButtons(SourceVM? s)
+    {
+        bool color = s != null && CanColor(s);
+        BotonColor.Visibility = color ? Visibility.Visible : Visibility.Collapsed;
+        BotonColor.Tag = color && s!.Config.Color?.IsActive == true ? "True" : "";
+        BotonCaptura.Visibility = s?.Config.Kind == SourceKind.Camera ? Visibility.Visible : Visibility.Collapsed;
+        if (!color) BotonColor.IsChecked = false;
+        else if (PanelColor.IsOpen) ContenidoColor.Show(_vm, s);
+    }
+
+    /// <summary>El panel «Color» (para el autotest).</summary>
+    public Controls.ColorPanel ColorPanelControl => ContenidoColor;
+    public bool ColorPanelOpen { get => PanelColor.IsOpen; set => BotonColor.IsChecked = value; }
+
+    public void CloseColorPanel() => BotonColor.IsChecked = false;
+
+    void PanelColor_Opened(object? sender, EventArgs e) => ContenidoColor.Show(_vm, VisualSelected);
+
+    void PanelColor_Closed(object? sender, EventArgs e)
+    {
+        ContenidoColor.Closing();
+        if (VisualSelected is { } s) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : "";
+    }
+
+    void Captura_Click(object sender, RoutedEventArgs e) => OpenCameraSettings();
+
+    public CameraSettingsWindow? OpenCameraSettings(bool modal = true, bool loadDevice = true)
+    {
+        if (VisualSelected is not { Config.Kind: SourceKind.Camera } s) return null;
+        var w = new CameraSettingsWindow(_vm, s, loadDevice) { Owner = this };
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
+
+    void MenuConsola_Click(object sender, RoutedEventArgs e) => AddSourceOfKind(SourceKind.Camera, console: true);
+
+    void Retraso_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ButtonBase { DataContext: AudioChannelVM ch, CommandParameter: string p }) return;
+        int step = int.Parse(p, System.Globalization.CultureInfo.InvariantCulture);
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) step *= 5; // Shift: de 50 en 50
+        ch.DelayMs += step;
+    }
+
+    void RetrasoCero_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is FrameworkElement { DataContext: AudioChannelVM ch }) ch.DelayMs = 0;
+    }
+}

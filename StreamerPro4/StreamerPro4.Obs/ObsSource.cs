@@ -60,6 +60,9 @@ public sealed class ObsSource : IDisposable
         });
     }
 
+    /// <summary>Envuelve una fuente ya creada (la referencia pasa a este objeto).</summary>
+    internal static ObsSource Wrap(ObsEngine engine, IntPtr handle, string typeId, string name) => new(engine, handle, typeId, name);
+
     public bool IsAlive => Handle != IntPtr.Zero;
 
     public void Update(ObsSettings settings) => _engine.Invoke(() =>
@@ -152,6 +155,83 @@ public sealed class ObsSource : IDisposable
         finally { obs_data_release(data); obs_properties_destroy(props); }
         return items;
     });
+
+    /// <summary>
+    /// Modos de una cámara (dshow_input): se pone el aparato en unos ajustes aparte, se avisa a «video_device_id» (llena
+    /// las resoluciones) y, por cada resolución, a «resolution» (llena «frame_interval» y «video_format» con lo que el
+    /// aparato acepta en esa resolución). Los deshabilitados no cuentan. La fuente no cambia.
+    /// </summary>
+    public IReadOnlyList<DeviceMode> ReadCameraModes(string deviceId) => _engine.Invoke(() =>
+    {
+        var modes = new List<DeviceMode>();
+        if (Handle == IntPtr.Zero) return (IReadOnlyList<DeviceMode>)modes;
+        IntPtr props = obs_source_properties(Handle);
+        if (props == IntPtr.Zero) return modes;
+        IntPtr data = new ObsSettings
+        {
+            ["video_device_id"] = deviceId, ["last_video_device_id"] = deviceId, ["res_type"] = 1,
+            ["frame_interval"] = 0L, ["video_format"] = 0L,
+        }.ToData();
+        try
+        {
+            IntPtr pDev = obs_properties_get(props, "video_device_id"), pRes = obs_properties_get(props, "resolution");
+            IntPtr pFps = obs_properties_get(props, "frame_interval"), pFmt = obs_properties_get(props, "video_format");
+            if (pDev == IntPtr.Zero || pRes == IntPtr.Zero) return modes;
+            obs_property_modified(pDev, data);
+            var resolutions = new List<string>();
+            int n = (int)obs_property_list_item_count(pRes);
+            for (int i = 0; i < n; i++) if (Str(obs_property_list_item_string(pRes, (nuint)i)) is { Length: > 0 } r) resolutions.Add(r);
+            foreach (var res in resolutions.Distinct())
+            {
+                var wh = res.Split('x');
+                if (wh.Length != 2 || !int.TryParse(wh[0], out int w) || !int.TryParse(wh[1], out int h)) continue;
+                obs_data_set_string(data, "resolution", res);
+                obs_data_set_string(data, "last_resolution", res);
+                obs_property_modified(pRes, data);
+                var fps = new List<double>();
+                if (pFps != IntPtr.Zero)
+                    for (int i = 0, c = (int)obs_property_list_item_count(pFps); i < c; i++)
+                    {
+                        long iv = obs_property_list_item_int(pFps, (nuint)i);
+                        if (iv > 0 && !obs_property_list_item_disabled(pFps, (nuint)i)) fps.Add(Math.Round(10_000_000.0 / iv, 2));
+                    }
+                var formats = new List<long>();
+                if (pFmt != IntPtr.Zero)
+                    for (int i = 0, c = (int)obs_property_list_item_count(pFmt); i < c; i++)
+                    {
+                        long f = obs_property_list_item_int(pFmt, (nuint)i);
+                        if (f > 1 && !obs_property_list_item_disabled(pFmt, (nuint)i)) formats.Add(f);
+                    }
+                modes.Add(new DeviceMode(w, h, fps.Distinct().OrderByDescending(x => x).ToList(), formats.Distinct().ToList()));
+            }
+        }
+        finally { obs_data_release(data); obs_properties_destroy(props); }
+        return modes;
+    });
+
+    /// <summary>
+    /// «Escuchar» (monitoreo de OBS): true = OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT (se oye en el aparato de
+    /// «Escuchar por» y sigue saliendo a la transmisión igual); false = OBS_MONITORING_TYPE_NONE.
+    /// </summary>
+    public bool Monitoring
+    {
+        get => Handle != IntPtr.Zero && obs_source_get_monitoring_type(Handle) == OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT;
+        set
+        {
+            var h = Handle;
+            if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_monitoring_type(h, value ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE));
+        }
+    }
+
+    /// <summary>El tipo de monitoreo tal como lo tiene libobs (0 nada, 1 solo escuchar, 2 escuchar y transmitir).</summary>
+    public int MonitoringType => Handle == IntPtr.Zero ? 0 : obs_source_get_monitoring_type(Handle);
+
+    /// <summary>Retraso del audio en milisegundos (sync_offset; positivo = el audio sale más tarde, para cuadrar con una imagen atrasada).</summary>
+    public int SyncOffsetMs
+    {
+        get => Handle == IntPtr.Zero ? 0 : (int)(obs_source_get_sync_offset(Handle) / 1_000_000);
+        set { var h = Handle; if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_sync_offset(h, value * 1_000_000L)); }
+    }
 
     /// <summary>Tamaño propio de la fuente, sin sus filtros (el filtro de estilo agranda la fuente para la sombra).</summary>
     public int BaseWidth => Handle == IntPtr.Zero ? 0 : (int)obs_source_get_base_width(Handle);

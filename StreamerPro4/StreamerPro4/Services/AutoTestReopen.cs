@@ -63,6 +63,11 @@ public sealed class AutoTestReopen
         bool sameT = ct != null && Math.Abs(ct.X - t.X) < 1e-9 && Math.Abs(ct.Y - t.Y) < 1e-9 && Math.Abs(ct.W - t.W) < 1e-9 && Math.Abs(ct.H - t.H) < 1e-9 && ct.Stretch == t.Stretch;
         bool sameS = cs != null && cs.Shape == st.Shape && cs.Shadow == st.Shadow && cs.Border == st.Border && cs.BorderColor == st.BorderColor
             && Math.Abs(cs.BorderWidth - st.BorderWidth) < 1e-9 && Math.Abs(cs.Radius - st.Radius) < 1e-9 && Math.Abs(cs.Softness - st.Softness) < 1e-9;
+        // El acercamiento y el encuadre (1.6× con el foco en 0.5, 0.35) vuelven igual.
+        bool sameZ = cs != null && Math.Abs(cs.Zoom - st.Zoom) < 1e-9 && Math.Abs(cs.FocusX - st.FocusX) < 1e-9 && Math.Abs(cs.FocusY - st.FocusY) < 1e-9;
+        _result["zoom"] = new { guardado = cs == null ? "" : $"{cs.Zoom:0.000} @ {cs.FocusX:0.000},{cs.FocusY:0.000}", esperado = $"{st.Zoom:0.000} @ {st.FocusX:0.000},{st.FocusY:0.000}" };
+        if (!sameZ) _failures.Add($"el zoom o el encuadre cambiaron al volver a abrir ({_result["zoom"]})");
+        if (st.Zoom < 1.5) _failures.Add($"la prueba no dejó la cámara acercada (zoom esperado {st.Zoom})");
         if (!sameT) _failures.Add("la posición guardada cambió al volver a abrir");
         if (!sameS) _failures.Add("el estilo guardado cambió al volver a abrir");
 
@@ -94,8 +99,167 @@ public sealed class AutoTestReopen
         }
         _vm.SelectedSource = cam;
         await Task.Delay(500);
+        CheckVertical();
+        CheckColor();
+        CheckMonitor();
+        CheckPlaylist();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
+        await CheckGallery(cam);
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
+    }
+
+    /// <summary>La lista de videos vuelve con su carpeta, en pausa (sin leer nada) y en el mismo video.</summary>
+    void CheckPlaylist()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenPlaylistFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenPlaylistFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string id = e.GetProperty("id").GetString() ?? "";
+        int idx = e.GetProperty("indice").GetInt32();
+        var s = _vm.VideoPlaylists.FirstOrDefault(x => x.Config.Id == id);
+        var p = s?.Player;
+        _result["lista_videos"] = new
+        {
+            volvio = p != null, videos = p?.Count, indice = p?.CurrentIndex, indice_esperado = idx, tocando = p?.IsPlaying,
+            archivo_cargado = p?.CurrentFile, titulo = p?.Title, posicion = p?.PositionText,
+        };
+        if (p == null) { _failures.Add("lista de videos: no volvió al reabrir"); return; }
+        if (p.Count != 3) _failures.Add($"lista de videos: al reabrir tiene {p.Count} videos");
+        if (p.CurrentIndex != idx) _failures.Add($"lista de videos: al reabrir va por {p.CurrentIndex} (esperaba {idx})");
+        if (p.IsPlaying || p.CurrentFile != null) _failures.Add("lista de videos: al reabrir empezó a tocar sola");
+    }
+
+    /// <summary>«Escuchar» que dejó --autotest: el video con 🎧 (y en libobs MONITOR_AND_OUTPUT), el juego sin él, y el aparato.</summary>
+    void CheckMonitor()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenMonitorFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenMonitorFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string videoId = e.GetProperty("video").GetString() ?? "", gameId = e.GetProperty("juego").GetString() ?? "", dev = e.GetProperty("aparato").GetString() ?? "";
+        var video = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == videoId);
+        var game = _vm.ChannelFor(gameId);
+        var libobsDev = _vm.Engine!.GetMonitoringDevice();
+        _result["escuchar"] = new
+        {
+            video_guardado = video?.Config.Monitor, video_tipo_libobs = video?.Obs?.MonitoringType,
+            juego_guardado = game?.Config.Monitor, juego_tipo_libobs = game?.Obs?.MonitoringType,
+            aparato = _vm.Settings.MonitorDeviceId, aparato_esperado = dev, aparato_libobs = libobsDev.Id,
+        };
+        if (video == null || !video.Config.Monitor || video.Obs?.MonitoringType != 2) _failures.Add("escuchar: al reabrir el video no volvió con 🎧 prendido");
+        if (gameId.Length > 0 && (game == null || game.Config.Monitor || game.Obs?.MonitoringType != 0)) _failures.Add("escuchar: al reabrir el juego no quedó apagado");
+        if (_vm.Settings.MonitorDeviceId != dev || libobsDev.Id != dev) _failures.Add($"escuchar: al reabrir «Escuchar por» es {_vm.Settings.MonitorDeviceId} / libobs {libobsDev.Id} (esperaba {dev})");
+    }
+
+    /// <summary>El LUT, su intensidad y los ajustes que dejó --autotest en la cámara de prueba vuelven, con sus filtros.</summary>
+    void CheckColor()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenColorFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenColorFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string id = e.GetProperty("id").GetString() ?? "";
+        string lut = e.GetProperty("lut").GetString() ?? "";
+        double amount = e.GetProperty("amount").GetDouble(), exposure = e.GetProperty("exposure").GetDouble();
+        var s = _vm.Scenes.SelectMany(x => x.Sources).FirstOrDefault(x => x.Config.Id == id);
+        var c = s?.Config.Color;
+        _result["color"] = new
+        {
+            lut = c?.Lut, intensidad = c?.Amount, exposicion = c?.Exposure, lut_esperado = lut, intensidad_esperada = amount,
+            filtro_lut = _vm.HasLutFilter(id), filtro_ajustes = _vm.HasAdjustFilter(id),
+        };
+        if (c == null || c.Lut != lut || Math.Abs(c.Amount - amount) > 1e-9 || Math.Abs(c.Exposure - exposure) > 1e-9)
+            _failures.Add($"color: al reabrir el LUT o la intensidad cambiaron ({c?.Lut} {c?.Amount} {c?.Exposure})");
+        if (!_vm.HasLutFilter(id) || !_vm.HasAdjustFilter(id)) _failures.Add("color: al reabrir no se pusieron los filtros de color");
+    }
+
+    /// <summary>
+    /// La galería al volver a abrir: la carpeta de LUTs, el favorito de la subcarpeta y el último LUT siguen en
+    /// ajustes.json; la galería de la cámara (que tiene un LUT creativo de Rec.709) abre en «Para Rec.709», con la
+    /// biblioteca completa y el LUT puesto marcado.
+    /// </summary>
+    async Task CheckGallery(SourceVM cam)
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenGalleryFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenGalleryFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string folder = e.GetProperty("carpeta").GetString() ?? "", fav = e.GetProperty("favorito").GetString() ?? "", lut = e.GetProperty("lut").GetString() ?? "";
+        int total = e.GetProperty("total").GetInt32();
+        var st = _vm.Settings;
+        bool folderOk = string.Equals(st.LutFolder, folder, StringComparison.OrdinalIgnoreCase);
+        bool favOk = st.LutFavorites.Contains(fav);
+        bool lastOk = string.Equals(st.LastLut, lut, StringComparison.OrdinalIgnoreCase);
+        if (!folderOk) _failures.Add($"galería: al reabrir la carpeta es «{st.LutFolder}»");
+        if (!favOk) _failures.Add("galería: al reabrir no está el favorito de la subcarpeta");
+        if (!lastOk) _failures.Add($"galería: al reabrir el último LUT es «{st.LastLut}»");
+        _window.ColorPanelControl.Show(_vm, cam);
+        var gal = _window.ColorPanelControl.OpenGallery();
+        if (gal == null) { _failures.Add("galería: no abrió al reabrir"); return; }
+        try
+        {
+            gal.Left = 40; gal.Top = 40;
+            await Task.WhenAny(gal.ScanTask, Task.Delay(30000));
+            await gal.WaitVisibleThumbsAsync(15000);
+            var cur = gal.Find(lut);
+            var favTile = gal.Find(fav);
+            _result["galeria"] = new
+            {
+                carpeta = folderOk, favorito = favOk, ultimo = lastOk, encontrados = gal.LastScan?.Entries.Count, esperados = total,
+                filtro = gal.Chip.ToString(), lut_marcado = cur?.IsCurrent, favorito_marcado = favTile?.IsFavorite,
+                miniaturas_visibles_ms = Math.Round(gal.VisibleThumbsMs ?? -1), del_disco = gal.ThumbsFromDisk,
+            };
+            if (gal.LastScan?.Entries.Count != total) _failures.Add($"galería: al reabrir encontró {gal.LastScan?.Entries.Count} (esperaba {total})");
+            if (gal.Chip != LutChip.Rec709) _failures.Add($"galería: con un LUT creativo de Rec.709 abrió en {gal.Chip} (esperaba Rec709)");
+            if (cur?.IsCurrent != true) _failures.Add("galería: al reabrir el LUT de la subcarpeta no salió marcado");
+            if (favTile?.IsFavorite != true) _failures.Add("galería: al reabrir el favorito no salió marcado");
+            await gal.ScrollToFolderAsync();
+            await gal.WaitVisibleThumbsAsync(10000);
+            await Screenshot.SaveSettledAsync(gal, Path.Combine(_o.OutDir, "51-reabierta-galeria.png"));
+        }
+        finally { gal.Close(); }
+    }
+
+    /// <summary>El formato y el vertical que dejó --autotest (plantilla y punto de recorte del juego) vuelven igual.</summary>
+    void CheckVertical()
+    {
+        string file = Path.Combine(_o.OutDir, AutoTest.ReopenVerticalFile);
+        if (!File.Exists(file)) { _failures.Add("falta " + AutoTest.ReopenVerticalFile); return; }
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var e = doc.RootElement;
+        string formato = e.GetProperty("formato").GetString() ?? "";
+        string plantilla = e.GetProperty("plantilla").GetString() ?? "";
+        string juego = e.GetProperty("juego").GetString() ?? "";
+        double fx = e.GetProperty("foco_x").GetDouble(), fy = e.GetProperty("foco_y").GetDouble();
+        int[] crop = e.GetProperty("recorte").Deserialize<int[]>() ?? Array.Empty<int>();
+        var g = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == juego);
+        var c = g?.VItem?.GetCrop();
+        _result["vertical"] = new
+        {
+            formato = OutputFormats.ToId(_vm.Format), esperado = formato,
+            lienzo = _vm.VerticalCanvasExists, vista_previa = _vm.VerticalPreviewCreated,
+            plantilla = _vm.CurrentVerticalTemplate()?.ToString() ?? "", plantilla_esperada = plantilla,
+            foco = g?.VConfig == null ? "" : $"{g.VConfig.FocusX:0.000},{g.VConfig.FocusY:0.000}", foco_esperado = $"{fx:0.000},{fy:0.000}",
+            recorte = c is { } cc ? $"{cc.L},{cc.T},{cc.R},{cc.B}" : "", recorte_esperado = string.Join(",", crop),
+        };
+        if (OutputFormats.ToId(_vm.Format) != formato) _failures.Add($"vertical: el formato no volvió ({OutputFormats.ToId(_vm.Format)} y no {formato})");
+        if (!_vm.VerticalCanvasExists) _failures.Add("vertical: al reabrir no se creó el lienzo vertical");
+        if ((_vm.CurrentVerticalTemplate()?.ToString() ?? "") != plantilla) _failures.Add("vertical: la plantilla no volvió");
+        if (g?.VConfig == null || Math.Abs(g.VConfig.FocusX - fx) > 1e-9 || Math.Abs(g.VConfig.FocusY - fy) > 1e-9) _failures.Add("vertical: el punto de recorte del juego no volvió");
+        if (c is { } k && crop.Length == 4 && (Math.Abs(k.L - crop[0]) > 1 || Math.Abs(k.R - crop[2]) > 1 || Math.Abs(k.T - crop[1]) > 1 || Math.Abs(k.B - crop[3]) > 1))
+            _failures.Add($"vertical: el recorte en libobs cambió ({_result["vertical"]})");
+        // El zoom de la cámara en el vertical (aparte del horizontal) vuelve igual.
+        if (e.TryGetProperty("camara_zoom", out var cz) && e.TryGetProperty("camara", out var cid))
+        {
+            var cam = _vm.Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Id == cid.GetString());
+            double[] cf = e.GetProperty("camara_foco").Deserialize<double[]>() ?? new[] { 0.5, 0.5 };
+            var vs = cam?.VConfig?.Style;
+            _result["vertical_zoom"] = new { guardado = vs == null ? "" : $"{vs.Zoom:0.000} @ {vs.FocusX:0.000},{vs.FocusY:0.000}", esperado = $"{cz.GetDouble():0.000} @ {cf[0]:0.000},{cf[1]:0.000}" };
+            if (vs == null || Math.Abs(vs.Zoom - cz.GetDouble()) > 1e-9 || Math.Abs(vs.FocusX - cf[0]) > 1e-9 || Math.Abs(vs.FocusY - cf[1]) > 1e-9)
+                _failures.Add($"vertical: el zoom de la cámara no volvió ({_result["vertical_zoom"]})");
+        }
+        if (_vm.VerticalObsCanvas is { } vc) CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "51-reabierta-vertical.png"));
     }
 }

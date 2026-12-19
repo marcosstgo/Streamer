@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         _vm.BitrateSample += kbps => Grafica.Push(kbps);
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
         InitLayoutTools();
+        InitVertical();
 
         SourceInitialized += (_, _) =>
         {
@@ -58,6 +59,9 @@ public partial class MainWindow : Window
             UpdatePreviewPlaceholder();
             Grafica.Reference = _vm.Settings.BitrateKbps;
             TryAttachPreview();
+            SyncFormatRadios();
+            SyncVerticalPreview();
+            LayoutStage();
             UpdateEmptyHint();
             UpdateLiveVisuals();
             _ = _updates.OnStartedAsync();
@@ -246,9 +250,16 @@ public partial class MainWindow : Window
         if (sender is MenuItem { Tag: string tag } && Enum.TryParse<SourceKind>(tag, out var kind)) AddSourceOfKind(kind);
     }
 
-    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true)
+    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true, bool console = false)
     {
         if (_vm.Engine == null) return null;
+        if (kind == SourceKind.Media)
+        {
+            // «Un archivo» (como siempre) o «Una carpeta (lista)».
+            var v = new MusicWindow(video: true) { Owner = this };
+            if (v.ShowDialog() == true && v.Result != null) _vm.AddSource(v.Result);
+            return null;
+        }
         if (kind is SourceKind.Media or SourceKind.Image)
         {
             bool image = kind == SourceKind.Image;
@@ -267,7 +278,7 @@ public partial class MainWindow : Window
             if (m.ShowDialog() == true && m.Result != null) _vm.AddSource(m.Result);
             return null;
         }
-        var w = new AddSourceWindow(_vm.Engine, kind) { Owner = this };
+        var w = new AddSourceWindow(_vm.Engine, kind, console, _vm.Settings.Fps) { Owner = this };
         if (!modal) { w.Show(); return w; }
         if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result);
         return null;
@@ -288,6 +299,12 @@ public partial class MainWindow : Window
     void FuenteQuitar_Click(object s, RoutedEventArgs e)
     {
         if (_vm.SelectedSource is { } src && Confirm(L.F("s.confirmar.quitarfuente", src.Name))) _vm.RemoveSource(src);
+    }
+
+    /// <summary>El consejo «¿Quieres escucharlo? Toca 🎧»: un clic lo cierra (no prende nada).</summary>
+    void ConsejoEscuchar_Click(object s, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((s as FrameworkElement)?.DataContext is AudioChannelVM ch) ch.ShowMonitorHint = false;
     }
 
     void AudioQuitar_Click(object s, RoutedEventArgs e)
@@ -346,7 +363,14 @@ public partial class MainWindow : Window
 
     IntPtr WndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int WM_GETMINMAXINFO = 0x0024;
+        const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A;
+        if (msg == WM_MOUSEWHEEL)
+        {
+            // La rueda llega a la ventana con el foco: si el ratón está sobre una vista previa, es para ella (acercar).
+            long lp = lParam.ToInt64();
+            int sx = (short)(lp & 0xFFFF), sy = (short)((lp >> 16) & 0xFFFF), delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+            if (Vista.ForwardWheel(sx, sy, delta) || VistaVertical.ForwardWheel(sx, sy, delta)) { handled = true; return IntPtr.Zero; }
+        }
         if (msg == WM_GETMINMAXINFO && _vm.Options.StudioAutoTest)
         {
             // En el runner la pantalla es pequeña: dejar que la ventana sea más grande que la pantalla para la captura.

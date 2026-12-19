@@ -13,13 +13,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: streamer-pro-4
+  group: streamer-pro-4-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   sp4:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       OBS_TAG: '33.0.3'
       OBS_FULL: C:\obs-completo
@@ -64,6 +64,11 @@ jobs:
           # win-dshow trae la fuente «Cámara» (dshow_input): sin él no hay cámara.
           if (-not (Test-Path "$env:PKG\obs\core\win-dshow\win-dshow.dll")) { Write-Host "FALTA win-dshow en el paquete"; Get-ChildItem "$env:OBS_FULL" -Recurse -Filter "win-dshow*" | Select-Object -First 5 FullName; exit 1 }
           Get-ChildItem "$env:PKG\obs\core\win-dshow" -Recurse -File | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
+          # Color: el LUT (clut_filter) y los ajustes (color_filter_v2) usan estos dos efectos de obs-filters.
+          foreach ($fx in 'color_grade_filter.effect', 'color_correction_filter.effect') {
+            $hit = Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -Filter $fx | Select-Object -First 1
+            if ($hit) { Write-Host "ok  $fx" } else { Write-Host "FALTA $fx en obs-filters"; exit 1 }
+          }
           Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -File | Select-Object -First 15 | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
 
       - name: Publicar Streamer Pro 4 (autocontenido, junto a obs\)
@@ -78,6 +83,10 @@ jobs:
           $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
           foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force; Write-Host "ayudante junto al exe: $($a.Name)" }
           if (-not (Test-Path "$env:PKG\obs-nvenc-test.exe")) { Write-Host "FALTA obs-nvenc-test.exe en el paquete"; exit 1 }
+          # Los 10 LUT incluidos (cámaras en Log y looks de Corillo) van en luts\ junto al .exe.
+          $luts = @(Get-ChildItem "$env:PKG\luts" -Filter *.cube -ErrorAction SilentlyContinue)
+          Write-Host "LUTs en el paquete: $($luts.Count) ($([math]::Round(($luts | Measure-Object Length -Sum).Sum / 1MB, 1)) MB)"
+          if ($luts.Count -ne 10) { Write-Host "FALTAN LUTs en el paquete"; exit 1 }
           $mb = (Get-ChildItem $env:PKG -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
           Write-Host ("Paquete: {0:N1} MB" -f $mb)
           "Paquete StreamerPro4-pc: $([math]::Round($mb,1)) MB sin comprimir" >> $env:GITHUB_STEP_SUMMARY
@@ -97,13 +106,24 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
           # «Cámara» de prueba (el runner no tiene webcam): 1280×720 a 30 fps como una webcam, con otra imagen que el juego.
           ffmpeg -hide_banner -loglevel error -f lavfi -i "gradients=s=1280x720:r=30:d=30:speed=0.02" -c:v libx264 -pix_fmt yuv420p camara.mp4
-          Get-Item prueba.mp4, camara.mp4 | Format-Table Name, Length
+          # Color: barras y grises «grabados en S-Log3 / S-Gamut3.Cine» (fórmulas de Sony, copia propia en Python, no la de
+          # la app), en YUV 4:4:4 de rango limitado BT.709 sin pérdida, para medir el LUT en el lienzo.
+          python .github/scripts/video-slog3.py slog3.ppm
+          ffmpeg -hide_banner -loglevel error -loop 1 -framerate 30 -i slog3.ppm -t 10 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv444p" -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -qp 0 -preset veryfast slog3.mp4
+          Get-Item prueba.mp4, camara.mp4, slog3.mp4 | Format-Table Name, Length
           # Música: dos tonos de 5 s (mp3 y wav) y un archivo que no es audio (se debe ignorar).
           New-Item -ItemType Directory -Force musica | Out-Null
           ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=5" -ac 2 -c:a libmp3lame -b:a 128k "musica\01 Tono 440.mp3"
           ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=880:sample_rate=48000:duration=5" -ac 2 "musica\02 Tono 880.wav"
           "no es audio" | Out-File musica\notas.txt
           Get-ChildItem musica | Format-Table Name, Length
+          # Lista de videos: tres videos de 3 s (colores y tonos distintos; el segundo más chico) y un archivo que no es video.
+          New-Item -ItemType Directory -Force lista | Out-Null
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=red:s=1280x720:r=30:d=3" -f lavfi -i "sine=frequency=500:sample_rate=48000:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "lista\01 Rojo.mp4"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=green:s=640x360:r=30:d=3" -f lavfi -i "sine=frequency=700:sample_rate=48000:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "lista\02 Verde.mp4"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=blue:s=1280x720:r=30:d=3" -f lavfi -i "sine=frequency=900:sample_rate=48000:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "lista\03 Azul.mp4"
+          "no es video" | Out-File lista\notas.txt
+          Get-ChildItem lista | Format-Table Name, Length
           # Mezcla: «juego» = tono seguido de 440 Hz a −12 dBFS de pico (en bucle); «voz» = 4 s de 1 kHz a −15 dBFS de pico
           # (la voz normal con la que se calibra «Cuánto baja»); ruido blanco para el filtro RNNoise. WAV para que el nivel sea exacto.
           New-Item -ItemType Directory -Force mezcla | Out-Null
@@ -122,9 +142,11 @@ jobs:
           New-Item -ItemType Directory -Force $env:OUT | Out-Null
           $video = (Resolve-Path prueba.mp4).Path
           $musica = (Resolve-Path musica).Path
+          $lista = (Resolve-Path lista).Path
           $mezcla = (Resolve-Path mezcla).Path
           $camara = (Resolve-Path camara.mp4).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--out',"`"$env:OUT`"")
+          $slog3 = (Resolve-Path slog3.mp4).Path
+          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--video-list',"`"$lista`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--color-video',"`"$slog3`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -136,7 +158,30 @@ jobs:
             Start-Sleep 8
             ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe.json"
           } else { Write-Host "La app no llegó a EN VIVO" }
-          $p.WaitForExit(420000) | Out-Null
+          # Vertical: con «Horizontal + Vertical» salen los dos a la vez (pruebas/<nombre> y pruebas/<nombre>_v); leer los dos desde fuera.
+          $vok = $false
+          for ($i = 0; $i -lt 200 -and -not $p.HasExited; $i++) {
+            Start-Sleep 3
+            if ((Test-Path "$env:OUT\sp4.log") -and (Select-String -Path "$env:OUT\sp4.log" -Pattern 'Autotest: VERTICAL EN VIVO' -Quiet)) { $vok = $true; break }
+          }
+          if ($vok) {
+            Start-Sleep 8
+            ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,profile,width,height,r_frame_rate,sample_rate,channels,has_b_frames" -of json "rtmp://media.corillo.live/pruebas/$($env:STREAM_NAME)_v" | Out-File -Encoding utf8 "$env:OUT\probe-vertical.json"
+            ffprobe -v error -rw_timeout 15000000 -show_entries "stream=codec_type,codec_name,width,height" -of json "rtmp://media.corillo.live/pruebas/$env:STREAM_NAME" | Out-File -Encoding utf8 "$env:OUT\probe-ambos-horizontal.json"
+          } else { Write-Host "El vertical no llegó a EN VIVO" }
+          # «Vertical» solo: el nivel del audio que llega al servidor (volumedetect), para el informe.
+          $sok = $false
+          for ($i = 0; $i -lt 100 -and -not $p.HasExited; $i++) {
+            Start-Sleep 2
+            if ((Test-Path "$env:OUT\sp4.log") -and (Select-String -Path "$env:OUT\sp4.log" -Pattern 'Autotest: SOLO VERTICAL EN VIVO' -Quiet)) { $sok = $true; break }
+          }
+          if ($sok) {
+            foreach ($path in @("$($env:STREAM_NAME)_v", $env:STREAM_NAME)) {
+              $vd = ffmpeg -hide_banner -nostats -rw_timeout 8000000 -i "rtmp://media.corillo.live/pruebas/$path" -t 4 -vn -af volumedetect -f null - 2>&1 | Select-String 'mean_volume|max_volume' | ForEach-Object { $_.Line -replace '^.*\] ', '' }
+              if ($vd) { "pruebas/<nombre>$($path.Substring($env:STREAM_NAME.Length)): $($vd -join ' · ')" | Out-File -Encoding utf8 "$env:OUT\volumen-solo-vertical.txt"; Write-Host "Volumen en el servidor (solo vertical, $path): $vd"; break }
+            }
+          }
+          $p.WaitForExit(600000) | Out-Null
           if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
           # Volver a abrir con los mismos datos (sin transmitir): la cámara de prueba vuelve en su sitio y con su estilo.
           $reabrir = 'no corrió'
@@ -182,6 +227,21 @@ jobs:
               if ($c.pixeles) { $summary += "- píxeles: redondeada esquina $($c.pixeles.redondeada.esquina), sombra $($c.pixeles.redondeada.sombra_debajo) contra $($c.pixeles.redondeada.fondo_lejos), suavizados $($c.pixeles.redondeada.pixeles_suavizados_en_esquina); borde $($c.pixeles.borde.izquierda)`n" }
               if ($c.tiradores) { $summary += "- tiradores: mover $($c.tiradores.mover); agrandar $($c.tiradores.agrandar); libre $($c.tiradores.libre); centro $($c.tiradores.pegar_centro)`n" }
             }
+            if ($j.color) {
+              $co = $j.color
+              $summary += "- color (S-Log3 → 709 en el lienzo): gris 18 % $($co.gris_18), negro $($co.negro), blanco 90 % $($co.blanco_90); rojo $($co.barras.rojo.despues); al 50 % el blanco $($co.intensidad_50_blanco.mitad)`n"
+              $summary += "- color, costo: cuadro $($co.costo.cuadro_ms_sin_color) ms sin color, $($co.costo.cuadro_ms_con_lut) ms con LUT, $($co.costo.cuadro_ms_lut_y_ajustes) ms con LUT y ajustes (diferencias $($co.costo.diferencia_lut_ms) / $($co.costo.diferencia_lut_y_ajustes_ms) ms); filtros sin color: $($co.costo.filtros_sin_color)`n"
+              $ga = $co.galeria
+              if ($ga) {
+                $summary += "- galería, biblioteca de prueba: $($ga.biblioteca.luts) LUTs en $($ga.biblioteca.carpetas) carpetas ($($ga.biblioteca.mb) MB; enlace que da vueltas: $($ga.biblioteca.enlace_que_da_vueltas)) → encontró $($ga.busqueda.encontrados) en $($ga.busqueda.grupos) grupos en $($ga.abrir.buscar_ms) ms`n"
+                $summary += "- galería, abrir: pintura $($ga.abrir.primera_pintura_ms) ms, carpeta dibujada $($ga.abrir.carpeta_dibujada_ms) ms, miniaturas visibles $($ga.abrir.miniaturas_visibles_ms) ms ($($ga.abrir.miniaturas_hechas) hechas, $($ga.abrir.cubos_leidos) cubos leídos), mayor bloqueo $($ga.abrir.mayor_bloqueo_ms) ms, memoria +$($ga.abrir.memoria_mb.aumento) MB`n"
+                $summary += "- galería, filtros: de fábrica $($ga.filtro_de_fabrica); S-Log3 $($ga.filtros.SLog3.mostrados)/$($ga.filtros.SLog3.esperados), Rec.709 $($ga.filtros.Rec709.mostrados)/$($ga.filtros.Rec709.esperados), V-Log $($ga.filtros.VLog.mostrados)/$($ga.filtros.VLog.esperados), todos $($ga.filtros.All.mostrados); buscar «noske» $($ga.buscar.noske.mostrados)/$($ga.buscar.noske.esperados)`n"
+                $summary += "- galería, recorrer: $($ga.recorrer.pasos) pasos en $($ga.recorrer.ms) ms, mayor bloqueo $($ga.recorrer.mayor_bloqueo_ms) ms, memoria +$($ga.recorrer.aumento_desde_antes_mb) MB; 65³ en $($ga.cubo_65.leer_ms) ms; roto → «no se pudo leer» $($ga.cubo_roto.no_se_pudo_leer); otra vez: miniaturas en $($ga.abrir_otra_vez.miniaturas_visibles_ms) ms, $($ga.abrir_otra_vez.del_disco) del disco`n"
+              }
+              $summary += "- PNG sepia $($co.png_sepia_gris); capturadora de fábrica $($co.capturadora_de_fabrica.resolution) a $($co.capturadora_de_fabrica.fps); retraso en libobs $($co.retraso_ms.en_libobs) ms`n"
+            }
+            if ($j.escuchar) { $e = $j.escuchar; $summary += "- escuchar: video tipo $($e.video.tipo_prendido) prendido, nivel $($e.video.nivel_sin_db) → $($e.video.nivel_con_db) dB; juego $($e.juego.tipo_prendido)/$($e.juego.tipo_apagado); aviso de eco $($e.escritorio_aviso_eco); aparatos [$($e.lista_escuchar_por -join ' | ')]`n" }
+            if ($j.lista_videos) { $lv = $j.lista_videos; $summary += "- lista de videos: $($lv.videos) videos, en pausa al agregar $($lv.en_pausa_al_agregar); solo pasó a $($lv.avanzo_solo_a); siguiente $($lv.siguiente) → $($lv.siguiente_otra_vez) (vueltas $($lv.vueltas_botones)); anterior $($lv.anterior); vuelta sola $($lv.vuelta_sola); misma caja $($lv.misma_caja)`n" }
             $summary += "- volver a abrir: $reabrir`n"
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
             $summary += "- RTMPS: $($j.rtmps); mezclador 1600: $($j.mezclador_1600.columnas) columnas de $($j.mezclador_1600.ancho_tarjeta) px; 1280: $($j.mezclador_1280.columnas) columnas`n"
@@ -195,6 +255,26 @@ jobs:
             $summary += "- ffprobe: video $($v.codec_name) $($v.profile) $($v.width)x$($v.height) $($v.r_frame_rate) · audio $($a.codec_name) $($a.sample_rate) Hz $($a.channels) canales`n"
             if ($v.codec_name -ne 'h264' -or $a.codec_name -ne 'aac') { Write-Host "ffprobe no vio H264 + AAC"; $code = 40 }
           } else { Write-Host "Sin ffprobe"; if ($code -eq 0) { $code = 41 } }
+          if (Test-Path "$env:OUT\autotest.json") {
+            $vj = (Get-Content "$env:OUT\autotest.json" -Raw | ConvertFrom-Json).vertical
+            if ($vj) {
+              $k = $vj.costo_ambos
+              $summary += "- vertical: plantilla de fábrica $($vj.plantilla_inicial); los dos en vivo: horizontal $($k.kbps_horizontal) kbps, vertical $($k.kbps_vertical) kbps ($($k.codificador_vertical)), cuadro $($k.cuadro_ms) ms, con retraso $($k.cuadros_con_retraso), saltados $($k.horizontal_saltados)/$($k.vertical_saltados), CPU $($k.cpu_promedio) %, perdidos vertical $($k.vertical_perdidos)`n"
+              $summary += "- vertical: cortado solo el vertical → horizontal en vivo $($vj.corte_vertical.horizontal_en_vivo) a $($vj.corte_vertical.kbps_horizontal) kbps; solo vertical: [$($vj.codificadores_solo_vertical -join ', ')]`n"
+            }
+          }
+          if (Test-Path "$env:OUT\probe-vertical.json") {
+            $pv = Get-Content "$env:OUT\probe-vertical.json" -Raw | ConvertFrom-Json
+            $vv = $pv.streams | Where-Object codec_type -eq 'video'
+            $va = $pv.streams | Where-Object codec_type -eq 'audio'
+            $ph = Get-Content "$env:OUT\probe-ambos-horizontal.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+            $hv = $ph.streams | Where-Object codec_type -eq 'video'
+            $summary += "- ffprobe vertical (_v): video $($vv.codec_name) $($vv.profile) $($vv.width)x$($vv.height) $($vv.r_frame_rate) B=$($vv.has_b_frames) · audio $($va.codec_name) $($va.sample_rate) Hz · a la vez el horizontal: $($hv.codec_name) $($hv.width)x$($hv.height)`n"
+            if ($vv.codec_name -ne 'h264' -or $vv.width -ne 1080 -or $vv.height -ne 1920 -or $va.codec_name -ne 'aac') { Write-Host "ffprobe del vertical no vio H264 1080x1920 + AAC"; $code = 44 }
+            if ($hv.codec_name -ne 'h264') { Write-Host "ffprobe no vio el horizontal mientras salía el vertical"; if ($code -eq 0) { $code = 45 } }
+          } else { Write-Host "Sin ffprobe del vertical"; if ($code -eq 0) { $code = 46 } }
+          if (Test-Path "$env:OUT\volumen-solo-vertical.txt") { $summary += "- volumen en el servidor con «Vertical» solo: $(Get-Content "$env:OUT\volumen-solo-vertical.txt" -Raw)`n" }
+          if ($j.vertical.audio_video_resumen) { $summary += "- audio del video en la mezcla (dBFS RMS): $($j.vertical.audio_video_resumen | ConvertTo-Json -Compress -Depth 4)`n" }
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
 

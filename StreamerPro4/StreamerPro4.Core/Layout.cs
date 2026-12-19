@@ -60,6 +60,19 @@ public sealed class SourceStyle
     /// <summary>#RRGGBB.</summary>
     public string BorderColor { get; set; } = CorilloOrange;
 
+    /// <summary>
+    /// Acercar dentro de la forma (1 = como siempre, hasta 3). Falta en un escenas.json viejo = 1. Con «Limpia» se hace
+    /// con el recorte (crop) del elemento de la escena, gratis; con forma, en el mismo paso del filtro de estilo.
+    /// </summary>
+    public double Zoom { get; set; } = 1;
+    /// <summary>Qué parte de la fuente queda en el centro de lo que se ve (fracciones de la fuente; 0.5, 0.5 = el centro).</summary>
+    public double FocusX { get; set; } = 0.5;
+    public double FocusY { get; set; } = 0.5;
+
+    /// <summary>¿Está acercada? (un poquito más de 1: lo que no se nota no cuesta nada)</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsZoomed => Zoom > ZoomMath.Min + 1e-4;
+
     /// <summary>Necesita el filtro (si no, la fuente se dibuja como siempre, sin pasos de más).</summary>
     public bool IsActive => Shape is StyleShapes.Rounded or StyleShapes.Circle || Shadow || Border;
     public bool IsCircle => Shape == StyleShapes.Circle;
@@ -79,6 +92,9 @@ public sealed class SourceStyle
         Softness = Clamp(Softness, 0, 1, 0.5);
         BorderWidth = Clamp(BorderWidth, MinBorder, MaxBorder, DefaultBorder);
         if (!TryParseColor(BorderColor, out _, out _, out _)) BorderColor = CorilloOrange;
+        Zoom = Clamp(Zoom, ZoomMath.Min, ZoomMath.Max, ZoomMath.Min);
+        FocusX = Clamp(FocusX, 0, 1, 0.5);
+        FocusY = Clamp(FocusY, 0, 1, 0.5);
         return this;
     }
 
@@ -106,6 +122,13 @@ public sealed class SourceStyle
         _ => new SourceStyle(), // redondeada con sombra: lo de fábrica de una cámara nueva
     };
 
+    /// <summary>Lleva el acercamiento y el encuadre de <paramref name="from"/> (escoger otro estilo no los pierde).</summary>
+    public SourceStyle WithFraming(SourceStyle? from)
+    {
+        if (from != null) { Zoom = from.Zoom; FocusX = from.FocusX; FocusY = from.FocusY; }
+        return this;
+    }
+
     /// <summary>Qué estilo de un clic es (o null si se afinó a mano).</summary>
     public string? MatchingPreset()
     {
@@ -117,6 +140,163 @@ public sealed class SourceStyle
                 && (!Border || string.Equals(p.BorderColor, BorderColor, StringComparison.OrdinalIgnoreCase))) return id;
         }
         return null;
+    }
+}
+
+/// <summary>
+/// Acercar y encuadrar dentro de la forma. Todo en píxeles de la fuente: «vista» = lo que la forma enseña a 1× (la fuente
+/// entera, o el cuadrado del centro en el círculo, o la franja del vertical); «ventana» = lo que se ve con el acercamiento
+/// (la vista dividida por el zoom), con su centro en el foco y sin salirse nunca de la fuente.
+/// </summary>
+public static class ZoomMath
+{
+    public const double Min = 1.0, Max = 3.0;
+    /// <summary>Cada paso de la rueda del ratón multiplica (o divide) el zoom por esto.</summary>
+    public const double WheelStep = 1.1;
+
+    public static double ClampZoom(double z) => double.IsNaN(z) || double.IsInfinity(z) ? Min : Math.Clamp(z, Min, Max);
+
+    /// <summary>
+    /// La ventana (x, y, ancho, alto en píxeles de la fuente) de una vista de <paramref name="vw"/>×<paramref name="vh"/>
+    /// acercada <paramref name="zoom"/> veces, centrada en el foco (fracciones de la fuente) y metida en la fuente.
+    /// </summary>
+    public static LayoutRect Window(double sw, double sh, double vw, double vh, double zoom, double fx, double fy)
+    {
+        if (sw <= 0 || sh <= 0) return new LayoutRect(0, 0, 0, 0);
+        double z = ClampZoom(zoom);
+        double w = Math.Min(sw, Math.Max(1e-6, vw / z)), h = Math.Min(sh, Math.Max(1e-6, vh / z));
+        double cx = Math.Clamp(Safe(fx) * sw, w / 2, sw - w / 2);
+        double cy = Math.Clamp(Safe(fy) * sh, h / 2, sh - h / 2);
+        return new LayoutRect(cx - w / 2, cy - h / 2, w, h);
+    }
+
+    static double Safe(double f) => double.IsNaN(f) || double.IsInfinity(f) ? 0.5 : f;
+
+    /// <summary>El foco de verdad (el centro de la ventana, ya metido en la fuente).</summary>
+    public static (double X, double Y) EffectiveFocus(double sw, double sh, double vw, double vh, double zoom, double fx, double fy)
+    {
+        if (sw <= 0 || sh <= 0) return (Safe(fx), Safe(fy));
+        var r = Window(sw, sh, vw, vh, zoom, fx, fy);
+        return (r.CenterX / sw, r.CenterY / sh);
+    }
+
+    /// <summary>
+    /// Recorte (crop de OBS, píxeles enteros) para «Limpia»: la fuente entera acercada. Guarda la proporción de la fuente
+    /// (la caja SCALE_INNER la encaja igual que sin recorte). Sin acercar, nada.
+    /// </summary>
+    public static (int L, int T, int R, int B) Crop(int sw, int sh, double zoom, double fx, double fy) =>
+        CropOf(sw, sh, sw, sh, zoom, fx, fy);
+
+    /// <summary>Recorte de una vista de <paramref name="vw"/>×<paramref name="vh"/> acercada (el vertical que llena su franja).</summary>
+    public static (int L, int T, int R, int B) CropOf(int sw, int sh, double vw, double vh, double zoom, double fx, double fy)
+    {
+        if (sw <= 0 || sh <= 0) return (0, 0, 0, 0);
+        var r = Window(sw, sh, vw, vh, zoom, fx, fy);
+        int w = Math.Clamp((int)Math.Round(r.W), 1, sw), h = Math.Clamp((int)Math.Round(r.H), 1, sh);
+        int l = Math.Clamp((int)Math.Round(r.X), 0, sw - w), t = Math.Clamp((int)Math.Round(r.Y), 0, sh - h);
+        return (l, t, sw - l - w, sh - t - h);
+    }
+
+    /// <summary>
+    /// Acercar con la rueda alrededor del ratón: el punto de la fuente que está debajo del ratón (<paramref name="u"/>,
+    /// <paramref name="v"/> = dónde está el ratón dentro de lo que se ve, 0..1) se queda debajo del ratón.
+    /// Devuelve el zoom y el foco nuevos (el foco ya metido en la fuente).
+    /// </summary>
+    public static (double Zoom, double X, double Y) ZoomAt(double sw, double sh, double vw, double vh, double zoom, double fx, double fy,
+        double newZoom, double u, double v)
+    {
+        double z1 = ClampZoom(newZoom);
+        if (sw <= 0 || sh <= 0) return (z1, Safe(fx), Safe(fy));
+        u = Math.Clamp(u, 0, 1); v = Math.Clamp(v, 0, 1);
+        var w0 = Window(sw, sh, vw, vh, zoom, fx, fy);
+        double px = w0.X + u * w0.W, py = w0.Y + v * w0.H; // el punto de la fuente debajo del ratón
+        double w1 = Math.Min(sw, vw / z1), h1 = Math.Min(sh, vh / z1);
+        double cx = px + (0.5 - u) * w1, cy = py + (0.5 - v) * h1;
+        var (ex, ey) = EffectiveFocus(sw, sh, vw, vh, z1, cx / sw, cy / sh);
+        return (z1, ex, ey);
+    }
+
+    /// <summary>
+    /// Mover el encuadre arrastrando: <paramref name="du"/>, <paramref name="dv"/> = cuánto se movió el ratón en
+    /// fracciones de lo que se ve. Como mover una foto detrás de un marco: arrastrar a la derecha enseña lo de la izquierda.
+    /// </summary>
+    public static (double X, double Y) Pan(double sw, double sh, double vw, double vh, double zoom, double fx, double fy, double du, double dv)
+    {
+        if (sw <= 0 || sh <= 0) return (Safe(fx), Safe(fy));
+        var w = Window(sw, sh, vw, vh, zoom, fx, fy);
+        double cx = w.CenterX - du * w.W, cy = w.CenterY - dv * w.H;
+        return EffectiveFocus(sw, sh, vw, vh, zoom, cx / sw, cy / sh);
+    }
+}
+
+/// <summary>
+/// Colores del borde. Primero los de Corillo (de la web: <c>public/assets/player2.css</c> y el logo La Ronda,
+/// <c>scripts/marca/hacer_marca.py</c>), después los de siempre. El último botón del panel es «+» (color propio).
+/// </summary>
+public static class BorderPalette
+{
+    public const int MaxRecent = 3;
+
+    public static readonly IReadOnlyList<(string Hex, string Name)> Swatches = new[]
+    {
+        (SourceStyle.CorilloOrange, "Naranja Corillo"),
+        ("#FF2D55", "Corillo en vivo"),           // --p2-live
+        ("#FF6A3D", "Naranja La Ronda"),          // --p2-accent, el logo
+        ("#FFD23F", "Amarillo Corillo"),          // --p2-accent2
+        ("#06143F", "Noche Corillo"),             // --p2-ink, la tinta del logo
+        ("#FFFFFF", "Blanco"),
+        ("#22D3EE", "Cian"),
+        ("#FF4FD8", "Rosa"),
+        ("#14B8A6", "Verde azulado"),
+        ("#0B0E14", "Negro"),
+        ("#2FD39A", "Verde"),
+        ("#3B82F6", "Azul"),
+        ("#A855F7", "Morado"),
+    };
+
+    /// <summary>#RRGGBB en mayúsculas, o null si no es un color.</summary>
+    public static string? Normalize(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        string h = hex.Trim();
+        if (!h.StartsWith('#')) h = "#" + h;
+        if (h.Length == 4) h = $"#{h[1]}{h[1]}{h[2]}{h[2]}{h[3]}{h[3]}"; // #F80 → #FF8800
+        return SourceStyle.TryParseColor(h, out byte r, out byte g, out byte b) ? $"#{r:X2}{g:X2}{b:X2}" : null;
+    }
+
+    /// <summary>Pone un color propio al frente de los recientes (sin repetir, máximo 3).</summary>
+    public static List<string> AddRecent(IEnumerable<string>? recent, string hex)
+    {
+        var n = Normalize(hex);
+        var list = (recent ?? Enumerable.Empty<string>()).Select(Normalize).Where(x => x != null).Select(x => x!).Distinct().ToList();
+        if (n == null) return list.Take(MaxRecent).ToList();
+        list.Remove(n);
+        list.Insert(0, n);
+        return list.Take(MaxRecent).ToList();
+    }
+
+    /// <summary>Tono (0..360), saturación y brillo (0..1) a #RRGGBB.</summary>
+    public static string FromHsv(double h, double s, double v)
+    {
+        h = ((h % 360) + 360) % 360; s = Math.Clamp(s, 0, 1); v = Math.Clamp(v, 0, 1);
+        double c = v * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = v - c;
+        var (r, g, b) = h switch
+        {
+            < 60 => (c, x, 0.0), < 120 => (x, c, 0.0), < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c), < 300 => (x, 0.0, c), _ => (c, 0.0, x),
+        };
+        static byte B(double d) => (byte)Math.Clamp(Math.Round(d * 255), 0, 255);
+        return $"#{B(r + m):X2}{B(g + m):X2}{B(b + m):X2}";
+    }
+
+    public static (double H, double S, double V) ToHsv(string hex)
+    {
+        if (!SourceStyle.TryParseColor(hex, out byte rb, out byte gb, out byte bb)) return (0, 0, 1);
+        double r = rb / 255.0, g = gb / 255.0, b = bb / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+        double h = d == 0 ? 0 : max == r ? 60 * (((g - b) / d) % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+        if (h < 0) h += 360;
+        return (h, max == 0 ? 0 : d / max, max);
     }
 }
 
