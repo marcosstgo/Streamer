@@ -515,6 +515,14 @@ el autotest). En la prueba de reabrir, la app graba **sin red** (el CI le bloque
 **Falta en la PC**: medir con NVENC (sesiones de NVENC: una por grabación que no reusa el stream), la tecla con un juego
 en pantalla completa, y un disco casi lleno de verdad.
 
+## Stream Deck y botoneras
+
+Ajustes → **Stream Deck y botoneras** (apagado de fábrica): SP4 escucha **solo en 127.0.0.1** (puerto 4466) con un
+token que genera él mismo, y rechaza cualquier conexión de una página web (cabecera `Origin`). El plugin oficial
+(`streamdeck/`, UUID `live.corillo.streamerpro`, SDK de Elgato v3) trae En vivo, Grabar, Clip, Escena, Micrófono y
+Volumen (también la perilla del Stream Deck +). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
+toques. Protocolo, seguridad, instalación y qué prueba el CI: [`docs/stream-deck.md`](docs/stream-deck.md).
+
 ## Cómo está armado
 
 ```

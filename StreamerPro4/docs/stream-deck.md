@@ -145,7 +145,22 @@ Workflow **Stream Deck (SP4)** (`.github/workflows/streamdeck.yml`):
 
 ### Medida de rendimiento
 
-_(se llena con la corrida del CI del PR; ver el resumen del run)_
+Run [50690752709](https://github.com/marcosstgo/Streamer/actions/runs/50690752709) (commit `d7a8a8a`, runner de Windows de
+GitHub, sin GPU: SP4 codificando con x264 y el video de prueba, 30 s cada medida, una detrás de la otra en el mismo proceso):
+
+| Control | CPU prom. | CPU máx. | Memoria (working set) prom. | Privada prom. | Hilos | Cuadros |
+|---|---|---|---|---|---|---|
+| Apagado (de fábrica) | 71.3 % | 78.5 % | 241.1 MB | 158.0 MB | 40 | 30 fps |
+| Prendido, sin clientes | 71.2 % | 76.2 % | 253.7 MB | 168.5 MB | 41 | 30 fps |
+| Prendido, 1 cliente conectado | 69.3 % | 76.2 % | 278.1 MB | 173.2 MB | 39 | 30 fps |
+
+- **CPU**: sin diferencia (dentro del ruido; casi todo es x264).
+- **Memoria**: sube 10–15 MB de memoria privada entre la primera y la última medida. Las tres corren en orden en el mismo
+  proceso, así que incluye lo que la app crece sola al abrir Ajustes y grabar (en la medida «con cliente» ya grabó y
+  guardó un clip). El servidor en sí: un `TcpListener`, un hilo de espera y, por cliente, un búfer de 16 KB y una cola.
+  Falta medirlo en la PC de Marcos, en el mismo orden y al revés, para separar las dos cosas.
+- Cliente: 30 de 30 revisiones bien, 18 comandos atendidos, 5 conexiones rechazadas, grabación (11.7 s) y clip (8.1 s)
+  H.264 1280×720 sin errores en ffprobe; el puerto queda cerrado al apagarlo.
 
 ## Para desarrollar el plugin
 
