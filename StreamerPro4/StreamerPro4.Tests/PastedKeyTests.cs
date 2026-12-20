@@ -35,10 +35,11 @@ public class PastedKeyTests
     }
 
     [Fact]
-    public void Long_key_without_channel_fills_the_channel()
+    public void Key_with_secret_on_a_platform_without_channel_is_untouched()
     {
-        var (_, key) = StreamTarget.Build("rtmp://media.corillo.live/live", "", "tea?secret=abc123");
-        Assert.Equal("tea?secret=abc123", key);
+        // Codex (PR #4): una clave de Twitch/YouTube/Kick que traiga «secret=» no se puede recortar.
+        Assert.Equal(("rtmp://live.twitch.tv/app", "live_1?secret=abc"), StreamTarget.Build("rtmp://live.twitch.tv/app", "", "live_1?secret=abc"));
+        Assert.Equal(("rtmp://live.twitch.tv/app", "secret=abc"), StreamTarget.Build("rtmp://live.twitch.tv/app", "", "secret=abc"));
     }
 
     [Fact]

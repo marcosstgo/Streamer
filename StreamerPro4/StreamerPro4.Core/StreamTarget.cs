@@ -12,14 +12,11 @@ public static class StreamTarget
         server = NormalizeServer(server);
         channel = (channel ?? "").Trim().Trim('/');
         key = (key ?? "").Trim();
-        // La clave como la muestra corillo.live («tea?secret=abc»): se usa solo el secreto, y el canal si faltaba.
-        if (key.Contains("secret=", StringComparison.OrdinalIgnoreCase))
-        {
-            var (c, k) = SplitPasted(key);
-            key = k;
-            if (channel.Length == 0) channel = c;
-        }
+        // Plataformas sin canal (Twitch, YouTube, Kick, Facebook): la clave va tal cual, aunque traiga «secret=».
         if (channel.Length == 0) return (server, key);
+        // Corillo y Personalizado: si se guardó la clave como la muestra corillo.live («tea?secret=abc»), solo el secreto.
+        if (key.Contains("secret=", StringComparison.OrdinalIgnoreCase))
+            key = SplitPasted(key).Key;
         if (key.Length == 0) return (server, channel);
         return (server, $"{channel}?secret={Uri.EscapeDataString(key)}");
     }
