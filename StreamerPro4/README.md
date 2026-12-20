@@ -167,6 +167,23 @@ Corillo, la de Twitch en Twitch. Al cambiar de plataforma, Ajustes dice si esa y
 Twitch…»), y salir en vivo sin clave para esa plataforma no sale ni manda la de otra: avisa «Falta la clave de Twitch».
 Unos ajustes viejos con una sola clave la pasan a la plataforma que estaba escogida (pruebas en `PlatformKeyTests`).
 
+## Prueba de conexión
+
+Ajustes → Video → **Probar conexión** (con lo escrito, aunque no se haya guardado). También se sugiere antes del primer
+SALIR EN VIVO del día si nunca se ha probado («Probar ahora» / «Salir en vivo igual»; una vez al día como mucho).
+No publica nada en el canal del usuario:
+
+- **Twitch**: transmite ~15 s con el lienzo y el codificador reales a la clave con `?bandwidthtest=true` (Twitch recibe
+  pero no sale en vivo; siempre se fuerza `=true`).
+- **Corillo y las demás**: subida HTTP en una sola conexión a `speed.cloudflare.com/__up` (~8 s, tope 60 MB) y latencia
+  con 10 conexiones TCP al servidor de entrada (abre y cierra). Para Corillo hay una propuesta de ruta de prueba en
+  `docs/bitrate-dinamico.md` (no se tocó el servidor).
+
+Muestra subida estable (percentil 20), pico, latencia, variación, conexiones fallidas y cuadros perdidos, y recomienda
+`estable × 0.75 (0.70 si es inestable) − audio`. **«Usar N kbps» solo llena el campo; se guarda con Guardar.** La lógica
+(`ConnectionAdvisor`) tiene pruebas con conexiones estables, con picos, que van bajando, con jitter y pérdida.
+Todo el detalle, el estudio del bitrate dinámico de libobs y las mediciones: [`docs/bitrate-dinamico.md`](docs/bitrate-dinamico.md).
+
 ## Mover y cambiar el tamaño
 
 Clic en una fuente en la vista previa (o en la lista) la escoge; arrastrarla la mueve; las esquinas cambian el tamaño

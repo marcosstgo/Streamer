@@ -118,10 +118,17 @@ public static class ConnectionAdvisor
         }
 
         // Prueba RTMP que no se saturó: la red da por lo menos el techo.
-        bool atLeast = s.ProbeCeilingKbps > 0 && stable >= 0.9 * s.ProbeCeilingKbps && s.FramesDropped == 0;
+        bool reachedCeiling = s.ProbeCeilingKbps > 0 && stable >= 0.9 * s.ProbeCeilingKbps;
+        bool atLeast = reachedCeiling && s.FramesDropped == 0;
         if (atLeast) stable = Math.Max(stable, s.ProbeCeilingKbps);
 
-        bool rough = (issues & (ConnectionIssues.Unstable | ConnectionIssues.Jitter | ConnectionIssues.Loss | ConnectionIssues.DroppedFrames | ConnectionIssues.Dropping)) != 0;
+        // Prueba RTMP saturada (se mandó más de lo que la red da): botar cuadros es lo esperado y lo enviado ES la
+        // capacidad; no es señal de una red inestable. Medido en el CI: con 2500 kbps de techo se botan ~67 % de los cuadros
+        // de una prueba a 8300 aunque la red esté pareja.
+        bool saturated = s.ProbeCeilingKbps > 0 && !reachedCeiling;
+        var roughFlags = ConnectionIssues.Unstable | ConnectionIssues.Jitter | ConnectionIssues.Loss | ConnectionIssues.Dropping;
+        if (!saturated) roughFlags |= ConnectionIssues.DroppedFrames;
+        bool rough = (issues & roughFlags) != 0;
         double margin = rough ? ExtraMargin : BaseMargin;
 
         double video = stable * (1 - margin) - Math.Max(0, audioKbps);
@@ -133,7 +140,7 @@ public static class ConnectionAdvisor
         if (currentKbps > 0 && currentKbps > rec) issues |= ConnectionIssues.CurrentTooHigh;
 
         ConnectionVerdict verdict;
-        if ((issues & ConnectionIssues.TooSlow) != 0 || loss >= 0.2 || dropped >= 0.05) verdict = ConnectionVerdict.Bad;
+        if ((issues & ConnectionIssues.TooSlow) != 0 || loss >= 0.2 || (!saturated && dropped >= 0.05)) verdict = ConnectionVerdict.Bad;
         else if (rough || (issues & (ConnectionIssues.CurrentTooHigh | ConnectionIssues.HighLatency)) != 0) verdict = ConnectionVerdict.Fair;
         else verdict = ConnectionVerdict.Good;
 

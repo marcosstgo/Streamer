@@ -180,6 +180,9 @@ public sealed class AutoTestRed
             Server = $"rtmp://127.0.0.1:{proxy.Port}/live", StreamKey = $"dbr-{(dbr ? "si" : "no")}",
             VideoBitrateKbps = ScriptVideoKbps, AudioBitrateKbps = 160, EncoderPreference = "auto", X264Preset = preset,
             Reconnect = true, ReconnectRetries = 5, ReconnectDelaySec = 2, DynamicBitrate = dbr, Tag = dbr ? "-dbr" : "-sin",
+            // Con DBR libobs nunca bota cuadros, así que el umbral solo sirve para medir: la congestión se topa en 1.0
+            // (obs-output.c:3188), y con 2000 ms la cola real quedaba escondida detrás de «2000». Con 15 000 se ve hasta 15 s.
+            DropThresholdMs = dbr ? 15000 : null,
         };
         AppLog.Info($"Red B: guion de congestión {(dbr ? "CON" : "SIN")} bitrate dinámico");
         if (!await Task.Run(() => stream.Start(req))) { _failures.Add($"red B ({dbr}): no arrancó ({stream.LastError})"); return rows; }

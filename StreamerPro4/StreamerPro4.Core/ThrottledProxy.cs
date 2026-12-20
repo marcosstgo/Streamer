@@ -26,7 +26,9 @@ public sealed class ThrottledProxy : IDisposable
     public ThrottledProxy(string targetHost, int targetPort)
         : this(async ct =>
         {
-            var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true, SendBufferSize = SocketBuffer };
+            // Hacia el destino, búfer normal (Windows lo ajusta): uno chico limitaba a ~16 KB por ida y vuelta (≈ 1.8 Mbps
+            // a 70 ms) y la prueba «libre» contra Corillo salía floja (run 50654497550).
+            var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             await s.ConnectAsync(targetHost, targetPort, ct);
             return s;
         }) { }

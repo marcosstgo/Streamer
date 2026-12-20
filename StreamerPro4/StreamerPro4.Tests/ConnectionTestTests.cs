@@ -106,14 +106,27 @@ public class ConnectionAdvisorTests
     }
 
     [Fact]
-    public void Rtmp_probe_with_dropped_frames_is_not_at_least_and_lowers()
+    public void Saturated_rtmp_probe_uses_what_was_sent_without_punishing_the_drops()
     {
-        var up = new double[] { 4000, 5000, 4800, 5100, 4900, 5000, 4950 };
-        var r = Run(up, ceiling: 8100, sent: 450, dropped: 60);
+        // Lo que midió el CI (run 50654497550) con la subida limitada a 2500: estable 2256, 304 de 451 cuadros perdidos.
+        var up = new double[] { 3075, 2558, 2152, 2347, 2562, 2128, 2462, 2449, 2325, 2110, 2426, 2426, 2360, 2327, 2399 };
+        var r = Run(up, ceiling: 8300, sent: 451, dropped: 304);
         Assert.False(r.AtLeast);
         Assert.True(r.Issues.HasFlag(ConnectionIssues.DroppedFrames));
-        Assert.Equal(ConnectionVerdict.Bad, r.Verdict); // 13 % perdidos
-        Assert.True(r.RecommendedKbps <= 3300, $"recomendado {r.RecommendedKbps}");
+        Assert.Equal(0.25, r.Margin); // la red es pareja: botar cuadros es por saturar la prueba
+        Assert.Equal(ConnectionVerdict.Fair, r.Verdict); // 6000 es mucho; no «floja»
+        Assert.InRange(r.RecommendedKbps, 1400, 1700); // ≈ 2256 × 0.75 − 160
+    }
+
+    [Fact]
+    public void Drops_below_the_ceiling_count_when_the_probe_was_not_saturated()
+    {
+        // Prueba que llegó al techo pero botó cuadros: eso sí es mala señal.
+        var up = new double[] { 4000, 8250, 8300, 8280, 8300, 8290, 8300 };
+        var r = Run(up, ceiling: 8300, sent: 450, dropped: 40);
+        Assert.False(r.AtLeast);
+        Assert.Equal(0.30, r.Margin);
+        Assert.Equal(ConnectionVerdict.Bad, r.Verdict);
     }
 
     [Fact]
