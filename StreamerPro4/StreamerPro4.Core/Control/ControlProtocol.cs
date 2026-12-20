@@ -111,15 +111,13 @@ public static class ControlProtocol
 
     // ---------------------------------------------------------------- salida
 
-    static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
-
     public static string Hello(string appVersion) => new JsonObject
     {
         ["tipo"] = "hola",
         ["app"] = "Streamer Pro 4",
         ["version"] = appVersion,
         ["protocolo"] = Version,
-    }.ToJsonString(Compact);
+    }.ToJsonString();
 
     public static string StateJson(ControlState s)
     {
@@ -150,7 +148,7 @@ public static class ControlProtocol
             ["kbps"] = s.Kbps,
             ["perdidos"] = s.Dropped,
             ["perdidos_pct"] = Math.Round(s.DroppedPct, 1),
-        }.ToJsonString(Compact);
+        }.ToJsonString();
     }
 
     /// <summary>Volumen de un deslizador (posición 0..1, volumen = posición³) en dB; null = −∞.</summary>

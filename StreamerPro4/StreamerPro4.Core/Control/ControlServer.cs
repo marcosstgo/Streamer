@@ -31,6 +31,7 @@ public sealed class ControlServer : IAsyncDisposable
     readonly Action<string>? _log;
     readonly object _lock = new();
     readonly List<Client> _clients = new();
+    readonly HashSet<Task> _connections = new();
     readonly CancellationTokenSource _cts = new();
     TcpListener? _listener;
     Task? _acceptLoop;
@@ -84,9 +85,13 @@ public sealed class ControlServer : IAsyncDisposable
         _cts.Cancel();
         try { _listener?.Stop(); } catch (SocketException) { }
         List<Client> all;
-        lock (_lock) all = _clients.ToList();
+        Task[] pending;
+        lock (_lock) { all = _clients.ToList(); pending = _connections.ToArray(); }
         await Task.WhenAll(all.Select(c => c.CloseAsync()));
+        // Que cada conexión termine (y se saque de la lista) antes de decir que se apagó.
+        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(3000));
         if (_acceptLoop != null) await Task.WhenAny(_acceptLoop, Task.Delay(2000));
+        lock (_lock) _clients.Clear();
         _log?.Invoke("Control local apagado");
     }
 
@@ -101,7 +106,9 @@ public sealed class ControlServer : IAsyncDisposable
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
             catch (SocketException) { if (ct.IsCancellationRequested) break; continue; }
-            _ = Task.Run(() => HandleConnectionAsync(tcp, ct));
+            var t = Task.Run(() => HandleConnectionAsync(tcp, ct));
+            lock (_lock) _connections.Add(t);
+            _ = t.ContinueWith(done => { lock (_lock) _connections.Remove(done); }, TaskScheduler.Default);
         }
     }
 
