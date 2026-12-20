@@ -101,7 +101,8 @@ public partial class MainWindow
         RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Gap) });
         RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Place(TituloTransmision, 0, 0, 3);
+        // Sin el título «TRANSMISIÓN»: el destino y el botón se explican solos y el alto hace falta en medio.
+        TituloTransmision.Visibility = Visibility.Collapsed;
         Place(TarjetaDestino, 1, 0);
         Place(BotonVivo, 1, 2, 1, new Thickness(0));
         BotonVivo.Height = double.NaN;
@@ -117,6 +118,7 @@ public partial class MainWindow
         _wideLayout?.Restore();
         _wideLayout = null;
         MedioCompacto.Visibility = Visibility.Collapsed;
+        TituloTransmision.Visibility = Visibility.Visible;
         LayoutStage();
     }
 

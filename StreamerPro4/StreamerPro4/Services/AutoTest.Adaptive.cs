@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using StreamerPro4.Core;
 
 namespace StreamerPro4.Services;
@@ -10,7 +11,7 @@ namespace StreamerPro4.Services;
 /// Ventana de lado (monitor vertical): la app en 1080×1920 (escala 100 %) y 720×1280 (1080×1920 al 150 %), en
 /// «Horizontal» y en «Horizontal + Vertical», y de vuelta a 1600×900. Revisa que nada se salga por los lados, que
 /// SALIR EN VIVO se vea entero, que la vista previa ocupe el ancho con su proporción y que la ancha quede igualita.
-/// Capturas 70–76.
+/// Capturas 80–86.
 /// </summary>
 public sealed partial class AutoTest
 {
@@ -26,16 +27,16 @@ public sealed partial class AutoTest
             var selected = _vm.SelectedSource;
             _vm.SelectedSource = _vm.Sources.FirstOrDefault(s => !s.Config.IsAudioOnly) ?? selected;
 
-            await Size(1600, 900, "70-ancha-1600x900.png", r);
+            await Size(1600, 900, "80-ancha-1600x900.png", r);
             var before = Bounds();
-            await Size(1080, 1920, "71-de-lado-1080x1920.png", r);
-            await Size(720, 1280, "72-de-lado-720x1280.png", r);
-            await Size(864, 1536, "73-de-lado-864x1536.png", r); // 1080×1920 al 125 %
+            await Size(1080, 1920, "81-de-lado-1080x1920.png", r);
+            await Size(720, 1280, "82-de-lado-720x1280.png", r);
+            await Size(864, 1536, "83-de-lado-864x1536.png", r); // 1080×1920 al 125 %
             _window.SelectFormat(OutputFormat.Both);
-            await Size(1080, 1920, "74-de-lado-1080x1920-ambos.png", r);
-            await Size(720, 1280, "75-de-lado-720x1280-ambos.png", r);
+            await Size(1080, 1920, "84-de-lado-1080x1920-ambos.png", r);
+            await Size(720, 1280, "85-de-lado-720x1280-ambos.png", r);
             _window.SelectFormat(OutputFormat.Horizontal);
-            await Size(1600, 900, "76-ancha-otra-vez.png", r);
+            await Size(1600, 900, "86-ancha-otra-vez.png", r);
 
             // La ancha queda exactamente igual que antes de apilarla.
             var after = Bounds();
@@ -75,7 +76,7 @@ public sealed partial class AutoTest
         _window.Left = 0; _window.Top = 0;
         await Task.Delay(1500);
         _window.UpdateLayout();
-        await Screenshot.SaveSettledAsync(_window, System.IO.Path.Combine(_o.OutDir, shot));
+        await ShotTall(System.IO.Path.Combine(_o.OutDir, shot));
         string key = $"{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : "")}";
         var fails = new List<string>();
         double W = _window.ActualWidth, H = _window.ActualHeight;
@@ -153,6 +154,44 @@ public sealed partial class AutoTest
         AppLog.Info($"Autotest disposición {key}: apilada={_window.CompactLayout}, {checkedCount} controles, vista previa {vb.Width:0}×{vb.Height:0} ({share:P0}), EN VIVO en {lb.Top:0}–{lb.Bottom:0} de {H:0}; {(fails.Count == 0 ? "bien" : string.Join("; ", fails))}");
         foreach (var f in fails) _failures.Add($"disposición {key}: {f}");
         return r[key];
+    }
+
+    /// <summary>
+    /// Captura de una ventana más alta que la pantalla del runner (1080 de alto): PrintWindow deja en negro lo que queda
+    /// fuera, así que se captura arriba y luego con la ventana subida, y se juntan (todo es la imagen real, D3D incluido).
+    /// </summary>
+    async Task ShotTall(string path)
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(_window).Handle;
+        await Screenshot.SaveSettledAsync(_window, path);
+        var rect = ScreenAreas.WindowRect(hwnd);
+        int screenH = (int)Math.Round(SystemParameters.PrimaryScreenHeight * VisualTreeHelper.GetDpi(_window).DpiScaleY);
+        if (rect is not { } wr || wr.Height <= screenH) return;
+        var top = Screenshot.Capture(hwnd);
+        double oldTop = _window.Top;
+        _window.Top = oldTop - (wr.Height - screenH) / VisualTreeHelper.GetDpi(_window).DpiScaleY;
+        await Task.Delay(400);
+        await Screenshot.SaveSettledAsync(_window, path + ".abajo.png");
+        var bottom = Screenshot.Capture(hwnd);
+        _window.Top = oldTop;
+        await Task.Delay(400);
+        System.IO.File.Delete(path + ".abajo.png");
+        if (top == null || bottom == null || top.PixelWidth != bottom.PixelWidth || top.PixelHeight != bottom.PixelHeight) return;
+        int w = top.PixelWidth, h = top.PixelHeight, stride = w * 4;
+        byte[] Pixels(BitmapSource b)
+        {
+            var c = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
+            var px = new byte[stride * h];
+            c.CopyPixels(px, stride, 0);
+            return px;
+        }
+        var a = Pixels(top);
+        var bb = Pixels(bottom);
+        // Arriba: las filas que estaban en pantalla; abajo: el resto, de la segunda captura.
+        int cut = screenH * stride;
+        Array.Copy(bb, cut, a, cut, a.Length - cut);
+        var merged = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, a, stride);
+        Screenshot.SavePng(merged, path);
     }
 
     static IEnumerable<T> Visible<T>(DependencyObject root) where T : FrameworkElement
