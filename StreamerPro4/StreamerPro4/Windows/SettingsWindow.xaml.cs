@@ -14,6 +14,8 @@ public partial class SettingsWindow : Window
 
     // Una clave por plataforma: «guardada» solo si la plataforma que se ve tiene la suya.
     bool _hasKey, _borrarClave;
+    // Canal sacado de una clave pegada en el formato de corillo.live («tea?secret=…»); se avisa debajo.
+    string? _canalSeparado;
 
     void ActualizarClaveUI()
     {
@@ -23,12 +25,28 @@ public partial class SettingsWindow : Window
         var p = _shown ?? _startPlatform;
         string nombre = p == null ? "" : p.Id == Platforms.Custom ? L.T("s.destino.personalizado") : p.Name;
         EstadoClave.Text = _borrarClave ? L.T("s.aj.clave.seborra")
+            : escribiendo && _canalSeparado != null ? L.F("s.aj.clave.separada", _canalSeparado.Length > 0 ? _canalSeparado : Canal.Text.Trim())
             : _hasKey ? (escribiendo ? L.T("s.aj.clave.nueva") : L.T("s.aj.clave.guardada"))
             : escribiendo ? L.T("s.aj.clave.cifrada")
             : L.F("s.aj.clave.falta", nombre);
     }
 
-    void Clave_PasswordChanged(object sender, RoutedEventArgs e) { if (Clave.Password.Length > 0) _borrarClave = false; ActualizarClaveUI(); }
+    void Clave_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (Clave.Password.Length > 0) _borrarClave = false;
+        if (Clave.Password.Length == 0) _canalSeparado = null;
+        // Pegada completa desde corillo.live («tea?secret=abc»): el canal va en su campo y aquí queda solo la clave.
+        var p = _shown ?? _startPlatform;
+        if (p != null && p.UsesChannel && Clave.Password.Contains("secret=", StringComparison.OrdinalIgnoreCase))
+        {
+            var (canal, clave) = StreamTarget.SplitPasted(Clave.Password);
+            if (canal.Length > 0) Canal.Text = canal;
+            _canalSeparado = canal;
+            Clave.Password = clave;   // vuelve a entrar aquí, ya sin «secret=»
+            return;
+        }
+        ActualizarClaveUI();
+    }
 
     void BorrarClave_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -292,7 +310,19 @@ public partial class SettingsWindow : Window
             : L.F("s.aj.clave.falta", VSelected.Id == VerticalDestinations.Custom ? L.T("s.destino.personalizado") : VSelected.Name);
     }
 
-    void VClave_PasswordChanged(object sender, RoutedEventArgs e) { if (VClave.Password.Length > 0) _vBorrarClave = false; ActualizarVClaveUI(); }
+    void VClave_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (VClave.Password.Length > 0) _vBorrarClave = false;
+        // Solo si el destino personalizado apunta a Corillo y se pegó «canal?secret=…»: se queda la clave sola.
+        // Las claves de TikTok, YouTube, Instagram u otro servidor van tal cual aunque traigan «secret=» (Codex, PR #4).
+        if (VSelected.ServerEditable && VServidor.Text.Contains("corillo.live", StringComparison.OrdinalIgnoreCase)
+            && VClave.Password.Contains("secret=", StringComparison.OrdinalIgnoreCase))
+        {
+            VClave.Password = StreamTarget.SplitPasted(VClave.Password).Key;
+            return;
+        }
+        ActualizarVClaveUI();
+    }
 
     void VBorrarClave_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {

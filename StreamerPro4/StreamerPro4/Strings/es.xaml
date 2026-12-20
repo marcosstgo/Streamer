@@ -152,6 +152,7 @@
     <sys:String x:Key="s.aj.clave.borrar">Borrar</sys:String>
     <sys:String x:Key="s.aj.clave.nueva">Se guardará esta clave nueva en lugar de la anterior.</sys:String>
     <sys:String x:Key="s.aj.clave.seborra">La clave se borrará al guardar.</sys:String>
+    <sys:String x:Key="s.aj.clave.separada">Separé lo que pegaste: el canal «{0}» va en su campo y aquí queda solo la clave.</sys:String>
     <sys:String x:Key="s.aj.video">VIDEO</sys:String>
     <sys:String x:Key="s.aj.envivo">Se puede cambiar al terminar la transmisión</sys:String>
     <sys:String x:Key="s.aj.resolucion">Resolución</sys:String>
