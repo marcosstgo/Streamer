@@ -12,9 +12,36 @@ public static class StreamTarget
         server = NormalizeServer(server);
         channel = (channel ?? "").Trim().Trim('/');
         key = (key ?? "").Trim();
+        // La clave como la muestra corillo.live («tea?secret=abc»): se usa solo el secreto, y el canal si faltaba.
+        if (key.Contains("secret=", StringComparison.OrdinalIgnoreCase))
+        {
+            var (c, k) = SplitPasted(key);
+            key = k;
+            if (channel.Length == 0) channel = c;
+        }
         if (channel.Length == 0) return (server, key);
         if (key.Length == 0) return (server, channel);
         return (server, $"{channel}?secret={Uri.EscapeDataString(key)}");
+    }
+
+    /// <summary>
+    /// Separa lo que se pega del panel de Corillo: «tea?secret=abc», «rtmp://media.corillo.live/live/tea?secret=abc»,
+    /// «?secret=abc» o «secret=abc» → («tea», «abc»). Sin «secret=» devuelve el texto tal cual como clave y canal vacío.
+    /// </summary>
+    public static (string Channel, string Key) SplitPasted(string? pasted)
+    {
+        string s = (pasted ?? "").Trim();
+        int i = s.IndexOf("secret=", StringComparison.OrdinalIgnoreCase);
+        if (i < 0) return ("", s);
+        string key = s[(i + "secret=".Length)..];
+        int amp = key.IndexOf('&');
+        if (amp >= 0) key = key[..amp];
+        try { key = Uri.UnescapeDataString(key); } catch (UriFormatException) { }
+        string before = s[..i].TrimEnd('?', '&').Trim().TrimEnd('/');
+        int slash = before.LastIndexOf('/');
+        string channel = slash >= 0 ? before[(slash + 1)..] : before;
+        if (channel.Contains(':')) channel = "";   // «rtmp:» sin canal
+        return (channel.Trim(), key.Trim());
     }
 
     /// <summary>Sin espacios ni «/» al final; la dirección vieja de Corillo (sin «media.») se corrige.</summary>
