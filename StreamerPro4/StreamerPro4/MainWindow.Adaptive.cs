@@ -40,9 +40,6 @@ public partial class MainWindow
     string _tab = "mezclador";
     double _mixerExtent, _mixerChrome;
 
-    /// <summary>PRUEBA TEMPORAL de acomodos (solo el autotest): «A» sin pestañas, «B» pestañas si no cabe, «C» siempre.</summary>
-    public static string? AcomodoPrueba;
-
     /// <summary>¿El medio está en pestañas? (para el autotest)</summary>
     public bool MiddleTabs => _tabs;
 
@@ -227,13 +224,14 @@ public partial class MainWindow
             _mixerExtent = MezcladorScroll.ExtentHeight;                                  // todas sus tarjetas
         }
         double need = MinListsHeight + Gap + _mixerChrome + _mixerExtent + (below ? Gap + ActivityHeight : 0);
-        bool tabs = AcomodoPrueba switch { "A" => false, "C" => true, _ => _mixerExtent > 0 && view < need - 0.5 };
+        bool tabs = _mixerExtent > 0 && view < need - 0.5;
         if (tabs != _tabs)
         {
             _tabs = tabs;
             PestanasMedio.Visibility = tabs ? Visibility.Visible : Visibility.Collapsed;
             MedioCompacto.VerticalScrollBarVisibility = tabs ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             MedioCompacto.ScrollToTop();
+            MezcladorScroll.ScrollToTop(); // al cambiar de acomodo, el mezclador desde su primera fila (no a medias)
         }
         PestanaActividad.Visibility = below ? Visibility.Visible : Visibility.Collapsed;
         if (!below && _tab == "actividad") PestanaEscenas.IsChecked = true; // la actividad ya va junto a las listas

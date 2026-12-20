@@ -11,7 +11,7 @@ namespace StreamerPro4.Services;
 /// Ventana de lado (monitor vertical): la app en 1080×1920 (escala 100 %) y 720×1280 (1080×1920 al 150 %), en
 /// «Horizontal» y en «Horizontal + Vertical», y de vuelta a 1600×900. Revisa que nada se salga por los lados, que
 /// SALIR EN VIVO se vea entero, que la vista previa ocupe el ancho con su proporción y que la ancha quede igualita.
-/// Capturas 80–87.
+/// Capturas 80–88 (83 y 83b: pestañas del medio al 125 %; 88: media pantalla 1080×960).
 /// </summary>
 public sealed partial class AutoTest
 {
@@ -31,7 +31,11 @@ public sealed partial class AutoTest
             var before = Bounds();
             await Size(1080, 1920, "81-de-lado-1080x1920.png", r);
             await Size(720, 1280, "82-de-lado-720x1280.png", r);
-            await Size(864, 1536, "83-de-lado-864x1536.png", r); // 1080×1920 al 125 %
+            await Size(864, 1536, "83-de-lado-864x1536.png", r); // 1080×1920 al 125 %: no cabe todo, pestañas
+            _window.SelectMiddleTab("escenas");
+            await Size(864, 1537, "83b-de-lado-864x1536-escenas.png", r);
+            _window.SelectMiddleTab("mezclador");
+            await Size(1080, 960, "88-media-pantalla-1080x960.png", r);
             _window.SelectFormat(OutputFormat.Both);
             await Size(1080, 1920, "84-de-lado-1080x1920-ambos.png", r);
             await Size(720, 1280, "85-de-lado-720x1280-ambos.png", r);
@@ -40,24 +44,6 @@ public sealed partial class AutoTest
             _window.SelectFormat(OutputFormat.Horizontal);
             await Size(1600, 900, "86-ancha-otra-vez.png", r);
 
-            // PRUEBA TEMPORAL: tres acomodos de lado, mismas medidas (cmp-<acomodo>-…).
-            foreach (var v in new[] { "A", "B", "C" })
-            {
-                MainWindow.AcomodoPrueba = v;
-                _window.SelectMiddleTab("mezclador");
-                await Size(1600, 900, $"cmp-{v}-0-ancha.png", r);
-                await Size(1080, 1920, $"cmp-{v}-1080x1920.png", r);
-                await Size(864, 1536, $"cmp-{v}-864x1536.png", r);
-                if (v != "A") { _window.SelectMiddleTab("escenas"); await Size(864, 1537, $"cmp-{v}-864x1536-escenas.png", r); _window.SelectMiddleTab("mezclador"); }
-                await Size(720, 1280, $"cmp-{v}-720x1280.png", r);
-                await Size(1080, 960, $"cmp-{v}-1080x960.png", r);
-                _window.SelectFormat(OutputFormat.Both);
-                await Size(1080, 1920, $"cmp-{v}-1080x1920-ambos.png", r);
-                await Size(864, 1536, $"cmp-{v}-864x1536-ambos.png", r);
-                _window.SelectFormat(OutputFormat.Horizontal);
-            }
-            MainWindow.AcomodoPrueba = null;
-            await Size(1600, 900, "86b-ancha-tras-comparar.png", r);
 
             // La ancha queda exactamente igual que antes de apilarla.
             var after = Bounds();
@@ -114,7 +100,7 @@ public sealed partial class AutoTest
         await Task.Delay(1500);
         _window.UpdateLayout();
         await ShotTall(System.IO.Path.Combine(_o.OutDir, shot));
-        string key = $"{(MainWindow.AcomodoPrueba is { } av ? av + "_" : "")}{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : _vm.Format == OutputFormat.Vertical ? "_vertical" : "")}";
+        string key = $"{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : _vm.Format == OutputFormat.Vertical ? "_vertical" : "")}";
         var fails = new List<string>();
         double W = _window.ActualWidth, H = _window.ActualHeight;
         bool expectCompact = W < MainWindow.CompactBelowWidth || H > W;
@@ -160,7 +146,9 @@ public sealed partial class AutoTest
                 share = vb.Width / body.Width;
                 double aspect = vb.Height > 0 ? vb.Width / vb.Height : 0;
                 if (share < 0.92) fails.Add($"la vista previa ocupa {share:P0} del ancho");
-                if (Math.Abs(aspect - 16.0 / 9.0) > 0.03) fails.Add($"la vista previa no queda 16:9 ({vb.Width:0}×{vb.Height:0})");
+                // De lado: 16:9 a todo el ancho. Bajita (p. ej. 1080×960) la vista previa llega a su tope de alto y la
+                // imagen va 16:9 con franjas a los lados (la dibuja libobs así).
+                if (H > W && Math.Abs(aspect - 16.0 / 9.0) > 0.03) fails.Add($"la vista previa no queda 16:9 ({vb.Width:0}×{vb.Height:0})");
             }
             else if (_vm.Format == OutputFormat.Vertical)
             {
@@ -182,6 +170,14 @@ public sealed partial class AutoTest
             }
             if (vista.IsVisible && vb.Bottom > lb.Top) fails.Add("la vista previa y SALIR EN VIVO se tapan");
         }
+        // El medio: nunca se desliza entero. De lado al 100 % (1080×1920, «Horizontal») cabe todo sin pestañas; si no
+        // cabe, pestañas y la que se ve usa todo el alto.
+        var medio = (ScrollViewer)_window.FindName("MedioCompacto");
+        if (_window.CompactLayout && medio.ScrollableHeight > 0.5 && _window.MiddleTabs) fails.Add($"con pestañas el medio se desliza ({medio.ScrollableHeight:0})");
+        if (_window.CompactLayout && Math.Round(W) == 1080 && Math.Round(H) == 1920 && _vm.Format == OutputFormat.Horizontal && _window.MiddleTabs)
+            fails.Add("1080×1920 en «Horizontal» cabe todo y salió con pestañas");
+        var mixScroll = (ScrollViewer)_window.FindName("MezcladorScroll");
+        if (_window.MiddleTabs && mixScroll.IsVisible && mixScroll.VerticalOffset > 0.5) fails.Add("el mezclador no empieza en su primera fila");
         // El mezclador sin barra de lado.
         var mixer = MixerLayout();
 
