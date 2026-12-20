@@ -19,8 +19,11 @@ public partial class StudioViewModel
     bool _applyingRecord;
     DateTime? _recSince;
     GlobalHotkey? _clipKey;
-    /// <summary>Lienzos cuya grabación falló en esta sesión: no se reintenta solo (se dice una vez).</summary>
-    readonly HashSet<bool> _recFailed = new();
+    /// <summary>
+    /// Lo que falló en esta sesión, por lienzo y por salida (archivo o clips): no se reintenta solo (se dice una vez), y
+    /// que se caigan los clips no para la grabación del archivo ni al revés.
+    /// </summary>
+    readonly HashSet<(bool Vertical, bool Clips)> _recFailed = new();
 
     static string MyVideos => Environment.GetFolderPath(Environment.SpecialFolder.MyVideos) is { Length: > 0 } v
         ? v : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos");
@@ -87,8 +90,10 @@ public partial class StudioViewModel
             bool live = LiveState is LiveState.Connecting or LiveState.Live or LiveState.Reconnecting;
             if (!live && !_recordButton) _recFailed.Clear();
             var plan = Recording.Plan(Settings, Format, live, _recordButton);
-            if (_recFailed.Contains(false)) plan = plan with { RecordHorizontal = false };
-            if (_recFailed.Contains(true)) plan = plan with { RecordVertical = false };
+            if (_recFailed.Contains((false, false))) plan = plan with { RecordHorizontal = false };
+            if (_recFailed.Contains((true, false))) plan = plan with { RecordVertical = false };
+            if (_recFailed.Contains((false, true))) plan = plan with { ClipsHorizontal = false };
+            if (_recFailed.Contains((true, true))) plan = plan with { ClipsVertical = false };
             if (plan.NeedsVertical && _vCanvas == null && Format.HasVertical()) ApplyFormat();
             if (plan.NeedsVertical && _vCanvas == null) plan = plan with { RecordVertical = false, ClipsVertical = false };
 
@@ -126,7 +131,7 @@ public partial class StudioViewModel
     }
 
     static bool Matches(ObsRecorder? r, bool rec, bool clips) =>
-        r == null ? !rec && !clips : (r.FilePath != null) == rec && r.ClipsOn == clips;
+        r == null ? !rec && !clips : (rec || clips) && (r.FilePath != null) == rec && r.ClipsOn == clips;
 
     /// <summary>La transmisión de ese lienzo, si sale ahora (para reusar su codificador).</summary>
     ObsStream? StreamFor(bool vertical)
@@ -165,13 +170,18 @@ public partial class StudioViewModel
             AddActivity(msg, "error");
             Banner = msg;
             AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")}: no arrancó ({r.LastError})");
-            _recFailed.Add(vertical);
-            if (!ok) { r.Dispose(); return null; }
+            if (!ok) { _recFailed.Add((vertical, false)); _recFailed.Add((vertical, true)); r.Dispose(); return null; }
+            if (rec && r.FilePath == null) _recFailed.Add((vertical, false));
         }
         if (r.FilePath != null)
         {
             AddActivity(L.F("s.rec.empezo", Path.GetFileName(r.FilePath)), "live");
             AppLog.Info($"Grabando {(vertical ? "vertical" : "horizontal")} con {r.EncoderId} ({(r.SharesEncoder ? "el de la transmisión" : "propio")}) vía {r.RecordOutputId}");
+        }
+        if (clips && !r.ClipsOn)
+        {
+            _recFailed.Add((vertical, true));
+            AddActivity(L.F("s.rec.error.clips", CanvasName(vertical), r.LastError ?? "?"), "warn");
         }
         if (r.ClipsOn)
         {
@@ -252,8 +262,18 @@ public partial class StudioViewModel
                         + (IsLive ? " " + L.T("s.rec.sigue") : "");
                     AddActivity(msg, "error");
                     Banner = msg;
-                    AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")} se paró: {why}");
-                    _recFailed.Add(vertical);
+                    AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")} ({(ev.Kind == RecordEventKind.ClipsStopped ? "clips" : "archivo")}) se paró: {why}");
+                    // Solo esa salida: si se cayeron los clips, el archivo sigue, y al revés.
+                    if (ev.Kind == RecordEventKind.ClipsStopped)
+                    {
+                        _recFailed.Add((vertical, true));
+                        await Task.Run(r.DropClips);
+                    }
+                    else
+                    {
+                        _recFailed.Add((vertical, false));
+                        if (await Task.Run(r.DropRecording) is { } partial && File.Exists(partial)) LastRecordedFiles.Add(partial);
+                    }
                     _ = ApplyRecordPlanAsync();
                     break;
             }

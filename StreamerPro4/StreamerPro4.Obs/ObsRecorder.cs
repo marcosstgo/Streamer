@@ -203,6 +203,33 @@ public sealed unsafe class ObsRecorder : IDisposable
 
     public bool ClipsOn => _replay != IntPtr.Zero;
 
+    /// <summary>Quita solo el búfer de clips (se cayó): la grabación del archivo sigue con el mismo codificador.</summary>
+    public void DropClips() => _engine.InvokeIfAlive(() =>
+    {
+        if (_replay == IntPtr.Zero) return;
+        obs_output_stop(_replay);
+        ReleaseReplay();
+    });
+
+    /// <summary>
+    /// Quita solo la grabación del archivo (se paró sola, p. ej. disco lleno): los clips siguen. Devuelve el archivo (lo
+    /// que alcanzó a grabar queda: el MP4 híbrido se puede abrir).
+    /// </summary>
+    public string? DropRecording() => _engine.Invoke(() =>
+    {
+        string? file = FilePath;
+        if (_record != IntPtr.Zero)
+        {
+            obs_output_stop(_record);
+            if (_recSignals != IntPtr.Zero && _self.IsAllocated) signal_handler_disconnect(_recSignals, "stop", &OnRecordStop, GCHandle.ToIntPtr(_self));
+            _recSignals = IntPtr.Zero;
+            obs_output_release(_record);
+            _record = IntPtr.Zero;
+        }
+        FilePath = null;
+        return file;
+    });
+
     /// <summary>Guarda los últimos N segundos. El archivo llega después: aviso ClipSaved y <see cref="LastClipPath"/>.</summary>
     public bool SaveClip() => _engine.Invoke(() =>
     {
