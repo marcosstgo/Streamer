@@ -65,6 +65,9 @@ public partial class MainWindow
         Cuerpo.SizeChanged += (_, e) => { if (_compact && e.HeightChanged) FitCompactStage(); };
         MedioCompacto.SizeChanged += (_, _) => { if (_compact) FitCompactMiddle(); };
         TarjetaMezclador.SizeChanged += (_, e) => { if (_compact && e.HeightChanged) FitCompactMiddle(); };
+        // Más (o menos) canales en el mezclador con la tarjeta ya en su tope: su alto no cambia pero el contenido sí,
+        // y eso puede pedir (o quitar) las pestañas (revisión de Codex, PR #5).
+        MezcladorScroll.ScrollChanged += (_, e) => { if (_compact && Math.Abs(e.ExtentHeightChange) > 0.5) FitCompactMiddle(); };
         _vm.PropertyChanged += (_, e) =>
         {
             if (_compact && e.PropertyName is nameof(StudioViewModel.Format) or nameof(StudioViewModel.CanvasText)) FitCompactStage();
