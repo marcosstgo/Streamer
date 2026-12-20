@@ -148,6 +148,9 @@ public class ConnectionPlanTests
     [InlineData("live_123_abc", "live_123_abc?bandwidthtest=true")]
     [InlineData("live_123_abc?x=1", "live_123_abc?x=1&bandwidthtest=true")]
     [InlineData("live_123?bandwidthtest=true", "live_123?bandwidthtest=true")]
+    [InlineData("live_123?bandwidthtest=false", "live_123?bandwidthtest=true")]
+    [InlineData("live_123?BandwidthTest=0&x=1", "live_123?x=1&bandwidthtest=true")]
+    [InlineData("live_123?x=nobandwidthtest=false", "live_123?x=nobandwidthtest=false&bandwidthtest=true")]
     [InlineData("", "")]
     public void Twitch_test_key(string key, string expected) => Assert.Equal(expected, ConnectionTestPlan.TwitchTestKey(key));
 

@@ -21,8 +21,13 @@ public sealed record ConnectionTestPlan(UploadMethod Method, string IngestHost, 
     {
         key = (key ?? "").Trim();
         if (key.Length == 0) return key;
-        if (key.Contains("bandwidthtest=", StringComparison.OrdinalIgnoreCase)) return key;
-        return key + (key.Contains('?') ? "&" : "?") + "bandwidthtest=true";
+        // Siempre «bandwidthtest=true»: si la clave ya traía ese parámetro (aunque sea «=false»), se quita y se pone el bueno.
+        int q = key.IndexOf('?');
+        string path = q < 0 ? key : key[..q];
+        var kept = (q < 0 ? "" : key[(q + 1)..]).Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !p.Split('=')[0].Equals("bandwidthtest", StringComparison.OrdinalIgnoreCase))
+            .Append("bandwidthtest=true");
+        return path + "?" + string.Join("&", kept);
     }
 
     /// <summary>
