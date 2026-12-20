@@ -313,8 +313,10 @@ public partial class SettingsWindow : Window
     void VClave_PasswordChanged(object sender, RoutedEventArgs e)
     {
         if (VClave.Password.Length > 0) _vBorrarClave = false;
-        // En vertical solo hace falta el secreto: si se pega «canal?secret=…», se queda la clave sola.
-        if (VClave.Password.Contains("secret=", StringComparison.OrdinalIgnoreCase))
+        // Solo si el destino personalizado apunta a Corillo y se pegó «canal?secret=…»: se queda la clave sola.
+        // Las claves de TikTok, YouTube, Instagram u otro servidor van tal cual aunque traigan «secret=» (Codex, PR #4).
+        if (VSelected.ServerEditable && VServidor.Text.Contains("corillo.live", StringComparison.OrdinalIgnoreCase)
+            && VClave.Password.Contains("secret=", StringComparison.OrdinalIgnoreCase))
         {
             VClave.Password = StreamTarget.SplitPasted(VClave.Password).Key;
             return;
