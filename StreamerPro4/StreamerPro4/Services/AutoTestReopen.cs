@@ -43,7 +43,7 @@ public sealed class AutoTestReopen
     public async Task RunAsync()
     {
         int code = 1;
-        _ = Task.Delay(TimeSpan.FromSeconds(120)).ContinueWith(_ => { AppLog.Error("Autotest (reabrir): se acabó el tiempo"); Environment.Exit(21); });
+        _ = Task.Delay(TimeSpan.FromSeconds(200)).ContinueWith(_ => { AppLog.Error("Autotest (reabrir): se acabó el tiempo"); Environment.Exit(21); });
         try { code = await RunCore(); }
         catch (Exception ex) { AppLog.Error("Autotest (reabrir) falló", ex); _failures.Add("excepción: " + ex.Message); code = 1; }
         _result["ok"] = code == 0;
@@ -125,6 +125,8 @@ public sealed class AutoTestReopen
         CheckPlaylist();
         bool ok = Screenshot.Save(_window, Path.Combine(_o.OutDir, "50-reabierta.png"));
         await CheckGallery(cam);
+        // Lo último: jugar y solo grabar sin internet (el CI bloquea la salida de red de la app con el firewall).
+        await CheckOfflineRecording();
         AppLog.Info($"Autotest (reabrir): {_result["visible"]}; caja {_result["caja_obs"]}; filtro {_result["filtro_estilo"]}; captura {(ok ? "ok" : "falló")}");
         return _failures.Count == 0 ? 0 : 5;
     }
@@ -240,6 +242,60 @@ public sealed class AutoTestReopen
             await Screenshot.SaveSettledAsync(gal, Path.Combine(_o.OutDir, "51-reabierta-galeria.png"));
         }
         finally { gal.Close(); }
+    }
+
+    /// <summary>
+    /// GRABAR sin clave y sin red: graba los dos lienzos ~15 s y guarda un clip vertical. Si el CI bloqueó la red,
+    /// conectar a media.corillo.live tiene que fallar (se anota). Agrega los archivos a grabaciones.json para el ffprobe.
+    /// </summary>
+    async Task CheckOfflineRecording()
+    {
+        var s = _vm.Settings;
+        bool net;
+        try
+        {
+            using var tcp = new System.Net.Sockets.TcpClient();
+            net = tcp.ConnectAsync("media.corillo.live", 1935).Wait(4000) && tcp.Connected;
+        }
+        catch { net = false; }
+        s.ProtectedKeys = new();
+        s.Channel = "";
+        s.RecordFolder = Path.Combine(_o.OutDir, "grabaciones");
+        s.RecordWhat = Recording.Both;
+        s.ClipCanvas = Recording.Vertical;
+        s.ClipSeconds = 15;
+        _vm.RefreshTextsForTest();
+        _vm.LastRecordedFiles.Clear();
+        _vm.LastClipFiles.Clear();
+        await _vm.ToggleRecordAsync();
+        bool rec = _vm.RecordingOn, live = _vm.LiveState != LiveState.Idle;
+        await Task.Delay(9000);
+        if (_vm.ClipsOn) await _vm.SaveClipAsync();
+        for (int i = 0; i < 20 && _vm.LastClipFiles.Count == 0; i++) await Task.Delay(500);
+        await Task.Delay(6000);
+        await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "94-grabando-sin-red.png"));
+        if (_vm.RecordButtonOn) await _vm.ToggleRecordAsync();
+        var files = _vm.LastRecordedFiles.ToList();
+        _result["grabar_sin_red"] = new
+        {
+            red_disponible = net, grabando = rec, salio_en_vivo = live,
+            archivos = files.Select(f => new { archivo = Path.GetFileName(f), bytes = File.Exists(f) ? new FileInfo(f).Length : 0 }).ToList(),
+            clips = _vm.LastClipFiles.Select(Path.GetFileName).ToList(),
+        };
+        AppLog.Info($"Autotest (reabrir): grabar sin red → red {net}, archivos {files.Count}, clips {_vm.LastClipFiles.Count}");
+        if (!rec) _failures.Add("grabar sin red: GRABAR no grabó: " + (_vm.Banner ?? "?"));
+        if (live) _failures.Add("grabar sin red: GRABAR intentó salir en vivo");
+        if (files.Count < 2) _failures.Add($"grabar sin red: esperaba 2 archivos (horizontal y vertical) y hay {files.Count}");
+        if (_vm.LastClipFiles.Count == 0) _failures.Add("grabar sin red: el clip no se guardó");
+        // Para el ffprobe del CI.
+        string list = Path.Combine(_o.OutDir, AutoTest.RecordingsFile);
+        var items = File.Exists(list) ? JsonSerializer.Deserialize<List<JsonElement>>(File.ReadAllText(list)) ?? new() : new();
+        var all = items.Cast<object>().ToList();
+        foreach (var f in files)
+            all.Add(new { archivo = f, vertical = Path.GetFileName(f).StartsWith("Vertical"), minimo_s = 12, tipo = "sin_red", ancho = s.Width, alto = s.Height });
+        foreach (var c in _vm.LastClipFiles)
+            all.Add(new { archivo = c, vertical = true, minimo_s = 8, tipo = "clip_sin_red", ancho = s.Width, alto = s.Height });
+        File.WriteAllText(list, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     /// <summary>El formato y el vertical que dejó --autotest (plantilla y punto de recorte del juego) vuelven igual.</summary>

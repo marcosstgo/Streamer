@@ -285,6 +285,8 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_encoder_set_video(IntPtr encoder, IntPtr video);
     [DllImport(Lib)] public static extern void obs_encoder_set_audio(IntPtr encoder, IntPtr audio);
     [DllImport(Lib)] public static extern void obs_encoder_release(IntPtr encoder);
+    /// <summary>Otra referencia al mismo codificador (la grabación usa el de la transmisión sin codificar dos veces).</summary>
+    [DllImport(Lib)] public static extern IntPtr obs_encoder_get_ref(IntPtr encoder);
 
     [DllImport(Lib)] public static extern IntPtr obs_service_create([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr settings, IntPtr hotkeyData);
     [DllImport(Lib)] public static extern void obs_service_release(IntPtr service);
@@ -311,6 +313,16 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void signal_handler_disconnect(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string signal, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr data);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool calldata_get_data(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* output, nuint size);
+
+    // --- Llamar procedimientos de una salida (replay_buffer: «save» y «get_last_replay») ---
+    // struct calldata { uint8_t *stack; size_t size; size_t capacity; bool fixed; }: se pasa en ceros y se libera con bfree.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct calldata_t { public IntPtr stack; public nuint size; public nuint capacity; [MarshalAs(UnmanagedType.U1)] public bool @fixed; }
+    [DllImport(Lib)] public static extern IntPtr obs_output_get_proc_handler(IntPtr output);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool proc_handler_call(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref calldata_t data);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool calldata_get_string(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, out IntPtr str);
 
     // --- Lienzos (canvas, OBS 31+; obs.h 33.0.3 «Canvases»): el vertical es un lienzo aparte con su propia mezcla de video ---
     public const uint CANVAS_ACTIVATE = 1 << 1, CANVAS_MIX_AUDIO = 1 << 2;

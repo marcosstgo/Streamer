@@ -197,6 +197,58 @@
                 </StackPanel>
             </Border>
 
+            <!-- Grabar en esta PC: con o sin transmitir, y clips con tecla (todo apagado de fábrica) -->
+            <Border x:Name="SeccionGrabar" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse Width="10" Height="10" Fill="{StaticResource B.Vivo}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.rec.titulo}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.rec.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <TextBlock Text="{DynamicResource s.aj.rec.que}" Style="{StaticResource Etiqueta}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="GrabarH" Style="{StaticResource Pastilla}" GroupName="grabar" Content="{DynamicResource s.aj.rec.que.h}"/>
+                        <RadioButton x:Name="GrabarV" Style="{StaticResource Pastilla}" GroupName="grabar" Content="{DynamicResource s.aj.rec.que.v}"/>
+                        <RadioButton x:Name="GrabarAmbos" Style="{StaticResource Pastilla}" GroupName="grabar" Content="{DynamicResource s.aj.rec.que.ambos}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.rec.que.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <CheckBox x:Name="GrabarEnVivo" Style="{StaticResource Interruptor}" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.rec.envivo}" FontWeight="Medium"/>
+                    </CheckBox>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="170"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.rec.clips}" Style="{StaticResource Etiqueta}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ClipsNo" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.clips.no}"/>
+                                <RadioButton x:Name="ClipsH" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.h}"/>
+                                <RadioButton x:Name="ClipsV" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.v}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource s.aj.rec.segundos}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="ClipSegundos"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="ClipsAyuda" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{DynamicResource s.aj.rec.carpeta}" Style="{StaticResource Etiqueta}" Margin="0,14,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="CarpetaGrabar" IsReadOnly="True"/>
+                        <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.rec.cambiar}" Margin="8,0,0,0" Padding="12,6" Click="CambiarCarpeta_Click"/>
+                        <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.rec.abrir}" Margin="8,0,0,0" Padding="12,6" Click="AbrirCarpeta_Click"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- Audio: «Escuchar por» (el aparato donde suena 🎧 de cada fuente; no cambia lo que sale al stream) -->
             <Border x:Name="SeccionAudio" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>

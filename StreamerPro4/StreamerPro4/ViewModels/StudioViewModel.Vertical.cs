@@ -532,7 +532,9 @@ public sealed partial class StudioViewModel
     public bool VerticalIsLive => Format == OutputFormat.Vertical ? IsLive : VerticalState == VerticalLiveState.Live;
     public bool VerticalCanRetry => Format == OutputFormat.Both && IsLive && VerticalState == VerticalLiveState.Failed;
 
-    public string VerticalStatusText => Format == OutputFormat.Vertical ? StatusText : VerticalState switch
+    public string VerticalStatusText => Format == OutputFormat.Vertical ? StatusText
+        : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T("s.v.grabando") : L.T("s.v.sintransmitir"))
+        : VerticalState switch
     {
         VerticalLiveState.Connecting => L.T("s.estado.conectando"),
         VerticalLiveState.Live => L.T("s.estado.envivo"),
@@ -550,8 +552,13 @@ public sealed partial class StudioViewModel
     ulong _vLastBytes;
     double _vLastBytesAt;
 
-    public string VerticalPlatformText => VerticalDestinations.Get(Settings.VerticalPlatform) is var d && d.Id == VerticalDestinations.Custom ? L.T("s.destino.personalizado") : VerticalDestinations.Get(Settings.VerticalPlatform).Name;
-    public string VerticalDestinationShort => VerticalDestinations.ShortText(Settings);
+    public string VerticalPlatformText => VerticalDestinations.Get(Settings.VerticalPlatform).Id switch
+    {
+        VerticalDestinations.Custom => L.T("s.destino.personalizado"),
+        VerticalDestinations.Record => L.T("s.destino.grabar.corto"),
+        _ => VerticalDestinations.Get(Settings.VerticalPlatform).Name,
+    };
+    public string VerticalDestinationShort => Recording.VerticalRecordsOnly(Settings) ? RecordFolderPath : VerticalDestinations.ShortText(Settings);
     public string VerticalDestinationText { get { var (s, c) = VerticalDestinations.Resolve(Settings); return StreamTarget.Describe(s, c); } }
     public string VerticalCanvasText => $"{VerticalMath.Width}×{VerticalMath.Height}  ·  {Settings.Fps} fps  ·  {Settings.VerticalBitrateKbps} kbps";
 

@@ -1124,6 +1124,26 @@
                                 </Button.Template>
                             </Button>
 
+                            <!-- GRABAR en esta PC (sin transmitir o mientras transmites) y «Guardar clip» -->
+                            <Grid x:Name="BarraGrabar" Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BotonGrabar" Style="{StaticResource BotonSecundario}" Padding="10,7" Click="Grabar_Click"
+                                        ToolTip="{DynamicResource s.rec.tip}" HorizontalContentAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" Fill="{StaticResource B.Vivo}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{Binding RecordButtonText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BotonClip" Grid.Column="1" Style="{StaticResource BotonSecundario}" Padding="10,7" Margin="8,0,0,0"
+                                        Click="Clip_Click" Content="{DynamicResource s.rec.clip.boton}" ToolTip="{Binding ClipButtonTip}"
+                                        Visibility="{Binding ClipsOn, Converter={StaticResource BoolVis}}"/>
+                            </Grid>
+                            <TextBlock x:Name="TextoGrabar" Text="{Binding RecordText}" FontSize="11.5" Margin="2,6,0,0" Foreground="{StaticResource B.Vivo}"
+                                       FontWeight="SemiBold" Visibility="{Binding RecordStatusVisible, Converter={StaticResource BoolVis}}"/>
+
                             <!-- Datos -->
                             <UniformGrid x:Name="DatosTransmision" Grid.Row="3" Columns="2" Margin="-4,12,-4,0">
                                 <Border Style="{StaticResource Dato}">

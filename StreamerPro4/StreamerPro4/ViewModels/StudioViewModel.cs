@@ -74,7 +74,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     }
     public bool IsLive => LiveState is LiveState.Live or LiveState.Reconnecting;
     public bool IsBusy => LiveState is LiveState.Connecting or LiveState.Stopping;
-    public bool CanEditVideo => LiveState == LiveState.Idle;
+    /// <summary>Formato y lienzo se cambian sin transmitir ni grabar (la grabación usa los lienzos).</summary>
+    public bool CanEditVideo => LiveState == LiveState.Idle && !RecordingOn && !ClipsOn;
 
     public string StatusText => LiveState switch
     {
@@ -82,6 +83,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState.Live => L.T("s.estado.envivo"),
         LiveState.Reconnecting => L.T("s.estado.reconectando"),
         LiveState.Stopping => L.T("s.estado.terminando"),
+        _ when RecordingOn => L.T("s.v.grabando"),
         _ => EngineState == EngineState.Ready ? L.T("s.estado.listo") : EngineState == EngineState.Failed ? L.T("s.estado.sinmotor") : L.T("s.estado.arrancando"),
     };
 
@@ -781,9 +783,15 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         Banner = null;
         // El vertical se revisa antes de salir: si le falta algo se dice ahora (no a mitad de la transmisión).
         StreamRequest? vreq = null;
-        if (Format.HasVertical())
+        if (Format == OutputFormat.Vertical && Recording.VerticalRecordsOnly(Settings))
         {
-            if (_vCanvas == null && !ApplyFormat()) return false;
+            Banner = L.T("s.v.error.solograbar");
+            AddActivity(Banner, "warn");
+            return false;
+        }
+        if (Format.HasVertical() && _vCanvas == null && !ApplyFormat()) return false;
+        if (Recording.StreamsVertical(Settings, Format))
+        {
             vreq = BuildVerticalRequest(out var verror);
             if (vreq == null)
             {
@@ -852,6 +860,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _lastBytesAt = _clock.Elapsed.TotalSeconds;
         LastTotals = null;
         if (alongside != null) await StartVerticalAlongsideAsync(alongside);
+        // Grabar al salir en vivo / el vertical «solo grabar» / clips: después de la transmisión, para reusar su
+        // codificador. Si la grabación falla, la transmisión sigue.
+        await ApplyRecordPlanAsync();
         return true;
     }
 
@@ -873,6 +884,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         TimeText = "00:00:00";
         KbpsText = "0";
         MusicOnLive(false);
+        await ApplyRecordPlanAsync();
         string summary = L.F("s.act.terminada", FormatDuration(duration), stats.TotalBytes / 1048576.0, stats.DroppedFrames);
         AddActivity(summary, "ok");
         AppLog.Info($"Transmisión terminada: {duration.TotalSeconds:0} s, {stats.TotalBytes} bytes, {stats.TotalFrames} cuadros, {stats.DroppedFrames} perdidos, {stream.EncoderId}");
@@ -904,6 +916,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             RelayoutChanged();
             RelayoutVerticalChanged();
             if (_vStream != null && LiveState != LiveState.Idle) await TickVerticalAsync(now);
+            if (_recH != null || _recV != null) await TickRecordingAsync();
             if (_hwProbe.Count > 0) ProbeNewVideos();
             foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
@@ -985,6 +998,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 MusicOnLive(false);
                 TimeText = "00:00:00";
                 KbpsText = "0";
+                _ = ApplyRecordPlanAsync();
                 break;
         }
     }
@@ -1007,6 +1021,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _timer.Stop();
         try
         {
+            DisposeRecording();
             _stream?.Dispose();
             _vStream?.Dispose();
             DetachPreview();

@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         InitVertical();
         InitAdaptive();
         InitPlacement();
+        InitRecording();
 
         SourceInitialized += (_, _) =>
         {

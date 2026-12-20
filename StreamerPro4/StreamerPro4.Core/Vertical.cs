@@ -331,6 +331,8 @@ public sealed record VerticalDestinationInfo(string Id, string Name, string Serv
 public static class VerticalDestinations
 {
     public const string Corillo = "corillo", TikTok = "tiktok", YouTube = "youtube", Instagram = "instagram", Custom = "custom";
+    /// <summary>«No transmitir (solo grabar)»: el vertical no sale a ninguna plataforma; se graba en la PC (<see cref="Recording"/>).</summary>
+    public const string Record = "grabar";
     public const string KeyPrefix = "vertical-";
 
     /// <summary>
@@ -345,6 +347,7 @@ public static class VerticalDestinations
         new VerticalDestinationInfo(YouTube, "YouTube", "rtmp://a.rtmp.youtube.com/live2", false, true),
         new VerticalDestinationInfo(Instagram, "Instagram / Facebook", "rtmps://live-api-s.facebook.com:443/rtmp", false, true),
         new VerticalDestinationInfo(Custom, "Personalizado", "", true, true),
+        new VerticalDestinationInfo(Record, "No transmitir (solo grabar)", "", false, false),
     };
 
     public static VerticalDestinationInfo Get(string? id) =>
@@ -359,6 +362,7 @@ public static class VerticalDestinations
     public static (string Server, string Channel) Resolve(AppSettings s)
     {
         var d = Get(s.VerticalPlatform);
+        if (d.Id == Record) return ("", "");
         if (d.Id == Corillo)
         {
             string server = Platforms.IsCorillo(s.ServerUrl) ? StreamTarget.NormalizeServer(s.ServerUrl) : AppSettings.CorilloServer;
@@ -373,6 +377,7 @@ public static class VerticalDestinations
     public static string ShortText(AppSettings s)
     {
         var d = Get(s.VerticalPlatform);
+        if (d.Id == Record) return "sin transmitir";
         var (server, channel) = Resolve(s);
         if (d.Id == Corillo)
         {

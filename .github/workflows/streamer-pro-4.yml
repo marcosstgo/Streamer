@@ -19,7 +19,7 @@ concurrency:
 jobs:
   sp4:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       OBS_TAG: '33.0.3'
       OBS_FULL: C:\obs-completo
@@ -181,13 +181,16 @@ jobs:
               if ($vd) { "pruebas/<nombre>$($path.Substring($env:STREAM_NAME.Length)): $($vd -join ' · ')" | Out-File -Encoding utf8 "$env:OUT\volumen-solo-vertical.txt"; Write-Host "Volumen en el servidor (solo vertical, $path): $vd"; break }
             }
           }
-          $p.WaitForExit(600000) | Out-Null
+          $p.WaitForExit(900000) | Out-Null
           if (-not $p.HasExited) { Write-Host "La app no salió: la mato"; $p.Kill(); $code = 99 } else { $code = $p.ExitCode }
           # Volver a abrir con los mismos datos (sin transmitir): la cámara de prueba vuelve en su sitio y con su estilo.
           $reabrir = 'no corrió'
           if (Test-Path "$env:OUT\reabrir-esperado.json") {
+            # Sin red para la app (firewall): al final graba sin clave ni internet, como quien juega y solo graba.
+            try { Set-NetFirewallProfile -All -Enabled True; New-NetFirewallRule -DisplayName 'sp4-sin-red' -Direction Outbound -Program "$env:PKG\StreamerPro4.exe" -Action Block | Out-Null; Write-Host "Red bloqueada para StreamerPro4.exe" } catch { Write-Host "No se pudo bloquear la red: $_" }
             $p2 = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList @('--autotest-reopen','--out',"`"$env:OUT`"") -PassThru -WorkingDirectory $env:PKG
-            $p2.WaitForExit(180000) | Out-Null
+            $p2.WaitForExit(240000) | Out-Null
+            Remove-NetFirewallRule -DisplayName 'sp4-sin-red' -ErrorAction SilentlyContinue
             if (-not $p2.HasExited) { $p2.Kill(); $reabrir = 'colgada' } else { $reabrir = "código $($p2.ExitCode)" }
             if ((-not $p2.HasExited -or $p2.ExitCode -ne 0) -and $code -eq 0) { $code = 42 }
           } elseif ($code -eq 0) { $code = 43 }
@@ -278,6 +281,61 @@ jobs:
           if ($j.vertical.audio_video_resumen) { $summary += "- audio del video en la mezcla (dBFS RMS): $($j.vertical.audio_video_resumen | ConvertTo-Json -Compress -Depth 4)`n" }
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
+
+      - name: Grabar en esta PC — ffprobe de las grabaciones y los clips
+        if: always()
+        shell: pwsh
+        run: |
+          $lista = "$env:OUT\grabaciones.json"
+          if (-not (Test-Path $lista)) { Write-Host "No está grabaciones.json"; exit 60 }
+          $items = Get-Content $lista -Raw | ConvertFrom-Json
+          $code = 0
+          $res = @()
+          $muestras = "$env:OUT\grabaciones-cuadros"
+          New-Item -ItemType Directory -Force $muestras | Out-Null
+          $summary = "## Grabar en esta PC`n"
+          if (-not $items -or $items.Count -lt 4) { Write-Host "Esperaba al menos 4 archivos (sin transmitir, los dos en vivo, vertical solo grabado) y clips"; $code = 61 }
+          foreach ($it in $items) {
+            $f = $it.archivo
+            $name = Split-Path $f -Leaf
+            if (-not (Test-Path $f)) { Write-Host "Falta $name"; $code = 62; continue }
+            $pj = ffprobe -v error -show_entries "format=duration,format_name:stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels" -of json "$f" | ConvertFrom-Json
+            $v = $pj.streams | Where-Object codec_type -eq 'video'
+            $a = $pj.streams | Where-Object codec_type -eq 'audio'
+            $dur = [math]::Round([double]$pj.format.duration, 1)
+            # Que se pueda leer entero (sin errores al decodificar).
+            $errs = (ffmpeg -v error -i "$f" -f null - 2>&1 | Measure-Object -Line).Lines
+            $ew = if ($it.vertical) { 1080 } else { [int]$it.ancho }
+            $eh = if ($it.vertical) { 1920 } else { [int]$it.alto }
+            $ok = ($v.codec_name -eq 'h264') -and ($a.codec_name -eq 'aac') -and ($v.width -eq $ew) -and ($v.height -eq $eh) -and ($dur -ge [double]$it.minimo_s) -and ($errs -eq 0) -and ($pj.format.format_name -like '*mp4*')
+            $mb = [math]::Round((Get-Item $f).Length / 1MB, 1)
+            $line = "- $($it.tipo): ``$name`` → $($v.codec_name) $($v.width)x$($v.height) $($v.r_frame_rate), audio $($a.codec_name) $($a.sample_rate) Hz $($a.channels) can., $dur s, $mb MB, errores al leer $errs → $(if ($ok) { 'bien' } else { 'MAL' })"
+            Write-Host $line
+            $summary += "$line`n"
+            $res += [pscustomobject]@{ archivo = $name; tipo = $it.tipo; video = $v.codec_name; ancho = $v.width; alto = $v.height; fps = $v.r_frame_rate; audio = $a.codec_name; segundos = $dur; mb = $mb; errores = $errs; formato = $pj.format.format_name; bien = $ok }
+            if (-not $ok) { $code = 63 }
+            # Un cuadro de cada uno para mirarlo (los MP4 no se suben: pesan).
+            ffmpeg -v error -y -ss ([math]::Max(1, $dur / 2)) -i "$f" -frames:v 1 -vf "scale=-2:540" "$muestras\$([IO.Path]::GetFileNameWithoutExtension($name)).png"
+          }
+          $res | ConvertTo-Json -Depth 3 | Out-File -Encoding utf8 "$env:OUT\grabaciones-ffprobe.json"
+          $j = Get-Content "$env:OUT\autotest.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+          if ($j.grabar) { $summary += "- costos: $($j.grabar | Select-Object costo_solo_grabar,costo_vivo_grabando_los_dos,costo_h_vivo_v_grabando,grabar_reusa | ConvertTo-Json -Compress -Depth 4)`n" }
+          $summary >> $env:GITHUB_STEP_SUMMARY
+          # Un clip vertical de muestra aparte; el resto de los MP4 fuera del artefacto.
+          $clip = Get-ChildItem "$env:OUT\grabaciones" -Filter 'Clip vertical*.mp4' -ErrorAction SilentlyContinue | Select-Object -First 1
+          New-Item -ItemType Directory -Force C:\sp4-muestra | Out-Null
+          if ($clip) { Copy-Item $clip.FullName C:\sp4-muestra\ }
+          Remove-Item "$env:OUT\grabaciones\*.mp4" -Force -ErrorAction SilentlyContinue
+          exit $code
+
+      - name: Guardar un clip vertical de muestra
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp4-clip-muestra
+          path: C:\sp4-muestra
+          retention-days: 5
+          if-no-files-found: ignore
 
       - name: Actualizador de punta a punta (versión «nueva» falsa servida desde el runner; no se publica nada)
         id: update_e2e

@@ -85,6 +85,7 @@ public partial class SettingsWindow : Window
         Detectado.Text = EncoderChoice.IsNvenc(auto) ? L.T("s.aj.cod.hay.nvenc") : L.T("s.aj.cod.no.nvenc");
 
         InitVertical(focusVertical);
+        InitRecording();
         InitAudio();
 
         if (!vm.CanEditVideo)
@@ -196,6 +197,11 @@ public partial class SettingsWindow : Window
         var dev = EscucharPor.SelectedItem as DeviceItem ?? new DeviceItem(_vm.Settings.MonitorDeviceName, _vm.Settings.MonitorDeviceId);
         updated.MonitorDeviceId = dev.Id;
         updated.MonitorDeviceName = dev.Id == AudioMonitoring.DefaultId ? AudioMonitoring.DefaultName : dev.Name;
+        updated.RecordWhat = GrabarH.IsChecked == true ? Recording.Horizontal : GrabarV.IsChecked == true ? Recording.Vertical : Recording.Both;
+        updated.RecordOnLive = GrabarEnVivo.IsChecked == true;
+        updated.ClipCanvas = ClipsH.IsChecked == true ? Recording.Horizontal : ClipsV.IsChecked == true ? Recording.Vertical : Recording.Off;
+        updated.ClipSeconds = ClipSegundos.SelectedItem is ComboBoxItem { Tag: int secs } ? secs : Recording.DefaultClipSeconds;
+        updated.RecordFolder = _recordFolder;
         string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
         _vm.ApplySettings(updated, newKey, newVKey);
         Clave.Clear();
@@ -232,6 +238,46 @@ public partial class SettingsWindow : Window
 
     public void SaveForTest() => Guardar_Click(this, new RoutedEventArgs());
 
+    // ================================================================ grabar en esta PC
+
+    string? _recordFolder;
+
+    void InitRecording()
+    {
+        var s = _vm.Settings;
+        (s.RecordWhat switch { Recording.Horizontal => GrabarH, Recording.Vertical => GrabarV, _ => GrabarAmbos }).IsChecked = true;
+        GrabarEnVivo.IsChecked = s.RecordOnLive;
+        (s.ClipCanvas switch { Recording.Horizontal => ClipsH, Recording.Vertical => ClipsV, _ => ClipsNo }).IsChecked = true;
+        foreach (int secs in Recording.ClipChoices)
+            ClipSegundos.Items.Add(new ComboBoxItem { Content = L.F("s.aj.rec.segundos.item", secs), Tag = secs });
+        ClipSegundos.SelectedIndex = Math.Max(0, Array.IndexOf(Recording.ClipChoices, s.ClipSeconds));
+        ClipsAyuda.Text = L.F("s.aj.rec.clips.ayuda", Recording.HotkeyText);
+        _recordFolder = s.RecordFolder;
+        CarpetaGrabar.Text = _vm.RecordFolderPath;
+        // Mientras se graba no se cambia qué ni dónde (la próxima vez sí).
+        SeccionGrabar.IsEnabled = !_vm.RecordingOn && !_vm.ClipsOn;
+    }
+
+    void CambiarCarpeta_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("s.aj.rec.escoger"), InitialDirectory = CarpetaGrabar.Text };
+        if (dlg.ShowDialog(this) != true) return;
+        _recordFolder = dlg.FolderName;
+        CarpetaGrabar.Text = dlg.FolderName;
+    }
+
+    void AbrirCarpeta_Click(object sender, RoutedEventArgs e) => _vm.OpenRecordFolder();
+
+    /// <summary>Lleva la vista a «Grabar en esta PC» (autotest: captura).</summary>
+    public void ScrollToRecording() { SeccionGrabar.BringIntoView(); UpdateLayout(); }
+
+    /// <summary>Autotest: escoge qué grabar y los clips como lo haría una persona.</summary>
+    public void SelectRecordingForTest(string what, string clips)
+    {
+        (what switch { Recording.Horizontal => GrabarH, Recording.Vertical => GrabarV, _ => GrabarAmbos }).IsChecked = true;
+        (clips switch { Recording.Horizontal => ClipsH, Recording.Vertical => ClipsV, _ => ClipsNo }).IsChecked = true;
+    }
+
     // ================================================================ vertical
 
     public sealed record VerticalItemUi(VerticalDestinationInfo Info, string Name)
@@ -246,7 +292,12 @@ public partial class SettingsWindow : Window
     void InitVertical(bool focus)
     {
         var s = _vm.Settings;
-        VPlataforma.ItemsSource = VerticalDestinations.All.Select(d => new VerticalItemUi(d, d.Id == VerticalDestinations.Custom ? L.T("s.destino.personalizado") : d.Name)).ToList();
+        VPlataforma.ItemsSource = VerticalDestinations.All.Select(d => new VerticalItemUi(d, d.Id switch
+        {
+            VerticalDestinations.Custom => L.T("s.destino.personalizado"),
+            VerticalDestinations.Record => L.T("s.destino.grabar"),
+            _ => d.Name,
+        })).ToList();
         SelectVerticalDestination(s.VerticalPlatform);
         VBitrate.Text = s.VerticalBitrateKbps.ToString();
         VFormatoActual.Text = L.F("s.aj.v.formato", StudioViewModel.FormatName(s.OutputFormat));
@@ -265,8 +316,9 @@ public partial class SettingsWindow : Window
         var before = _vShown;
         _vShown = d;
         bool corillo = d.Id == VerticalDestinations.Corillo;
+        bool record = d.Id == VerticalDestinations.Record;
         VPanelServidor.Visibility = d.ServerEditable ? Visibility.Visible : Visibility.Collapsed;
-        VPanelClave.Visibility = corillo ? Visibility.Collapsed : Visibility.Visible;
+        VPanelClave.Visibility = corillo || record ? Visibility.Collapsed : Visibility.Visible;
         if (d.ServerEditable) VServidor.Text = _vm.Settings.VerticalServers?.GetValueOrDefault(d.Id) ?? "";
         if (corillo)
         {
@@ -276,6 +328,7 @@ public partial class SettingsWindow : Window
             VServidorFijo.Text = L.F("s.aj.v.corillo", StreamTarget.Describe(srv, ch.Length > 0 ? ch : "<canal>_v"));
             VServidorFijo.Visibility = Visibility.Visible;
         }
+        else if (record) VServidorFijo.Visibility = Visibility.Collapsed;
         else if (!d.ServerEditable)
         {
             VServidorFijo.Text = L.F("s.aj.servidor.fijo", d.Server);
@@ -288,11 +341,12 @@ public partial class SettingsWindow : Window
             VerticalDestinations.YouTube => L.T("s.aj.v.nota.youtube"),
             VerticalDestinations.Instagram => L.T("s.aj.v.nota.instagram"),
             VerticalDestinations.Custom => L.T("s.aj.v.nota.custom"),
+            VerticalDestinations.Record => L.T("s.aj.v.nota.grabar"),
             _ => L.T("s.aj.v.nota.corillo"),
         };
         if (before == null || before.Id != d.Id)
         {
-            _vHasKey = !corillo && _vm.Settings.HasKey(VerticalDestinations.KeyId(d.Id));
+            _vHasKey = !corillo && !record && _vm.Settings.HasKey(VerticalDestinations.KeyId(d.Id));
             _vBorrarClave = false;
             if (before != null) VClave.Clear();
         }

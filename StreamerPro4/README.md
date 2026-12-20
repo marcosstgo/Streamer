@@ -396,7 +396,7 @@ panel Transmisión ofrece **Reintentar** (cada salida con su estado, kbps y perd
 `pruebas/<nombre>_v`), **TikTok** (servidor y clave se pegan en cada transmisión porque cambian; se recuerdan los
 últimos), **YouTube** (`rtmp://a.rtmp.youtube.com/live2` + su clave), **Instagram/Facebook**
 (`rtmps://live-api-s.facebook.com:443/rtmp/` + clave) y **Personalizado**. Cada clave va cifrada con DPAPI aparte
-(`vertical-<destino>`) y nunca sale en el registro. «Solo grabar en disco» queda para más adelante (la app aún no graba).
+(`vertical-<destino>`) y nunca sale en el registro. Además, «No transmitir (solo grabar)»: ver *Grabar en esta PC*.
 
 **Medido en el CI** (run 50464504099; runner sin tarjeta: libobs dibuja con WARP en el CPU y los dos codificadores son
 x264 superfast, así que es el peor caso): solo horizontal en vivo, cuadro de libobs **29.6 ms**; con los dos lienzos sin
@@ -443,6 +443,56 @@ El autotest (capturas `80`–`88`) pone la ventana a 1600×900, 1080×1920, 720�
 de su tarjeta), que SALIR EN VIVO se vea entero, que la vista previa ocupe ≥ 92 % del ancho en 16:9, que con pestañas
 el medio no se deslice, que 1080×1920 en «Horizontal» no use pestañas y que la ancha
 quede igualita al volver. Al reabrir revisa que la ventana abrió donde se cerró (ajustada a los monitores del runner).
+
+## Grabar en esta PC y clips
+
+Pedido de Marcos (20-dic): «mientras transmito en horizontal, que se grabe un archivo vertical en mi PC para hacer reels»,
+y después «también grabar el horizontal» y «jugar una partida sin transmitir, solo grabarla». **Todo apagado de fábrica.**
+
+- **GRABAR** (debajo de SALIR EN VIVO): graba en la PC **sin transmitir**. No pide clave, ni plataforma, ni internet.
+  Con «PARAR GRABACIÓN» se cierra el MP4. Se puede prender antes, durante o después de una transmisión; no se corta al
+  salir en vivo ni al terminar. Mientras graba, la pastilla de arriba dice GRABANDO y debajo del botón sale
+  «REC 00:01:23 · 245 MB».
+- **Ajustes → Grabar en esta PC**: *Qué grabar* (Horizontal / Vertical / **Los dos**, de lo que tenga el formato: en
+  «Horizontal» no hay vertical), *Empezar a grabar al salir en vivo* (apagado), *Clips con tecla* (Apagados / Horizontal
+  / Vertical) y *Guardar los últimos* 15/30/60/90 s, y la *Carpeta* (de fábrica `Videos\Streamer Pro`, con Cambiar… y
+  Abrir).
+- **Ajustes → Vertical → Destino «No transmitir (solo grabar)»**: con «Horizontal + Vertical», SALIR EN VIVO transmite
+  el horizontal y **graba el vertical** (la idea de Marcos). La tarjeta del vertical dice GRABANDO con los kbps de la
+  grabación. Con el formato «Vertical» este destino no sale en vivo (se avisa: para grabar sin transmitir está GRABAR).
+- **Clips**: mientras se transmite o se graba, **Ctrl+Alt+C** (tecla global: funciona con el juego en primer plano) o el
+  botón **Guardar clip** guardan los últimos N segundos del lienzo escogido: «Clip vertical 2026-12-20 21-30-05.mp4»
+  para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla solo se registra mientras hay clips (si otro
+  programa la tiene, se avisa y queda el botón).
+- **Nombres**: «Horizontal 2026-12-20 21-30-05.mp4», «Vertical …»; nunca se pisa uno (« (2)»).
+
+**Cómo está hecho** (`ObsRecorder`, `StudioViewModel.Recording.cs`, lógica pura en `Core/Recording.cs`): un grabador por
+lienzo. Si ese lienzo **ya se transmite**, reusa el codificador del stream (`obs_encoder_get_ref`: no se codifica dos
+veces; la calidad es la del stream). Si no, uno **propio a calidad constante para editar**: NVENC CQP 18 (p5, hq) o x264
+CRF 18, clave cada 2 s, AAC 192 kbps. El archivo va con **`mp4_output`** (MP4 híbrido de OBS 30.2+, no se pierde si la
+PC se apaga a mitad; si faltara, `ffmpeg_muxer`). Los clips son el **`replay_buffer`** de libobs sobre el mismo
+codificador (`proc_handler_call(..., "save")`, aviso `saved` y `get_last_replay`), con `obs-ffmpeg-mux.exe` junto al exe.
+Antes de empezar se revisa la carpeta (que se pueda crear y escribir, y que haya al menos 2 GB libres) y se dice en
+español qué pasa; si la grabación se para sola (disco lleno = código −7) se avisa y **la transmisión sigue**. Mientras se
+graba no se cambia el formato ni el lienzo (la grabación usa los lienzos).
+
+**Medido en el CI** (runs 50648783691 y 50650341942; la última, 50652629391, con el arreglo de Codex, también en verde; runner sin tarjeta, libobs dibuja con WARP en el CPU y todo es x264
+superfast: el peor caso; lienzo 1280×720 a 30 fps; el runner varía mucho de una corrida a otra, así que se compara dentro
+de la misma corrida):
+
+| Prueba | Codificador de la grabación | Cuadro de libobs (run 1 / run 2) | CPU | Saltados / perdidos |
+|---|---|---|---|---|
+| GRABAR sin transmitir (horizontal) | x264 propio, CRF 18 | 45.6 / 66.9 ms | 98 % | 0 / — |
+| Los dos en vivo **sin** grabar (referencia) | — | 84.1 / 146.3 ms | 70–89 % | 0 / 0 |
+| Los dos en vivo **grabando los dos** + clip | **los del stream** (ningún codificador nuevo) | 84.1 / 125.8 ms | 97 % | 0 / 0 |
+| Horizontal en vivo + vertical «solo grabar» + clip | x264 propio para el vertical | 83.0 / 129.3 ms | 96–98 % | 0 / 0 |
+| GRABAR los dos **sin red** (firewall) + clip vertical | x264 propios | — | — | archivos y clip bien |
+
+ffprobe de los archivos: H.264 + AAC 48 kHz, 1280×720 y **1080×1920** a 30 fps, MP4 que se lee entero sin errores;
+grabaciones de 36–41 s (9–23 MB) y clips de 14 s. Sin grabar ni clips no existe ningún codificador de grabación (lo revisa
+el autotest). En la prueba de reabrir, la app graba **sin red** (el CI le bloquea la salida con el firewall).
+**Falta en la PC**: medir con NVENC (sesiones de NVENC: una por grabación que no reusa el stream), la tecla con un juego
+en pantalla completa, y un disco casi lleno de verdad.
 
 ## Cómo está armado
 
@@ -566,5 +616,5 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
-- No graba a disco todavía (tampoco «Solo grabar» el vertical).
+- Grabar en esta PC y clips: hecho en la rama `sp4-grabar` (falta probarlo en la PC con NVENC y un juego en pantalla completa).
 - Vertical: falta medirlo en la PC con NVENC doble y probar TikTok, YouTube e Instagram de verdad (el CI solo sale a Corillo).
