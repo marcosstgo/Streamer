@@ -1016,6 +1016,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock x:Name="TituloTransmision" Text="{DynamicResource s.transmision}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
 
@@ -1125,6 +1126,7 @@
                             </Button>
 
                             <!-- GRABAR en esta PC (sin transmitir o mientras transmites) y «Guardar clip» -->
+                            <StackPanel x:Name="BloqueGrabar" Grid.Row="3">
                             <Grid x:Name="BarraGrabar" Margin="0,8,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -1143,9 +1145,10 @@
                             </Grid>
                             <TextBlock x:Name="TextoGrabar" Text="{Binding RecordText}" FontSize="11.5" Margin="2,6,0,0" Foreground="{StaticResource B.Vivo}"
                                        FontWeight="SemiBold" Visibility="{Binding RecordStatusVisible, Converter={StaticResource BoolVis}}"/>
+                            </StackPanel>
 
                             <!-- Datos -->
-                            <UniformGrid x:Name="DatosTransmision" Grid.Row="3" Columns="2" Margin="-4,12,-4,0">
+                            <UniformGrid x:Name="DatosTransmision" Grid.Row="4" Columns="2" Margin="-4,12,-4,0">
                                 <Border Style="{StaticResource Dato}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource s.stats.tiempo}" Style="{StaticResource DatoEtiqueta}"/>
@@ -1179,7 +1182,7 @@
                             </UniformGrid>
 
                             <!-- Gráfica del bitrate -->
-                            <Border x:Name="TarjetaGrafica" Grid.Row="4" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10" Margin="0,8,0,0">
+                            <Border x:Name="TarjetaGrafica" Grid.Row="5" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10" Margin="0,8,0,0">
                                 <DockPanel>
                                     <Grid DockPanel.Dock="Top">
                                         <TextBlock Text="{DynamicResource s.stats.grafica}" Style="{StaticResource DatoEtiqueta}"/>

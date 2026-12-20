@@ -97,7 +97,7 @@ public partial class MainWindow
             new FrameworkElement[]
             {
                 ColumnaIzq, ColumnaCentro, ColumnaDer, TarjetaEscenas, TarjetaFuentes, TarjetaMezclador, TarjetaActividad, MedioCompacto,
-                MezcladorScroll, MarcoEscenario, BarraFuente, TituloTransmision, TarjetaDestino, BotonVivo, DatosTransmision, TarjetaGrafica, Grafica,
+                MezcladorScroll, MarcoEscenario, BarraFuente, TituloTransmision, TarjetaDestino, BotonVivo, BloqueGrabar, DatosTransmision, TarjetaGrafica, Grafica,
             },
             new[] { Cuerpo, ColumnaIzq, ColumnaCentro, ColumnaDer, RejillaTransmision });
         _compact = true;
@@ -138,6 +138,8 @@ public partial class MainWindow
         BotonVivo.MaxHeight = 76;
         BotonVivo.VerticalAlignment = VerticalAlignment.Stretch;
         DatosTransmision.Columns = 4;
+        // GRABAR y «Guardar clip» a todo lo ancho, debajo del destino y de SALIR EN VIVO.
+        Place(BloqueGrabar, 2, 0, 3, new Thickness(0, 2, 0, 0));
     }
 
     void LeaveCompact()
@@ -164,8 +166,8 @@ public partial class MainWindow
             ColumnaIzq.ColumnDefinitions[3].Width = new GridLength(Gap);
             ColumnaIzq.ColumnDefinitions[4].Width = new GridLength(1, GridUnitType.Star);
             // Datos en una fila y la gráfica a su lado, del mismo alto.
-            Place(DatosTransmision, 2, 0, 1, new Thickness(-4, 10, -4, -4));
-            Place(TarjetaGrafica, 2, 2, 1, new Thickness(0, 14, 0, 0));
+            Place(DatosTransmision, 3, 0, 1, new Thickness(-4, 10, -4, -4));
+            Place(TarjetaGrafica, 3, 2, 1, new Thickness(0, 14, 0, 0));
             Grafica.Height = double.NaN;
             Grafica.MinHeight = 18;
         }
@@ -174,8 +176,8 @@ public partial class MainWindow
             Move(TarjetaActividad, RejillaCompacta, 4, 0);
             ColumnaIzq.ColumnDefinitions[3].Width = new GridLength(0);
             ColumnaIzq.ColumnDefinitions[4].Width = new GridLength(0);
-            Place(DatosTransmision, 2, 0, 3, new Thickness(-4, 10, -4, 0));
-            Place(TarjetaGrafica, 3, 0, 3, new Thickness(0, 8, 0, 0));
+            Place(DatosTransmision, 3, 0, 3, new Thickness(-4, 10, -4, 0));
+            Place(TarjetaGrafica, 4, 0, 3, new Thickness(0, 8, 0, 0));
             Grafica.Height = 30;
             Grafica.MinHeight = 0;
         }
