@@ -186,8 +186,11 @@ jobs:
           # Volver a abrir con los mismos datos (sin transmitir): la cámara de prueba vuelve en su sitio y con su estilo.
           $reabrir = 'no corrió'
           if (Test-Path "$env:OUT\reabrir-esperado.json") {
+            # Sin red para la app (firewall): al final graba sin clave ni internet, como quien juega y solo graba.
+            try { Set-NetFirewallProfile -All -Enabled True; New-NetFirewallRule -DisplayName 'sp4-sin-red' -Direction Outbound -Program "$env:PKG\StreamerPro4.exe" -Action Block | Out-Null; Write-Host "Red bloqueada para StreamerPro4.exe" } catch { Write-Host "No se pudo bloquear la red: $_" }
             $p2 = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList @('--autotest-reopen','--out',"`"$env:OUT`"") -PassThru -WorkingDirectory $env:PKG
-            $p2.WaitForExit(180000) | Out-Null
+            $p2.WaitForExit(240000) | Out-Null
+            Remove-NetFirewallRule -DisplayName 'sp4-sin-red' -ErrorAction SilentlyContinue
             if (-not $p2.HasExited) { $p2.Kill(); $reabrir = 'colgada' } else { $reabrir = "código $($p2.ExitCode)" }
             if ((-not $p2.HasExited -or $p2.ExitCode -ne 0) -and $code -eq 0) { $code = 42 }
           } elseif ($code -eq 0) { $code = 43 }
