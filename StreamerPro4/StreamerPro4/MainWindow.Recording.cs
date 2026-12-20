@@ -13,9 +13,10 @@ public partial class MainWindow
 
     void OnRecordingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (nameof(StudioViewModel.RecordingOn) or nameof(StudioViewModel.LiveState) or nameof(StudioViewModel.VerticalState))) return;
-        // Corre después de UpdateLiveVisuals / UpdateCanvasLabels (se suscribió después): solo pinta lo de grabar.
+        // Corre después de los que pintan la pastilla y las etiquetas (se suscribió después): con cualquier aviso que los
+        // repinte, vuelve a poner el rojo de grabar encima.
         if (e.PropertyName == nameof(StudioViewModel.RecordingOn)) { UpdateLiveVisuals(); UpdateCanvasLabels(); }
+        if (!_vm.RecordingOn) return;
         var red = (Brush)FindResource("B.Vivo");
         if (_vm.LiveState == LiveState.Idle && _vm.RecordingOn) PuntoEstado.Fill = red;
         if (_vm.RecordingOn && Recording.VerticalRecordsOnly(_vm.Settings)) PuntoVertical.Fill = red;
