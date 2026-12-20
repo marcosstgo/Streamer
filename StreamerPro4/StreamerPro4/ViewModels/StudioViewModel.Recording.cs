@@ -208,13 +208,14 @@ public partial class StudioViewModel
     // ================================================================ clips
 
     /// <summary>«Guardar clip» (botón o tecla): los últimos N segundos del lienzo escogido.</summary>
-    public async Task SaveClipAsync()
+    public async Task<bool> SaveClipAsync()
     {
         var r = _recV?.ClipsOn == true ? _recV : _recH?.ClipsOn == true ? _recH : null;
-        if (r == null) return;
+        if (r == null) return false;
         bool ok = await Task.Run(r.SaveClip);
         AppLog.Info($"Clip pedido: {(ok ? "guardando" : "no se pudo")}");
         if (!ok) AddActivity(L.T("s.rec.clip.nohay"), "warn");
+        return ok;
     }
 
     void UpdateClipKey()

@@ -92,6 +92,15 @@ public sealed class AppSettings
     /// <summary>Día (yyyy-MM-dd) en que se sugirió la prueba antes de salir en vivo (una vez al día, solo si nunca se probó).</summary>
     public string? ConnectionHintDay { get; set; }
 
+    // ---- Control local: Stream Deck y otras botoneras (docs/stream-deck.md). Falta en ajustes viejos = apagado.
+
+    /// <summary>«Permitir control desde Stream Deck y otras botoneras». Apagado de fábrica: sin esto no se abre ningún puerto.</summary>
+    public bool RemoteControl { get; set; }
+    /// <summary>Puerto en 127.0.0.1 (solo esta PC).</summary>
+    public int RemoteControlPort { get; set; } = Control.ControlProtocol.DefaultPort;
+    /// <summary>Token del control local, cifrado con DPAPI como las claves. Lo genera SP4; Ajustes lo muestra y lo regenera.</summary>
+    public string ProtectedRemoteToken { get; set; } = "";
+
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
 
@@ -112,7 +121,7 @@ public sealed class AppSettings
         nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
-        nameof(ProtectedKey), nameof(ProtectedKeys),
+        nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>
@@ -164,6 +173,8 @@ public sealed class AppSettings
         ClipCanvas = Recording.NormalizeClipCanvas(ClipCanvas);
         ClipSeconds = Recording.NormalizeClipSeconds(ClipSeconds);
         if (string.IsNullOrWhiteSpace(RecordFolder)) RecordFolder = null;
+        if (RemoteControlPort is < Control.ControlProtocol.MinPort or > Control.ControlProtocol.MaxPort) RemoteControlPort = Control.ControlProtocol.DefaultPort;
+        ProtectedRemoteToken ??= "";
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);

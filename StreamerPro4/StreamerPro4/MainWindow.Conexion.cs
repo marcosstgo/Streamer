@@ -12,7 +12,8 @@ namespace StreamerPro4;
 public partial class MainWindow
 {
     /// <summary>true = se abrió la prueba y NO se sale en vivo ahora (el usuario vuelve a darle cuando quiera).</summary>
-    bool SuggestConnectionTest()
+    /// <param name="bringToFront">Lo pidió una botonera: se trae SP4 al frente para que la pregunta se vea.</param>
+    bool SuggestConnectionTest(bool bringToFront = false)
     {
         var s = _vm.Settings;
         string today = DateTime.Now.ToString("yyyy-MM-dd");
@@ -23,6 +24,11 @@ public partial class MainWindow
         var ask = new PromptWindow(L.T("s.red.sugerir"), null) { Owner = this };
         ask.Si.Content = L.T("s.red.sugerir.si");
         ask.No.Content = L.T("s.red.sugerir.no");
+        if (bringToFront)
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
         if (ask.ShowDialog() != true) return false;
 
         var platform = Platforms.Get(s.Platform) ?? Platforms.Detect(s.ServerUrl);

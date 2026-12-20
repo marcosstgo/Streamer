@@ -253,6 +253,51 @@
                 </StackPanel>
             </Border>
 
+            <!-- Stream Deck y botoneras: control local en 127.0.0.1 con token (apagado de fábrica; docs/stream-deck.md) -->
+            <Border x:Name="SeccionBotoneras" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="&#xE765;" Style="{StaticResource T.Icono}" FontSize="14" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.sd.titulo}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.sd.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <CheckBox x:Name="ControlRemoto" Style="{StaticResource Interruptor}" Checked="ControlRemoto_Changed" Unchecked="ControlRemoto_Changed">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.sd.permitir}" FontWeight="Medium"/>
+                            <TextBlock Text="{DynamicResource s.aj.sd.permitir.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </CheckBox>
+                    <StackPanel x:Name="ControlDetalles" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource s.aj.sd.puerto}" Style="{StaticResource Etiqueta}"/>
+                                <TextBox x:Name="ControlPuerto" MaxLength="5"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource s.aj.sd.token}" Style="{StaticResource Etiqueta}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ControlToken" IsReadOnly="True" FontFamily="Consolas"/>
+                                    <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.copiar}" Margin="8,0,0,0" Padding="12,6" Click="CopiarToken_Click"/>
+                                    <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.regenerar}" Margin="8,0,0,0" Padding="12,6" Click="RegenerarToken_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="ControlAyuda" Text="{DynamicResource s.aj.sd.token.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ControlEstado" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Audio: «Escuchar por» (el aparato donde suena 🎧 de cada fuente; no cambia lo que sale al stream) -->
             <Border x:Name="SeccionAudio" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>

@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         InitAdaptive();
         InitPlacement();
         InitRecording();
+        InitRemote();
 
         SourceInitialized += (_, _) =>
         {
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
             LayoutStage();
             UpdateEmptyHint();
             UpdateLiveVisuals();
+            await ApplyRemoteAsync();
             _ = _updates.OnStartedAsync();
         };
         StateChanged += (_, _) =>
@@ -343,7 +345,7 @@ public partial class MainWindow : Window
     async void Vivo_Click(object s, RoutedEventArgs e)
     {
         if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.terminar"))) return;
-        if (_vm.LiveState == ViewModels.LiveState.Idle && SuggestConnectionTest()) return;
+        if (_vm.LiveState == ViewModels.LiveState.Idle) { await StartLiveCheckedAsync(); return; }
         await _vm.ToggleLiveAsync();
     }
 
@@ -357,6 +359,7 @@ public partial class MainWindow : Window
         IsEnabled = false;
         SaveBounds();
         CompositionTarget.Rendering -= OnFrame;
+        await DisposeRemoteAsync(); // el control local primero: que nadie mande comandos mientras se cierra
         if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
         _vm.Dispose();
         _closingDone = true;

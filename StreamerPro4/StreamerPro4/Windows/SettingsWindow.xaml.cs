@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using StreamerPro4.Core;
+using StreamerPro4.Core.Control;
 using StreamerPro4.Obs;
 using StreamerPro4.Services;
 using StreamerPro4.ViewModels;
@@ -87,6 +88,7 @@ public partial class SettingsWindow : Window
         InitVertical(focusVertical);
         InitRecording();
         InitAudio();
+        InitRemoteControl();
 
         if (!vm.CanEditVideo)
         {
@@ -223,6 +225,15 @@ public partial class SettingsWindow : Window
         updated.ClipCanvas = ClipsH.IsChecked == true ? Recording.Horizontal : ClipsV.IsChecked == true ? Recording.Vertical : Recording.Off;
         updated.ClipSeconds = ClipSegundos.SelectedItem is ComboBoxItem { Tag: int secs } ? secs : Recording.DefaultClipSeconds;
         updated.RecordFolder = _recordFolder;
+        if (!int.TryParse(ControlPuerto.Text.Trim(), out int cport) || cport < ControlProtocol.MinPort || cport > ControlProtocol.MaxPort)
+        {
+            if (ControlRemoto.IsChecked == true) { ShowError(L.T("s.aj.sd.error.puerto")); return; }
+            cport = _vm.Settings.RemoteControlPort;
+        }
+        updated.RemoteControl = ControlRemoto.IsChecked == true;
+        updated.RemoteControlPort = cport;
+        // El token se guarda cifrado con DPAPI (como las claves); si nunca se prendió, queda vacío.
+        updated.ProtectedRemoteToken = _controlToken != null ? SecretProtector.Protect(_controlToken) : _vm.Settings.ProtectedRemoteToken;
         string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
         _vm.ApplySettings(updated, newKey, newVKey);
         Clave.Clear();
@@ -409,4 +420,56 @@ public partial class SettingsWindow : Window
         Error.Text = text;
         Error.Visibility = Visibility.Visible;
     }
+
+    // ================================================================ Stream Deck y botoneras (control local)
+
+    /// <summary>Token que se ve (el guardado, o uno nuevo sin guardar). null = no hay ninguno y la opción está apagada.</summary>
+    string? _controlToken;
+
+    void InitRemoteControl()
+    {
+        var s = _vm.Settings;
+        ControlRemoto.IsChecked = s.RemoteControl;
+        ControlPuerto.Text = s.RemoteControlPort.ToString();
+        string saved = SecretProtector.Unprotect(s.ProtectedRemoteToken);
+        _controlToken = ControlAuth.IsUsableToken(saved) ? saved : null;
+        ControlEstado.Text = _vm.RemoteControlStatus;
+        ShowRemoteControl();
+    }
+
+    void ShowRemoteControl()
+    {
+        bool on = ControlRemoto.IsChecked == true;
+        // Al prenderlo por primera vez ya se ve el token que va a valer (se guarda con «Guardar»).
+        if (on && _controlToken == null) _controlToken = ControlAuth.NewToken();
+        ControlToken.Text = _controlToken ?? "";
+        ControlDetalles.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void ControlRemoto_Changed(object sender, RoutedEventArgs e) { if (IsLoaded || ControlDetalles != null) ShowRemoteControl(); }
+
+    void CopiarToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_controlToken)) return;
+        try { Clipboard.SetText(_controlToken); ControlEstado.Text = L.T("s.aj.sd.copiado"); }
+        catch (System.Runtime.InteropServices.COMException) { } // el portapapeles lo tenía otro programa
+    }
+
+    void RegenerarToken_Click(object sender, RoutedEventArgs e)
+    {
+        _controlToken = ControlAuth.NewToken();
+        ControlToken.Text = _controlToken;
+        ControlEstado.Text = L.T("s.aj.sd.nuevo");
+        AppLog.Info("Control local: token regenerado en Ajustes (vale al guardar)");
+    }
+
+    /// <summary>Autotest: prende o apaga la opción como lo haría una persona.</summary>
+    public void SetRemoteControlForTest(bool on, int? port = null)
+    {
+        ControlRemoto.IsChecked = on;
+        if (port is int p) ControlPuerto.Text = p.ToString();
+    }
+
+    /// <summary>Lleva la vista a «Stream Deck y botoneras» (autotest: captura).</summary>
+    public void ScrollToRemoteControl() { SeccionBotoneras.BringIntoView(); UpdateLayout(); }
 }

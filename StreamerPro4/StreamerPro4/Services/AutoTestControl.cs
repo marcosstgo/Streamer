@@ -1,0 +1,181 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Sockets;
+using System.Text.Json;
+using StreamerPro4.Core;
+using StreamerPro4.ViewModels;
+
+namespace StreamerPro4.Services;
+
+/// <summary>
+/// Prueba sin manos del control local (--autotest --control), para el CI de Windows (docs/stream-deck.md):
+/// A) 30 s con el control APAGADO (costo de fábrica; el puerto no debe estar abierto);
+/// B) se prende en Ajustes como lo haría una persona y se mide 30 s escuchando sin clientes;
+/// C) escribe control.json (puerto y token) para el cliente de prueba de afuera (streamdeck/tools/prueba-control.mjs,
+///    que usa el mismo cliente del plugin), espera a que termine sus comandos (grabar, clip, escena, mic, volumen, en vivo
+///    con confirmación) y mide 30 s con ese cliente conectado. Escribe control-autotest.json en --out.
+/// </summary>
+public sealed class AutoTestControl
+{
+    readonly MainWindow _window;
+    readonly StudioViewModel _vm;
+    readonly AppOptions _o;
+    readonly Dictionary<string, object?> _result = new();
+    readonly List<string> _failures = new();
+    public const int MeasureSeconds = 30;
+
+    public AutoTestControl(MainWindow window, StudioViewModel vm, AppOptions options) { _window = window; _vm = vm; _o = options; }
+
+    public async Task RunAsync()
+    {
+        int code = 1;
+        _ = Task.Delay(TimeSpan.FromMinutes(15)).ContinueWith(_ => { AppLog.Error("Autotest del control: se acabó el tiempo"); Environment.Exit(21); });
+        try { code = await RunCore(); }
+        catch (Exception ex) { AppLog.Error("Autotest del control falló", ex); _failures.Add("excepción: " + ex.Message); }
+        _result["ok"] = code == 0 && _failures.Count == 0;
+        _result["fallas"] = _failures;
+        Directory.CreateDirectory(_o.OutDir);
+        File.WriteAllText(Path.Combine(_o.OutDir, "control-autotest.json"), JsonSerializer.Serialize(_result, new JsonSerializerOptions { WriteIndented = true }));
+        // El token de la prueba no se queda en los artefactos.
+        try { File.Delete(Path.Combine(_o.OutDir, "control.json")); } catch (IOException) { }
+        AppLog.Info($"Autotest del control terminado: {(_failures.Count == 0 && code == 0 ? "BIEN" : "FALLÓ: " + string.Join("; ", _failures))}");
+        App.ExitCode = _failures.Count == 0 ? code : 1;
+        _window.Close();
+        await Task.Delay(30000);
+        Environment.Exit(App.ExitCode == 0 ? 22 : App.ExitCode);
+    }
+
+    async Task<int> RunCore()
+    {
+        Directory.CreateDirectory(_o.OutDir);
+        for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
+        if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }
+        _window.Width = 1600; _window.Height = 900; _window.Left = 0; _window.Top = 0;
+
+        // Dos escenas (el cliente cambia de una a otra), clips horizontales y la carpeta de grabaciones en --out.
+        var first = _vm.SelectedScene;
+        _vm.AddScene();
+        _vm.SelectedScene = first;
+        var s = _vm.Settings;
+        s.RecordFolder = Path.Combine(_o.OutDir, "grabaciones");
+        s.RecordWhat = Recording.Horizontal;
+        s.ClipCanvas = Recording.Horizontal;
+        s.ClipSeconds = 15;
+        _vm.SaveAppSettings();
+        _vm.RefreshTextsForTest();
+        _result["escenas"] = _vm.Scenes.Select(x => x.Name).ToList();
+        _result["mezclador"] = _vm.Mixer.Select(m => new { m.Name, mic = m.IsMic }).ToList();
+        int port = s.RemoteControlPort;
+        _result["puerto"] = port;
+        await Task.Delay(5000); // que se asiente el arranque antes de medir
+
+        // ---- A. Apagado de fábrica: nada escuchando
+        _result["apagado_de_fabrica"] = !s.RemoteControl;
+        if (s.RemoteControl) _failures.Add("el control local vino prendido de fábrica");
+        if (await PortOpen(port)) _failures.Add($"con el control apagado hay algo escuchando en 127.0.0.1:{port}");
+        if (_window.Remote?.Running == true) _failures.Add("con el control apagado el servidor existe");
+        _result["medida_apagado"] = await MeasureAsync("apagado");
+
+        // ---- B. Prenderlo en Ajustes (como una persona) y medir sin clientes
+        var aj = _window.OpenSettings(modal: false);
+        await Task.Delay(800);
+        aj.SetRemoteControlForTest(true);
+        aj.ScrollToRemoteControl();
+        await Task.Delay(700);
+        await Screenshot.SaveSettledAsync(aj, Path.Combine(_o.OutDir, "sd-01-ajustes.png"));
+        aj.SaveForTest();
+        for (int i = 0; i < 20 && _window.Remote?.Running != true; i++) await Task.Delay(250);
+        var remote = _window.Remote;
+        if (remote?.Running != true) { _failures.Add("al guardar Ajustes con la opción prendida no arrancó el control: " + _vm.RemoteControlStatus); return 3; }
+        _result["prendido_en"] = remote.Port;
+        if (!_vm.Settings.RemoteControl) _failures.Add("Ajustes no guardó la opción");
+        if (string.IsNullOrEmpty(_vm.Settings.ProtectedRemoteToken)) _failures.Add("no se guardó el token (cifrado)");
+        if (!await PortOpen(remote.Port)) _failures.Add("prendido, el puerto no contesta");
+        _result["medida_prendido_sin_clientes"] = await MeasureAsync("prendido sin clientes");
+
+        // ---- C. Cliente de prueba de afuera
+        string token = RemoteControl.EnsureToken(_vm);
+        File.WriteAllText(Path.Combine(_o.OutDir, "control.json"), JsonSerializer.Serialize(new { puerto = remote.Port, token }));
+        AppLog.Info("Autotest del control: control.json listo; esperando al cliente de prueba");
+        string done = Path.Combine(_o.OutDir, "cliente-listo.json");
+        var wait = Stopwatch.StartNew();
+        while (!File.Exists(done) && wait.Elapsed < TimeSpan.FromMinutes(6)) await Task.Delay(500);
+        if (!File.Exists(done)) { _failures.Add("el cliente de prueba no terminó en 6 min"); }
+        _result["segundos_cliente"] = Math.Round(wait.Elapsed.TotalSeconds, 1);
+        await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "sd-02-estudio-despues.png"));
+        _result["clientes_conectados_al_medir"] = remote.ClientCount;
+        if (remote.ClientCount < 1) _failures.Add("el cliente de prueba no se quedó conectado para medir");
+        _result["medida_prendido_con_cliente"] = await MeasureAsync("prendido con un cliente");
+        File.WriteAllText(Path.Combine(_o.OutDir, "fin-medida.txt"), "listo");
+
+        _result["comandos_atendidos"] = remote.Server?.CommandsHandled ?? 0;
+        _result["conexiones_rechazadas"] = remote.Server?.Rejected ?? 0;
+        if ((remote.Server?.Rejected ?? 0) < 3) _failures.Add("el servidor no rechazó las conexiones malas del cliente (token, Origin, Host)");
+        _result["grabaciones"] = _vm.LastRecordedFiles.ToList();
+        _result["clips"] = _vm.LastClipFiles.ToList();
+        if (_vm.LastRecordedFiles.Count == 0) _failures.Add("no quedó ninguna grabación de «grabar.iniciar»");
+        if (_vm.LastClipFiles.Count == 0) _failures.Add("no quedó ningún clip de «clip»");
+        foreach (var f in _vm.LastRecordedFiles.Concat(_vm.LastClipFiles))
+            if (!File.Exists(f) || new FileInfo(f).Length < 100_000) _failures.Add($"archivo vacío o ausente: {Path.GetFileName(f)}");
+        _result["errores_registro"] = AppLog.ErrorCount;
+
+        // Apagarlo otra vez en Ajustes: el puerto se cierra.
+        var aj2 = _window.OpenSettings(modal: false);
+        await Task.Delay(500);
+        aj2.SetRemoteControlForTest(false);
+        aj2.SaveForTest();
+        for (int i = 0; i < 20 && _window.Remote?.Running == true; i++) await Task.Delay(250);
+        await Task.Delay(500);
+        _result["apagado_al_final"] = _window.Remote?.Running != true && !await PortOpen(remote.Port);
+        if (_window.Remote?.Running == true || await PortOpen(remote.Port)) _failures.Add("al apagarlo en Ajustes el puerto siguió abierto");
+        return 0;
+    }
+
+    static async Task<bool> PortOpen(int port)
+    {
+        try
+        {
+            using var c = new TcpClient();
+            var t = c.ConnectAsync("127.0.0.1", port);
+            return await Task.WhenAny(t, Task.Delay(1500)) == t && c.Connected;
+        }
+        catch (SocketException) { return false; }
+    }
+
+    /// <summary>CPU del proceso (todos los núcleos = 100 %) y memoria, una muestra por segundo.</summary>
+    async Task<object> MeasureAsync(string what)
+    {
+        var p = Process.GetCurrentProcess();
+        var cpu = new List<double>();
+        var ws = new List<double>();
+        var priv = new List<double>();
+        p.Refresh();
+        var lastCpu = p.TotalProcessorTime;
+        var clock = Stopwatch.StartNew();
+        double lastT = 0;
+        for (int i = 0; i < MeasureSeconds; i++)
+        {
+            await Task.Delay(1000);
+            p.Refresh();
+            double now = clock.Elapsed.TotalSeconds;
+            var c = p.TotalProcessorTime;
+            cpu.Add((c - lastCpu).TotalSeconds / Math.Max(0.001, now - lastT) / Environment.ProcessorCount * 100);
+            lastCpu = c; lastT = now;
+            ws.Add(p.WorkingSet64 / 1048576.0);
+            priv.Add(p.PrivateMemorySize64 / 1048576.0);
+        }
+        var r = new
+        {
+            segundos = MeasureSeconds,
+            cpu_prom = Math.Round(cpu.Average(), 2),
+            cpu_max = Math.Round(cpu.Max(), 2),
+            memoria_mb_prom = Math.Round(ws.Average(), 1),
+            memoria_mb_max = Math.Round(ws.Max(), 1),
+            privada_mb_prom = Math.Round(priv.Average(), 1),
+            hilos = p.Threads.Count,
+            fps = _vm.FpsText,
+        };
+        AppLog.Info($"Autotest del control: medida «{what}»: {JsonSerializer.Serialize(r)}");
+        return r;
+    }
+}

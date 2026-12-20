@@ -132,6 +132,16 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     };
 
     public StreamTotals? LastTotals { get; private set; }
+
+    /// <summary>Últimos números de la transmisión (kbps enviados, cuadros perdidos y su %), para el control local.</summary>
+    public (int Kbps, int Dropped, double DroppedPct) LiveNumbers { get; private set; }
+
+    /// <summary>Estado del control local (Stream Deck) para Ajustes: «Escuchando en 127.0.0.1:4466 · 1 conectado».</summary>
+    string _remoteStatus = "";
+    public string RemoteControlStatus { get => _remoteStatus; set => Set(ref _remoteStatus, value); }
+
+    /// <summary>Se guardaron los Ajustes (el control local se prende, se apaga o cambia de puerto).</summary>
+    public event Action? SettingsApplied;
     public bool PreviewCreated => _display != null;
 
     SceneVM? _selectedScene;
@@ -754,6 +764,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Format.HasVertical() && _vCanvas == null && Engine != null) ApplyFormat();
         RaiseSettingsTexts();
         RaiseVerticalTexts();
+        SettingsApplied?.Invoke();
         AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
     }
 
@@ -883,6 +894,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState = LiveState.Idle;
         TimeText = "00:00:00";
         KbpsText = "0";
+        LiveNumbers = (0, LiveNumbers.Dropped, LiveNumbers.DroppedPct);
         MusicOnLive(false);
         await ApplyRecordPlanAsync();
         string summary = L.F("s.act.terminada", FormatDuration(duration), stats.TotalBytes / 1048576.0, stats.DroppedFrames);
@@ -935,6 +947,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 KbpsText = $"{kbps:0}";
                 BitrateSample?.Invoke(kbps);
             }
+            LiveNumbers = (IsLive ? (int)Math.Round(kbps) : 0, s.DroppedFrames, s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0);
             DroppedText = $"{s.DroppedFrames}";
             DroppedPctText = $"{(s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0):0.0} %";
             if (_liveSince.HasValue) TimeText = (DateTime.Now - _liveSince.Value).ToString(@"hh\:mm\:ss");
@@ -998,6 +1011,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 MusicOnLive(false);
                 TimeText = "00:00:00";
                 KbpsText = "0";
+                LiveNumbers = (0, LiveNumbers.Dropped, LiveNumbers.DroppedPct);
                 _ = ApplyRecordPlanAsync();
                 break;
         }

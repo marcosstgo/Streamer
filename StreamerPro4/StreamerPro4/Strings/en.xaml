@@ -495,4 +495,30 @@
     <sys:String x:Key="s.red.sugerir">Test your connection before going live? Takes about 20 seconds, nothing shows on your channel, and it tells you what bitrate your internet can take.</sys:String>
     <sys:String x:Key="s.red.sugerir.si">Test now</sys:String>
     <sys:String x:Key="s.red.sugerir.no">Go live anyway</sys:String>
+    <!-- Control local: Stream Deck y botoneras (docs/stream-deck.md) -->
+    <sys:String x:Key="s.aj.sd.titulo">Stream Deck and button panels</sys:String>
+    <sys:String x:Key="s.aj.sd.sub">Control Streamer Pro with the Stream Deck plugin (Virtual Stream Deck too): go live, record, clips, scenes, mic and volumes, with keys showing the state.</sys:String>
+    <sys:String x:Key="s.aj.sd.permitir">Allow control from Stream Deck and other button panels</sys:String>
+    <sys:String x:Key="s.aj.sd.permitir.ayuda">Off by default. Only this PC (127.0.0.1) and with the token: neither the network nor a web page can connect.</sys:String>
+    <sys:String x:Key="s.aj.sd.puerto">Port</sys:String>
+    <sys:String x:Key="s.aj.sd.token">Token (plugin password)</sys:String>
+    <sys:String x:Key="s.aj.sd.copiar">Copy</sys:String>
+    <sys:String x:Key="s.aj.sd.regenerar">Regenerate</sys:String>
+    <sys:String x:Key="s.aj.sd.token.ayuda">Paste it in the Streamer Pro plugin, with the port. If you regenerate it, the old one stops working when you save.</sys:String>
+    <sys:String x:Key="s.aj.sd.copiado">Token copied.</sys:String>
+    <sys:String x:Key="s.aj.sd.nuevo">New token: it takes effect when you save. Paste it in the plugin again.</sys:String>
+    <sys:String x:Key="s.aj.sd.error.puerto">The local control port must be a number between 1024 and 65535.</sys:String>
+    <sys:String x:Key="s.aj.sd.apagado">Off</sys:String>
+    <sys:String x:Key="s.aj.sd.escuchando">Listening on 127.0.0.1:{0} · connected: {1}</sys:String>
+    <sys:String x:Key="s.aj.sd.ocupado">Local control: port {0} is used by another program. Pick another one in Settings.</sys:String>
+    <sys:String x:Key="s.act.sd.prendido">Local control (Stream Deck) on at 127.0.0.1:{0}</sys:String>
+    <sys:String x:Key="s.act.sd.vivo">Go live requested from the button panel</sys:String>
+    <sys:String x:Key="s.act.sd.terminar">Stream ended from the button panel (confirmed with the second press)</sys:String>
+    <sys:String x:Key="s.sd.clips.apagados">Clips are off: turn them on in Settings → Record on this PC.</sys:String>
+    <sys:String x:Key="s.sd.vivo.prueba">Streamer Pro opened the connection test: go live when it finishes.</sys:String>
+    <sys:String x:Key="s.sd.vivo.nosalio">Could not go live.</sys:String>
+    <sys:String x:Key="s.sd.grabar.nosalio">Could not record.</sys:String>
+    <sys:String x:Key="s.sd.escena.nohay">There is no scene «{0}».</sys:String>
+    <sys:String x:Key="s.sd.mic.nohay">There is no microphone in the mixer.</sys:String>
+    <sys:String x:Key="s.sd.canal.nohay">There is no «{0}» in the mixer.</sys:String>
 </ResourceDictionary>
