@@ -119,6 +119,28 @@ public class ConnectionAdvisorTests
     }
 
     [Fact]
+    public void Saturated_probe_with_drop_cycles_uses_the_average()
+    {
+        // Run 50656387172, subida limitada a 2500: libobs bota y vacía la cola, lo enviado va en ciclos de ~4 s.
+        var up = new double[] { 3465, 2449, 1426, 648, 3350, 2811, 1130, 1158, 3157, 2292, 1176, 903, 3452, 2246, 1455 };
+        var r = Run(up, ceiling: 8300, sent: 452, dropped: 347);
+        Assert.InRange(r.StableKbps, 1900, 2050); // el promedio, no el percentil 20 (~1150)
+        Assert.False(r.Issues.HasFlag(ConnectionIssues.Unstable));
+        Assert.Equal(0.25, r.Margin);
+        Assert.InRange(r.RecommendedKbps, 1200, 1400);
+    }
+
+    [Fact]
+    public void Huge_uplink_that_varies_is_still_good()
+    {
+        // Subida HTTP del runner: 450-1250 Mbps, variación 37 %; de sobra para cualquier plataforma.
+        var r = Run(new double[] { 6392, 451789, 962557, 1251282 });
+        Assert.Equal(ConnectionVerdict.Good, r.Verdict);
+        Assert.False(r.Issues.HasFlag(ConnectionIssues.Unstable));
+        Assert.Equal(6000, r.RecommendedKbps);
+    }
+
+    [Fact]
     public void Drops_below_the_ceiling_count_when_the_probe_was_not_saturated()
     {
         // Prueba que llegó al techo pero botó cuadros: eso sí es mala señal.

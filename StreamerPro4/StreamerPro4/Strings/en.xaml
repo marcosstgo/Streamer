@@ -422,7 +422,8 @@
     <sys:String x:Key="s.red.fallidas">Failed connections</sys:String>
     <sys:String x:Key="s.red.cuadros">Dropped frames</sys:String>
     <sys:String x:Key="s.red.kbps">{0:N0} kbps</sys:String>
-    <sys:String x:Key="s.red.kbps.almenos">{0:N0} kbps or more</sys:String>
+    <sys:String x:Key="s.red.almenos">{0} or more</sys:String>
+    <sys:String x:Key="s.red.mbps">{0:N0} Mbps</sys:String>
     <sys:String x:Key="s.red.dex">{0} of {1}</sys:String>
     <sys:String x:Key="s.red.p.alto">Your bitrate is more than your upload can take with headroom: frames may drop.</sys:String>
     <sys:String x:Key="s.red.p.lenta">Your upload is not enough for good 1080p; try 720p or a wired connection.</sys:String>

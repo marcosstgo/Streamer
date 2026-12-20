@@ -102,33 +102,40 @@ public static class ConnectionAdvisor
             };
         }
 
-        double mean = up.Average();
-        double variation = mean > 0 ? Math.Sqrt(up.Sum(x => (x - mean) * (x - mean)) / up.Count) / mean : 0;
-        double stable = Percentile(up, 0.2);
+        // Prueba RTMP saturada (se mandó más de lo que la red da): libobs bota cuadros y vacía su cola, y lo enviado por
+        // segundo sube y baja en ciclos de varios segundos aunque la red esté pareja (CI, run 50656387172: con 2500 de techo
+        // las muestras iban 3465, 2449, 1426, 648, 3350…). Ahí la capacidad es el PROMEDIO, y la variación se mide en
+        // tramos de 2 s; botar cuadros es lo esperado y no cuenta como red inestable.
+        bool saturated = s.ProbeCeilingKbps > 0 && Percentile(up, 0.5) < 0.9 * s.ProbeCeilingKbps;
+        var series = saturated ? Pairs(up) : up;
+        double mean = series.Average();
+        double variation = mean > 0 && series.Count > 1 ? Math.Sqrt(series.Sum(x => (x - mean) * (x - mean)) / series.Count) / mean : 0;
+        double stable = saturated ? up.Average() : Percentile(up, 0.2);
         double peak = up.Max();
         if (variation > UnstableVariation) issues |= ConnectionIssues.Unstable;
 
         // ¿Bajando? El último tercio contra el primero.
-        int third = Math.Max(1, up.Count / 3);
-        double first = up.Take(third).Average(), last = up.Skip(up.Count - third).Average();
-        if (up.Count >= 6 && last < 0.8 * first)
+        int third = Math.Max(1, series.Count / 3);
+        double first = series.Take(third).Average(), last = series.Skip(series.Count - third).Average();
+        if (series.Count >= 6 && last < 0.8 * first)
         {
             issues |= ConnectionIssues.Dropping;
-            stable = Math.Min(stable, Percentile(up.Skip(up.Count - third).ToList(), 0.2));
+            var tail = series.Skip(series.Count - third).ToList();
+            stable = Math.Min(stable, saturated ? tail.Average() : Percentile(tail, 0.2));
         }
 
         // Prueba RTMP que no se saturó: la red da por lo menos el techo.
-        bool reachedCeiling = s.ProbeCeilingKbps > 0 && stable >= 0.9 * s.ProbeCeilingKbps;
+        bool reachedCeiling = s.ProbeCeilingKbps > 0 && !saturated && stable >= 0.9 * s.ProbeCeilingKbps;
         bool atLeast = reachedCeiling && s.FramesDropped == 0;
         if (atLeast) stable = Math.Max(stable, s.ProbeCeilingKbps);
 
-        // Prueba RTMP saturada (se mandó más de lo que la red da): botar cuadros es lo esperado y lo enviado ES la
-        // capacidad; no es señal de una red inestable. Medido en el CI: con 2500 kbps de techo se botan ~67 % de los cuadros
-        // de una prueba a 8300 aunque la red esté pareja.
-        bool saturated = s.ProbeCeilingKbps > 0 && !reachedCeiling;
         var roughFlags = ConnectionIssues.Unstable | ConnectionIssues.Jitter | ConnectionIssues.Loss | ConnectionIssues.Dropping;
         if (!saturated) roughFlags |= ConnectionIssues.DroppedFrames;
-        bool rough = (issues & roughFlags) != 0;
+        // Con subida de sobra (aun con 30 % de margen da 1.5 veces el máximo de la plataforma), la variación no importa:
+        // en el CI una subida de 450-1250 Mbps salía «regular» por variar 37 %.
+        bool ample = platformMaxKbps > 0 && stable * (1 - ExtraMargin) - audioKbps >= 1.5 * platformMaxKbps;
+        if (ample) issues &= ~ConnectionIssues.Unstable;
+        bool rough = !ample && (issues & roughFlags) != 0;
         double margin = rough ? ExtraMargin : BaseMargin;
 
         double video = stable * (1 - margin) - Math.Max(0, audioKbps);
@@ -154,6 +161,15 @@ public static class ConnectionAdvisor
             JitterMs = jitter is { } j ? Math.Round(j, 1) : null, LossRatio = loss, DroppedRatio = dropped,
             Margin = margin, RecommendedKbps = rec, SuggestChange = change,
         };
+    }
+
+    /// <summary>Promedios de a dos muestras seguidas (tramos de 2 s).</summary>
+    static List<double> Pairs(List<double> v)
+    {
+        var r = new List<double>();
+        for (int i = 0; i + 1 < v.Count; i += 2) r.Add((v[i] + v[i + 1]) / 2);
+        if (v.Count % 2 == 1) r.Add(v[^1]);
+        return r;
     }
 
     /// <summary>Percentil con interpolación lineal (p entre 0 y 1).</summary>

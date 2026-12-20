@@ -95,8 +95,10 @@ public partial class ConnectionTestWindow : Window
         });
 
         string dash = "—";
-        Estable.Text = r.StableKbps > 0 ? (r.AtLeast ? L.F("s.red.kbps.almenos", r.StableKbps) : L.F("s.red.kbps", r.StableKbps)) : dash;
-        Pico.Text = r.PeakKbps > 0 ? L.F("s.red.kbps", r.PeakKbps) : dash;
+        // Arriba de 10 000 kbps se lee mejor en Mbps (en el CI la subida HTTP daba «656,096 kbps»).
+        static string Rate(double v) => v >= 10000 ? L.F("s.red.mbps", v / 1000) : L.F("s.red.kbps", v);
+        Estable.Text = r.StableKbps > 0 ? (r.AtLeast ? L.F("s.red.almenos", Rate(r.StableKbps)) : Rate(r.StableKbps)) : dash;
+        Pico.Text = r.PeakKbps > 0 ? Rate(r.PeakKbps) : dash;
         Latencia.Text = r.LatencyMs is { } l ? $"{l:0} ms" : dash;
         Jitter.Text = r.JitterMs is { } j ? $"{j:0} ms" : dash;
         int tried = res.Samples.RttMs.Count, failed = res.Samples.RttMs.Count(x => x == null);

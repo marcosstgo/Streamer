@@ -422,7 +422,8 @@
     <sys:String x:Key="s.red.fallidas">Conexiones fallidas</sys:String>
     <sys:String x:Key="s.red.cuadros">Cuadros perdidos</sys:String>
     <sys:String x:Key="s.red.kbps">{0:N0} kbps</sys:String>
-    <sys:String x:Key="s.red.kbps.almenos">{0:N0} kbps o más</sys:String>
+    <sys:String x:Key="s.red.almenos">{0} o más</sys:String>
+    <sys:String x:Key="s.red.mbps">{0:N0} Mbps</sys:String>
     <sys:String x:Key="s.red.dex">{0} de {1}</sys:String>
     <sys:String x:Key="s.red.p.alto">El bitrate que tienes es más de lo que tu subida aguanta con margen: se pueden perder cuadros.</sys:String>
     <sys:String x:Key="s.red.p.lenta">Tu subida no alcanza para buena calidad en 1080p; prueba 720p o conéctate por cable.</sys:String>

@@ -64,7 +64,9 @@ public static class ConnectionTester
         {
             Server = server, StreamKey = key, VideoBitrateKbps = Math.Max(500, videoKbps), AudioBitrateKbps = audioKbps,
             EncoderPreference = encoderPreference, X264Preset = x264Preset, Reconnect = false, Tag = "-prueba",
-            DropThresholdMs = 700, // el de OBS: en una prueba corta, que se vea la congestión enseguida
+            // El mismo umbral que en vivo (2 s): con 700 ms libobs vaciaba la cola en cada bote y lo enviado no llenaba la
+            // red (CI, run 50656387172); con 2 s la red se mantiene llena y lo enviado es la capacidad.
+            DropThresholdMs = 2000,
         };
         if (!await Task.Run(() => stream.Start(req), ct)) return (up, 0, 0, stream.LastError ?? "no arrancó");
         try

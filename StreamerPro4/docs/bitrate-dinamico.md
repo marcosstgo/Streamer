@@ -105,7 +105,51 @@ sube, y el piso como **aviso** (ver 4). Si no pasa: se documenta y queda la prop
 
 ### Mediciones
 
-_(se llenan con las corridas del CI: id de corrida, tabla por fase y conclusión)_
+**Corrida 50654497550** (20-dic, runner Windows sin GPU, x264 `superfast` 1280×720 a 30 fps, 4000 + 160 kbps,
+MediaMTX v1.21.3 local, umbral de cuadros 2000 ms como en la app):
+
+| Fase | Límite | SIN DBR: perdidos · cola | CON DBR: codificador · cola · perdidos |
+|---|---|---|---|
+| 0-20 s | libre | 0 · 0 | 4000 · 0 · 0 |
+| 20-60 s | 1500 | **728** · sube a 2 s, bota cuadros, baja, repite (serrucho de ~6 s) | baja a 1200 al segundo; luego 1200 ↔ 1600/1700 cada 4 s (16 cambios) · **≥ 1.6 s todo el tiempo** · 0 |
+| 60-90 s | libre | 0 · 0 | sube 1200 → 4000 en 28 s · 0 · 0 |
+| 90-110 s | 700 | **517** · serrucho | baja a 400-500 · **≥ 2 s todo el tiempo** (tope de la medida) · 0 |
+| 110-140 s | libre | 0 · 0 | sube 500 → 3300 en 30 s (no llega a 4000 en la fase) · 0 · 0 |
+
+Total: SIN DBR 1245 de 4203 cuadros perdidos; CON DBR 0 perdidos.
+
+La congestión que da libobs se topa en 1.0 (`obs-output.c:3184-3190`), o sea que con un umbral de 2000 ms la cola de
+«2000» quiere decir «2 s o más». La corrida siguiente usa 15 s de umbral en la prueba con DBR para ver la cola real.
+
+Lo que se ve en el registro de libobs (con 1500 de techo): «decreased to 1200», 4 s después «increased to 1600»,
+enseguida «decreased to 1300»… cada 4 s, los 40 s. Es el serrucho que se esperaba del código: sube a ciegas.
+
+**Corrida 50656387172** (igual, pero con umbral de 15 s en la prueba CON DBR para ver la cola real):
+
+| Fase | Límite | SIN DBR: perdidos · cola | CON DBR: codificador · **cola máx / al final** · perdidos |
+|---|---|---|---|
+| 20-60 s | 1500 | **732** · serrucho ≤ 2 s | 1200-1700 (12 cambios) · **3.7 s / 1.2 s**, nunca se queda < 1 s · 0 |
+| 60-90 s | libre | 0 | 1200 → 4000 en ~28 s |
+| 90-110 s | 700 | **529** · serrucho ≤ 2 s | baja a 400 · **13.6 s / 13.1 s** (crece sin parar) · 0 |
+| 110-140 s | libre | 0 | 400 → 3200 en 30 s (no llega a 4000) |
+
+### Conclusión: el de libobs NO se expone
+
+| Criterio (sección 2) | Resultado |
+|---|---|
+| 1. Con techo, cola < 1 s en ~5 s y se queda | **No.** Con 1500 la cola pasa 40 s entre 1.2 y 3.7 s |
+| 2. Pierde menos cuadros que sin DBR | Sí (0 contra 1261) |
+| 3. Vuelve al bitrate original en < 45 s | A medias: 28 s desde 1200; desde 400 no llegó en 30 s |
+| 4. Con 700 la cola no crece sin límite | **No.** Llegó a 13.6 s: el directo quedó 13 s atrasado |
+
+Por qué, en el código: baja **al estimado** de lo que pasa (sin margen), así que la cola nunca se vacía; sube +10 % cada
+4 s **a ciegas** y vuelve a llenar la cola; y como con DBR **no bota cuadros**, cuando la red da menos que audio + el
+mínimo que alcanza, el atraso crece. Cambia cuadros perdidos por atraso del directo, y para un streamer que habla con
+su chat, 13 s de atraso es peor que unos cuadros perdidos. Por eso no sale en la interfaz; `StreamRequest.DynamicBitrate`
+se queda solo para el CI (apagado; si no se pide, ni se escribe en los ajustes de la salida).
+
+En NVENC (no hay GPU en el runner) además fuerza un cuadro clave en cada cambio: con 12 cambios en 40 s serían 12
+cuadros clave de más justo en la congestión. Eso falta medirlo en una PC con NVIDIA.
 
 ## 3. Prueba de conexión: cómo mide
 
@@ -124,7 +168,8 @@ Antes de salir en vivo, sin publicar en el canal del usuario.
 - **Latencia**: 10 conexiones TCP al servidor de entrada (abre y cierra, no manda nada), una cada 200 ms, 2 s de
   límite cada una. Latencia = mediana; variación (jitter) = promedio de la diferencia entre conexiones seguidas;
   fallidas = pérdida.
-- **RTMP (Twitch y el CI)**: la app transmite con su lienzo y codificador reales ~15 s a un bitrate de prueba
+- **RTMP (Twitch y el CI)**: con el mismo umbral de botar cuadros que en vivo (2 s; con 700 ms libobs vaciaba la cola
+  en cada bote y no llenaba la red). La app transmite con su lienzo y codificador reales ~15 s a un bitrate de prueba
   `(max(máximo de la plataforma, bitrate actual) + 200) / 0.75` (entre 3000 y 10 000; así, si la red lo aguanta, el recomendado llega al máximo); se mide cada segundo lo enviado y los cuadros perdidos.
 
 ## 4. Recomendación (`ConnectionAdvisor`, con pruebas unitarias)
@@ -134,9 +179,13 @@ RTMP), audio, máximo de la plataforma, bitrate actual.
 
 1. Se descarta la primera muestra (arranque lento de TCP).
 2. **Subida estable = percentil 20** de las muestras (lo que se logra el 80 % del tiempo), no el promedio ni el pico.
+   **Excepto si la prueba RTMP se saturó** (mediana < 90 % del techo): ahí libobs bota y lo enviado por segundo va en
+   ciclos (CI: 3465, 2449, 1426, 648, 3350… con la red pareja a 2500), así que la estable es el **promedio** y la
+   variación se mide en tramos de 2 s. Los cuadros perdidos en una prueba saturada son lo esperado: no suben el margen.
 3. **Bajando**: si el promedio del último tercio es < 80 % del primero, la estable es el percentil 20 del último tercio.
 4. **Margen**: 25 %. Sube a 30 % si la variación de las muestras (desviación / promedio) pasa de 0.25, si el jitter
-   pasa de 30 ms, si hubo conexiones fallidas o si se perdieron cuadros.
+   pasa de 30 ms, si hubo conexiones fallidas o si se perdieron cuadros (en una prueba que no se saturó). Con subida de
+   sobra (aun con 30 % da 1.5 veces el máximo de la plataforma) la variación no cuenta: en el CI 450-1250 Mbps salía «regular».
 5. **Recomendado (video)** = `estable × (1 − margen) − audio`, redondeado hacia abajo a 100, entre 500 y el máximo de
    la plataforma. Si la prueba RTMP no se saturó (percentil 20 ≥ 90 % del techo y 0 perdidos), la subida es «al menos»
    el techo.
@@ -145,12 +194,26 @@ RTMP), audio, máximo de la plataforma, bitrate actual.
 7. El botón «Usar este bitrate» sale si lo actual pasa del recomendado, o si el recomendado es ≥ 10 % más alto. **Nada cambia sin que el
    usuario lo toque.**
 
+### Mediciones de la prueba de conexión (CI)
+
+Corrida 50656387172, runner de GitHub contra `media.corillo.live/pruebas` a través del proxy (latencia ~60 ms):
+
+| Caso | Estable | Perdidos | Recomendado | Comentario |
+|---|---|---|---|---|
+| RTMP libre | 8300+ (al menos el techo) | 0 de 451 | 6000 | buena |
+| RTMP limitado a 2500 | 1147 (percentil 20) | 347 de 452 | 600 | **mal**: por eso se cambió a promedio en prueba saturada (queda ~1975 → 1300) |
+| RTMP 6000/1800 cada 3 s | 1916 | 235 de 453 | 1100 | |
+| HTTP libre | 579 Mbps | — | 6000 | buena |
+| HTTP limitado a 3000 | 3002 | — | 2000 | 3000 × 0.75 − 160 = 2090 |
+
+En la primera corrida (50654497550) el proxy tenía búfer chico también hacia Corillo y limitaba solo a ~1.8 Mbps; se arregló.
+
 El piso del bitrate dinámico, si se expone: un número que pone el usuario (de fábrica 50 % del bitrate). libobs no
 deja ponerle piso (ver tabla de riesgos), así que el piso es un **aviso**: si libobs baja de ahí, Actividad dice
 «tu internet no da ni para X kbps» y se recomienda la prueba de conexión. Forzar el piso desde afuera pelearía con
 libobs y, como con DBR no se botan cuadros, atrasaría el directo sin límite.
 
-## 5. Alternativa propia (propuesta, NO implementada)
+## 5. Alternativa propia (propuesta, NO implementada — falta el sí de Marcos)
 
 Si las mediciones dicen que el de libobs no sirve, la propuesta es dejar `dyn_bitrate` apagado (así se siguen botando
 cuadros como red de seguridad) y que Streamer Pro 4 controle el bitrate desde afuera cada 500 ms:
@@ -161,7 +224,13 @@ cuadros como red de seguridad) y que Streamer Pro 4 controle el bitrate desde af
 - Subir: solo si la cola < 50 ms por 10 s seguidos y lo enviado sigue al codificador → +5 % del original; si la última
   subida causó congestión, la próxima espera el doble (hasta 60 s).
 - Cambios de a máximo un paso por segundo; NVENC: agrupar cambios para no forzar más de un cuadro clave cada 10 s.
-- Mismos criterios del CI de la sección 2.
+- Mismos criterios del CI de la sección 2, con el mismo guion (ya está en `--autotest --red`).
+
+Lo que las mediciones le enseñan a este diseño:
+- Bajar **por debajo** de lo que pasa (×0.85-0.9), no al estimado: si no, la cola no se vacía (libobs con 1500: 1.2-3.7 s todo el rato).
+- No subir hasta que la cola lleve un rato vacía; subir a ciegas dio 12 cambios en 40 s.
+- Mantener el bote de cuadros como red de seguridad: sin él, 13.6 s de atraso con 700 kbps.
+- Por debajo del piso, botar cuadros (como sin DBR) en vez de seguir bajando la calidad.
 
 ## 6. Propuesta para Corillo (no se tocó el servidor)
 
