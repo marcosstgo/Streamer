@@ -1,7 +1,7 @@
 # Streamer Pro 4
 
 El streamer de Corillo con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva en WPF.
-En desarrollo en la rama `streamer-pro-4` (no hay release todavía).
+En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.6** (20-dic-2026: grabar en la PC y clips, prueba de conexión, monitor de lado, clave pegada de Corillo). Se actualiza sola.
 
 ## Probarlo en la PC
 
