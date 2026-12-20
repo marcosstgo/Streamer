@@ -10,9 +10,10 @@ import json, os, re, sys, time, urllib.request, urllib.error
 
 API_GH = "https://api.github.com"
 API_DS = "https://api.deepseek.com/chat/completions"
-# Intentos en orden: (modelo, presupuesto de razonamiento). Sin tope, el modelo puede razonar hasta agotar la
-# salida y no contestar nada (medido el 20-dic: 32k tokens de razonamiento y respuesta vacía en un PR de 52k).
-INTENTOS = [("deepseek-v4-pro", 12000), ("deepseek-v4-pro", 0), ("deepseek-flash", 0)]
+# Intentos en orden: (modelo, presupuesto de razonamiento; 0 = sin razonar). Medido el 20-dic en el PR #7 (52k tokens
+# de entrada): con razonamiento, deepseek-v4-pro gastó 20–32k tokens pensando, ignoró el presupuesto y no contestó;
+# sin razonamiento contestó en ~1 min una revisión buena por ~$0.03. Por eso se empieza sin razonar.
+INTENTOS = [("deepseek-v4-pro", 0), ("deepseek-flash", 0)]
 MARCA = "<!-- revisor-deepseek -->"
 MAX_LINEAS_DIFF = int(os.environ.get("MAX_LINEAS_DIFF", "4000"))   # más que esto: solo con /deepseek
 MAX_CHARS_DIFF = 150_000                                             # ~38k tokens (cabe con contexto en la ventana)
