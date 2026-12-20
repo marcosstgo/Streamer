@@ -335,6 +335,55 @@ jobs:
           name: sp4-clip-muestra
           path: C:\sp4-muestra
           retention-days: 5
+
+      - name: Red — prueba de conexión (Corillo pruebas con subida limitada) y bitrate dinámico de libobs (MediaMTX local)
+        id: red
+        shell: pwsh
+        env:
+          CORILLO_PRUEBAS_KEY: ${{ secrets.CORILLO_PRUEBAS_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # MediaMTX local (la misma versión que Corillo; si no está, la última) en 127.0.0.1:1935 para el guion de congestión.
+          $mtx = "$env:RUNNER_TEMP\mtx"
+          gh release download v1.21.3 -R bluenviron/mediamtx -p "*windows_amd64.zip" -D $mtx
+          if ($LASTEXITCODE -ne 0) { gh release download -R bluenviron/mediamtx -p "*windows_amd64.zip" -D $mtx }
+          Expand-Archive (Get-ChildItem $mtx -Filter *.zip | Select-Object -First 1).FullName -DestinationPath $mtx -Force
+          $m = Start-Process "$mtx\mediamtx.exe" -ArgumentList "`"$mtx\mediamtx.yml`"" -WorkingDirectory $mtx -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\mtx.log"
+          Start-Sleep 3
+          $red = 'C:\sp4-red'
+          New-Item -ItemType Directory -Force $red | Out-Null
+          $video = (Resolve-Path prueba.mp4).Path
+          $appArgs = @('--autotest','--red','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--x264-preset','superfast','--video',"`"$video`"",'--out',"`"$red`"")
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
+          if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host "La prueba de red no terminó en 20 min" }
+          $code = $p.ExitCode
+          Stop-Process -Id $m.Id -ErrorAction SilentlyContinue
+          Copy-Item "$env:RUNNER_TEMP\mtx.log" $red -ErrorAction SilentlyContinue
+          $j = Get-Content "$red\red.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+          $s = "### Red (prueba de conexión y bitrate dinámico)`n"
+          if ($j) {
+            $s += "| Prueba | Método | Veredicto | Estable | Latencia | Jitter | Perdidos | Recomendado | Problemas |`n|---|---|---|---|---|---|---|---|---|`n"
+            foreach ($k in 'conexion_rtmp_libre','conexion_rtmp_2500','conexion_rtmp_inestable','conexion_http_libre','conexion_http_3000') {
+              $c = $j.$k; if (-not $c) { continue }
+              $s += "| $k | $($c.metodo) | $($c.veredicto) | $($c.estable)$(if ($c.al_menos) {'+'}) | $($c.latencia_ms) | $($c.jitter_ms) | $($c.perdidos)/$($c.cuadros) | $($c.recomendado) | $($c.problemas) |`n"
+            }
+            foreach ($k in 'dbr_apagado','dbr_prendido') {
+              $d = $j.$k; if (-not $d) { continue }
+              $s += "`n**$k** (perdidos total $($d.resumen.perdidos_total) de $($d.resumen.cuadros_total))`n`n| Fase | Límite | Enviado prom. | Cola máx (ms) | Cola final | Cod. mín | Cod. final | Perdidos | s hasta cola < 1 s | Cambios |`n|---|---|---|---|---|---|---|---|---|---|`n"
+              foreach ($f in $d.resumen.fases) { $s += "| $($f.desde)-$($f.hasta) | $($f.limite) | $($f.enviado_prom) | $($f.cola_max_ms) | $($f.cola_final_ms) | $($f.codificador_min) | $($f.codificador_final) | $($f.perdidos) | $($f.segundos_hasta_cola_baja) | $($f.cambios_de_bitrate) |`n" }
+            }
+            if ($j.fallas.Count) { $s += "`n**FALLAS:** $($j.fallas -join '; ')`n" }
+          } else { $s += "sin red.json`n" }
+          $s >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path "$red\sp4.log") { $t = Get-Content "$red\sp4.log" -Raw; if ($env:CORILLO_PRUEBAS_KEY) { $t = $t.Replace($env:CORILLO_PRUEBAS_KEY, '***') }; Set-Content "$red\sp4.log" $t }
+          exit $code
+
+      - name: Guardar resultados de red
+        if: always() && steps.red.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp4-red
+          path: C:\sp4-red
           if-no-files-found: ignore
 
       - name: Actualizador de punta a punta (versión «nueva» falsa servida desde el runner; no se publica nada)

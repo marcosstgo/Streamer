@@ -144,6 +144,27 @@ public partial class SettingsWindow : Window
         ActualizarClaveUI();
     }
 
+    /// <summary>
+    /// Prueba de conexión con lo que está escrito ahora (plataforma, servidor, canal, clave y bitrate), aunque no se haya
+    /// guardado. «Usar este bitrate» solo llena el campo: se guarda con «Guardar», como todo lo demás.
+    /// </summary>
+    void ProbarConexion_Click(object sender, RoutedEventArgs e) => OpenConnectionTest();
+
+    public ConnectionTestWindow OpenConnectionTest(bool modal = true)
+    {
+        var platform = Selected;
+        string server = platform.ServerEditable ? Platforms.ServerFor(platform, StreamTarget.NormalizeServer(Servidor.Text))
+            : Platforms.ServerFor(platform, platform.Id == _startPlatform.Id ? _vm.Settings.ServerUrl : "");
+        string key = Clave.Password.Length > 0 ? Clave.Password
+            : _borrarClave || !OperatingSystem.IsWindows() ? "" : SecretProtector.Unprotect(_vm.Settings.GetProtectedKey(platform.Id));
+        if (key.Length > 0) AppLog.Redactor.AddSecret(key);
+        int kbps = int.TryParse(Bitrate.Text.Trim(), out int k) && k >= 500 ? k : _vm.Settings.BitrateKbps;
+        var w = new ConnectionTestWindow(_vm, platform, server, platform.UsesChannel ? Canal.Text.Trim().Trim('/') : "", key, kbps) { Owner = this };
+        if (!modal) { w.Show(); return w; }
+        if (w.ShowDialog() == true && w.RecommendedKbps is int rec) Bitrate.Text = rec.ToString();
+        return w;
+    }
+
     void Cancelar_Click(object sender, RoutedEventArgs e) => Finish(false);
 
     void Finish(bool ok)

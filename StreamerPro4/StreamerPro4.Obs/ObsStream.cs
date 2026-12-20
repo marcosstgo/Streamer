@@ -25,7 +25,17 @@ public sealed record StreamRequest
     public ObsCanvas? Canvas { get; init; }
     /// <summary>Sufijo de los nombres de los objetos de libobs («-v» para el vertical): así se distinguen en el registro.</summary>
     public string Tag { get; init; } = "";
+    /// <summary>
+    /// Bitrate dinámico de libobs (dyn_bitrate de rtmp_output). Apagado de fábrica. Con él libobs baja el bitrate cuando la
+    /// cola pasa de 200 ms y NO bota cuadros (ver StreamerPro4/docs/bitrate-dinamico.md).
+    /// </summary>
+    public bool DynamicBitrate { get; init; }
+    /// <summary>Umbral de botar cuadros (ms). 2000 en vivo; null = el de siempre.</summary>
+    public int? DropThresholdMs { get; init; }
 }
+
+/// <summary>Red de la salida: la cola (en ms, aproximada) y el bitrate que tiene el codificador ahora.</summary>
+public readonly record struct StreamNetStats(double CongestionRatio, double QueueMs, int VideoKbps);
 
 /// <summary>Estado de la salida en un momento.</summary>
 public readonly record struct StreamStats(bool Active, bool Reconnecting, ulong TotalBytes, int TotalFrames, int DroppedFrames, int ConnectTimeMs);
@@ -77,6 +87,7 @@ public sealed unsafe class ObsStream : IDisposable
 {
     readonly ObsEngine _engine;
     IntPtr _output, _service, _venc, _aenc, _signals;
+    int _dropMs = 2000;
     GCHandle _self;
 
     /// <summary>Avisos de libobs (llegan desde sus hilos); la interfaz los saca con TryDequeue.</summary>
@@ -155,7 +166,11 @@ public sealed unsafe class ObsStream : IDisposable
         // OBS bota cuadros cuando el búfer de envío pasa de 700 ms (900 los P). En conexiones de casa un tropiezo de
         // 1–2 s es normal: con 2 s / 2.5 s de margen se aguanta y se pone al día después, como hacía Streamer Pro 3
         // (FFmpeg nunca botaba cuadros).
-        IntPtr od = new ObsSettings { ["drop_threshold_ms"] = 2000, ["pframe_drop_threshold_ms"] = 2500 }.ToData();
+        int dropMs = req.DropThresholdMs ?? 2000;
+        _dropMs = dropMs;
+        var os = new ObsSettings { ["drop_threshold_ms"] = dropMs, ["pframe_drop_threshold_ms"] = dropMs + 500 };
+        if (req.DynamicBitrate) os["dyn_bitrate"] = true; // apagado: ni se escribe (igual que antes)
+        IntPtr od = os.ToData();
         _output = obs_output_create("rtmp_output", "sp4-salida" + tag, od, IntPtr.Zero);
         obs_data_release(od);
         if (_service == IntPtr.Zero || _output == IntPtr.Zero) { LastError = "no se pudo crear la salida RTMP"; return false; }
@@ -165,7 +180,7 @@ public sealed unsafe class ObsStream : IDisposable
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
         ConnectSignals();
 
-        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
+        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}{(req.DynamicBitrate ? ", bitrate dinámico" : "")}");
         if (!obs_output_start(_output))
         {
             LastError = Str(obs_output_get_last_error(_output)) ?? "obs_output_start falló";
@@ -199,6 +214,27 @@ public sealed unsafe class ObsStream : IDisposable
         if (audio != IntPtr.Zero) obs_encoder_release(audio);
         video = audio = IntPtr.Zero;
         return false;
+    }
+
+    /// <summary>
+    /// Cola de envío y bitrate actual del codificador (el bitrate dinámico de libobs lo cambia sin avisar por señal).
+    /// La cola en ms es congestión × umbral de botar cuadros (rtmp-stream.c:1786).
+    /// </summary>
+    public StreamNetStats GetNetStats()
+    {
+        if (_output == IntPtr.Zero) return default;
+        return _engine.Invoke(() =>
+        {
+            if (_output == IntPtr.Zero) return default(StreamNetStats);
+            float c = obs_output_get_congestion(_output);
+            int kbps = 0;
+            if (_venc != IntPtr.Zero)
+            {
+                IntPtr d = obs_encoder_get_settings(_venc);
+                if (d != IntPtr.Zero) { kbps = (int)obs_data_get_int(d, "bitrate"); obs_data_release(d); }
+            }
+            return new StreamNetStats(c, c * _dropMs, kbps);
+        });
     }
 
     /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>

@@ -124,6 +124,10 @@
                     </Grid>
                     <TextBlock Text="{DynamicResource s.aj.video.ayuda}" Style="{StaticResource Ayuda}"/>
                     <TextBlock x:Name="ConsejoBitrate" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="ProbarConexion" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.red.boton}" Padding="14,6" Click="ProbarConexion_Click"/>
+                        <TextBlock Text="{DynamicResource s.red.boton.ayuda}" Style="{StaticResource Ayuda}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
 
                     <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
                     <StackPanel Orientation="Horizontal">
