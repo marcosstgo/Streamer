@@ -70,6 +70,18 @@ public sealed class AppSettings
     /// <summary>Bitrate del vertical (1080×1920): 4500 kbps de fábrica (lo que piden TikTok y Corillo).</summary>
     public int VerticalBitrateKbps { get; set; } = 4500;
 
+    // ---- Grabar en esta PC y clips (<see cref="Recording"/>). Falta en ajustes viejos = no se graba nada.
+
+    /// <summary>Qué grabar: horizontal, vertical o ambos (de los lienzos que tenga el formato).</summary>
+    public string RecordWhat { get; set; } = Recording.Both;
+    /// <summary>Empezar a grabar solo al salir en vivo (apagado de fábrica; GRABAR siempre funciona).</summary>
+    public bool RecordOnLive { get; set; }
+    /// <summary>Clips con tecla: «no» (de fábrica), horizontal o vertical.</summary>
+    public string ClipCanvas { get; set; } = Recording.Off;
+    public int ClipSeconds { get; set; } = Recording.DefaultClipSeconds;
+    /// <summary>Carpeta de las grabaciones y clips; null = «Videos\Streamer Pro».</summary>
+    public string? RecordFolder { get; set; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
 
@@ -89,7 +101,8 @@ public sealed class AppSettings
         nameof(Platform), nameof(ServerUrl), nameof(Channel), nameof(Width), nameof(Height), nameof(Fps), nameof(BitrateKbps),
         nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
-        nameof(VerticalBitrateKbps), nameof(ProtectedKey), nameof(ProtectedKeys),
+        nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
+        nameof(ProtectedKey), nameof(ProtectedKeys),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos).</summary>
@@ -137,6 +150,10 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(MonitorDeviceId)) { MonitorDeviceId = AudioMonitoring.DefaultId; MonitorDeviceName = AudioMonitoring.DefaultName; }
         if (string.IsNullOrWhiteSpace(MonitorDeviceName)) MonitorDeviceName = MonitorDeviceId == AudioMonitoring.DefaultId ? AudioMonitoring.DefaultName : MonitorDeviceId;
         if (VerticalBitrateKbps < 500 || VerticalBitrateKbps > 20000) VerticalBitrateKbps = 4500;
+        RecordWhat = Recording.NormalizeWhat(RecordWhat);
+        ClipCanvas = Recording.NormalizeClipCanvas(ClipCanvas);
+        ClipSeconds = Recording.NormalizeClipSeconds(ClipSeconds);
+        if (string.IsNullOrWhiteSpace(RecordFolder)) RecordFolder = null;
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);

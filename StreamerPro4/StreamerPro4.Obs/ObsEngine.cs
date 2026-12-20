@@ -61,6 +61,8 @@ public sealed unsafe class ObsEngine : IDisposable
     public VideoSettings Video { get; private set; } = new();
     public IReadOnlyList<string> SourceTypes { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> EncoderTypes { get; private set; } = Array.Empty<string>();
+    /// <summary>Salidas que registró libobs (rtmp_output, mp4_output, replay_buffer...).</summary>
+    public IReadOnlyList<string> OutputTypes { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> LoadedModules { get; private set; } = Array.Empty<string>();
     public bool IsStarted => _started;
 
@@ -181,6 +183,8 @@ public sealed unsafe class ObsEngine : IDisposable
         SourceTypes = EnumTypes(obs_enum_source_types);
         EncoderTypes = EnumTypes(obs_enum_encoder_types);
         Emit(ObsLogLevel.Info, "[motor] codificadores: " + string.Join(", ", EncoderTypes));
+        OutputTypes = EnumTypes(obs_enum_output_types);
+        Emit(ObsLogLevel.Info, "[motor] salidas: " + string.Join(", ", OutputTypes));
         _started = true;
     }
 

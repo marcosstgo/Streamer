@@ -206,6 +206,9 @@ public sealed partial class AutoTest
         // Salida vertical (9:16): formatos, plantillas, recorte, los dos en vivo, cortar solo el vertical, solo vertical.
         await CheckVertical();
 
+        // Grabar en esta PC y clips: sin transmitir (sin clave), los dos en vivo grabando, y vertical solo grabado.
+        await CheckRecording();
+
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
         Shot("03-estudio-despues.png");

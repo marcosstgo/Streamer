@@ -183,6 +183,24 @@ public sealed unsafe class ObsStream : IDisposable
             obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o)));
     }
 
+    /// <summary>
+    /// Referencias propias a los codificadores de esta transmisión (la grabación del mismo lienzo los reusa: un solo
+    /// codificado). Quien las recibe las suelta con obs_encoder_release; si la transmisión para, siguen vivos para él.
+    /// </summary>
+    internal bool TryShareEncoders(out IntPtr video, out IntPtr audio)
+    {
+        video = audio = IntPtr.Zero;
+        // También mientras conecta: el codificador ya existe y la grabación lo arranca si hace falta.
+        if (_output == IntPtr.Zero || _venc == IntPtr.Zero || _aenc == IntPtr.Zero) return false;
+        video = obs_encoder_get_ref(_venc);
+        audio = obs_encoder_get_ref(_aenc);
+        if (video != IntPtr.Zero && audio != IntPtr.Zero) return true;
+        if (video != IntPtr.Zero) obs_encoder_release(video);
+        if (audio != IntPtr.Zero) obs_encoder_release(audio);
+        video = audio = IntPtr.Zero;
+        return false;
+    }
+
     /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>
     public string? ReadLastError() => _output == IntPtr.Zero ? LastError : _engine.Invoke(() => Str(obs_output_get_last_error(_output)) ?? LastError);
 
