@@ -184,6 +184,10 @@ Muestra subida estable (percentil 20), pico, latencia, variación, conexiones fa
 (`ConnectionAdvisor`) tiene pruebas con conexiones estables, con picos, que van bajando, con jitter y pérdida.
 Todo el detalle, el estudio del bitrate dinámico de libobs y las mediciones: [`docs/bitrate-dinamico.md`](docs/bitrate-dinamico.md).
 
+**Bitrate que se ajusta solo**: el de libobs (`dyn_bitrate`) se midió en el CI con la subida limitada y **no se expone**.
+No pierde cuadros, pero con 700 kbps el directo se atrasó 13.6 s, y con 1500 la cola nunca bajó de 1.2 s.
+`StreamRequest.DynamicBitrate` queda solo para el CI (`--autotest --red`). Hay un diseño propio en el doc, sin implementar.
+
 ## Mover y cambiar el tamaño
 
 Clic en una fuente en la vista previa (o en la lista) la escoge; arrastrarla la mueve; las esquinas cambian el tamaño
