@@ -50,6 +50,7 @@ public partial class StudioViewModel
     {
         Raise(nameof(RecordingOn)); Raise(nameof(RecordButtonOn)); Raise(nameof(ClipsOn)); Raise(nameof(RecordButtonText));
         Raise(nameof(RecordStatusVisible)); Raise(nameof(CanEditVideo)); Raise(nameof(VerticalStatusText)); Raise(nameof(ClipButtonTip));
+        Raise(nameof(StatusText));
     }
 
     static string CanvasName(bool vertical) => vertical ? L.T("s.rec.lienzo.v") : L.T("s.rec.lienzo.h");
@@ -270,8 +271,21 @@ public partial class StudioViewModel
         catch { return null; }
     }
 
+    ulong _vRecLastBytes;
+    DateTime _vRecLastAt;
+
     void UpdateRecordText()
     {
+        // Vertical «solo grabar»: la tarjeta del vertical dice a cuánto graba y si pierde cuadros.
+        if (_recV?.FilePath != null && Recording.VerticalRecordsOnly(Settings))
+        {
+            var st = _recV.GetStats();
+            var now = DateTime.Now;
+            double dt = (now - _vRecLastAt).TotalSeconds;
+            if (dt > 0.3 && dt < 10 && st.RecordedBytes >= _vRecLastBytes) VerticalKbpsText = $"{(st.RecordedBytes - _vRecLastBytes) * 8 / 1000.0 / dt:0}";
+            _vRecLastBytes = st.RecordedBytes; _vRecLastAt = now;
+            VerticalDroppedText = $"{st.DroppedFrames}";
+        }
         if (!RecordingOn && !ClipsOn) { RecordText = ""; return; }
         if (!RecordingOn) { RecordText = L.F("s.rec.soloclips", Settings.ClipSeconds); return; }
         ulong bytes = 0;

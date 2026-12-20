@@ -356,6 +356,7 @@
     <sys:String x:Key="s.aj.v.error.servidor">The vertical server must start with rtmp:// or rtmps://.</sys:String>
     <!-- Grabar en esta PC y clips -->
     <sys:String x:Key="s.destino.grabar">Don't stream (record only)</sys:String>
+    <sys:String x:Key="s.destino.grabar.corto">Record only</sys:String>
     <sys:String x:Key="s.v.grabando">RECORDING</sys:String>
     <sys:String x:Key="s.v.sintransmitir">NOT STREAMED</sys:String>
     <sys:String x:Key="s.rec.boton">RECORD</sys:String>

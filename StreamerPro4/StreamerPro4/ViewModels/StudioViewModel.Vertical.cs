@@ -555,7 +555,7 @@ public sealed partial class StudioViewModel
     public string VerticalPlatformText => VerticalDestinations.Get(Settings.VerticalPlatform).Id switch
     {
         VerticalDestinations.Custom => L.T("s.destino.personalizado"),
-        VerticalDestinations.Record => L.T("s.destino.grabar"),
+        VerticalDestinations.Record => L.T("s.destino.grabar.corto"),
         _ => VerticalDestinations.Get(Settings.VerticalPlatform).Name,
     };
     public string VerticalDestinationShort => Recording.VerticalRecordsOnly(Settings) ? RecordFolderPath : VerticalDestinations.ShortText(Settings);

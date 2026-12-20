@@ -356,6 +356,7 @@
     <sys:String x:Key="s.aj.v.error.servidor">El servidor del vertical tiene que empezar con rtmp:// o rtmps://.</sys:String>
     <!-- Grabar en esta PC y clips -->
     <sys:String x:Key="s.destino.grabar">No transmitir (solo grabar)</sys:String>
+    <sys:String x:Key="s.destino.grabar.corto">Solo grabar</sys:String>
     <sys:String x:Key="s.v.grabando">GRABANDO</sys:String>
     <sys:String x:Key="s.v.sintransmitir">NO SE TRANSMITE</sys:String>
     <sys:String x:Key="s.rec.boton">GRABAR</sys:String>

@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
         InitLayoutTools();
         InitVertical();
+        InitRecording();
 
         SourceInitialized += (_, _) =>
         {

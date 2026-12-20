@@ -48,11 +48,11 @@ public sealed partial class AutoTest
             aj.SelectRecordingForTest(Recording.Both, Recording.Vertical);
             aj.ScrollToRecording();
             await Task.Delay(700);
-            Shot(aj, "69-ajustes-grabar.png");
+            Shot(aj, "90-ajustes-grabar.png");
             aj.SelectVerticalDestination(VerticalDestinations.Record);
             aj.ScrollToVertical();
             await Task.Delay(700);
-            Shot(aj, "69b-ajustes-vertical-solo-grabar.png");
+            Shot(aj, "90b-ajustes-vertical-solo-grabar.png");
             aj.Close(); // sin guardar
 
             // ---- B. Jugar y solo grabar: sin clave, sin canal, sin transmitir
@@ -80,7 +80,7 @@ public sealed partial class AutoTest
                     await Task.Delay(5000);
                     cpu.Add(Cpu());
                     AppLog.Info($"Autotest grabar: t={(i + 1) * 5}s {_vm.RecordText} cpu {_vm.CpuText} fps {_vm.FpsText}");
-                    if (i == 1) Shot("70-grabando-sin-transmitir.png");
+                    if (i == 1) Shot("91-grabando-sin-transmitir.png");
                     if (i == 3) await SaveClipAndWait(false, r, "clip_solo_grabar");
                 }
                 var render1 = await Task.Run(eng.GetRenderStats);
@@ -122,7 +122,7 @@ public sealed partial class AutoTest
                 r["codificadores_en_vivo_grabando"] = encC;
                 r["grabar_reusa"] = new { horizontal = _vm.RecordEncoderInfo(false), vertical = _vm.RecordEncoderInfo(true) };
                 if (encC.Any(e => e.Contains("grabar"))) _failures.Add("grabar: con los dos en vivo la grabación creó otro codificador (debía reusar el del stream)");
-                await LiveWhileRecording(eng, r, "costo_vivo_grabando_los_dos", "71-en-vivo-grabando-los-dos.png", true);
+                await LiveWhileRecording(eng, r, "costo_vivo_grabando_los_dos", "92-en-vivo-grabando-los-dos.png", true);
                 await _vm.StopLiveAsync();
                 await Task.Delay(1500);
                 CheckTotals(r, "vivo_grabando_los_dos");
@@ -148,7 +148,7 @@ public sealed partial class AutoTest
                 if (encD.Contains("sp4-video-v")) _failures.Add("grabar: con «No transmitir» el vertical se transmitió");
                 if (!encD.Contains("sp4-video-grabar-gv")) _failures.Add("grabar: el vertical «solo grabar» no tiene su codificador");
                 r["vertical_estado_texto"] = _vm.VerticalStatusText;
-                await LiveWhileRecording(eng, r, "costo_h_vivo_v_grabando", "72-horizontal-en-vivo-vertical-grabando.png", false);
+                await LiveWhileRecording(eng, r, "costo_h_vivo_v_grabando", "93-horizontal-en-vivo-vertical-grabando.png", false);
                 await _vm.StopLiveAsync();
                 await Task.Delay(1500);
                 CheckTotals(r, "h_vivo_v_grabando");

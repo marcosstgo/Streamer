@@ -253,7 +253,7 @@ public sealed class AutoTestReopen
         if (_vm.ClipsOn) await _vm.SaveClipAsync();
         for (int i = 0; i < 20 && _vm.LastClipFiles.Count == 0; i++) await Task.Delay(500);
         await Task.Delay(6000);
-        await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "73-grabando-sin-red.png"));
+        await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "94-grabando-sin-red.png"));
         if (_vm.RecordButtonOn) await _vm.ToggleRecordAsync();
         var files = _vm.LastRecordedFiles.ToList();
         _result["grabar_sin_red"] = new
