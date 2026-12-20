@@ -393,4 +393,8 @@
     <sys:String x:Key="s.act.videoerror">No se pudo tocar «{0}»; lo salto</sys:String>
     <sys:String x:Key="s.act.videoninguna">«{0}»: ningún video de la lista se pudo tocar</sys:String>
     <sys:String x:Key="s.act.videofin">«{0}»: se acabó la lista</sys:String>
+    <!-- Prueba de conexión (docs/bitrate-dinamico.md) -->
+    <sys:String x:Key="s.red.progreso.latencia">Midiendo la latencia al servidor…</sys:String>
+    <sys:String x:Key="s.red.progreso.rtmp">Mandando video de prueba (no sale en vivo)…</sys:String>
+    <sys:String x:Key="s.red.progreso.http">Midiendo tu subida…</sys:String>
 </ResourceDictionary>

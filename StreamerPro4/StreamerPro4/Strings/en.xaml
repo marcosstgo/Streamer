@@ -393,4 +393,8 @@
     <sys:String x:Key="s.act.videoerror">Couldn't play “{0}”; skipping it</sys:String>
     <sys:String x:Key="s.act.videoninguna">“{0}”: no video in the playlist could be played</sys:String>
     <sys:String x:Key="s.act.videofin">“{0}”: end of playlist</sys:String>
+    <!-- Connection test (docs/bitrate-dinamico.md) -->
+    <sys:String x:Key="s.red.progreso.latencia">Measuring latency to the server…</sys:String>
+    <sys:String x:Key="s.red.progreso.rtmp">Sending test video (not going live)…</sys:String>
+    <sys:String x:Key="s.red.progreso.http">Measuring your upload…</sys:String>
 </ResourceDictionary>

@@ -122,6 +122,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_data_set_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, long val);
     [DllImport(Lib)] public static extern void obs_data_set_double(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double val);
     [DllImport(Lib)] public static extern void obs_data_set_bool(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.U1)] bool val);
+    [DllImport(Lib)] public static extern long obs_data_get_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     // --- Fuentes ---
     [DllImport(Lib)] public static extern IntPtr obs_source_create([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr settings, IntPtr hotkeyData);
@@ -304,6 +305,10 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern int obs_output_get_frames_dropped(IntPtr output);
     [DllImport(Lib)] public static extern int obs_output_get_connect_time_ms(IntPtr output);
     [DllImport(Lib)] public static extern void obs_output_release(IntPtr output);
+    /// <summary>Cola de envío / umbral de botar cuadros (0 = vacía; 1 = en el umbral). rtmp-stream.c:1786.</summary>
+    [DllImport(Lib)] public static extern float obs_output_get_congestion(IntPtr output);
+    /// <summary>Ajustes vivos del codificador (con referencia: soltar con obs_data_release).</summary>
+    [DllImport(Lib)] public static extern IntPtr obs_encoder_get_settings(IntPtr encoder);
 
     // --- Señales de la salida (start, stop, reconnect...) ---
     [DllImport(Lib)] public static extern IntPtr obs_output_get_signal_handler(IntPtr output);

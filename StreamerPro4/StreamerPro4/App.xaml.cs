@@ -60,7 +60,8 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        if (options.AutoTest) _ = new AutoTest(window, studio, options).RunAsync();
+        if (options.AutoTest && options.Red) _ = new AutoTestRed(window, studio, options).RunAsync();
+        else if (options.AutoTest) _ = new AutoTest(window, studio, options).RunAsync();
         else if (options.AutoTestReopen) _ = new AutoTestReopen(window, studio, options).RunAsync();
     }
 
