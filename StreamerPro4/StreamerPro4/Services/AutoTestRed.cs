@@ -57,6 +57,9 @@ public sealed class AutoTestRed
         await Task.Delay(3000);
         string preset = _o.X264Preset ?? "veryfast";
 
+        // ---------------- Interfaz: botón en Ajustes, ventana con resultado y sugerencia antes de salir ----------------
+        await Screens();
+
         // ---------------- A) prueba de conexión ----------------
         string key = Environment.GetEnvironmentVariable("CORILLO_PRUEBAS_KEY") ?? "";
         var corillo = Platforms.Get(Platforms.Corillo)!;
@@ -117,6 +120,36 @@ public sealed class AutoTestRed
         }
         else _failures.Add("no hay MediaMTX local en 127.0.0.1:1935 (prueba del bitrate dinámico)");
         return 0;
+    }
+
+    async Task Screens()
+    {
+        try
+        {
+            var settings = new Windows.SettingsWindow(_vm) { Owner = _window };
+            settings.Show();
+            await Task.Delay(800);
+            settings.ProbarConexion.BringIntoView();
+            await Screenshot.SaveSettledAsync(settings, Path.Combine(_o.OutDir, "red-01-ajustes.png"));
+            var w = settings.OpenConnectionTest(modal: false);
+            if (await Task.WhenAny(w.Finished, Task.Delay(90000)) != w.Finished) _failures.Add("la ventana de la prueba no terminó en 90 s");
+            await Task.Delay(500);
+            await Screenshot.SaveSettledAsync(w, Path.Combine(_o.OutDir, "red-02-resultado.png"));
+            var r = w.Result;
+            _result["ventana"] = r == null ? null : Describe(r);
+            if (r == null || r.Report.Verdict == ConnectionVerdict.Unknown) _failures.Add("la ventana no mostró resultado");
+            _result["probado_el"] = _vm.Store.LoadSettings().ConnectionTestedOn;
+            if (_vm.Store.LoadSettings().ConnectionTestedOn == null) _failures.Add("no se anotó la fecha de la prueba");
+            w.Close();
+            settings.Close();
+            var ask = new Windows.PromptWindow(L.T("s.red.sugerir"), null) { Owner = _window };
+            ask.Si.Content = L.T("s.red.sugerir.si");
+            ask.No.Content = L.T("s.red.sugerir.no");
+            ask.Show();
+            await Screenshot.SaveSettledAsync(ask, Path.Combine(_o.OutDir, "red-03-sugerencia.png"));
+            ask.Close();
+        }
+        catch (Exception ex) { AppLog.Error("Autotest de red: capturas", ex); _failures.Add("capturas: " + ex.Message); }
     }
 
     static async Task Wobble(ThrottledProxy p, CancellationToken ct)

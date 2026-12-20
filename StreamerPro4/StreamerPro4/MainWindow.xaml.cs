@@ -340,6 +340,7 @@ public partial class MainWindow : Window
     async void Vivo_Click(object s, RoutedEventArgs e)
     {
         if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.terminar"))) return;
+        if (_vm.LiveState == ViewModels.LiveState.Idle && SuggestConnectionTest()) return;
         await _vm.ToggleLiveAsync();
     }
 

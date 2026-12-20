@@ -35,6 +35,7 @@ public class SettingsPreserveTests
             LutFavorites = new() { "incluido:slog3", @"C:\LUTs\mio.cube" },
             LastLut = "incluido:slog3",
             RecentBorderColors = new() { "#FF0000", "#00FF00", "#0000FF" },
+            ConnectionTestedOn = "2026-12-20", ConnectionHintDay = "2026-12-19",
         };
         // Lo que arma SettingsWindow: un AppSettings nuevo con solo sus campos.
         var updated = new AppSettings { Platform = "twitch", Width = 1280, Height = 720 }.KeepOutsideSettingsFrom(current).Normalize();
@@ -61,6 +62,7 @@ public class SettingsPreserveTests
         {
             PreviewEnabled = false, Format = OutputFormats.Vertical, MonitorHintShown = true, LutFolder = "x",
             LutFavorites = new() { "a" }, LastLut = "a", RecentBorderColors = new() { "#123456" },
+            ConnectionTestedOn = "2026-12-20", ConnectionHintDay = "2026-12-19",
         };
         foreach (var name in AppSettings.KeptOutsideSettings)
         {

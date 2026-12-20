@@ -70,6 +70,13 @@ public sealed class AppSettings
     /// <summary>Bitrate del vertical (1080×1920): 4500 kbps de fábrica (lo que piden TikTok y Corillo).</summary>
     public int VerticalBitrateKbps { get; set; } = 4500;
 
+    // ---- Prueba de conexión (docs/bitrate-dinamico.md)
+
+    /// <summary>Fecha (yyyy-MM-dd) de la última prueba de conexión; null = nunca.</summary>
+    public string? ConnectionTestedOn { get; set; }
+    /// <summary>Día (yyyy-MM-dd) en que se sugirió la prueba antes de salir en vivo (una vez al día, solo si nunca se probó).</summary>
+    public string? ConnectionHintDay { get; set; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
 
@@ -96,7 +103,7 @@ public sealed class AppSettings
     public static readonly string[] KeptOutsideSettings =
     {
         nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
-        nameof(RecentBorderColors),
+        nameof(RecentBorderColors), nameof(ConnectionTestedOn), nameof(ConnectionHintDay),
     };
 
     /// <summary>
