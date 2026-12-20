@@ -11,7 +11,7 @@ namespace StreamerPro4.Services;
 /// Ventana de lado (monitor vertical): la app en 1080×1920 (escala 100 %) y 720×1280 (1080×1920 al 150 %), en
 /// «Horizontal» y en «Horizontal + Vertical», y de vuelta a 1600×900. Revisa que nada se salga por los lados, que
 /// SALIR EN VIVO se vea entero, que la vista previa ocupe el ancho con su proporción y que la ancha quede igualita.
-/// Capturas 80–86.
+/// Capturas 80–87.
 /// </summary>
 public sealed partial class AutoTest
 {
@@ -35,12 +35,15 @@ public sealed partial class AutoTest
             _window.SelectFormat(OutputFormat.Both);
             await Size(1080, 1920, "84-de-lado-1080x1920-ambos.png", r);
             await Size(720, 1280, "85-de-lado-720x1280-ambos.png", r);
+            _window.SelectFormat(OutputFormat.Vertical);
+            await Size(1080, 1920, "87-de-lado-1080x1920-solo-vertical.png", r);
             _window.SelectFormat(OutputFormat.Horizontal);
             await Size(1600, 900, "86-ancha-otra-vez.png", r);
 
             // La ancha queda exactamente igual que antes de apilarla.
             var after = Bounds();
-            var moved = before.Where(kv => !after.TryGetValue(kv.Key, out var a) || !Near(a, kv.Value)).Select(kv => $"{kv.Key} {kv.Value} → {after.GetValueOrDefault(kv.Key)}").ToList();
+            // (la barra de la fuente va centrada entre el nombre y los fps, que cambian solos: de ella no cuenta la X)
+            var moved = before.Where(kv => !after.TryGetValue(kv.Key, out var a) || !Near(kv.Key == "BarraFuente" ? a with { X = kv.Value.X } : a, kv.Value)).Select(kv => $"{kv.Key} {kv.Value} → {after.GetValueOrDefault(kv.Key)}").ToList();
             r["ancha_igual_al_volver"] = moved.Count == 0;
             if (moved.Count > 0) _failures.Add("disposición: al volver a ancha cambió " + string.Join("; ", moved));
             AppLog.Info($"Autotest disposición: ancha igual al volver: {moved.Count == 0}{(moved.Count > 0 ? " (" + string.Join("; ", moved) + ")" : "")}");
@@ -77,7 +80,7 @@ public sealed partial class AutoTest
         await Task.Delay(1500);
         _window.UpdateLayout();
         await ShotTall(System.IO.Path.Combine(_o.OutDir, shot));
-        string key = $"{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : "")}";
+        string key = $"{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : _vm.Format == OutputFormat.Vertical ? "_vertical" : "")}";
         var fails = new List<string>();
         double W = _window.ActualWidth, H = _window.ActualHeight;
         bool expectCompact = W < MainWindow.CompactBelowWidth || H > W;
@@ -125,6 +128,16 @@ public sealed partial class AutoTest
                 if (share < 0.92) fails.Add($"la vista previa ocupa {share:P0} del ancho");
                 if (Math.Abs(aspect - 16.0 / 9.0) > 0.03) fails.Add($"la vista previa no queda 16:9 ({vb.Width:0}×{vb.Height:0})");
             }
+            else if (_vm.Format == OutputFormat.Vertical)
+            {
+                // Solo vertical: 9:16 centrada, del alto que deja el tope (no a todo el ancho).
+                var vv = BoundsOf((FrameworkElement)_window.FindName("VistaVertical"));
+                double aspect = vv.Height > 0 ? vv.Width / vv.Height : 0;
+                share = vv.Height / H;
+                if (Math.Abs(aspect - 9.0 / 16.0) > 0.03) fails.Add($"la vista previa vertical no queda 9:16 ({vv.Width:0}×{vv.Height:0})");
+                if (Math.Abs((vv.Left + vv.Right) / 2 - (body.Left + body.Right) / 2) > 4) fails.Add("la vista previa vertical no queda centrada");
+                if (vv.Bottom > lb.Top) fails.Add("la vista previa vertical y SALIR EN VIVO se tapan");
+            }
             else
             {
                 var pv = BoundsOf((FrameworkElement)_window.FindName("PanelV"));
@@ -133,7 +146,7 @@ public sealed partial class AutoTest
                 if (share < 0.9) fails.Add($"las dos vistas previas ocupan {share:P0} del ancho");
                 if (Math.Abs(pv.Height - ph.Height) > 1) fails.Add("las dos vistas previas no quedan del mismo alto");
             }
-            if (vb.Bottom > lb.Top) fails.Add("la vista previa y SALIR EN VIVO se tapan");
+            if (vista.IsVisible && vb.Bottom > lb.Top) fails.Add("la vista previa y SALIR EN VIVO se tapan");
         }
         // El mezclador sin barra de lado.
         var mixer = MixerLayout();

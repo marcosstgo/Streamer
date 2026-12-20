@@ -26,8 +26,12 @@ public partial class MainWindow
     const double StageBarBelowWidth = 1000;
     /// <summary>Más angosta que esto, la plataforma y el lienzo salen solo en la tarjeta de transmisión, no en el título.</summary>
     const double TitleCanvasBelowWidth = 980;
+    /// <summary>Angosta y más bajita que esto: sin la gráfica del bitrate.</summary>
+    const double CompactGraphFromHeight = 1500;
     const double Gap = 14, MinListsHeight = 240, ActivityHeight = 190, StageMaxShare = 0.46;
 
+    /// <summary>Alto máximo de las tarjetas del mezclador en la ancha (dos filas; MainWindow.xaml).</summary>
+    const double WideMixerMaxHeight = 264;
     bool _compact;
     LayoutSnapshot? _wideLayout;
 
@@ -70,7 +74,7 @@ public partial class MainWindow
             new FrameworkElement[]
             {
                 ColumnaIzq, ColumnaCentro, ColumnaDer, TarjetaEscenas, TarjetaFuentes, TarjetaMezclador, TarjetaActividad, MedioCompacto,
-                MarcoEscenario, BarraFuente, TituloTransmision, TarjetaDestino, BotonVivo, DatosTransmision, TarjetaGrafica, Grafica,
+                MezcladorScroll, MarcoEscenario, BarraFuente, TituloTransmision, TarjetaDestino, BotonVivo, DatosTransmision, TarjetaGrafica, Grafica,
             },
             new[] { Cuerpo, ColumnaIzq, ColumnaCentro, ColumnaDer, RejillaTransmision });
         _compact = true;
@@ -98,7 +102,8 @@ public partial class MainWindow
         Move(TarjetaMezclador, RejillaCompacta, 2, 0);
 
         // Transmisión: destino | SALIR EN VIVO; debajo, los datos y la gráfica.
-        RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // La columna de los datos más ancha: los cuatro caben con sus nombres («CUADROS PERDIDOS») desde 960 DIP.
+        RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.8, GridUnitType.Star) });
         RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Gap) });
         RejillaTransmision.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         // Sin el título «TRANSMISIÓN»: el destino y el botón se explican solos y el alto hace falta en medio.
@@ -119,6 +124,7 @@ public partial class MainWindow
         _wideLayout = null;
         MedioCompacto.Visibility = Visibility.Collapsed;
         TituloTransmision.Visibility = Visibility.Visible;
+        TarjetaGrafica.Visibility = Visibility.Visible;
         LayoutStage();
     }
 
@@ -151,6 +157,9 @@ public partial class MainWindow
             Grafica.Height = 30;
             Grafica.MinHeight = 0;
         }
+        // Angosta y bajita (p. ej. 1080×1920 al 150 %): la gráfica se esconde para dejarle alto al mezclador
+        // (el bitrate sigue en los datos). Escondida no se dibuja.
+        TarjetaGrafica.Visibility = !side && ActualHeight < CompactGraphFromHeight ? Visibility.Collapsed : Visibility.Visible;
 
         if (w < StageBarBelowWidth) Place(BarraFuente, 1, 0, 3, new Thickness(0, 0, 0, 10));
         else _wideLayout?.RestoreOne(BarraFuente);
@@ -179,12 +188,18 @@ public partial class MainWindow
         if (double.IsNaN(MarcoEscenario.Height) || Math.Abs(MarcoEscenario.Height - h) > 0.5) MarcoEscenario.Height = h;
     }
 
-    /// <summary>Escenas y fuentes se llevan lo que sobre en medio; si no hay ni para lo mínimo, el medio se desliza.</summary>
+    /// <summary>
+    /// El mezclador muestra todas sus tarjetas si hay alto (sin bajar de las dos filas de siempre); escenas y fuentes se
+    /// llevan lo que sobre. Si no hay ni para lo mínimo, el medio se desliza.
+    /// </summary>
     void FitCompactMiddle()
     {
         double view = MedioCompacto.ActualHeight;
         if (view <= 0) return;
         bool below = ReferenceEquals(TarjetaActividad.Parent, RejillaCompacta);
+        double chrome = TarjetaMezclador.ActualHeight - MezcladorScroll.ActualHeight; // título y márgenes del mezclador
+        double mixerMax = Math.Max(WideMixerMaxHeight, Math.Floor(view - MinListsHeight - Gap - (below ? Gap + ActivityHeight : 0) - chrome));
+        if (TarjetaMezclador.ActualHeight > 0 && Math.Abs(MezcladorScroll.MaxHeight - mixerMax) > 0.5) MezcladorScroll.MaxHeight = mixerMax;
         double rest = TarjetaMezclador.ActualHeight + Gap + (below ? Gap + ActivityHeight : 0);
         var lists = new GridLength(Math.Max(MinListsHeight, Math.Floor(view - rest)));
         if (RejillaCompacta.RowDefinitions[0].Height != lists) RejillaCompacta.RowDefinitions[0].Height = lists;

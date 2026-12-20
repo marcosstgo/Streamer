@@ -428,8 +428,8 @@ la ventana a otro monitor con otra escala. Ancho mínimo 680 DIP (un 1080×1920 
 maximizada) y al abrir vuelve ahí, en el monitor que más tapaba la ventana; si ese monitor ya no está, centrada en la
 principal (achicada si no cabe). La primera vez (sin nada guardado) cabe en la pantalla principal y, si es de lado, la llena.
 
-El autotest (capturas `80`–`86`) pone la ventana a 1600×900, 1080×1920, 720×1280 y 864×1536 (1080×1920 al 100, 150 y
-125 %), en «Horizontal» y en «Horizontal + Vertical», y revisa que ningún botón se salga por los lados (de la ventana ni
+El autotest (capturas `80`–`87`) pone la ventana a 1600×900, 1080×1920, 720×1280 y 864×1536 (1080×1920 al 100, 150 y
+125 %), en «Horizontal», en «Horizontal + Vertical» y (1080×1920) en «Vertical», y revisa que ningún botón se salga por los lados (de la ventana ni
 de su tarjeta), que SALIR EN VIVO se vea entero, que la vista previa ocupe ≥ 92 % del ancho en 16:9 y que la ancha
 quede igualita al volver. Al reabrir revisa que la ventana abrió donde se cerró (ajustada a los monitores del runner).
 
