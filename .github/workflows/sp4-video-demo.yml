@@ -1,0 +1,96 @@
+name: Streamer Pro 4 — video de promoción (grabar la interfaz)
+
+# Graba la pantalla mientras la app real hace el recorrido del guion (--autotest --demo). El «juego» es verde liso:
+# el juego de verdad se pone después, al componer el video fuera de GitHub (los clips del juego no se suben aquí).
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [sp4-video-demo]
+    paths: ['StreamerPro4/StreamerPro4/Services/AutoTestDemo.cs', '.github/workflows/sp4-video-demo.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sp4-video-demo
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      OBS_TAG: '33.0.3'
+      OBS_FULL: C:\obs-completo
+      PKG: C:\sp4
+      OUT: C:\sp4-demo
+      STREAM_NAME: sp4-demo-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: obs.zip
+          key: obs-win-x64-${{ env.OBS_TAG }}
+      - name: Bajar OBS
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$env:OBS_TAG" -R obsproject/obs-studio -p "OBS-Studio-*-Windows-x64.zip" -O obs.zip
+      - name: Recortar OBS y publicar la app
+        shell: pwsh
+        run: |
+          Expand-Archive obs.zip -DestinationPath $env:OBS_FULL
+          pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs $env:OBS_FULL -Destino "$env:PKG\obs"
+          dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$' | ForEach-Object { Copy-Item $_.FullName "$env:PKG\" -Force }
+      - name: Pantalla a 1920x1080
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "No se pudo: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { Write-Host "Pantalla: $($_.Bounds)" }
+      - name: Juego verde y cámara de muestra
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=0x00FF00:s=1280x720:r=30:d=20" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 20 -c:v libx264 -pix_fmt yuv420p -crf 10 -c:a aac -shortest juego.mp4
+          $font = 'C\:/Windows/Fonts/segoeuib.ttf'
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "gradients=s=1280x720:r=30:d=30:speed=0.015:c0=0x2b1a4a:c1=0x1b3a5a:c2=0x4a2a1a" -vf "drawtext=fontfile='$font':text='TU CÁMARA':fontcolor=white@0.85:fontsize=96:x=(w-tw)/2:y=(h-th)/2" -c:v libx264 -pix_fmt yuv420p camara.mp4
+      - name: Grabar la pantalla mientras la app hace el recorrido
+        shell: pwsh
+        env:
+          CORILLO_PRUEBAS_KEY: ${{ secrets.CORILLO_PRUEBAS_KEY }}
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          $rec = Start-Process ffmpeg -ArgumentList @('-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','0','-i','desktop','-t','420','-c:v','libx264','-preset','ultrafast','-crf','14','-pix_fmt','yuv420p',"$env:OUT\pantalla.mkv") -PassThru -NoNewWindow
+          (Get-Date).ToUniversalTime().ToString('o') | Out-File -Encoding utf8 "$env:OUT\grabacion-inicio.txt"
+          $juego = (Resolve-Path juego.mp4).Path
+          $camara = (Resolve-Path camara.mp4).Path
+          $appArgs = @('--autotest','--demo','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--x264-preset','superfast','--video',"`"$juego`"",'--camera-video',"`"$camara`"",'--out',"`"$env:OUT`"")
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
+          $p.WaitForExit(480000) | Out-Null
+          if (-not $p.HasExited) { $p.Kill() }
+          Start-Sleep 2
+          if (-not $rec.HasExited) { Stop-Process -Id $rec.Id }
+          Start-Sleep 2
+          Get-Content "$env:OUT\demo-marcas.json" -ErrorAction SilentlyContinue
+          Get-ChildItem $env:OUT -Recurse | Format-Table FullName, Length
+          Select-String -Path "$env:OUT\sp4.log" -Pattern 'Demo|ERROR' | Select-Object -Last 40 | ForEach-Object { $_.Line }
+      - name: Guardar la grabación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp4-demo
+          path: |
+            C:\sp4-demo\pantalla.mkv
+            C:\sp4-demo\demo-marcas.json
+            C:\sp4-demo\grabacion-inicio.txt
+            C:\sp4-demo\sp4.log
+          if-no-files-found: ignore
+          retention-days: 7

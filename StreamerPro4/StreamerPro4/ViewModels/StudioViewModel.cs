@@ -234,6 +234,14 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     void AddAutoTestSources(SceneCollection c)
     {
         var principal = c.Scenes[0];
+        if (Options.Demo)
+        {
+            // Video de promoción: solo «Juego» (verde liso, se reemplaza al componer); la cámara la pone AutoTestDemo.
+            principal.Sources.RemoveAll(x => x.Kind == SourceKind.Monitor); // sin capturar el escritorio del runner
+            if (!string.IsNullOrEmpty(Options.VideoPath))
+                principal.Sources.Insert(0, new SourceConfig { Kind = SourceKind.Media, Name = Services.AutoTestDemo.GameName, Settings = { ["local_file"] = Path.GetFullPath(Options.VideoPath), ["looping"] = "true" } });
+            return;
+        }
         principal.Sources.Add(new SourceConfig { Kind = SourceKind.Color, Name = "Fondo", Settings = { ["color"] = "4280687124" } });
         if (!string.IsNullOrEmpty(Options.VideoPath))
             principal.Sources.Insert(0, new SourceConfig { Kind = SourceKind.Media, Name = "Video de prueba", Settings = { ["local_file"] = Path.GetFullPath(Options.VideoPath) } });
