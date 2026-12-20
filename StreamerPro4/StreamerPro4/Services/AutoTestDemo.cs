@@ -52,6 +52,9 @@ public sealed class AutoTestDemo
         Directory.CreateDirectory(_o.OutDir);
         // Toda la pantalla del runner (1920×1080): el CI graba el escritorio.
         _window.Left = 0; _window.Top = 0; _window.Width = 1920; _window.Height = 1080;
+        // Encima de todo: en la primera prueba una consola del runner tapó la app a mitad del recorrido (y la barra de tareas).
+        _window.Topmost = true;
+        _window.Activate();
 
         for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
         if (_vm.EngineState != EngineState.Ready) throw new InvalidOperationException("el motor no arrancó");
