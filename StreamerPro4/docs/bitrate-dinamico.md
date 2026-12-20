@@ -206,6 +206,18 @@ Corrida 50656387172, runner de GitHub contra `media.corillo.live/pruebas` a trav
 | HTTP libre | 579 Mbps | — | 6000 | buena |
 | HTTP limitado a 3000 | 3002 | — | 2000 | 3000 × 0.75 − 160 = 2090 |
 
+Corrida **50658653557** (con el promedio en prueba saturada y el umbral de 2 s en la prueba RTMP; latencia ~97 ms):
+
+| Caso | Estable | Perdidos | Recomendado | Comentario |
+|---|---|---|---|---|
+| RTMP libre | 8300+ | 0 de 453 | 6000 | buena |
+| RTMP limitado a 2500 | 2504 | 256 de 453 | **1700** | lo ideal: 2500 × 0.75 − 160 = 1715 |
+| RTMP 6000/1800 cada 3 s | 2832 | 195 de 452 | 1800 | inestable y bajando → margen 30 % |
+| HTTP libre | 373 Mbps | — | 6000 | buena (antes «regular» por variar) |
+| HTTP limitado a 3000 | 3061 | — | 2100 | |
+
+El bitrate dinámico repitió lo mismo: con 700 de techo la cola llegó a 14.4 s (0 perdidos, contra 1254 sin DBR).
+
 En la primera corrida (50654497550) el proxy tenía búfer chico también hacia Corillo y limitaba solo a ~1.8 Mbps; se arregló.
 
 El piso del bitrate dinámico, si se expone: un número que pone el usuario (de fábrica 50 % del bitrate). libobs no
