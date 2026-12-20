@@ -107,6 +107,8 @@ def preguntar(sistema, usuario):
             with urllib.request.urlopen(req, timeout=min(600, quedan)) as r:
                 d = json.loads(r.read())
             texto = (d["choices"][0]["message"].get("content") or "").strip()
+            if texto and d["choices"][0].get("finish_reason") == "length":
+                texto += "\n\n> (respuesta posiblemente incompleta: llegó al límite de tokens)"
             if texto:
                 return modelo, texto, d.get("usage", {})
             ultimo_error = f"respuesta vacía (finish_reason={d['choices'][0].get('finish_reason')}, uso={d.get('usage')})"
@@ -151,12 +153,18 @@ Si hay documento de algoritmo, añade al final:
 """
 
 
+SOLO_LOCAL = os.environ.get("GITHUB_ACTIONS") != "true"   # corrido a mano: el comentario lo firma la cuenta del dueño
+
+
 def publicar(comentario):
     if os.environ.get("SOLO_MOSTRAR") == "1":
         print(comentario)
         return
     try:
-        existentes = [c for c in paginar(f"/repos/{REPO}/issues/{PR}/comments") if MARCA in (c.get("body") or "")]
+        # Solo los comentarios del revisor: con la marca y del bot de Actions (o de la cuenta del dueño si se corre a mano).
+        def mio(c):
+            return MARCA in (c.get("body") or "") and (SOLO_LOCAL or (c.get("user") or {}).get("type") == "Bot")
+        existentes = [c for c in paginar(f"/repos/{REPO}/issues/{PR}/comments") if mio(c)]
         if existentes:
             gh(f"/repos/{REPO}/issues/comments/{existentes[-1]['id']}", "PATCH", {"body": comentario})
             print(f"[revisor] comentario actualizado ({existentes[-1]['html_url']})")
@@ -170,7 +178,16 @@ def publicar(comentario):
 def main():
     if not KEY:
         raise SystemExit("Falta DEEPSEEK_API_KEY")
-    pr = gh(f"/repos/{REPO}/pulls/{PR}")
+    try:
+        pr = gh(f"/repos/{REPO}/pulls/{PR}")
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"#{PR} no es un PR de este repositorio (HTTP {e.code}).")
+    if pr["head"]["repo"] is None or pr["head"]["repo"]["full_name"] != REPO:
+        print("[revisor] PR desde un fork: no se revisa.")
+        return
+    if pr["state"] != "open":
+        print("[revisor] el PR está cerrado: no se revisa.")
+        return
     sha = pr["head"]["sha"]
     diff = gh(f"/repos/{REPO}/pulls/{PR}", aceptar="application/vnd.github.v3.diff")
     lineas = diff.count("\n")
@@ -181,6 +198,10 @@ def main():
         return
 
     cuerpo_diff, fuera = armar_diff(diff)
+    if not cuerpo_diff.strip():
+        publicar(f"{MARCA}\n## Revisión de DeepSeek\n\nEn `{sha[:10]}` no quedó diff que revisar después del tope de tamaño "
+                 f"(fuera: {', '.join(f'`{x}`' for x in fuera[:20]) or 'nada'}).")
+        return
 
     # Contexto: archivos cambiados pequeños, completos, en la versión del PR (solo lectura).
     contexto, usado = [], 0
