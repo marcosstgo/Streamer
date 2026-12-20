@@ -449,10 +449,28 @@ public class ControlServerTests
         using var ws = await ConnectAsync(s.Port, token);
         await ReadAsync(ws);
         for (int i = 0; i < ControlServer.MaxCommandsPerSecond + 5; i++) await SendAsync(ws, $"{{\"id\":{i},\"comando\":\"estado\"}}");
-        int limited = 0;
-        for (int i = 0; i < ControlServer.MaxCommandsPerSecond + 5; i++) if ((string?)(await ReplyAsync(ws))["error"] == "limite") limited++;
-        Assert.Equal(5, limited);
+        var limitedIds = new List<int>();
+        for (int i = 0; i < ControlServer.MaxCommandsPerSecond + 5; i++)
+        {
+            var r = await ReplyAsync(ws);
+            if ((string?)r["error"] == "limite") limitedIds.Add((int)r["id"]!); // el rechazo trae su id
+        }
+        Assert.Equal(5, limitedIds.Count);
+        Assert.Equal(Enumerable.Range(ControlServer.MaxCommandsPerSecond, 5), limitedIds);
         Assert.Equal(ControlServer.MaxCommandsPerSecond, h.Seen.Count);
+    }
+
+    [Fact]
+    public async Task A_client_that_never_reads_is_closed_not_silently_dropped()
+    {
+        var (s, _, token) = await StartAsync();
+        await using var _s = s;
+        using var ws = await ConnectAsync(s.Port, token);
+        // No lee nada: estados grandes hasta llenar el socket y la cola de salida.
+        string big = "{\"tipo\":\"estado\",\"x\":\"" + new string('x', 60_000) + "\",\"n\":";
+        for (int i = 0; i < 2000 && s.ClientCount > 0; i++) { s.Publish(big + i + "}"); if (i % 50 == 0) await Task.Delay(10); }
+        for (int i = 0; i < 100 && s.ClientCount > 0; i++) await Task.Delay(100);
+        Assert.Equal(0, s.ClientCount);
     }
 
     [Fact]

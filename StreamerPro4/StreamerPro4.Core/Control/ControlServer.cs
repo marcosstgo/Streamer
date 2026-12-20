@@ -89,13 +89,16 @@ public sealed class ControlServer : IAsyncDisposable
         lock (_lock) { all = _clients.ToList(); pending = _connections.ToArray(); }
         await Task.WhenAll(all.Select(c => c.CloseAsync()));
         // Que cada conexión termine (y se saque de la lista) antes de decir que se apagó.
-        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(3000));
+        var allDone = Task.WhenAll(pending);
+        if (await Task.WhenAny(allDone, Task.Delay(3000)) != allDone)
+            foreach (var c in all) c.Abort(); // la que no cerró a tiempo se corta
         if (_acceptLoop != null) await Task.WhenAny(_acceptLoop, Task.Delay(2000));
         lock (_lock) _clients.Clear();
         _log?.Invoke("Control local apagado");
     }
 
-    public async ValueTask DisposeAsync() { await StopAsync(); _cts.Dispose(); }
+    // _cts no se desecha: una conexión que tardó en cerrar todavía puede mirar su token.
+    public async ValueTask DisposeAsync() => await StopAsync();
 
     async Task AcceptLoopAsync(CancellationToken ct)
     {
@@ -186,19 +189,17 @@ public sealed class ControlServer : IAsyncDisposable
             } while (!r.EndOfMessage);
             if (r.MessageType != WebSocketMessageType.Text) { await c.CloseAsync(WebSocketCloseStatus.InvalidMessageType, "Solo texto (JSON)"); return; }
 
+            // Cuenta todo lo que llega (también lo que viene roto); el rechazo por exceso lleva el id si se pudo leer.
             long now = Environment.TickCount64;
             while (window.Count > 0 && now - window.Peek() > 1000) window.Dequeue();
-            if (window.Count >= MaxCommandsPerSecond)
-            {
-                c.Enqueue(ControlReply.Fail(null, ControlProtocol.Errors.RateLimit, "Demasiados comandos por segundo.").ToJson());
-                continue;
-            }
-            window.Enqueue(now);
+            bool limited = window.Count >= MaxCommandsPerSecond;
+            if (!limited) window.Enqueue(now);
 
             string text;
             try { text = new UTF8Encoding(false, true).GetString(buf, 0, len); }
             catch (DecoderFallbackException) { c.Enqueue(ControlReply.Fail(null, ControlProtocol.Errors.Json, "El mensaje no es UTF-8.").ToJson()); continue; }
             var req = ControlProtocol.Parse(text, out var error);
+            if (limited) { c.Enqueue(ControlReply.Fail(req?.Id ?? error?.Id, ControlProtocol.Errors.RateLimit, "Demasiados comandos por segundo.").ToJson()); continue; }
             if (req == null) { c.Enqueue(error!.ToJson()); continue; }
             ControlReply reply;
             try { reply = await _handler.HandleAsync(req, ct); }
@@ -283,7 +284,7 @@ public sealed class ControlServer : IAsyncDisposable
     sealed class Client
     {
         public WebSocket Socket { get; }
-        readonly Channel<string> _out = Channel.CreateBounded<string>(new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite });
+        readonly Channel<string> _out = Channel.CreateBounded<string>(new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
         readonly Task _writer;
         readonly CancellationToken _ct;
         int _closed;
@@ -296,7 +297,8 @@ public sealed class ControlServer : IAsyncDisposable
 
         public void Enqueue(string json)
         {
-            // Si el cliente no lee (cola llena) se cierra: no se guarda memoria sin límite por un cliente trabado.
+            // Si el cliente no lee (cola llena) se cierra: no se guarda memoria sin límite por un cliente trabado, y nunca se
+            // bota una respuesta en silencio (con «Wait», TryWrite da false cuando está llena; «DropWrite» la botaba y daba true).
             if (!_out.Writer.TryWrite(json)) _ = CloseAsync(WebSocketCloseStatus.PolicyViolation, "Cliente muy lento");
         }
 
@@ -317,6 +319,8 @@ public sealed class ControlServer : IAsyncDisposable
                 Socket.Abort();
             }
         }
+
+        public void Abort() { try { Socket.Abort(); } catch (ObjectDisposedException) { } }
 
         public async Task CloseAsync(WebSocketCloseStatus status = WebSocketCloseStatus.NormalClosure, string reason = "")
         {
