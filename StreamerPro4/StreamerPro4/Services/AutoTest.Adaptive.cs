@@ -40,6 +40,25 @@ public sealed partial class AutoTest
             _window.SelectFormat(OutputFormat.Horizontal);
             await Size(1600, 900, "86-ancha-otra-vez.png", r);
 
+            // PRUEBA TEMPORAL: tres acomodos de lado, mismas medidas (cmp-<acomodo>-…).
+            foreach (var v in new[] { "A", "B", "C" })
+            {
+                MainWindow.AcomodoPrueba = v;
+                _window.SelectMiddleTab("mezclador");
+                await Size(1600, 900, $"cmp-{v}-0-ancha.png", r);
+                await Size(1080, 1920, $"cmp-{v}-1080x1920.png", r);
+                await Size(864, 1536, $"cmp-{v}-864x1536.png", r);
+                if (v != "A") { _window.SelectMiddleTab("escenas"); await Size(864, 1537, $"cmp-{v}-864x1536-escenas.png", r); _window.SelectMiddleTab("mezclador"); }
+                await Size(720, 1280, $"cmp-{v}-720x1280.png", r);
+                await Size(1080, 960, $"cmp-{v}-1080x960.png", r);
+                _window.SelectFormat(OutputFormat.Both);
+                await Size(1080, 1920, $"cmp-{v}-1080x1920-ambos.png", r);
+                await Size(864, 1536, $"cmp-{v}-864x1536-ambos.png", r);
+                _window.SelectFormat(OutputFormat.Horizontal);
+            }
+            MainWindow.AcomodoPrueba = null;
+            await Size(1600, 900, "86b-ancha-tras-comparar.png", r);
+
             // La ancha queda exactamente igual que antes de apilarla.
             var after = Bounds();
             // (la barra de la fuente va centrada entre el nombre y los fps, que cambian solos: de ella no cuenta la X)
@@ -57,6 +76,21 @@ public sealed partial class AutoTest
             AppLog.Error("Autotest disposición", ex);
             _failures.Add("disposición: excepción: " + ex.Message);
         }
+    }
+
+    /// <summary>Qué se ve del medio sin deslizar: alto visible del mezclador y su contenido, alto de las listas.</summary>
+    object Medio()
+    {
+        var mix = (ScrollViewer)_window.FindName("MezcladorScroll");
+        var medio = (ScrollViewer)_window.FindName("MedioCompacto");
+        var fuentes = (FrameworkElement)_window.FindName("TarjetaFuentes");
+        return new
+        {
+            mezclador_visible = mix.IsVisible ? Math.Round(mix.ViewportHeight) : 0,
+            mezclador_contenido = mix.IsVisible ? Math.Round(mix.ExtentHeight) : 0,
+            listas_alto = fuentes.IsVisible ? Math.Round(fuentes.ActualHeight) : 0,
+            medio_desliza = medio.IsVisible ? Math.Round(medio.ScrollableHeight) : 0,
+        };
     }
 
     static bool Near(Rect a, Rect b) => Math.Abs(a.X - b.X) < 0.6 && Math.Abs(a.Y - b.Y) < 0.6 && Math.Abs(a.Width - b.Width) < 0.6 && Math.Abs(a.Height - b.Height) < 0.6;
@@ -80,7 +114,7 @@ public sealed partial class AutoTest
         await Task.Delay(1500);
         _window.UpdateLayout();
         await ShotTall(System.IO.Path.Combine(_o.OutDir, shot));
-        string key = $"{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : _vm.Format == OutputFormat.Vertical ? "_vertical" : "")}";
+        string key = $"{(MainWindow.AcomodoPrueba is { } av ? av + "_" : "")}{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : _vm.Format == OutputFormat.Vertical ? "_vertical" : "")}";
         var fails = new List<string>();
         double W = _window.ActualWidth, H = _window.ActualHeight;
         bool expectCompact = W < MainWindow.CompactBelowWidth || H > W;
@@ -162,6 +196,8 @@ public sealed partial class AutoTest
             ancho_vista_previa = Math.Round(share, 3),
             en_vivo = new[] { Math.Round(lb.Left), Math.Round(lb.Top), Math.Round(lb.Width), Math.Round(lb.Height) },
             mezclador = mixer,
+            pestanas = _window.MiddleTabs,
+            medio = Medio(),
             fallas = fails,
         };
         AppLog.Info($"Autotest disposición {key}: apilada={_window.CompactLayout}, {checkedCount} controles, vista previa {vb.Width:0}×{vb.Height:0} ({share:P0}), EN VIVO en {lb.Top:0}–{lb.Bottom:0} de {H:0}; {(fails.Count == 0 ? "bien" : string.Join("; ", fails))}");

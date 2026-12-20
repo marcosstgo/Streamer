@@ -1186,14 +1186,35 @@
                      entre la vista previa y la transmisión; si no caben, esto se desliza (la vista previa y EN VIVO no). -->
                 <ScrollViewer x:Name="MedioCompacto" Grid.ColumnSpan="3" Visibility="Collapsed" Focusable="False"
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <Grid x:Name="RejillaCompacta">
+                    <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="260"/>
-                            <RowDefinition Height="14"/>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="0"/>
-                            <RowDefinition Height="0"/>
+                            <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
+                        <!-- Si no cabe todo a la vez (p. ej. 1080×1920 al 125 o 150 %): pestañas, y cada parte usa todo el alto. -->
+                        <Border x:Name="PestanasMedio" Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1"
+                                CornerRadius="9" Padding="1" HorizontalAlignment="Left" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="PestanaMezclador" Style="{StaticResource Segmento}" GroupName="medio" Tag="mezclador" Checked="PestanaMedio_Checked" IsChecked="True">
+                                    <TextBlock Text="{DynamicResource s.medio.mezclador}"/>
+                                </RadioButton>
+                                <RadioButton x:Name="PestanaEscenas" Style="{StaticResource Segmento}" GroupName="medio" Tag="escenas" Checked="PestanaMedio_Checked">
+                                    <TextBlock Text="{DynamicResource s.medio.escenas}"/>
+                                </RadioButton>
+                                <RadioButton x:Name="PestanaActividad" Style="{StaticResource Segmento}" GroupName="medio" Tag="actividad" Checked="PestanaMedio_Checked">
+                                    <TextBlock Text="{DynamicResource s.medio.actividad}"/>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+                        <Grid x:Name="RejillaCompacta" Grid.Row="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="260"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="0"/>
+                                <RowDefinition Height="0"/>
+                            </Grid.RowDefinitions>
+                        </Grid>
                     </Grid>
                 </ScrollViewer>
             </Grid>

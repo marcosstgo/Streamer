@@ -112,6 +112,9 @@
     <sys:String x:Key="s.stats.grafica">BITRATE · ÚLTIMO MINUTO</sys:String>
     <sys:String x:Key="s.stats.retraso">{0} con retraso</sys:String>
     <sys:String x:Key="s.actividad">ACTIVIDAD</sys:String>
+    <sys:String x:Key="s.medio.mezclador">Mezclador</sys:String>
+    <sys:String x:Key="s.medio.escenas">Escenas y fuentes</sys:String>
+    <sys:String x:Key="s.medio.actividad">Actividad</sys:String>
     <sys:String x:Key="s.act.iniciando">Arrancando el motor de OBS…</sys:String>
     <sys:String x:Key="s.act.listo">Motor listo (libobs {0})</sys:String>
     <sys:String x:Key="s.act.escenanueva">Escena «{0}» creada</sys:String>

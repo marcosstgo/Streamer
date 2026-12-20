@@ -34,6 +34,29 @@ public partial class MainWindow
     const double WideMixerMaxHeight = 264;
     bool _compact;
     LayoutSnapshot? _wideLayout;
+    // Pestañas del medio (apilada y sin alto para todo a la vez): cuál se ve, y lo que mide el mezclador entero
+    // (se recuerda: con otra pestaña escondido no se puede medir).
+    bool _tabs;
+    string _tab = "mezclador";
+    double _mixerExtent, _mixerChrome;
+
+    /// <summary>PRUEBA TEMPORAL de acomodos (solo el autotest): «A» sin pestañas, «B» pestañas si no cabe, «C» siempre.</summary>
+    public static string? AcomodoPrueba;
+
+    /// <summary>¿El medio está en pestañas? (para el autotest)</summary>
+    public bool MiddleTabs => _tabs;
+
+    /// <summary>Escoge la pestaña del medio: «mezclador», «escenas» o «actividad» (autotest).</summary>
+    public void SelectMiddleTab(string tab)
+    {
+        (tab switch { "escenas" => PestanaEscenas, "actividad" => PestanaActividad, _ => PestanaMezclador }).IsChecked = true;
+    }
+
+    void PestanaMedio_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string t }) _tab = t;
+        if (_compact) FitCompactMiddle();
+    }
 
     /// <summary>¿Está apilada? (para el autotest)</summary>
     public bool CompactLayout => _compact;
@@ -123,6 +146,9 @@ public partial class MainWindow
         _wideLayout?.Restore();
         _wideLayout = null;
         MedioCompacto.Visibility = Visibility.Collapsed;
+        _tabs = false;
+        PestanasMedio.Visibility = Visibility.Collapsed;
+        MedioCompacto.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         TituloTransmision.Visibility = Visibility.Visible;
         TarjetaGrafica.Visibility = Visibility.Visible;
         LayoutStage();
@@ -137,8 +163,6 @@ public partial class MainWindow
             Move(TarjetaActividad, ColumnaIzq, 0, 4);
             ColumnaIzq.ColumnDefinitions[3].Width = new GridLength(Gap);
             ColumnaIzq.ColumnDefinitions[4].Width = new GridLength(1, GridUnitType.Star);
-            RejillaCompacta.RowDefinitions[3].Height = new GridLength(0);
-            RejillaCompacta.RowDefinitions[4].Height = new GridLength(0);
             // Datos en una fila y la gráfica a su lado, del mismo alto.
             Place(DatosTransmision, 2, 0, 1, new Thickness(-4, 10, -4, -4));
             Place(TarjetaGrafica, 2, 2, 1, new Thickness(0, 14, 0, 0));
@@ -150,8 +174,6 @@ public partial class MainWindow
             Move(TarjetaActividad, RejillaCompacta, 4, 0);
             ColumnaIzq.ColumnDefinitions[3].Width = new GridLength(0);
             ColumnaIzq.ColumnDefinitions[4].Width = new GridLength(0);
-            RejillaCompacta.RowDefinitions[3].Height = new GridLength(Gap);
-            RejillaCompacta.RowDefinitions[4].Height = new GridLength(ActivityHeight);
             Place(DatosTransmision, 2, 0, 3, new Thickness(-4, 10, -4, 0));
             Place(TarjetaGrafica, 3, 0, 3, new Thickness(0, 8, 0, 0));
             Grafica.Height = 30;
@@ -189,20 +211,68 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// El mezclador muestra todas sus tarjetas si hay alto (sin bajar de las dos filas de siempre); escenas y fuentes se
-    /// llevan lo que sobre. Si no hay ni para lo mínimo, el medio se desliza.
+    /// El medio (escenas y fuentes, mezclador, actividad). Si cabe todo a la vez con el mezclador entero, apilado: el
+    /// mezclador muestra todas sus tarjetas y escenas y fuentes se llevan lo que sobre. Si no cabe (1080×1920 al 125 o
+    /// 150 %, o media pantalla), pestañas: Mezclador | Escenas y fuentes (| Actividad), y la que se ve usa todo el alto,
+    /// sin deslizar el medio entero.
     /// </summary>
     void FitCompactMiddle()
     {
         double view = MedioCompacto.ActualHeight;
         if (view <= 0) return;
         bool below = ReferenceEquals(TarjetaActividad.Parent, RejillaCompacta);
-        double chrome = TarjetaMezclador.ActualHeight - MezcladorScroll.ActualHeight; // título y márgenes del mezclador
-        double mixerMax = Math.Max(WideMixerMaxHeight, Math.Floor(view - MinListsHeight - Gap - (below ? Gap + ActivityHeight : 0) - chrome));
+        if (TarjetaMezclador.IsVisible && MezcladorScroll.ActualHeight > 0)
+        {
+            _mixerChrome = TarjetaMezclador.ActualHeight - MezcladorScroll.ActualHeight; // título y márgenes del mezclador
+            _mixerExtent = MezcladorScroll.ExtentHeight;                                  // todas sus tarjetas
+        }
+        double need = MinListsHeight + Gap + _mixerChrome + _mixerExtent + (below ? Gap + ActivityHeight : 0);
+        bool tabs = AcomodoPrueba switch { "A" => false, "C" => true, _ => _mixerExtent > 0 && view < need - 0.5 };
+        if (tabs != _tabs)
+        {
+            _tabs = tabs;
+            PestanasMedio.Visibility = tabs ? Visibility.Visible : Visibility.Collapsed;
+            MedioCompacto.VerticalScrollBarVisibility = tabs ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            MedioCompacto.ScrollToTop();
+        }
+        PestanaActividad.Visibility = below ? Visibility.Visible : Visibility.Collapsed;
+        if (!below && _tab == "actividad") PestanaEscenas.IsChecked = true; // la actividad ya va junto a las listas
+        var rows = RejillaCompacta.RowDefinitions;
+
+        if (tabs)
+        {
+            bool mix = _tab == "mezclador", lists = _tab == "escenas", act = below && _tab == "actividad";
+            double bar = PestanasMedio.ActualHeight > 0 ? PestanasMedio.ActualHeight + PestanasMedio.Margin.Bottom : 44;
+            double avail = Math.Max(160, Math.Floor(view - bar));
+            ColumnaIzq.Visibility = lists ? Visibility.Visible : Visibility.Collapsed;
+            TarjetaMezclador.Visibility = mix ? Visibility.Visible : Visibility.Collapsed;
+            TarjetaActividad.Visibility = below ? (act ? Visibility.Visible : Visibility.Collapsed) : Visibility.Visible;
+            SetRow(rows[0], lists ? new GridLength(avail) : new GridLength(0));
+            SetRow(rows[1], new GridLength(0));
+            SetRow(rows[2], mix ? GridLength.Auto : new GridLength(0));
+            SetRow(rows[3], new GridLength(0));
+            SetRow(rows[4], act ? new GridLength(avail) : new GridLength(0));
+            double mixerMaxTab = Math.Max(120, avail - _mixerChrome);
+            if (Math.Abs(MezcladorScroll.MaxHeight - mixerMaxTab) > 0.5) MezcladorScroll.MaxHeight = mixerMaxTab;
+            return;
+        }
+
+        ColumnaIzq.Visibility = Visibility.Visible;
+        TarjetaMezclador.Visibility = Visibility.Visible;
+        TarjetaActividad.Visibility = Visibility.Visible;
+        SetRow(rows[1], new GridLength(Gap));
+        SetRow(rows[2], GridLength.Auto);
+        SetRow(rows[3], new GridLength(below ? Gap : 0));
+        SetRow(rows[4], new GridLength(below ? ActivityHeight : 0));
+        double mixerMax = Math.Max(WideMixerMaxHeight, Math.Floor(view - MinListsHeight - Gap - (below ? Gap + ActivityHeight : 0) - _mixerChrome));
         if (TarjetaMezclador.ActualHeight > 0 && Math.Abs(MezcladorScroll.MaxHeight - mixerMax) > 0.5) MezcladorScroll.MaxHeight = mixerMax;
         double rest = TarjetaMezclador.ActualHeight + Gap + (below ? Gap + ActivityHeight : 0);
-        var lists = new GridLength(Math.Max(MinListsHeight, Math.Floor(view - rest)));
-        if (RejillaCompacta.RowDefinitions[0].Height != lists) RejillaCompacta.RowDefinitions[0].Height = lists;
+        SetRow(rows[0], new GridLength(Math.Max(MinListsHeight, Math.Floor(view - rest))));
+    }
+
+    static void SetRow(RowDefinition r, GridLength h)
+    {
+        if (r.Height != h) r.Height = h;
     }
 
     static void Place(FrameworkElement e, int row, int col, int colSpan = 1, Thickness? margin = null)
@@ -235,6 +305,7 @@ public partial class MainWindow
             Grid.RowProperty, Grid.ColumnProperty, Grid.RowSpanProperty, Grid.ColumnSpanProperty, FrameworkElement.MarginProperty,
             FrameworkElement.HeightProperty, FrameworkElement.MinHeightProperty, FrameworkElement.MaxHeightProperty,
             FrameworkElement.VerticalAlignmentProperty, FrameworkElement.HorizontalAlignmentProperty, UniformGrid.ColumnsProperty,
+            UIElement.VisibilityProperty,
         };
 
         sealed record Item(FrameworkElement Element, Panel? Parent, int Index, object[] Values);

@@ -112,6 +112,9 @@
     <sys:String x:Key="s.stats.grafica">BITRATE · LAST MINUTE</sys:String>
     <sys:String x:Key="s.stats.retraso">{0} lagged</sys:String>
     <sys:String x:Key="s.actividad">ACTIVITY</sys:String>
+    <sys:String x:Key="s.medio.mezclador">Mixer</sys:String>
+    <sys:String x:Key="s.medio.escenas">Scenes and sources</sys:String>
+    <sys:String x:Key="s.medio.actividad">Activity</sys:String>
     <sys:String x:Key="s.act.iniciando">Starting the OBS engine…</sys:String>
     <sys:String x:Key="s.act.listo">Engine ready (libobs {0})</sys:String>
     <sys:String x:Key="s.act.escenanueva">Scene “{0}” created</sys:String>
