@@ -438,7 +438,7 @@ Antes de empezar se revisa la carpeta (que se pueda crear y escribir, y que haya
 español qué pasa; si la grabación se para sola (disco lleno = código −7) se avisa y **la transmisión sigue**. Mientras se
 graba no se cambia el formato ni el lienzo (la grabación usa los lienzos).
 
-**Medido en el CI** (runs 50648783691 y 50650341942; runner sin tarjeta, libobs dibuja con WARP en el CPU y todo es x264
+**Medido en el CI** (runs 50648783691 y 50650341942; la última, 50652629391, con el arreglo de Codex, también en verde; runner sin tarjeta, libobs dibuja con WARP en el CPU y todo es x264
 superfast: el peor caso; lienzo 1280×720 a 30 fps; el runner varía mucho de una corrida a otra, así que se compara dentro
 de la misma corrida):
 
