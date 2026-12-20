@@ -39,6 +39,13 @@ public partial class ConnectionTestWindow : Window
 
     async Task RunAsync()
     {
+        // Finished se cumple siempre (también si se cierra la ventana a mitad): hallazgo de la revisión de DeepSeek.
+        try { await RunCoreAsync(); }
+        finally { _done.TrySetResult(); }
+    }
+
+    async Task RunCoreAsync()
+    {
         PanelMidiendo.Visibility = Visibility.Visible;
         PanelResultado.Visibility = Visibility.Collapsed;
         Usar.Visibility = Visibility.Collapsed;
@@ -47,7 +54,6 @@ public partial class ConnectionTestWindow : Window
         {
             Progreso.Text = L.T(_vm.IsLive ? "s.red.envivo" : "s.red.sinmotor");
             Otra.IsEnabled = !_vm.IsLive;
-            _done.TrySetResult();
             return;
         }
         _cts = new CancellationTokenSource();
@@ -64,13 +70,15 @@ public partial class ConnectionTestWindow : Window
             AppLog.Error("Prueba de conexión", ex);
             Progreso.Text = L.F("s.red.error", ex.Message);
             Otra.IsEnabled = true;
-            _done.TrySetResult();
             return;
         }
         Show(Result);
-        _vm.Settings.ConnectionTestedOn = DateTime.Now.ToString("yyyy-MM-dd");
-        _vm.Store.SaveSettings(_vm.Settings);
-        _done.TrySetResult();
+        // Solo cuenta como «ya probó» si hubo medición: si no, la sugerencia antes de salir en vivo sigue (DeepSeek).
+        if (Result.Report.Verdict != ConnectionVerdict.Unknown)
+        {
+            _vm.Settings.ConnectionTestedOn = DateTime.Now.ToString("yyyy-MM-dd");
+            _vm.Store.SaveSettings(_vm.Settings);
+        }
     }
 
     void Show(ConnectionTestResult res)

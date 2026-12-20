@@ -108,7 +108,8 @@ public static class UploadProbe
     {
         var samples = new List<double>();
         handler ??= new SocketsHttpHandler { MaxConnectionsPerServer = 1, PooledConnectionLifetime = TimeSpan.FromMinutes(2) };
-        using var http = new HttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(20) };
+        // Cada envío dura ~0.75 s: si uno pasa de 6 s, el punto de medición no contesta y se falla rápido (DeepSeek).
+        using var http = new HttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(6) };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("StreamerPro4", "1"));
         var data = new byte[16 << 20];
         Random.Shared.NextBytes(data);

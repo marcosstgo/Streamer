@@ -23,7 +23,7 @@ public static class ConnectionTester
         progress?.Report(L.T("s.red.progreso.latencia"));
         List<double?> rtt;
         try { rtt = await LatencyProbe.RunAsync(plan.IngestHost, plan.IngestPort, ct: ct); }
-        catch (OperationCanceledException) { throw; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { rtt = new(); error = ex.Message; }
 
         var samples = new ConnectionSamples { RttMs = rtt };
@@ -44,7 +44,7 @@ public static class ConnectionTester
                     stopAboveKbps: plan.CeilingKbps * 1.5, handler: httpHandler, ct: ct);
                 samples = samples with { UploadKbps = up };
             }
-            catch (OperationCanceledException) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { error ??= ex.Message; }
         }
         var report = ConnectionAdvisor.Analyze(samples, audioKbps, platformMaxKbps, currentKbps);
