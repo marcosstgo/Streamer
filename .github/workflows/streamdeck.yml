@@ -1,0 +1,186 @@
+name: Stream Deck (SP4)
+
+# Plugin de Stream Deck y control local de Streamer Pro 4 (StreamerPro4/docs/stream-deck.md).
+# 1) plugin: compila, valida y empaqueta el .streamDeckPlugin con la CLI de Elgato (artefacto).
+# 2) punta-a-punta: arma SP4 en Windows, lo abre con --autotest --control y un cliente de prueba (el mismo cliente del
+#    plugin) manda grabar, clip, escena, mic, volumen y en vivo (a un MediaMTX local) con confirmación; mide CPU y memoria
+#    con el control apagado, prendido y con un cliente. No toca el servidor de Corillo ni publica nada.
+on:
+  push:
+    branches: [sp4-streamdeck, streamer-pro-4]
+    paths:
+      - 'StreamerPro4/**'
+      - '.github/workflows/streamdeck.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: streamdeck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: StreamerPro4/streamdeck
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: StreamerPro4/streamdeck/package-lock.json
+      - name: Instalar (versiones fijas del package-lock)
+        run: npm ci
+      - name: Tipos (TypeScript estricto)
+        run: npm run verificar
+      - name: Compilar
+        run: npm run build
+      - name: Validar con la CLI de Elgato
+        run: npx streamdeck validate live.corillo.streamerpro.sdPlugin --no-update-check
+      - name: Empaquetar (.streamDeckPlugin)
+        run: |
+          npm run empaquetar
+          ls -la dist
+          echo "## Plugin de Stream Deck" >> $GITHUB_STEP_SUMMARY
+          echo "- \`$(ls dist)\` · $(du -h dist/*.streamDeckPlugin | cut -f1)" >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streamer-pro-streamdeck-plugin
+          path: StreamerPro4/streamdeck/dist/*.streamDeckPlugin
+          if-no-files-found: error
+
+  punta-a-punta:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      OBS_TAG: '33.0.3'
+      OBS_FULL: C:\obs-completo
+      PKG: C:\sp4
+      OUT: C:\sp4-control
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: StreamerPro4/streamdeck/package-lock.json
+
+      - name: Pruebas de la lógica (incluye protocolo y seguridad del control local)
+        shell: pwsh
+        run: dotnet test StreamerPro4/StreamerPro4.Tests/StreamerPro4.Tests.csproj -c Release --logger "console;verbosity=minimal"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: obs.zip
+          key: obs-win-x64-${{ env.OBS_TAG }}
+
+      - name: Bajar OBS ${{ env.OBS_TAG }} (zip portable oficial)
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$env:OBS_TAG" -R obsproject/obs-studio -p "OBS-Studio-*-Windows-x64.zip" -O obs.zip
+
+      - name: Recortar OBS y publicar SP4 (igual que streamer-pro-4.yml)
+        shell: pwsh
+        run: |
+          Expand-Archive obs.zip -DestinationPath $env:OBS_FULL
+          pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs $env:OBS_FULL -Destino "$env:PKG\obs"
+          dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
+          foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force }
+
+      - name: Cliente de prueba (el mismo cliente del plugin, compilado)
+        shell: pwsh
+        working-directory: StreamerPro4/streamdeck
+        run: |
+          npm ci
+          npx tsc -p tsconfig.cliente.json
+          Get-Item build\cliente.js | Format-Table Name, Length
+
+      - name: Pantalla 1920x1080, video de prueba y MediaMTX local
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "No se pudo cambiar la resolución: $_" }
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest prueba.mp4
+          $mtx = "$env:RUNNER_TEMP\mtx"
+          gh release download v1.21.3 -R bluenviron/mediamtx -p "*windows_amd64.zip" -D $mtx
+          if ($LASTEXITCODE -ne 0) { gh release download -R bluenviron/mediamtx -p "*windows_amd64.zip" -D $mtx }
+          Expand-Archive (Get-ChildItem $mtx -Filter *.zip | Select-Object -First 1).FullName -DestinationPath $mtx -Force
+
+      - name: Punta a punta — SP4 con el control prendido y el cliente de prueba
+        id: e2e
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          $mtx = "$env:RUNNER_TEMP\mtx"
+          $m = Start-Process "$mtx\mediamtx.exe" -ArgumentList "`"$mtx\mediamtx.yml`"" -WorkingDirectory $mtx -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\mtx.log"
+          Start-Sleep 3
+          $video = (Resolve-Path prueba.mp4).Path
+          $appArgs = @('--autotest','--control','--server','rtmp://127.0.0.1:1935/live','--name','sp4-control','--x264-preset','superfast','--video',"`"$video`"",'--out',"`"$env:OUT`"")
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
+          # El cliente espera control.json (SP4 lo escribe después de medir apagado y prendido sin clientes).
+          $c = Start-Process node -ArgumentList @('StreamerPro4/streamdeck/tools/prueba-control.mjs', "`"$env:OUT`"") -PassThru -NoNewWindow -RedirectStandardOutput "$env:OUT\cliente.log" -RedirectStandardError "$env:OUT\cliente-err.log"
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); Write-Host "SP4 no terminó en 15 min" }
+          if (-not $c.WaitForExit(60000)) { $c.Kill(); Write-Host "El cliente no terminó" }
+          Stop-Process -Id $m.Id -ErrorAction SilentlyContinue
+          Copy-Item "$env:RUNNER_TEMP\mtx.log" $env:OUT -ErrorAction SilentlyContinue
+          Write-Host "---- cliente"; Get-Content "$env:OUT\cliente.log" -ErrorAction SilentlyContinue; Get-Content "$env:OUT\cliente-err.log" -ErrorAction SilentlyContinue
+          Write-Host "---- control-autotest.json"; Get-Content "$env:OUT\control-autotest.json" -ErrorAction SilentlyContinue
+          $j = Get-Content "$env:OUT\control-autotest.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+          $cj = Get-Content "$env:OUT\cliente.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+          $s = "## Control local (Stream Deck) de punta a punta`n"
+          if ($cj) {
+            $bien = @($cj.revisiones | Where-Object bien).Count
+            $s += "**Cliente del plugin:** $bien de $($cj.revisiones.Count) revisiones bien · tiempos: $($cj.tiempos | ConvertTo-Json -Compress) · estados durante la medida: $($cj.mensajes_durante_la_medida)`n`n"
+            foreach ($r in $cj.revisiones) { $s += "- $(if ($r.bien) {'✅'} else {'❌'}) $($r.nombre)$(if ($r.detalle) {" — $($r.detalle)"})`n" }
+          } else { $s += "sin cliente.json`n" }
+          if ($j) {
+            $s += "`n### Rendimiento (proceso de SP4, $($j.medida_apagado.segundos) s cada una, sin transmitir)`n`n| Control | CPU prom. | CPU máx. | Memoria prom. (MB) | Memoria máx. | Privada prom. | Hilos |`n|---|---|---|---|---|---|---|`n"
+            foreach ($k in 'medida_apagado','medida_prendido_sin_clientes','medida_prendido_con_cliente') {
+              $x = $j.$k; if (-not $x) { continue }
+              $s += "| $k | $($x.cpu_prom) % | $($x.cpu_max) % | $($x.memoria_mb_prom) | $($x.memoria_mb_max) | $($x.privada_mb_prom) | $($x.hilos) |`n"
+            }
+            $s += "`nComandos atendidos: $($j.comandos_atendidos) · conexiones rechazadas: $($j.conexiones_rechazadas) · apagado de fábrica: $($j.apagado_de_fabrica) · apagado al final: $($j.apagado_al_final)`n"
+            if ($j.fallas.Count) { $s += "`n**FALLAS:** $($j.fallas -join '; ')`n" }
+          } else { $s += "`nsin control-autotest.json`n" }
+          $s >> $env:GITHUB_STEP_SUMMARY
+          $code = $p.ExitCode
+          if ($c.ExitCode -ne 0) { Write-Host "El cliente salió con $($c.ExitCode)"; if ($code -eq 0) { $code = 40 } }
+          # Grabación y clip que pidió el cliente: que se lean enteros.
+          foreach ($f in @($j.grabaciones) + @($j.clips)) {
+            if (-not $f) { continue }
+            if (-not (Test-Path $f)) { Write-Host "Falta $f"; $code = 41; continue }
+            $pj = ffprobe -v error -show_entries "format=duration:stream=codec_type,codec_name,width,height" -of json "$f" | ConvertFrom-Json
+            $v = $pj.streams | Where-Object codec_type -eq 'video'
+            $errs = (ffmpeg -v error -i "$f" -f null - 2>&1 | Measure-Object -Line).Lines
+            $dur = [math]::Round([double]$pj.format.duration, 1)
+            $ok = ($v.codec_name -eq 'h264') -and ($dur -ge 3) -and ($errs -eq 0)
+            $line = "- ``$(Split-Path $f -Leaf)`` → $($v.codec_name) $($v.width)x$($v.height), $dur s, errores $errs → $(if ($ok) {'bien'} else {'MAL'})"
+            Write-Host $line; $line >> $env:GITHUB_STEP_SUMMARY
+            if (-not $ok) { $code = 42 }
+          }
+          Remove-Item "$env:OUT\grabaciones\*.mp4" -Force -ErrorAction SilentlyContinue
+          exit $code
+
+      - name: Guardar capturas, registros y resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp4-control
+          path: C:\sp4-control
+          if-no-files-found: ignore
