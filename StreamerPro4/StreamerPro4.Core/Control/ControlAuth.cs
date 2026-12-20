@@ -91,23 +91,28 @@ public sealed class ConfirmGate
     readonly object _lock = new();
     string? _code;
     DateTime _until;
+    long _scope;
 
-    public string Issue(DateTime now)
+    /// <param name="scope">A qué se amarra el código (p. ej. la transmisión que estaba al aire): si al usarlo es otro, no vale.</param>
+    public string Issue(DateTime now, long scope = 0)
     {
         lock (_lock)
         {
             _code = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
             _until = now + Window;
+            _scope = scope;
             return _code;
         }
     }
 
-    /// <summary>true si el código es el último que se dio y no ha vencido. Se gasta (sirve una sola vez).</summary>
-    public bool TryConsume(string? code, DateTime now)
+    /// <summary>true si el código es el último que se dio, no ha vencido y es del mismo <paramref name="scope"/>.
+    /// Se gasta (sirve una sola vez); con otro scope además se anula.</summary>
+    public bool TryConsume(string? code, DateTime now, long scope = 0)
     {
         lock (_lock)
         {
             if (code == null || _code == null) return false;
+            if (scope != _scope) { _code = null; return false; }
             bool ok = now <= _until && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(_code), Encoding.ASCII.GetBytes(code));
             if (ok) _code = null;
             return ok;

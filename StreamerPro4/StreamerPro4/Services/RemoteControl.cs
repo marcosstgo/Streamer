@@ -191,9 +191,9 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
     {
         if (_vm.LiveState == LiveState.Idle) return ControlReply.Success(id, new JsonObject { ["ya"] = true });
         if (_vm.LiveState == LiveState.Stopping) return ControlReply.Fail(id, ControlProtocol.Errors.Busy, _vm.StatusText);
-        if (!_confirm.TryConsume(code, DateTime.UtcNow))
+        if (!_confirm.TryConsume(code, DateTime.UtcNow, _vm.LiveSession))
         {
-            string c = _confirm.Issue(DateTime.UtcNow);
+            string c = _confirm.Issue(DateTime.UtcNow, _vm.LiveSession);
             return ControlReply.Fail(id, ControlProtocol.Errors.Confirm, L.T("s.confirmar.terminar"),
                 new JsonObject { ["confirmacion"] = c, ["segundos"] = (int)ConfirmGate.Window.TotalSeconds });
         }

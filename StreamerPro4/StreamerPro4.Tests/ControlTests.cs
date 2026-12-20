@@ -280,6 +280,20 @@ public class ControlAuthTests
         Assert.False(gate.TryConsume(first, t0.AddSeconds(1))); // solo vale el último
         Assert.True(gate.TryConsume(second, t0.AddSeconds(1)));
     }
+
+    [Fact]
+    public void Stop_confirmation_belongs_to_the_broadcast_it_was_asked_for()
+    {
+        var gate = new ConfirmGate();
+        var t0 = new DateTime(2026, 12, 20, 20, 0, 0);
+        // Pidió terminar la transmisión 1; esa terminó y empezó la 3 (cada inicio y cada fin cambia el número).
+        string code = gate.Issue(t0, scope: 1);
+        Assert.False(gate.TryConsume(code, t0.AddSeconds(2), scope: 3));
+        Assert.False(gate.TryConsume(code, t0.AddSeconds(2), scope: 1)); // y quedó anulado: no revive
+
+        string again = gate.Issue(t0, scope: 3);
+        Assert.True(gate.TryConsume(again, t0.AddSeconds(2), scope: 3));
+    }
 }
 
 /// <summary>El servidor de verdad en 127.0.0.1 con un cliente WebSocket (sin la app).</summary>
@@ -471,6 +485,36 @@ public class ControlServerTests
         for (int i = 0; i < 2000 && s.ClientCount > 0; i++) { s.Publish(big + i + "}"); if (i % 50 == 0) await Task.Delay(10); }
         for (int i = 0; i < 100 && s.ClientCount > 0; i++) await Task.Delay(100);
         Assert.Equal(0, s.ClientCount);
+    }
+
+    [Fact]
+    public async Task Silent_sockets_cannot_pile_up_before_the_handshake()
+    {
+        var (s, _, token) = await StartAsync();
+        await using var _s = s;
+        // Un proceso local abre sockets y no manda nada.
+        var silent = new List<TcpClient>();
+        for (int i = 0; i < ControlServer.MaxPendingHandshakes; i++)
+        {
+            var t = new TcpClient(); await t.ConnectAsync(IPAddress.Loopback, s.Port); silent.Add(t);
+        }
+        await Task.Delay(300);
+        int before = s.Rejected;
+        // El siguiente se cierra enseguida (mucho antes de los 5 s de espera del saludo).
+        using var extra = new TcpClient();
+        await extra.ConnectAsync(IPAddress.Loopback, s.Port);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int n;
+        try { n = await extra.GetStream().ReadAsync(new byte[16]).AsTask().WaitAsync(TimeSpan.FromSeconds(3)); }
+        catch (IOException) { n = 0; }
+        Assert.Equal(0, n);
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"tardó {sw.ElapsedMilliseconds} ms");
+        Assert.True(s.Rejected > before);
+        // Sueltos esos, el plugin entra.
+        foreach (var t in silent) t.Dispose();
+        await Task.Delay(300);
+        using var ws = await ConnectAsync(s.Port, token);
+        Assert.Equal(WebSocketState.Open, ws.State);
     }
 
     [Fact]

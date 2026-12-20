@@ -21,6 +21,10 @@ public interface IControlHandler
 public sealed class ControlServer : IAsyncDisposable
 {
     public const int MaxClients = 8;
+    /// <summary>Conexiones que todavía no pasaron el saludo (sin token comprobado). Las que pasen de aquí se cierran al
+    /// aceptarlas, sin leer nada: un proceso que abre sockets y no manda cabeceras no acumula tareas ni búferes.</summary>
+    public const int MaxPendingHandshakes = 4;
+    int _pending;
     /// <summary>Comandos por segundo por cliente (una botonera manda unos pocos; más es un error o un abuso).</summary>
     public const int MaxCommandsPerSecond = 20;
     const int MaxHeaderBytes = 8 * 1024;
@@ -109,6 +113,14 @@ public sealed class ControlServer : IAsyncDisposable
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
             catch (SocketException) { if (ct.IsCancellationRequested) break; continue; }
+            if (Interlocked.Increment(ref _pending) > MaxPendingHandshakes)
+            {
+                Interlocked.Decrement(ref _pending);
+                Interlocked.Increment(ref _rejected);
+                try { tcp.Client.LingerState = new LingerOption(true, 0); } catch (SocketException) { }
+                tcp.Dispose();
+                continue;
+            }
             var t = Task.Run(() => HandleConnectionAsync(tcp, ct));
             lock (_lock) _connections.Add(t);
             _ = t.ContinueWith(done => { lock (_lock) _connections.Remove(done); }, TaskScheduler.Default);
@@ -121,6 +133,8 @@ public sealed class ControlServer : IAsyncDisposable
         tcp.NoDelay = true;
         var stream = tcp.GetStream();
         Client? client = null;
+        bool pending = true;
+        void HandshakeDone() { if (pending) { pending = false; Interlocked.Decrement(ref _pending); } }
         try
         {
             var req = await ReadRequestAsync(stream, ct);
@@ -131,11 +145,13 @@ public sealed class ControlServer : IAsyncDisposable
             if (problem is { } p)
             {
                 Interlocked.Increment(ref _rejected);
+                if (p.Status != 401) HandshakeDone(); // el 401 ocupa su puesto también durante la espera
                 _log?.Invoke($"Control local: conexión rechazada ({p.Status} {p.Reason})");
                 if (p.Status == 401) await Task.Delay(250, ct); // sin prisa para quien prueba tokens
                 await RejectAsync(stream, p.Status, p.Reason);
                 return;
             }
+            HandshakeDone();
             string accept = ControlAuth.AcceptKey(headers["sec-websocket-key"]);
             var resp = $"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(resp), ct);
@@ -161,6 +177,7 @@ public sealed class ControlServer : IAsyncDisposable
         }
         finally
         {
+            HandshakeDone();
             if (client != null)
             {
                 int count;

@@ -62,12 +62,17 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public EngineState EngineState { get => _engineState; private set { if (Set(ref _engineState, value)) Raise(nameof(EngineText)); } }
 
     LiveState _liveState = LiveState.Idle;
+    /// <summary>Cambia cada vez que una transmisión empieza o termina: la confirmación de TERMINAR desde una botonera
+    /// queda amarrada a la transmisión que estaba al aire cuando se pidió.</summary>
+    public long LiveSession { get; private set; }
     public LiveState LiveState
     {
         get => _liveState;
         private set
         {
+            bool wasIdle = _liveState == LiveState.Idle;
             if (!Set(ref _liveState, value)) return;
+            if (wasIdle != (value == LiveState.Idle)) LiveSession++;
             Raise(nameof(IsLive)); Raise(nameof(IsBusy)); Raise(nameof(CanEditVideo)); Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
             Raise(nameof(HorizontalIsLive)); Raise(nameof(VerticalIsLive)); Raise(nameof(VerticalStatusText)); Raise(nameof(VerticalCanRetry));
         }

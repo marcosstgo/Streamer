@@ -107,7 +107,7 @@ Se manda entero cada vez que algo cambia (mientras haya algún cliente se revisa
   servidor, vertical…). Si algo falta, `no_salio` con el mismo aviso que muestra la app.
 - **Terminar**: en la app el botón pregunta «¿Terminar la transmisión?». Desde la botonera, el primer `vivo.terminar`
   **no termina**: responde `error: "confirmar"` con `confirmacion` (código de un solo uso) y `segundos: 5`. Solo un
-  `vivo.terminar` con ese código, antes de 5 s, termina. Cada código nuevo invalida al anterior. Lo exige SP4, así que
+  `vivo.terminar` con ese código, antes de 5 s, termina. Cada código nuevo invalida al anterior, y el código es de la transmisión que estaba al aire: si esa termina o empieza otra, ya no vale. Lo exige SP4, así que
   ningún cliente se lo puede saltar. El plugin lo muestra como «¿Terminar? Toca otra vez».
 
 ## Seguridad, en corto
@@ -118,8 +118,8 @@ Se manda entero cada vez que algo cambia (mientras haya algún cliente se revisa
 | Una página web abierta en el navegador | Cabecera `Origin` → 403, aunque adivine el puerto y el token |
 | DNS rebinding | `Host` tiene que ser 127.0.0.1/localhost con el puerto |
 | Otro programa de la PC sin el token | 401 (comparación de tiempo constante; 250 ms de espera por intento) |
-| Cliente trabado o abusivo | 16 KB por mensaje, 20 comandos/s, cola de salida limitada (si no lee, se cierra), 8 clientes |
-| Terminar sin querer | Confirmación de dos toques exigida por SP4 |
+| Cliente trabado o abusivo | 16 KB por mensaje, 20 comandos/s, cola de salida limitada (si no lee, se cierra), 8 clientes, y como mucho 4 conexiones a medio saludo (las demás se cierran al aceptarlas) |
+| Terminar sin querer | Confirmación de dos toques exigida por SP4, amarrada a la transmisión que estaba al aire (si esa termina o empieza otra, el código ya no vale) |
 
 El token vive cifrado con DPAPI en `ajustes.json`; en el plugin lo guarda Stream Deck en sus ajustes globales (en la
 misma PC). El plugin nunca lo escribe en su registro (nivel `info`, sin `trace`).
