@@ -246,6 +246,9 @@ public sealed partial class AutoTest
         await Task.Delay(1000);
         _result["mezclador_1600"] = MixerLayout();
 
+        // Monitor de lado: 1080×1920 y 720×1280 (150 %), apilada; y de vuelta a ancha, igualita.
+        await CheckAdaptiveLayout();
+
         var add = _window.AddSourceOfKind(SourceKind.Game, modal: false);
         if (add != null)
         {

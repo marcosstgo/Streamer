@@ -45,6 +45,8 @@ public partial class MainWindow : Window
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
         InitLayoutTools();
         InitVertical();
+        InitAdaptive();
+        InitPlacement();
 
         SourceInitialized += (_, _) =>
         {
@@ -351,6 +353,7 @@ public partial class MainWindow : Window
         if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.cerrarenvivo"))) { e.Cancel = true; return; }
         e.Cancel = true;
         IsEnabled = false;
+        SaveBounds();
         CompositionTarget.Rendering -= OnFrame;
         if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
         _vm.Dispose();

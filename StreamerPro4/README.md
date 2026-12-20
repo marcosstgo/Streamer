@@ -406,6 +406,44 @@ Main 1080×1920 30 fps, sin cuadros B, AAC 48 kHz). Cortar solo el vertical: el 
 solo: codificadores `sp4-video-v` y `sp4-audio-v`, nada del horizontal. **Falta medir en la PC** con tarjeta y NVENC
 doble (dos sesiones de NVENC), y probar TikTok de verdad.
 
+## Monitor de lado (ventana angosta o vertical)
+
+Para tener el juego en el monitor principal y Streamer Pro en un segundo monitor de lado (1080×1920). Con la ventana
+más angosta que 1180 DIP, o más alta que ancha, todo se apila (`MainWindow.Adaptive.cs`):
+
+- **Arriba, la vista previa a todo el ancho** con la proporción del lienzo (16:9). En «Horizontal + Vertical» las dos
+  van lado a lado y del mismo alto; en «Vertical» solo, la del vertical centrada. Nunca pasa de ~46 % del alto.
+- **En medio**, si cabe todo con el mezclador entero (1080×1920 al 100 %): escenas | fuentes lado a lado y debajo el
+  mezclador completo (las tarjetas pasan a menos columnas). La actividad va como tercera columna si la ventana tiene
+  960 DIP o más; si no, debajo del mezclador.
+- **Si no cabe** (1080×1920 al 125 o 150 %, media pantalla 1080×960, o «Vertical» solo, que usa más alto): pestañas
+  **Mezclador | Escenas y fuentes** (| Actividad, si es angosta) y la que se ve usa todo el alto. El medio ya no se
+  desliza entero; si al mezclador le faltan filas, se desliza solo él y empieza en su primera fila. Se escoge sola
+  según el alto que hay, y sin relojes: se decide cuando cambia el tamaño.
+- **Abajo, fija, la transmisión**: destino | SALIR EN VIVO, y los cuatro datos con la gráfica.
+- Menos de 1000 DIP: la barra de la fuente escogida (plantillas, centrar, estilo, color) baja a su propia fila en la
+  vista previa. Menos de 980: la plataforma y el lienzo salen solo en la tarjeta de transmisión (no en el título).
+
+Son los mismos controles reacomodados: al volver a ancha se repone exactamente lo que había (dónde estaba cada uno, sus
+valores y las filas y columnas). No hay relojes ni dibujo de más: solo responde al cambio de tamaño, también al pasar
+la ventana a otro monitor con otra escala. Ancho mínimo 680 DIP (un 1080×1920 al 150 % da 720).
+
+**Dónde abre**: al cerrar se guarda en `ajustes.json` (`Window`: rectángulo normal en píxeles físicos y si estaba
+maximizada) y al abrir vuelve ahí, en el monitor que más tapaba la ventana; si ese monitor ya no está, centrada en la
+principal (achicada si no cabe). La primera vez (sin nada guardado) cabe en la pantalla principal y, si es de lado, la llena.
+
+**Por qué pestañas (20-dic-2026):** se compararon tres acomodos en el CI con las mismas medidas: A = todo apilado (el
+anterior), B = pestañas solo si no cabe, C = pestañas siempre. Al 125 % (864×1536), A dejaba ver 264 de 504 px del
+mezclador y el medio se deslizaba 243 px (las tarjetas quedaban cortadas a media altura); B deja ver 436 de 504 sin
+deslizar el medio, y las escenas y fuentes con 503 px de alto en su pestaña. Al 100 % B y A son idénticos (cabe todo),
+y C escondía escenas y fuentes sin necesidad. Ganó B.
+
+El autotest (capturas `80`–`88`) pone la ventana a 1600×900, 1080×1920, 720×1280, 864×1536 (1080×1920 al 100, 150 y
+125 %, con la pestaña Escenas y fuentes también) y 1080×960, en «Horizontal», en «Horizontal + Vertical» y (1080×1920) en «Vertical», y revisa que ningún botón se salga por los lados (de la ventana ni
+de su tarjeta), que SALIR EN VIVO se vea entero, que la vista previa ocupe ≥ 92 % del ancho en 16:9, que con pestañas
+el medio no se deslice, que 1080×1920 en «Horizontal» no use pestañas y que la ancha
+quede igualita al volver. Al reabrir revisa que la ventana abrió donde se cerró (ajustada a los monitores del runner).
+
 ## Cómo está armado
 
 ```

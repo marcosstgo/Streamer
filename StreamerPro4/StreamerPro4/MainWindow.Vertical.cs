@@ -118,7 +118,7 @@ public partial class MainWindow
         double W = Math.Max(0, MarcoEscenario.ActualWidth - 14), H = Math.Max(0, MarcoEscenario.ActualHeight - 14);
         var f = _vm.Format;
         const double label = 26, edge = 4, gap = 12;
-        double hAspect = _vm.Settings.Width > 0 && _vm.Settings.Height > 0 ? (double)_vm.Settings.Width / _vm.Settings.Height : 16.0 / 9.0;
+        double hAspect = CanvasAspect;
         const double vAspect = 9.0 / 16.0;
 
         bool showH = f.HasHorizontal(), showV = f.HasVertical();
