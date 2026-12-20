@@ -105,7 +105,8 @@ public partial class App : Application
         if (ReportService.UncleanSession is { } unclean && !options.AnyAutoTest)
             window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => window.AskCrashReport(unclean));
 
-        if (options.AutoTest && options.Red) _ = new AutoTestRed(window, studio, options).RunAsync();
+        if (options.AutoTest && options.Demo) _ = new AutoTestDemo(window, studio, options).RunAsync();
+        else if (options.AutoTest && options.Red) _ = new AutoTestRed(window, studio, options).RunAsync();
         else if (options.AutoTest && options.Control) _ = new AutoTestControl(window, studio, options).RunAsync();
         else if (options.AutoTest) _ = new AutoTest(window, studio, options).RunAsync();
         else if (options.AutoTestReopen) _ = new AutoTestReopen(window, studio, options).RunAsync();

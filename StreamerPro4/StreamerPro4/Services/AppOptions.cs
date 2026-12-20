@@ -30,6 +30,8 @@ public sealed class AppOptions
     public bool Red { get; private set; }
     /// <summary>--control (con --autotest): la prueba del control local de Stream Deck (ver AutoTestControl).</summary>
     public bool Control { get; private set; }
+    /// <summary>--demo (con --autotest): el recorrido del video de promoción (ver AutoTestDemo), sin medir nada.</summary>
+    public bool Demo { get; private set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
     /// <summary>Canal de pruebas de Corillo por RTMPS (como sale la app de fábrica); «rtmp://media.corillo.live/pruebas» también sirve.</summary>
@@ -84,6 +86,7 @@ public sealed class AppOptions
                 case "--autotest-reopen": o.AutoTestReopen = true; break;
                 case "--red": o.Red = true; break;
                 case "--control": o.Control = true; break;
+                case "--demo": o.Demo = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
