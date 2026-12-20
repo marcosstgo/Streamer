@@ -21,6 +21,25 @@ public sealed class AutoTestReopen
 
     public AutoTestReopen(MainWindow window, StudioViewModel vm, AppOptions o) { _window = window; _vm = vm; _o = o; }
 
+    /// <summary>La ventana abrió donde se cerró (ajustes.json → Window), ajustada a los monitores que hay.</summary>
+    void CheckBounds()
+    {
+        var saved = _window.SavedBounds;
+        var now = ScreenAreas.WindowRect(new System.Windows.Interop.WindowInteropHelper(_window).Handle);
+        var (areas, primary) = ScreenAreas.WorkAreas();
+        PixelRect? expected = saved == null ? null : WindowFit.Fit(saved, areas, primary);
+        _result["ventana"] = new
+        {
+            guardada = saved?.Rect.ToString() ?? "nada",
+            esperada = expected?.ToString() ?? "",
+            abrio = now?.ToString() ?? "",
+            monitores = areas.Select(a => a.ToString()).ToList(),
+        };
+        AppLog.Info($"Autotest (reabrir): ventana guardada {saved?.Rect.ToString() ?? "nada"}, esperada {expected}, abrió {now}");
+        if (saved == null) _failures.Add("ventana: al cerrar no se guardó dónde estaba");
+        else if (now != expected) _failures.Add($"ventana: abrió en {now}, se esperaba {expected}");
+    }
+
     public async Task RunAsync()
     {
         int code = 1;
@@ -39,6 +58,7 @@ public sealed class AutoTestReopen
 
     async Task<int> RunCore()
     {
+        CheckBounds();
         _window.Width = 1600; _window.Height = 900; _window.Left = 0; _window.Top = 0;
         for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
         if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }

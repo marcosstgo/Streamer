@@ -5,7 +5,7 @@ name: Streamer Pro 4
 # Una corrida a la vez: el destino es el servidor real.
 on:
   push:
-    branches: [streamer-pro-4]
+    branches: [streamer-pro-4, sp4-vertical-ui]
     tags: ['v4*']   # una etiqueta v4.x crea la beta (prerelease) con el zip y su .sha256
   workflow_dispatch: {}
 
@@ -243,6 +243,7 @@ jobs:
             if ($j.escuchar) { $e = $j.escuchar; $summary += "- escuchar: video tipo $($e.video.tipo_prendido) prendido, nivel $($e.video.nivel_sin_db) → $($e.video.nivel_con_db) dB; juego $($e.juego.tipo_prendido)/$($e.juego.tipo_apagado); aviso de eco $($e.escritorio_aviso_eco); aparatos [$($e.lista_escuchar_por -join ' | ')]`n" }
             if ($j.lista_videos) { $lv = $j.lista_videos; $summary += "- lista de videos: $($lv.videos) videos, en pausa al agregar $($lv.en_pausa_al_agregar); solo pasó a $($lv.avanzo_solo_a); siguiente $($lv.siguiente) → $($lv.siguiente_otra_vez) (vueltas $($lv.vueltas_botones)); anterior $($lv.anterior); vuelta sola $($lv.vuelta_sola); misma caja $($lv.misma_caja)`n" }
             $summary += "- volver a abrir: $reabrir`n"
+            if ($j.disposicion) { $d = $j.disposicion; $summary += "- de lado: 1080x1920 vista previa $($d.'1080x1920'.vista_previa -join '×') ($($d.'1080x1920'.ancho_vista_previa) del ancho), 720x1280 $($d.'720x1280'.vista_previa -join '×'); ancha igual al volver: $($d.ancha_igual_al_volver)`n" }
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
             $summary += "- RTMPS: $($j.rtmps); mezclador 1600: $($j.mezclador_1600.columnas) columnas de $($j.mezclador_1600.ancho_tarjeta) px; 1280: $($j.mezclador_1280.columnas) columnas`n"
             if ($j.musica) { $summary += "- música: $($j.musica.canciones) canciones, $($j.musica.empezadas) empezadas, $($j.musica.avances_por_fin) avances por media_ended, tocadas [$($j.musica.tocadas -join ',')]`n" }

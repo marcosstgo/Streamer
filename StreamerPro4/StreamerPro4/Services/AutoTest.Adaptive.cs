@@ -1,0 +1,180 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using StreamerPro4.Core;
+
+namespace StreamerPro4.Services;
+
+/// <summary>
+/// Ventana de lado (monitor vertical): la app en 1080×1920 (escala 100 %) y 720×1280 (1080×1920 al 150 %), en
+/// «Horizontal» y en «Horizontal + Vertical», y de vuelta a 1600×900. Revisa que nada se salga por los lados, que
+/// SALIR EN VIVO se vea entero, que la vista previa ocupe el ancho con su proporción y que la ancha quede igualita.
+/// Capturas 70–76.
+/// </summary>
+public sealed partial class AutoTest
+{
+    async Task CheckAdaptiveLayout()
+    {
+        var r = new Dictionary<string, object>();
+        _result["disposicion"] = r;
+        try
+        {
+            var format = _vm.Format;
+            if (format != OutputFormat.Horizontal) _window.SelectFormat(OutputFormat.Horizontal);
+            // Una fuente de imagen escogida: así sale también la barra de posición y estilo de la vista previa.
+            var selected = _vm.SelectedSource;
+            _vm.SelectedSource = _vm.Sources.FirstOrDefault(s => !s.Config.IsAudioOnly) ?? selected;
+
+            await Size(1600, 900, "70-ancha-1600x900.png", r);
+            var before = Bounds();
+            await Size(1080, 1920, "71-de-lado-1080x1920.png", r);
+            await Size(720, 1280, "72-de-lado-720x1280.png", r);
+            await Size(864, 1536, "73-de-lado-864x1536.png", r); // 1080×1920 al 125 %
+            _window.SelectFormat(OutputFormat.Both);
+            await Size(1080, 1920, "74-de-lado-1080x1920-ambos.png", r);
+            await Size(720, 1280, "75-de-lado-720x1280-ambos.png", r);
+            _window.SelectFormat(OutputFormat.Horizontal);
+            await Size(1600, 900, "76-ancha-otra-vez.png", r);
+
+            // La ancha queda exactamente igual que antes de apilarla.
+            var after = Bounds();
+            var moved = before.Where(kv => !after.TryGetValue(kv.Key, out var a) || !Near(a, kv.Value)).Select(kv => $"{kv.Key} {kv.Value} → {after.GetValueOrDefault(kv.Key)}").ToList();
+            r["ancha_igual_al_volver"] = moved.Count == 0;
+            if (moved.Count > 0) _failures.Add("disposición: al volver a ancha cambió " + string.Join("; ", moved));
+            AppLog.Info($"Autotest disposición: ancha igual al volver: {moved.Count == 0}{(moved.Count > 0 ? " (" + string.Join("; ", moved) + ")" : "")}");
+
+            _vm.SelectedSource = selected;
+            if (format != _vm.Format) _window.SelectFormat(format);
+            await Task.Delay(800);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Autotest disposición", ex);
+            _failures.Add("disposición: excepción: " + ex.Message);
+        }
+    }
+
+    static bool Near(Rect a, Rect b) => Math.Abs(a.X - b.X) < 0.6 && Math.Abs(a.Y - b.Y) < 0.6 && Math.Abs(a.Width - b.Width) < 0.6 && Math.Abs(a.Height - b.Height) < 0.6;
+
+    /// <summary>Dónde está cada tarjeta y botón principal (DIP, relativo a la ventana).</summary>
+    Dictionary<string, Rect> Bounds()
+    {
+        var d = new Dictionary<string, Rect>();
+        foreach (var name in new[] { "TarjetaEscenas", "TarjetaFuentes", "TarjetaEscenario", "TarjetaMezclador", "TarjetaTransmision", "TarjetaActividad",
+                     "BotonVivo", "MarcoEscenario", "DatosTransmision", "TarjetaGrafica", "TarjetaDestino", "BarraFuente", "Vista", "TituloLienzo" })
+            if (_window.FindName(name) is FrameworkElement e && e.IsVisible) d[name] = BoundsOf(e);
+        return d;
+    }
+
+    Rect BoundsOf(FrameworkElement e) => e.TransformToAncestor(_window).TransformBounds(new Rect(e.RenderSize));
+
+    async Task<object> Size(double w, double h, string shot, Dictionary<string, object> r)
+    {
+        _window.Width = w; _window.Height = h;
+        _window.Left = 0; _window.Top = 0;
+        await Task.Delay(1500);
+        _window.UpdateLayout();
+        await Screenshot.SaveSettledAsync(_window, System.IO.Path.Combine(_o.OutDir, shot));
+        string key = $"{w:0}x{h:0}{(_vm.Format == OutputFormat.Both ? "_ambos" : "")}";
+        var fails = new List<string>();
+        double W = _window.ActualWidth, H = _window.ActualHeight;
+        bool expectCompact = W < MainWindow.CompactBelowWidth || H > W;
+        if (_window.CompactLayout != expectCompact) fails.Add($"apilada={_window.CompactLayout} (se esperaba {expectCompact})");
+
+        // Nada se sale por los lados: cada botón, casilla o pestaña visible cabe en la ventana y en su tarjeta.
+        int checkedCount = 0;
+        foreach (var c in Visible<ButtonBase>(_window))
+        {
+            checkedCount++;
+            var b = BoundsOf(c);
+            if (b.Left < -0.5 || b.Right > W + 0.5) fails.Add($"«{Label(c)}» se sale de la ventana ({b.Left:0}–{b.Right:0} de {W:0})");
+            else if (Card(c) is { } card && (BoundsOf(card) is var cb) && (b.Left < cb.Left - 0.5 || b.Right > cb.Right + 0.5))
+                fails.Add($"«{Label(c)}» se sale de {card.Name} ({b.Left:0}–{b.Right:0}, tarjeta {cb.Left:0}–{cb.Right:0})");
+        }
+        // Lo que no se debe tapar entre sí en la cabecera de la vista previa: la barra de la fuente y lo de la derecha.
+        var bar = (FrameworkElement)_window.FindName("BarraFuente");
+        var vista = (FrameworkElement)_window.FindName("Vista");
+        var stageCard = (FrameworkElement)_window.FindName("TarjetaEscenario");
+        if (bar.IsVisible)
+        {
+            var bb = BoundsOf(bar);
+            var sc = BoundsOf(stageCard);
+            if (bb.Left < sc.Left || bb.Right > sc.Right) fails.Add($"la barra de la fuente se sale de la vista previa ({bb.Left:0}–{bb.Right:0})");
+            var fps = BoundsOf((FrameworkElement)_window.FindName("BotonVistaPrevia"));
+            if (bb.IntersectsWith(fps)) fails.Add("la barra de la fuente tapa el botón de la vista previa");
+        }
+
+        // SALIR EN VIVO se ve entero (no queda fuera ni deslizado fuera de la vista).
+        var live = (FrameworkElement)_window.FindName("BotonVivo");
+        var lb = BoundsOf(live);
+        bool liveVisible = live.IsVisible && lb.Left >= 0 && lb.Top >= 0 && lb.Right <= W + 0.5 && lb.Bottom <= H + 0.5 && lb.Height >= 40;
+        if (!liveVisible) fails.Add($"SALIR EN VIVO no se ve entero ({lb})");
+
+        // La vista previa: a todo el ancho y con su proporción.
+        var body = BoundsOf((FrameworkElement)_window.FindName("Cuerpo"));
+        var vb = BoundsOf(vista);
+        double share = 0;
+        if (_window.CompactLayout)
+        {
+            if (_vm.Format == OutputFormat.Horizontal)
+            {
+                share = vb.Width / body.Width;
+                double aspect = vb.Height > 0 ? vb.Width / vb.Height : 0;
+                if (share < 0.92) fails.Add($"la vista previa ocupa {share:P0} del ancho");
+                if (Math.Abs(aspect - 16.0 / 9.0) > 0.03) fails.Add($"la vista previa no queda 16:9 ({vb.Width:0}×{vb.Height:0})");
+            }
+            else
+            {
+                var pv = BoundsOf((FrameworkElement)_window.FindName("PanelV"));
+                var ph = BoundsOf((FrameworkElement)_window.FindName("PanelH"));
+                share = (pv.Right - ph.Left) / body.Width;
+                if (share < 0.9) fails.Add($"las dos vistas previas ocupan {share:P0} del ancho");
+                if (Math.Abs(pv.Height - ph.Height) > 1) fails.Add("las dos vistas previas no quedan del mismo alto");
+            }
+            if (vb.Bottom > lb.Top) fails.Add("la vista previa y SALIR EN VIVO se tapan");
+        }
+        // El mezclador sin barra de lado.
+        var mixer = MixerLayout();
+
+        var (pw, ph2) = _vm.PreviewCreated ? ((Controls.PreviewHost)vista).ClientSize() : (0, 0);
+        r[key] = new
+        {
+            ventana = new[] { Math.Round(W), Math.Round(H) },
+            apilada = _window.CompactLayout,
+            controles_revisados = checkedCount,
+            vista_previa = new[] { Math.Round(vb.Width), Math.Round(vb.Height) },
+            vista_previa_px = new[] { pw, ph2 },
+            ancho_vista_previa = Math.Round(share, 3),
+            en_vivo = new[] { Math.Round(lb.Left), Math.Round(lb.Top), Math.Round(lb.Width), Math.Round(lb.Height) },
+            mezclador = mixer,
+            fallas = fails,
+        };
+        AppLog.Info($"Autotest disposición {key}: apilada={_window.CompactLayout}, {checkedCount} controles, vista previa {vb.Width:0}×{vb.Height:0} ({share:P0}), EN VIVO en {lb.Top:0}–{lb.Bottom:0} de {H:0}; {(fails.Count == 0 ? "bien" : string.Join("; ", fails))}");
+        foreach (var f in fails) _failures.Add($"disposición {key}: {f}");
+        return r[key];
+    }
+
+    static IEnumerable<T> Visible<T>(DependencyObject root) where T : FrameworkElement
+    {
+        int n = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+        {
+            var c = VisualTreeHelper.GetChild(root, i);
+            if (c is UIElement { IsVisible: false }) continue;
+            if (c is T t && t.ActualWidth > 0) yield return t;
+            foreach (var x in Visible<T>(c)) yield return x;
+        }
+    }
+
+    /// <summary>La tarjeta («Tarjeta…») donde está un control, si está en una.</summary>
+    static FrameworkElement? Card(DependencyObject c)
+    {
+        for (var p = VisualTreeHelper.GetParent(c); p != null; p = VisualTreeHelper.GetParent(p))
+            if (p is FrameworkElement { Name: { } n } fe && n.StartsWith("Tarjeta", StringComparison.Ordinal)) return fe;
+        return null;
+    }
+
+    static string Label(FrameworkElement c) =>
+        !string.IsNullOrEmpty(c.Name) ? c.Name : c is ContentControl { Content: string s } ? s : c.ToolTip as string ?? c.GetType().Name;
+}

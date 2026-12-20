@@ -57,6 +57,7 @@ public partial class App : Application
 
         var studio = new StudioViewModel(options);
         var window = new MainWindow(studio);
+        window.UseBounds(settings.Window);
         MainWindow = window;
         window.Show();
 

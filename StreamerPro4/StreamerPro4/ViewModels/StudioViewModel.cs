@@ -633,6 +633,14 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Dónde estaba la ventana al cerrar (monitor, tamaño, maximizada): se guarda en ajustes.json.</summary>
+    public void SaveWindowBounds(WindowBounds b)
+    {
+        if (Store == null || Settings == null || Equals(Settings.Window, b)) return;
+        Settings.Window = b;
+        try { Store.SaveSettings(Settings); } catch (Exception ex) { AppLog.Error("No se pudieron guardar los ajustes", ex); }
+    }
+
     bool _minimized;
     /// <summary>Ventana minimizada: tampoco se dibuja la vista previa.</summary>
     public void SetMinimized(bool minimized)

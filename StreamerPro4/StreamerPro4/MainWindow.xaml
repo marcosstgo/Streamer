@@ -4,7 +4,7 @@
         xmlns:c="clr-namespace:StreamerPro4.Controls"
         xmlns:vm="clr-namespace:StreamerPro4.ViewModels"
         Title="Streamer Pro 4"
-        Width="1600" Height="900" MinWidth="1180" MinHeight="700"
+        Width="1600" Height="900" MinWidth="680" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource B.Fondo}"
         Foreground="{StaticResource B.Texto}"
@@ -316,10 +316,13 @@
                     <Border Background="{StaticResource B.AcentoDegradado}" CornerRadius="6" Padding="7,1,7,2" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="4" FontSize="13" FontWeight="Bold" Foreground="White"/>
                     </Border>
-                    <Border Width="1" Height="20" Background="{StaticResource B.Borde}" Margin="16,0"/>
-                    <TextBlock Text="{Binding PlatformText}" Style="{StaticResource T.Suave}" VerticalAlignment="Center" FontWeight="Medium"/>
-                    <Ellipse Width="3" Height="3" Fill="{StaticResource B.Texto3}" Margin="10,1,10,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding CanvasText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
+                    <!-- Plataforma y lienzo: en una ventana angosta no caben (salen igual en la tarjeta de transmisión) -->
+                    <StackPanel x:Name="TituloLienzo" Orientation="Horizontal">
+                        <Border Width="1" Height="20" Background="{StaticResource B.Borde}" Margin="16,0"/>
+                        <TextBlock Text="{Binding PlatformText}" Style="{StaticResource T.Suave}" VerticalAlignment="Center" FontWeight="Medium"/>
+                        <Ellipse Width="3" Height="3" Fill="{StaticResource B.Texto3}" Margin="10,1,10,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding CanvasText}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Estado en vivo (pastilla) -->
@@ -352,8 +355,10 @@
                 </StackPanel>
             </Grid>
 
-            <!-- ================= Cuerpo ================= -->
-            <Grid Grid.Row="1" Margin="14,14,14,10">
+            <!-- ================= Cuerpo =================
+                 Ancha: escenas y fuentes | vista previa y mezclador | transmisión.
+                 Angosta o de lado (p. ej. un monitor de 1080×1920): todo apilado; ver MainWindow.Adaptive.cs. -->
+            <Grid x:Name="Cuerpo" Grid.Row="1" Margin="14,14,14,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="292"/>
                     <ColumnDefinition Width="*"/>
@@ -361,14 +366,14 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Columna izquierda: escenas y fuentes -->
-                <Grid Grid.Column="0" Margin="0,0,14,0">
+                <Grid x:Name="ColumnaIzq" Grid.Column="0" Margin="0,0,14,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="0.85*"/>
                         <RowDefinition Height="14"/>
                         <RowDefinition Height="1.15*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Style="{StaticResource Tarjeta}" Padding="12">
+                    <Border x:Name="TarjetaEscenas" Style="{StaticResource Tarjeta}" Padding="12">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" Margin="4,0,0,10">
                                 <TextBlock Text="{DynamicResource s.escenas}" Style="{StaticResource T.Seccion}"/>
@@ -386,7 +391,7 @@
                         </DockPanel>
                     </Border>
 
-                    <Border Grid.Row="2" Style="{StaticResource Tarjeta}" Padding="12">
+                    <Border x:Name="TarjetaFuentes" Grid.Row="2" Style="{StaticResource Tarjeta}" Padding="12">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" Margin="4,0,0,10">
                                 <TextBlock Text="{DynamicResource s.fuentes}" Style="{StaticResource T.Seccion}"/>
@@ -450,7 +455,7 @@
                 </Grid>
 
                 <!-- Centro: vista previa y mezclador -->
-                <Grid Grid.Column="1">
+                <Grid x:Name="ColumnaCentro" Grid.Column="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -474,14 +479,19 @@
                     </Border>
 
                     <!-- Escenario: la vista previa de libobs -->
-                    <Border Grid.Row="1" Style="{StaticResource Tarjeta}" Padding="0">
+                    <Border x:Name="TarjetaEscenario" Grid.Row="1" Style="{StaticResource Tarjeta}" Padding="0">
                         <Grid>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="46"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Grid Margin="16,0,12,0">
+                            <Grid x:Name="CabeceraEscenario" Margin="16,0,12,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46"/>
+                                    <!-- Ventana angosta: la barra de la fuente escogida baja aquí (no cabe al lado del nombre) -->
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -862,7 +872,7 @@
                     </Border>
 
                     <!-- Mezclador -->
-                    <Border Grid.Row="3" Style="{StaticResource Tarjeta}" Padding="14,12,14,12">
+                    <Border x:Name="TarjetaMezclador" Grid.Row="3" Style="{StaticResource Tarjeta}" Padding="14,12,14,12">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" Margin="2,0,0,10">
                                 <StackPanel Orientation="Horizontal">
@@ -990,19 +1000,27 @@
                 </Grid>
 
                 <!-- Derecha: transmisión -->
-                <Grid Grid.Column="2" Margin="14,0,0,0">
+                <Grid x:Name="ColumnaDer" Grid.Column="2" Margin="14,0,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="14"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Style="{StaticResource Tarjeta}" Padding="16">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource s.transmision}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
+                    <Border x:Name="TarjetaTransmision" Style="{StaticResource Tarjeta}" Padding="16">
+                        <!-- Ancha: una columna. Angosta: destino | EN VIVO arriba y los datos y la gráfica abajo. -->
+                        <Grid x:Name="RejillaTransmision">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="TituloTransmision" Text="{DynamicResource s.transmision}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
 
                             <!-- Destino: uno por lienzo (horizontal y vertical), cada uno con su estado -->
-                            <Border x:Name="TarjetaDestino" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10">
+                            <Border x:Name="TarjetaDestino" Grid.Row="1" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10">
                                 <StackPanel>
                                 <Grid x:Name="DestinoH" Visibility="{Binding ShowsHorizontal, Converter={StaticResource BoolVis}}">
                                     <Grid.ColumnDefinitions>
@@ -1068,7 +1086,7 @@
                             </Border>
 
                             <!-- Botón EN VIVO -->
-                            <Button x:Name="BotonVivo" Margin="0,14,0,0" Height="62" Click="Vivo_Click" Cursor="Hand" FocusVisualStyle="{x:Null}">
+                            <Button x:Name="BotonVivo" Grid.Row="2" Margin="0,14,0,0" Height="62" Click="Vivo_Click" Cursor="Hand" FocusVisualStyle="{x:Null}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Grid>
@@ -1107,7 +1125,7 @@
                             </Button>
 
                             <!-- Datos -->
-                            <UniformGrid Columns="2" Margin="-4,12,-4,0">
+                            <UniformGrid x:Name="DatosTransmision" Grid.Row="3" Columns="2" Margin="-4,12,-4,0">
                                 <Border Style="{StaticResource Dato}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource s.stats.tiempo}" Style="{StaticResource DatoEtiqueta}"/>
@@ -1141,20 +1159,20 @@
                             </UniformGrid>
 
                             <!-- Gráfica del bitrate -->
-                            <Border Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10" Margin="0,8,0,0">
-                                <StackPanel>
-                                    <Grid>
+                            <Border x:Name="TarjetaGrafica" Grid.Row="4" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10" Margin="0,8,0,0">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top">
                                         <TextBlock Text="{DynamicResource s.stats.grafica}" Style="{StaticResource DatoEtiqueta}"/>
                                         <TextBlock Text="{Binding EncoderText}" Style="{StaticResource T.Tenue}" FontSize="10.5" HorizontalAlignment="Right"/>
                                     </Grid>
                                     <c:Sparkline x:Name="Grafica" Height="46" Margin="0,8,0,0"/>
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
-                        </StackPanel>
+                        </Grid>
                     </Border>
 
                     <!-- Actividad -->
-                    <Border Grid.Row="2" Style="{StaticResource Tarjeta}" Padding="16,14,10,10">
+                    <Border x:Name="TarjetaActividad" Grid.Row="2" Style="{StaticResource Tarjeta}" Padding="16,14,10,10">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="{DynamicResource s.actividad}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1163,6 +1181,21 @@
                         </DockPanel>
                     </Border>
                 </Grid>
+
+                <!-- Solo en la ventana angosta o de lado (escondido no cuesta nada): escenas, fuentes, mezclador y actividad
+                     entre la vista previa y la transmisión; si no caben, esto se desliza (la vista previa y EN VIVO no). -->
+                <ScrollViewer x:Name="MedioCompacto" Grid.ColumnSpan="3" Visibility="Collapsed" Focusable="False"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid x:Name="RejillaCompacta">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="260"/>
+                            <RowDefinition Height="14"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="0"/>
+                            <RowDefinition Height="0"/>
+                        </Grid.RowDefinitions>
+                    </Grid>
+                </ScrollViewer>
             </Grid>
 
             <!-- ================= Barra de estado ================= -->

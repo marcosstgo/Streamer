@@ -70,6 +70,9 @@ public sealed class AppSettings
     /// <summary>Bitrate del vertical (1080×1920): 4500 kbps de fábrica (lo que piden TikTok y Corillo).</summary>
     public int VerticalBitrateKbps { get; set; } = 4500;
 
+    /// <summary>Dónde estaba la ventana al cerrar (monitor, tamaño, maximizada). Falta = centrada en la principal.</summary>
+    public WindowBounds? Window { get; set; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
 
@@ -92,11 +95,11 @@ public sealed class AppSettings
         nameof(VerticalBitrateKbps), nameof(ProtectedKey), nameof(ProtectedKeys),
     };
 
-    /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos).</summary>
+    /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>
     public static readonly string[] KeptOutsideSettings =
     {
         nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
-        nameof(RecentBorderColors),
+        nameof(RecentBorderColors), nameof(Window),
     };
 
     /// <summary>
