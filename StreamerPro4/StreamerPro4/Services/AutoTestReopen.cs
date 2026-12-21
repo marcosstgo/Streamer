@@ -50,7 +50,7 @@ public sealed class AutoTestReopen
         _result["cierre_inesperado"] = new { detectado = u != null, version = u?.Version ?? "" };
         AppLog.Info($"Autotest (reabrir): cierre inesperado detectado = {u != null} ({u?.Version})");
         if (u == null || u.Version != "4.0.0-prueba-cierre") { _failures.Add("no se notó el cierre inesperado de la vez anterior"); return; }
-        var ask = new Windows.PromptWindow(L.F("s.informe.preguntar", u.Version, u.StartedUtc.ToLocalTime().ToString("g")), null,
+        var ask = new Windows.PromptWindow(L.F("s.informe.preguntar", u.Version, ReportService.When(u)), null,
             L.T("s.informe.preguntar.si"), L.T("s.informe.preguntar.no")) { Owner = _window };
         ask.Show();
         await Task.Delay(700);

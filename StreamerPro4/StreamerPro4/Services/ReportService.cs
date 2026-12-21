@@ -249,4 +249,7 @@ public static class ReportService
         ["version"] = u.Version,
         ["abierta"] = u.StartedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
     };
+
+    /// <summary>Hora en que abrió la sesión que se cayó, igual en cualquier idioma y región.</summary>
+    public static string When(SessionInfo s) => s.StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 }
