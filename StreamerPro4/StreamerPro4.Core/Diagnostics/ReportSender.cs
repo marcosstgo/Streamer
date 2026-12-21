@@ -46,7 +46,10 @@ public static class ReportSender
         HttpMessageHandler? handler = null, TimeSpan? attemptTimeout = null, TimeSpan? retryDelay = null, CancellationToken ct = default)
     {
         if (!IsUsableUrl(url)) return new SendResult(SendOutcome.BadUrl);
-        using var http = handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        // Sin seguir redirecciones: un 307/308 reenviaría el informe a otro servidor que la persona no escogió.
+        using var http = handler == null
+            ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }, disposeHandler: true)
+            : new HttpClient(handler, disposeHandler: false);
         http.Timeout = Timeout.InfiniteTimeSpan; // el límite va por intento (abajo)
         SendResult last = new(SendOutcome.NoConnection);
         for (int attempt = 0; attempt < 2; attempt++)

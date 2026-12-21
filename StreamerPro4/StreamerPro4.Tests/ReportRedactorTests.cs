@@ -468,6 +468,35 @@ public class ReportSenderTests
     }
 
     [Fact]
+    public async Task No_sigue_redirecciones_a_otro_servidor()
+    {
+        // Servidor real en la PC (el manejador de verdad, no uno de prueba): responde 307 hacia otro puerto.
+        var otro = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); otro.Start();
+        var srv = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); srv.Start();
+        int otroPort = ((IPEndPoint)otro.LocalEndpoint).Port, port = ((IPEndPoint)srv.LocalEndpoint).Port;
+        int llegaronAlOtro = 0;
+        var aceptarOtro = Task.Run(async () => { try { using var c = await otro.AcceptTcpClientAsync(); Interlocked.Increment(ref llegaronAlOtro); } catch { } });
+        var atender = Task.Run(async () =>
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                using var c = await srv.AcceptTcpClientAsync();
+                var st = c.GetStream(); var buf = new byte[65536];
+                await Task.Delay(100); _ = await st.ReadAsync(buf);
+                var resp = Encoding.ASCII.GetBytes($"HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:{otroPort}/robado\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                await st.WriteAsync(resp); await st.FlushAsync();
+            }
+        });
+        var r = await ReportSender.SendAsync($"http://127.0.0.1:{port}/api/sp4/informe", new byte[] { 1, 2, 3 }, "SP4-7K2Q", "prueba",
+            attemptTimeout: TimeSpan.FromSeconds(5), retryDelay: TimeSpan.Zero);
+        await Task.Delay(300);
+        otro.Stop(); srv.Stop();
+        Assert.False(r.Ok);
+        Assert.Equal(307, r.Status);
+        Assert.Equal(0, llegaronAlOtro);
+    }
+
+    [Fact]
     public async Task Sin_reintento_si_ya_mando_muchos_o_es_grande()
     {
         var h = new Fake((_, _) => Json(HttpStatusCode.TooManyRequests, "{\"detail\":\"espera\"}"));
