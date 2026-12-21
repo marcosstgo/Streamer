@@ -36,6 +36,18 @@ public partial class StudioViewModel
     /// </summary>
     public async Task<(string Error, string Message)?> SetRecordingPausedAsync(bool pause)
     {
+        // La tecla y el Stream Deck pueden llegar casi juntos: entre los await de abajo otra llamada vería el estado a
+        // medias (hallazgo de DeepSeek en #11). Una a la vez; la segunda dice «ocupado».
+        if (_pauseBusy) return (ControlProtocol.Errors.Busy, L.T("s.ac.pausa.ocupado"));
+        _pauseBusy = true;
+        try { return await SetRecordingPausedCoreAsync(pause); }
+        finally { _pauseBusy = false; }
+    }
+
+    bool _pauseBusy;
+
+    async Task<(string Error, string Message)?> SetRecordingPausedCoreAsync(bool pause)
+    {
         var recs = new[] { (_recH, false), (_recV, true) }.Where(x => x.Item1?.FilePath != null).Select(x => (R: x.Item1!, V: x.Item2)).ToList();
         if (recs.Count == 0) return (ControlProtocol.Errors.NotRecording, L.T("s.ac.pausa.nada"));
         if (recs.All(x => x.R.Paused == pause)) return null;
@@ -73,6 +85,8 @@ public partial class StudioViewModel
     public async Task SetClipsEnabledAsync(bool on)
     {
         if (ClipsEnabled == on) return;
+        // Si el plan de grabación se está poniendo ahora (otro toque, Ajustes), no cambiar el ajuste: quedaría sin aplicar.
+        if (_applyingRecord) return;
         string cur = Recording.NormalizeClipCanvas(Settings.ClipCanvas);
         if (on)
         {
