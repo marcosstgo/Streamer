@@ -566,6 +566,7 @@
     <sys:String x:Key="s.ac.pausa.nada">No hay ninguna grabación que pausar.</sys:String>
     <sys:String x:Key="s.ac.pausa.stream">No se puede pausar: la grabación usa el codificador de la transmisión y pausarla pausaría el stream. Para poder pausar, empieza a grabar con GRABAR antes de salir en vivo.</sys:String>
     <sys:String x:Key="s.ac.pausa.ocupado">La grabación se está pausando o reanudando ahora mismo.</sys:String>
+    <sys:String x:Key="s.ac.clips.ocupado">Un momento: la grabación se está poniendo. Vuelve a tocarlo.</sys:String>
     <sys:String x:Key="s.ac.pausa.nopuede">Esta grabación no se puede pausar (libobs no lo permite con este formato).</sys:String>
     <sys:String x:Key="s.ac.pausa.si">Grabación en pausa (los clips también se detienen).</sys:String>
     <sys:String x:Key="s.ac.pausa.no">Grabación reanudada.</sys:String>

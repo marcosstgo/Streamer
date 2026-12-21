@@ -299,7 +299,7 @@ public partial class StudioViewModel
     /// <summary>«Prender clips» del aviso: lo mismo que el ajuste «Clips con tecla» (o la acción del Stream Deck).</summary>
     public async Task TurnOnClipsFromNoticeAsync()
     {
-        await SetClipsEnabledAsync(true);
+        if (!await SetClipsEnabledAsync(true)) { AddActivity(L.T("s.ac.clips.ocupado"), "warn"); return; }
         if (ClipsEnabled) ClipsOffNoticeVisible = false;
     }
 

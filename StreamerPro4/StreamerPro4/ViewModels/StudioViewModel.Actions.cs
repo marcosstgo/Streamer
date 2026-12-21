@@ -80,13 +80,19 @@ public partial class StudioViewModel
     /// <summary>
     /// Prende o apaga los clips: cambia «Clips con tecla» en Ajustes (y lo guarda) y pone el plan de grabación. Si ya se
     /// graba, el búfer se prende o apaga sobre el mismo codificador sin cortar el archivo. Al prender vuelve al lienzo
-    /// que estaba escogido antes (o el horizontal; el vertical si el formato es solo vertical).
+    /// que estaba escogido antes (o el horizontal; el vertical si el formato es solo vertical). false = no se pudo ahora
+    /// (el plan de grabación se estaba poniendo): quien pidió lo dice («ocupado») en vez de darlo por hecho.
     /// </summary>
-    public async Task SetClipsEnabledAsync(bool on)
+    public async Task<bool> SetClipsEnabledAsync(bool on)
     {
-        if (ClipsEnabled == on) return;
+        if (ClipsEnabled == on) return true;
         // Si el plan de grabación se está poniendo ahora (otro toque, Ajustes), no cambiar el ajuste: quedaría sin aplicar.
-        if (_applyingRecord) return;
+        // Hallazgo de Codex en #14: antes se callaba y el Stream Deck lo daba por hecho.
+        if (_applyingRecord)
+        {
+            AppLog.Info($"Clips {(on ? "prender" : "apagar")}: la grabación se estaba poniendo, no se cambió");
+            return false;
+        }
         string cur = Recording.NormalizeClipCanvas(Settings.ClipCanvas);
         if (on)
         {
@@ -108,6 +114,7 @@ public partial class StudioViewModel
         await ApplyRecordPlanAsync();
         RaiseSettingsTexts();
         ExpireClipsOffNotice();
+        return true;
     }
 
     // ================================================================ fuentes
@@ -258,7 +265,7 @@ public partial class StudioViewModel
                     if (await SetRecordingPausedAsync(!RecordingPaused) is { } err) AddActivity(err.Message, "warn");
                     break;
                 case Hotkeys.Actions.Clips:
-                    await SetClipsEnabledAsync(!ClipsEnabled);
+                    if (!await SetClipsEnabledAsync(!ClipsEnabled)) AddActivity(L.T("s.ac.clips.ocupado"), "warn");
                     break;
                 case Hotkeys.Actions.Mic:
                     var mic = Mixer.FirstOrDefault(c => c.IsMic);

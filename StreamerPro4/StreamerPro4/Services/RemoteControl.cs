@@ -264,7 +264,7 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
     async Task<ControlReply> ClipsAsync(JsonNode? id, bool on)
     {
         if (_vm.ClipsEnabled == on) return ControlReply.Success(id, new JsonObject { ["ya"] = true, ["clips_prendidos"] = on });
-        await _vm.SetClipsEnabledAsync(on);
+        if (!await _vm.SetClipsEnabledAsync(on)) return ControlReply.Fail(id, ControlProtocol.Errors.Busy, L.T("s.ac.clips.ocupado"));
         return ControlReply.Success(id, new JsonObject { ["clips_prendidos"] = _vm.ClipsEnabled, ["clips"] = _vm.ClipsOn });
     }
 
