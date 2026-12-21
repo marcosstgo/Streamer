@@ -76,7 +76,9 @@ public partial class StudioViewModel
         _markerWrites = work;
         var (fails, chaptersAdded) = await work;
         foreach (var e in m.Entries) if (!MarkerFiles.Contains(e.File)) MarkerFiles.Add(e.File);
-        if (recorders.Count > 0) AppLog.Info($"Marcador {m.Number}: capítulo en {chaptersAdded} de {recorders.Count} MP4");
+        // Un capítulo que libobs no aceptó (p. ej. el archivo se estaba cerrando) se dice como aviso: el .txt sí quedó.
+        if (chaptersAdded < recorders.Count) AppLog.Warn($"Marcador {m.Number}: libobs aceptó el capítulo en {chaptersAdded} de {recorders.Count} MP4");
+        else if (recorders.Count > 0) AppLog.Info($"Marcador {m.Number}: capítulo en {chaptersAdded} de {recorders.Count} MP4");
         foreach (var f in fails) AddActivity(L.F("s.mk.error.escribir", f), "error");
         return m;
     }
