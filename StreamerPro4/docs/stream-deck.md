@@ -157,7 +157,9 @@ Pedido de Marcos (20-dic): «me falta un botón para marcar las escenas que son 
     `mp4_output`, OBS 30.2+). libobs lo guarda en memoria y lo escribe al cerrar el archivo: no toca el video. libobs agrega por su cuenta un
     capítulo «Iniciar» en el segundo 0 y uno de cierre («Dummy») al final del archivo (así lo lee ffprobe; falta ver
     si algún reproductor lo enseña). Medido en el CI (runs 50704865883 y 50705641836): cada capítulo cae 0.07–0.3 s
-    después de la hora del .txt (el .txt va en segundos completos, hacia abajo). Los ve el
+    después de la hora del .txt (el .txt va en segundos completos, hacia abajo). Un marcador en el último instante antes de
+    parar (medido: 20 ms antes) queda en el .txt pero no como capítulo: libobs no guarda un capítulo sin cuadros
+    después. Los ve el
     reproductor que lea capítulos de MP4 (p. ej. VLC: Reproducción → Capítulo); qué editores los importan falta probarlo en la PC. Si alguna vez se graba con `ffmpeg_muxer`, queda solo el .txt.
   - **En vivo sin grabar**: «Transmisión 2026-12-20 21-30-05.marcadores.txt» (la fecha y hora en que salió al aire), con
     la hora **relativa a cuando salió al aire** (la misma del reloj de la app). Si después se empieza a grabar en esa

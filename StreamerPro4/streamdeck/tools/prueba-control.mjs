@@ -320,6 +320,8 @@ const acciones = {};
 		await esperar(1000);
 		const m4 = await sp4.enviar("marcador");
 		revisar("el mismo archivo antes y después de apagar/prender los clips", h(m4)?.archivo === h(m1)?.archivo, h(m4)?.archivo ?? "");
+		// libobs no guarda un capítulo que cae en el último instante antes de parar (no hay cuadros después): esperar.
+		await esperar(1500);
 		const rp = await sp4.enviar("grabar.parar");
 		revisar("parar la grabación con pausa", rp.ok && (await hasta(() => sp4.estado?.grabando === false, 8000)) >= 0);
 		const l = leerMarcadores(h(m1)?.archivo);
