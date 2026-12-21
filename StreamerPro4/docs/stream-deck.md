@@ -23,8 +23,8 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 
 ## Instalar el plugin
 
-1. Baja `live.corillo.streamerpro.streamDeckPlugin` (artefacto **streamer-pro-streamdeck-plugin** del CI «Stream Deck (SP4)»,
-   o la versión publicada) y ábrelo con doble clic: Stream Deck lo instala. Requiere **Stream Deck 7.1 o más nuevo** en Windows 10/11.
+1. Baja `live.corillo.streamerpro.streamDeckPlugin` del release de GitHub de la beta (desde la beta 7 va junto al zip;
+   o el artefacto **streamer-pro-streamdeck-plugin** del CI «Stream Deck (SP4)») y ábrelo con doble clic: Stream Deck lo instala. Requiere **Stream Deck 7.1 o más nuevo** en Windows 10/11.
    Stream Deck solo instala encima un plugin con versión **mayor** (con la misma, el doble clic no hace nada). Por eso
    `tools/version.mjs` la pone sola en cada build, monótona igual que la app: la etiqueta `v4.0.0-beta.B` → `4.0.B.0`; la
    final `v4.0.0` → `4.0.1999.0` (encima de todas sus betas); una rama después de la última etiqueta (`git describe`) →
@@ -66,7 +66,7 @@ La petición de WebSocket tiene que traer:
 - `Host: 127.0.0.1:<puerto>` o `localhost:<puerto>` → otro: **403** (contra DNS rebinding).
 - Máximo 8 clientes a la vez (**503**), y 20 comandos por segundo por cliente (los de más reciben el error `limite`).
 
-Al conectar SP4 manda `{"tipo":"hola","app":"Streamer Pro 4","version":"4.0.0-beta.6","protocolo":1}` y el último estado.
+Al conectar SP4 manda `{"tipo":"hola","app":"Streamer Pro 4","version":"4.0.0-beta.7","protocolo":1}` y el último estado.
 
 ### Comandos (cliente → SP4)
 

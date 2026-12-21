@@ -1,6 +1,6 @@
 # Codificadores: NVIDIA, AMD, Intel y el procesador
 
-Rama `sp4-amd-intel` (20-dic-2026, aprobado por Marcos). Antes SP4 solo escogía NVENC o x264: quien tenía una Radeon o
+En la beta 7 (rama `sp4-amd-intel`, 20-dic-2026, aprobado por Marcos). Antes SP4 solo escogía NVENC o x264: quien tenía una Radeon o
 gráficos Intel transmitía con el CPU. Streamer Pro 3 (v3.1.0) sí usaba QSV y AMF: probaba `h264_nvenc`, `h264_qsv` y
 `h264_amf` con FFmpeg (`DetectHwEncoderAsync`, `MainWindow.xaml.cs` 2377) y usaba el primero que codificara un cuadro.
 SP4 no tiene FFmpeg suelto: usa los codificadores de libobs 33.0.3, que ya traen su propia prueba.

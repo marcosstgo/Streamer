@@ -1,7 +1,7 @@
 # Streamer Pro 4
 
 El streamer de Corillo con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva en WPF.
-En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.6** (20-dic-2026: grabar en la PC y clips, prueba de conexión, monitor de lado, clave pegada de Corillo). Se actualiza sola.
+En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.7** (21-dic-2026: plugin de Stream Deck, Marcador, AMD/Intel, Enviar informe, aviso de clips apagados). Se actualiza sola.
 
 ## Probarlo en la PC
 
@@ -24,10 +24,10 @@ no ve los prerelease). Compara con semver completo (`4.0.0-beta.10` > `beta.9`; 
 También está **Buscar actualizaciones** en Créditos.
 
 **Copias de PRUEBA.** Todo build que no sale de una etiqueta `v4*` (el CI de las ramas, `workflow_dispatch`, uno local)
-lleva la versión `4.0.0-beta.6.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
+lleva la versión `4.0.0-beta.7.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
 commit» (también en el título de la ventana). En el comparador va después de la beta publicada y antes de la siguiente:
-al salir `beta.7` se le ofrece la actualización (`UpdateTests.Test_builds_sit_between_the_published_beta_and_the_next`).
-No se usa `beta.7-prueba`: en semver «7-prueba» es texto y quedaría por encima de `beta.7`. Las etiquetas no cambian.
+al salir `beta.8` se le ofrece la actualización (`UpdateTests.Test_builds_sit_between_the_published_beta_and_the_next`).
+No se usa `beta.8-prueba`: en semver «8-prueba» es texto y quedaría por encima de `beta.8`. Las etiquetas no cambian.
 
 **Nunca actualiza sola**: pregunta «Hay una versión nueva de Streamer Pro 4: X. ¿Actualizar ahora?» con las notas,
 **Actualizar** / **Ahora no**. Si está en vivo no pregunta: sale un aviso pequeño («Versión nueva») en la barra de título
@@ -131,8 +131,9 @@ Para oír tú mismo, al momento y a la par con la vista previa, un video o la m�
 para comentar un recap en vivo; corillo.live tiene retraso).
 
 - **🎧 en cada tarjeta del mezclador**, junto al silencio: «Escuchar en tus audífonos (no cambia lo que sale al
-  stream)». Por dentro es `obs_source_set_monitoring_type`: prendido = `OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT`,
-  apagado = `NONE`. **Apagado de fábrica en todo** (para que no haga eco); se guarda por fuente (`Monitor` en
+  stream)». Por dentro es `obs_source_set_monitoring_enabled` (lo mismo que el viejo
+  `OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT`; desde la beta 7 ya no se usa `obs_source_set/get_monitoring_type`, que en
+  libobs 33 está obsoleta y llenaba el registro con «… is deprecated» cada vez que se tocaba 🎧). **Apagado de fábrica en todo** (para que no haga eco); se guarda por fuente (`Monitor` en
   `escenas.json`; falta = apagado).
 - A un video o una música nuevos les sale **una sola vez** el consejo «¿Quieres escucharlo? Toca 🎧» (no lo prende;
   un clic lo cierra). Queda anotado en `ajustes.json` (`MonitorHintShown`).
@@ -489,8 +490,14 @@ y después «también grabar el horizontal» y «jugar una partida sin transmiti
   grabación. Con el formato «Vertical» este destino no sale en vivo (se avisa: para grabar sin transmitir está GRABAR).
 - **Clips**: mientras se transmite o se graba, **Ctrl+Alt+C** (tecla global: funciona con el juego en primer plano) o el
   botón **Guardar clip** guardan los últimos N segundos del lienzo escogido: «Clip vertical 2026-12-20 21-30-05.mp4»
-  para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla solo se registra mientras hay clips (si otro
+  para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla se registra mientras hay clips (si otro
   programa la tiene, se avisa y queda el botón).
+- **Clip con los clips apagados** (beta 7; antes no pasaba nada y no se sabía qué hacer): en vivo o grabando, la tecla,
+  el botón **Guardar clip** (que ya se ve aunque estén apagados) o el Stream Deck sacan arriba de la vista previa el aviso
+  «Los clips están apagados: este no se guardó…» con **Prender clips** (lo mismo que *Clips con tecla* en Ajustes y que
+  la acción «Clips sí / no»). No es una ventana: no roba el foco del juego ni bloquea nada; se quita al prenderlos, con
+  la X o a los 2 minutos. Sin transmitir ni grabar la tecla no se toma (no se le quita a otro programa). Lógica en
+  `Recording.WhenClipAsked` / `WantsClipKey` (con pruebas); el CI lo prueba de verdad (`AutoTestControl`, paso F).
 - **Nombres**: «Horizontal 2026-12-20 21-30-05.mp4», «Vertical …»; nunca se pisa uno (« (2)»).
 - **Marcadores** (pedido de Marcos, 20-dic: «un botón para marcar las escenas que son chéveres»): en vivo o grabando,
   **Ctrl+Alt+M** (tecla global, se cambia en Ajustes → Stream Deck y botoneras; vacía = sin tecla) o el botón
@@ -540,7 +547,7 @@ toques. Protocolo, seguridad, instalación y qué prueba el CI: [`docs/stream-de
 
 ## Codificador: NVIDIA, AMD, Intel o el procesador
 
-Rama `sp4-amd-intel` (20-dic, aprobado por Marcos; en revisión). Detalle técnico en
+En la beta 7 (rama `sp4-amd-intel`, 20-dic, aprobado por Marcos). Detalle técnico en
 [docs/codificadores.md](docs/codificadores.md); instrucciones cortas para quien prueba en
 [docs/probar-amd-intel.md](docs/probar-amd-intel.md).
 

@@ -1,6 +1,7 @@
 # Informes de diagnóstico (Enviar informe)
 
-Aprobado por Marcos el 19-dic-2026. Rama `sp4-informes` (sin fusionar).
+Aprobado por Marcos el 19-dic-2026. Sale en la beta 7 (rama `sp4-informes`). El receptor está instalado en
+`https://api.corillo.live/api/sp4/informe` (21-dic): **Enviar** ya llega.
 
 ## Qué ve la persona
 
@@ -37,7 +38,7 @@ de cada tipo y los **últimos 40 eventos**), y `registro` (el final de `sp4.log`
 ## Qué se tacha antes de salir (`StreamerPro4.Core/Diagnostics/ReportRedactor.cs`)
 
 1. Las claves que hay en la PC, tal cual y escapadas: las de cada plataforma (descifradas con DPAPI solo en memoria),
-   cualquier ajuste `Protected…` o con Token/Secret/Password en el nombre (el token del Stream Deck cuando llegue) y las
+   cualquier ajuste `Protected…` o con Token/Secret/Password en el nombre (el token del Stream Deck incluido) y las
    que la app ya registró.
 2. Formatos: Twitch `live_…`, YouTube `xxxx-xxxx-xxxx-xxxx-xxxx`, Kick `sk_…`, Facebook `FB-…`, `?secret=`, `key=`,
    `token=`, `streamid=`/`passphrase=` (SRT), la clave en la ruta de `rtmp://servidor/app/CLAVE` (en corillo.live el canal
