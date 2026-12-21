@@ -31,6 +31,8 @@ jobs:
         working-directory: StreamerPro4/streamdeck
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # las etiquetas v4* para `git describe` (versión del plugin)
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -44,6 +46,7 @@ jobs:
         run: npm run build
       - name: Versión del plugin (4 enteros, creciente; Stream Deck no instala encima una igual)
         run: |
+          node --test tools/version.test.mjs
           v=$(node tools/version.mjs)
           echo "Versión del plugin: $v"
           echo "PLUGIN_VERSION=$v" >> $GITHUB_ENV
