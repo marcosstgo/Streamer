@@ -159,7 +159,8 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             case ControlProtocol.Commands.RecordStop: return await RecordAsync(id, false);
             case ControlProtocol.Commands.RecordToggle: return await RecordAsync(id, !_vm.RecordButtonOn);
             case ControlProtocol.Commands.Clip:
-                if (!_vm.ClipsOn) return ControlReply.Fail(id, ControlProtocol.Errors.ClipsOff, L.T("s.sd.clips.apagados"));
+                // Sin búfer: la app avisa (con los clips apagados, el aviso con «Prender clips») y el botón muestra su alerta.
+                if (!_vm.ClipsOn) return ControlReply.Fail(id, ControlProtocol.Errors.ClipsOff, _vm.ClipAskedWithoutBuffer());
                 return await _vm.SaveClipAsync() ? ControlReply.Success(id) : ControlReply.Fail(id, ControlProtocol.Errors.Failed, L.T("s.rec.clip.nohay"));
             case ControlProtocol.Commands.Scene: return Scene(id, r.GetString("escena")!);
             case ControlProtocol.Commands.MicMute: return Mute(id, r.GetString("canal"), _ => true);

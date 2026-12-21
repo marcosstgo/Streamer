@@ -540,7 +540,11 @@
     <sys:String x:Key="s.act.sd.prendido">Local control (Stream Deck) on at 127.0.0.1:{0}</sys:String>
     <sys:String x:Key="s.act.sd.vivo">Go live requested from the button panel</sys:String>
     <sys:String x:Key="s.act.sd.terminar">Stream ended from the button panel (confirmed with the second press)</sys:String>
-    <sys:String x:Key="s.sd.clips.apagados">Clips are off: turn them on in Settings → Record on this PC.</sys:String>
+    <sys:String x:Key="s.clips.aviso">Clips are off: this one was not saved. Turn them on and, from then on, {0} saves the last {1} s.</sys:String>
+    <sys:String x:Key="s.clips.aviso.corto">Clips are off.</sys:String>
+    <sys:String x:Key="s.clips.prender">Turn on clips</sys:String>
+    <sys:String x:Key="s.clips.reposo">Clips are saved while you stream or record.</sys:String>
+    <sys:String x:Key="s.clips.nofunciona">Clips are not working right now: check the Activity list.</sys:String>
     <sys:String x:Key="s.sd.vivo.prueba">Streamer Pro opened the connection test: go live when it finishes.</sys:String>
     <sys:String x:Key="s.sd.vivo.nosalio">Could not go live.</sys:String>
     <sys:String x:Key="s.sd.grabar.nosalio">Could not record.</sys:String>

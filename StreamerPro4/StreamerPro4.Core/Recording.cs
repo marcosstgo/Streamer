@@ -10,6 +10,13 @@ public readonly record struct RecordPlan(bool RecordHorizontal, bool RecordVerti
     public bool Any => NeedsHorizontal || NeedsVertical;
 }
 
+/// <summary>
+/// Al pedir un clip: Save = hay búfer, se guarda; Off = los clips están apagados (aviso con «Prender clips»);
+/// Failed = prendidos y en vivo o grabando, pero el búfer no arrancó o se cayó; NotActive = prendidos, pero sin
+/// transmitir ni grabar (el búfer solo existe entonces).
+/// </summary>
+public enum ClipAsk { Save, Off, Failed, NotActive }
+
 /// <summary>Problemas de la carpeta antes de grabar (se dicen antes de empezar, no a mitad).</summary>
 public enum RecordFolderProblem { None, Empty, CannotCreate, NoPermission, LowSpace }
 
@@ -25,10 +32,33 @@ public static class Recording
     public const string FolderName = "Streamer Pro";
     public static readonly int[] ClipChoices = { 15, 30, 60, 90 };
     public const int DefaultClipSeconds = 30;
-    /// <summary>Tecla global para guardar un clip (solo se registra mientras los clips están prendidos).</summary>
+    /// <summary>
+    /// Tecla global para guardar un clip. Se registra con el búfer de clips prendido y también en vivo o grabando con los
+    /// clips apagados (para avisar «Los clips están apagados» en vez de no hacer nada). Sin transmitir ni grabar no se
+    /// roba la tecla. Ver <see cref="WantsClipKey"/>.
+    /// </summary>
     public const string HotkeyText = "Ctrl+Alt+C";
     /// <summary>Menos de esto libre en el disco: no se graba (una hora de 1080p a ~12 Mbps son ~5 GB).</summary>
     public const long MinFreeBytes = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// Qué pasa al pedir un clip (tecla, botón «Guardar clip» o Stream Deck). clipsEnabled = «Clips con tecla» prendido en
+    /// Ajustes; bufferOn = el búfer de clips existe ahora; active = en vivo (o conectando) o grabando un archivo.
+    /// </summary>
+    public static ClipAsk WhenClipAsked(bool clipsEnabled, bool bufferOn, bool active) =>
+        bufferOn ? ClipAsk.Save
+        : !clipsEnabled ? ClipAsk.Off
+        : active ? ClipAsk.Failed
+        : ClipAsk.NotActive;
+
+    /// <summary>
+    /// La tecla <see cref="HotkeyText"/> se registra con el búfer prendido, o en vivo/grabando con los clips apagados (para
+    /// el aviso con «Prender clips»). Sin transmitir ni grabar no se registra: no se le quita la tecla a otro programa.
+    /// </summary>
+    public static bool WantsClipKey(bool clipsEnabled, bool bufferOn, bool active) => bufferOn || (!clipsEnabled && active);
+
+    /// <summary>El botón «Guardar clip» se ve donde la tecla funciona (o avisa).</summary>
+    public static bool ShowClipButton(bool clipsEnabled, bool bufferOn, bool active) => WantsClipKey(clipsEnabled, bufferOn, active);
 
     public static string NormalizeWhat(string? s) => s is Horizontal or Vertical or Both ? s : Both;
     public static string NormalizeClipCanvas(string? s) => s is Horizontal or Vertical ? s : Off;

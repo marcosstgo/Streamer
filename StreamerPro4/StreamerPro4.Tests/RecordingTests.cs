@@ -188,4 +188,40 @@ public class RecordingTests
                                   nameof(AppSettings.ClipSeconds), nameof(AppSettings.RecordFolder) })
             Assert.Contains(n, AppSettings.OwnedBySettingsWindow);
     }
+
+    // ---- Pedir un clip con los clips apagados: aviso con «Prender clips» en vez de no hacer nada
+
+    [Theory]
+    [InlineData(true, true, true, ClipAsk.Save)]
+    [InlineData(true, true, false, ClipAsk.Save)]
+    [InlineData(false, false, true, ClipAsk.Off)]
+    [InlineData(false, false, false, ClipAsk.Off)]
+    [InlineData(true, false, true, ClipAsk.Failed)]
+    [InlineData(true, false, false, ClipAsk.NotActive)]
+    public void PedirClipDiceQuePasa(bool enabled, bool buffer, bool active, ClipAsk expected) =>
+        Assert.Equal(expected, Recording.WhenClipAsked(enabled, buffer, active));
+
+    [Fact]
+    public void LaTeclaDeClipSoloSeTomaCuandoSirve()
+    {
+        // Con el búfer prendido, siempre.
+        Assert.True(Recording.WantsClipKey(clipsEnabled: true, bufferOn: true, active: true));
+        // Clips apagados en vivo o grabando: se toma para avisar «Los clips están apagados».
+        Assert.True(Recording.WantsClipKey(clipsEnabled: false, bufferOn: false, active: true));
+        // Sin transmitir ni grabar no se le quita la tecla a nadie (de fábrica: clips apagados y en reposo).
+        Assert.False(Recording.WantsClipKey(clipsEnabled: false, bufferOn: false, active: false));
+        Assert.False(Recording.WantsClipKey(clipsEnabled: true, bufferOn: false, active: false));
+        // Prendidos pero el búfer se cayó: la tecla se suelta (ya se avisó el fallo).
+        Assert.False(Recording.WantsClipKey(clipsEnabled: true, bufferOn: false, active: true));
+    }
+
+    [Fact]
+    public void ElBotonDeClipSeVeEnVivoAunqueLosClipsEstenApagados()
+    {
+        var s = S();
+        Assert.Equal(Recording.Off, s.ClipCanvas);
+        bool enabled = Recording.NormalizeClipCanvas(s.ClipCanvas) != Recording.Off;
+        Assert.True(Recording.ShowClipButton(enabled, bufferOn: false, active: true));
+        Assert.False(Recording.ShowClipButton(enabled, bufferOn: false, active: false));
+    }
 }

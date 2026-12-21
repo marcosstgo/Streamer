@@ -107,6 +107,7 @@ public partial class StudioViewModel
         AppLog.Info($"Clips {(on ? "prendidos (" + Settings.ClipCanvas + ")" : "apagados")} desde la botonera o la tecla");
         await ApplyRecordPlanAsync();
         RaiseSettingsTexts();
+        ExpireClipsOffNotice();
     }
 
     // ================================================================ fuentes

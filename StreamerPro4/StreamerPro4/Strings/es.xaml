@@ -540,7 +540,11 @@
     <sys:String x:Key="s.act.sd.prendido">Control local (Stream Deck) prendido en 127.0.0.1:{0}</sys:String>
     <sys:String x:Key="s.act.sd.vivo">Salir en vivo pedido desde la botonera</sys:String>
     <sys:String x:Key="s.act.sd.terminar">Transmisión terminada desde la botonera (confirmada con la segunda pulsación)</sys:String>
-    <sys:String x:Key="s.sd.clips.apagados">Los clips están apagados: actívalos en Ajustes → Grabar en esta PC.</sys:String>
+    <sys:String x:Key="s.clips.aviso">Los clips están apagados: este no se guardó. Préndelos y, desde ese momento, {0} guarda los últimos {1} s.</sys:String>
+    <sys:String x:Key="s.clips.aviso.corto">Los clips están apagados.</sys:String>
+    <sys:String x:Key="s.clips.prender">Prender clips</sys:String>
+    <sys:String x:Key="s.clips.reposo">Los clips se guardan mientras transmites o grabas.</sys:String>
+    <sys:String x:Key="s.clips.nofunciona">Los clips no están funcionando ahora: mira la Actividad.</sys:String>
     <sys:String x:Key="s.sd.vivo.prueba">Streamer Pro abrió la prueba de conexión: sal en vivo cuando termine.</sys:String>
     <sys:String x:Key="s.sd.vivo.nosalio">No se pudo salir en vivo.</sys:String>
     <sys:String x:Key="s.sd.grabar.nosalio">No se pudo grabar.</sys:String>

@@ -15,7 +15,9 @@ namespace StreamerPro4.Services;
 ///    que usa el mismo cliente del plugin), espera a que termine sus comandos (grabar, marcadores, clip, escena, mic,
 ///    volumen, en vivo con confirmación) y mide 30 s con ese cliente conectado;
 /// D) marcadores: graba 30 s sin marcar y 30 s marcando cada segundo (medida de CPU y memoria) y revisa el .txt;
-/// E) teclas globales: asigna captura y pausa en Ajustes, las aprieta (keybd_event) con la de marcar, y las quita.
+/// E) teclas globales: asigna captura y pausa en Ajustes, las aprieta (keybd_event) con la de marcar, y las quita;
+/// F) clip con los clips apagados: grabando, Ctrl+Alt+C saca el aviso «Los clips están apagados», «Prender clips» los
+///    prende y la misma tecla guarda el clip.
 /// Escribe control-autotest.json en --out.
 /// </summary>
 public sealed class AutoTestControl
@@ -117,6 +119,9 @@ public sealed class AutoTestControl
 
         // ---- E. Teclas globales de verdad: se asignan en Ajustes como una persona y se aprietan con SendInput.
         await HotkeysAsync();
+
+        // ---- F. Clip pedido con los clips apagados: aviso con «Prender clips» (antes no pasaba nada).
+        await ClipsOffNoticeAsync();
 
         _result["comandos_atendidos"] = remote.Server?.CommandsHandled ?? 0;
         _result["conexiones_rechazadas"] = remote.Server?.Rejected ?? 0;
@@ -262,6 +267,46 @@ public sealed class AutoTestControl
         await Task.Delay(1500);
         r["sin_tecla_no_hace_nada"] = Shots() == before;
         if (Shots() != before) _failures.Add("teclas: después de quitarla, Ctrl+Alt+F9 siguió sacando capturas");
+    }
+
+    async Task ClipsOffNoticeAsync()
+    {
+        var r = new Dictionary<string, object?>();
+        _result["clip_con_clips_apagados"] = r;
+        if (_vm.RecordButtonOn) { await _vm.ToggleRecordAsync(); await Task.Delay(1000); }
+        await _vm.SetClipsEnabledAsync(false);
+        await Task.Delay(500);
+        if (_vm.ClipsEnabled) { _failures.Add("clips apagados: no se pudieron apagar"); return; }
+        // Sin transmitir ni grabar la tecla no se toma (no se le quita a otro programa) y el botón no se ve.
+        r["boton_en_reposo"] = _vm.ClipButtonVisible;
+        if (_vm.ClipButtonVisible) _failures.Add("clips apagados: «Guardar clip» se ve sin transmitir ni grabar");
+        await _vm.ToggleRecordAsync();
+        await Task.Delay(2500);
+        r["grabando"] = _vm.RecordingOn;
+        r["boton_grabando"] = _vm.ClipButtonVisible;
+        if (!_vm.RecordingOn) { _failures.Add("clips apagados: GRABAR no arrancó"); return; }
+        if (!_vm.ClipButtonVisible) _failures.Add("clips apagados: grabando no se ve «Guardar clip»");
+        Hotkeys.TryParse(Recording.HotkeyText, out var key);
+        await PressAsync(key);
+        for (int i = 0; i < 20 && !_vm.ClipsOffNoticeVisible; i++) await Task.Delay(150);
+        r["aviso_con_tecla"] = _vm.ClipsOffNoticeVisible;
+        r["aviso_texto"] = _vm.ClipsOffNoticeText;
+        if (!_vm.ClipsOffNoticeVisible) _failures.Add($"clips apagados: {Recording.HotkeyText} no sacó el aviso");
+        await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "sd-05-aviso-clips-apagados.png"));
+        await _vm.TurnOnClipsFromNoticeAsync();
+        for (int i = 0; i < 30 && !_vm.ClipsOn; i++) await Task.Delay(200);
+        r["prendidos_desde_el_aviso"] = _vm.ClipsOn;
+        r["aviso_se_quito"] = !_vm.ClipsOffNoticeVisible;
+        if (!_vm.ClipsOn) _failures.Add("clips apagados: «Prender clips» no prendió el búfer");
+        if (_vm.ClipsOffNoticeVisible) _failures.Add("clips apagados: el aviso se quedó después de prenderlos");
+        await Task.Delay(5000); // que el búfer tenga algo
+        int before = _vm.LastClipFiles.Count;
+        await PressAsync(key);
+        for (int i = 0; i < 60 && _vm.LastClipFiles.Count == before; i++) await Task.Delay(250);
+        r["clip_con_tecla_despues"] = _vm.LastClipFiles.Count > before;
+        if (_vm.LastClipFiles.Count <= before) _failures.Add($"clips apagados: después de prenderlos, {Recording.HotkeyText} no guardó el clip");
+        await _vm.ToggleRecordAsync();
+        await Task.Delay(1500);
     }
 
     static async Task<bool> PortOpen(int port)

@@ -26,4 +26,8 @@ public partial class MainWindow
     async void Grabar_Click(object sender, RoutedEventArgs e) => await _vm.ToggleRecordAsync();
 
     async void Clip_Click(object sender, RoutedEventArgs e) => await _vm.SaveClipAsync();
+
+    async void PrenderClips_Click(object sender, RoutedEventArgs e) => await _vm.TurnOnClipsFromNoticeAsync();
+
+    void CerrarAvisoClips_Click(object sender, RoutedEventArgs e) => _vm.CloseClipsOffNotice();
 }

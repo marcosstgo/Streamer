@@ -952,6 +952,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (_vStream != null && LiveState != LiveState.Idle) await TickVerticalAsync(now);
             if (_recH != null || _recV != null) await TickRecordingAsync();
             if (_hwProbe.Count > 0) ProbeNewVideos();
+            ExpireClipsOffNotice();
             foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;
