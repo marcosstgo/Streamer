@@ -18,6 +18,8 @@ public partial class StudioViewModel
     public const int EncodeErrorCode = -8;
 
     StreamRequest? _primaryReq, _verticalReq;
+    /// <summary>Sube con cada TERMINAR: un respaldo en vivo que llega tarde no revive una transmisión terminada.</summary>
+    volatile int _liveSession;
     double? _appCpuPct;
 
     /// <summary>Solo autotest: el vertical pide este id aunque libobs no lo tenga (prueba el respaldo a x264 en el CI sin tarjeta).</summary>
@@ -62,11 +64,18 @@ public partial class StudioViewModel
         AppLog.Warn($"El codificador {failed} falló en vivo ({output}); reconecto con obs_x264");
         Diagnostics?.Write($"  RESPALDO EN VIVO: {output}: {failed} falló (código {ev.Code}); reconecto con obs_x264");
         LiveState = LiveState.Connecting;
-        _ = Task.Run(() => stream.Start(req)).ContinueWith(t =>
+        int session = _liveSession;
+        // Si se pidió TERMINAR mientras tanto, no se vuelve a arrancar (y si ya arrancó, se para abajo).
+        _ = Task.Run(() => session == _liveSession && stream.Start(req)).ContinueWith(t =>
         {
             void After()
             {
                 bool ok = t.Status == TaskStatus.RanToCompletion && t.Result;
+                if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping)
+                {
+                    if (ok) { _ = Task.Run(stream.Stop); AppLog.Info("Respaldo en vivo: se terminó la transmisión mientras reconectaba; paro la salida nueva"); }
+                    return;
+                }
                 if (ok)
                 {
                     _primaryReq = req;
@@ -99,7 +108,10 @@ public partial class StudioViewModel
         AddActivity(msg, "warn");
         AppLog.Warn($"El codificador {failed} del vertical falló en vivo; reconecto con obs_x264");
         Diagnostics?.Write($"  RESPALDO EN VIVO: {output}: {failed} falló (código {ev.Code}); reconecto con obs_x264");
+        int session = _liveSession;
         await StartVerticalAlongsideAsync(req);
+        // Si se pidió TERMINAR mientras reconectaba, el vertical nuevo no se queda prendido solo.
+        if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping) await StopVerticalAsync();
         return true;
     }
 

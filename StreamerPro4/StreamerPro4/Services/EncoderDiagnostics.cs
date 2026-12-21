@@ -111,31 +111,37 @@ public sealed class EncoderDiagnostics : IDisposable
     public Task RunHardwareTestsAsync(IEnumerable<string> folders)
     {
         var dirs = folders.Where(d => !string.IsNullOrEmpty(d)).Distinct().ToList();
-        HardwareTests = Task.Run(() =>
+        // Las tres a la vez (cada una 10 s como máximo): así terminan en 10 s aunque una se cuelgue.
+        var tests = new[] { ("nvenc", "obs-nvenc-test.exe"), ("amf", "obs-amf-test.exe"), ("qsv", "obs-qsv-test.exe") }
+            .Select(t => Task.Run(() => RunOne(dirs, t.Item1, t.Item2))).ToArray();
+        HardwareTests = Task.WhenAll(tests).ContinueWith(t =>
         {
-            var lines = new List<string>();
-            foreach (var (test, exe) in new[] { ("nvenc", "obs-nvenc-test.exe"), ("amf", "obs-amf-test.exe"), ("qsv", "obs-qsv-test.exe") })
-            {
-                string? path = dirs.Select(d => Path.Combine(d, exe)).FirstOrDefault(File.Exists);
-                var sw = Stopwatch.StartNew();
-                string? output = null, launchError = null;
-                if (path == null) launchError = $"no está {exe} junto a la app";
-                else
-                {
-                    try { output = RunTest(path); }
-                    catch (Exception ex) { launchError = ex.Message; }
-                }
-                var v = HwTestVerdict.Parse(test, output, launchError);
-                lines.Add($"{exe}: {(v.Supported ? "SÍ" : "no")} — {v.Detail} ({sw.ElapsedMilliseconds} ms)");
-                if (!string.IsNullOrWhiteSpace(output))
-                    foreach (var l in output.Replace("\r", "").Split('\n').Where(l => l.Trim().Length > 0).Take(60))
-                        lines.Add("    " + l.Trim());
-            }
             Section("Pruebas de OBS (las mismas que corre libobs al arrancar)");
-            foreach (var l in lines) Write(l);
+            if (t.Status == TaskStatus.RanToCompletion)
+                foreach (var l in t.Result.SelectMany(x => x)) Write(l);
             Write("");
         });
         return HardwareTests;
+    }
+
+    static List<string> RunOne(List<string> dirs, string test, string exe)
+    {
+        var lines = new List<string>();
+        string? path = dirs.Select(d => Path.Combine(d, exe)).FirstOrDefault(File.Exists);
+        var sw = Stopwatch.StartNew();
+        string? output = null, launchError = null;
+        if (path == null) launchError = $"no está {exe} junto a la app";
+        else
+        {
+            try { output = RunTest(path); }
+            catch (Exception ex) { launchError = ex.Message; }
+        }
+        var v = HwTestVerdict.Parse(test, output, launchError);
+        lines.Add($"{exe}: {(v.Supported ? "SÍ" : "no")} — {v.Detail} ({sw.ElapsedMilliseconds} ms)");
+        if (!string.IsNullOrWhiteSpace(output))
+            foreach (var l in output.Replace("\r", "").Split('\n').Where(l => l.Trim().Length > 0).Take(60))
+                lines.Add("    " + l.Trim());
+        return lines;
     }
 
     static string RunTest(string path)
@@ -203,7 +209,10 @@ public sealed class EncoderDiagnostics : IDisposable
         if (!IsRunning) return;
         IsRunning = false;
         AppLog.Line -= _onLine;
-        try { HardwareTests.Wait(3000); } catch { }
+        // Las pruebas de OBS tardan 10 s como máximo (van a la vez): se esperan para no perder lo que digan.
+        bool testsDone = false;
+        try { testsDone = HardwareTests.Wait(12000); } catch { testsDone = true; }
+        if (!testsDone) Write("(las pruebas de OBS no terminaron a tiempo)");
         Section("Resumen");
         foreach (var l in _totals.Summary().Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0)) Write(l);
         if (extra != null) foreach (var l in extra) Write(l);
