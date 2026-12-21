@@ -177,10 +177,19 @@ jobs:
             $marcas = ''
             if (Test-Path $txt) {
               $lineas = @(Get-Content $txt | Where-Object { $_.Trim() })
-              $caps = @((ffprobe -v error -show_chapters -of json "$f" | ConvertFrom-Json).chapters)
-              $primeros = ($caps | Select-Object -First 3 | ForEach-Object { "$([math]::Round([double]$_.start_time,1)) s «$($_.tags.title)»" }) -join ', '
-              $marcas = " · marcadores: $($lineas.Count) en el .txt ($($lineas[0]) … $($lineas[-1])), $($caps.Count) capítulos en el MP4 ($primeros)"
+              $todos = @((ffprobe -v error -show_chapters -of json "$f" | ConvertFrom-Json).chapters)
+              Write-Host "Capítulos de $(Split-Path $f -Leaf): $(($todos | ForEach-Object { "$([math]::Round([double]$_.start_time,2))-$([math]::Round([double]$_.end_time,2)) «$($_.tags.title)»" }) -join '; ')"
+              # libobs agrega los suyos (uno al empezar); los nuestros se llaman «Marcador N».
+              $caps = @($todos | Where-Object { $_.tags.title -match '^Marcador \d+$' })
+              $primeros = ($caps | Select-Object -First 2 | ForEach-Object { "$([math]::Round([double]$_.start_time,1)) s «$($_.tags.title)»" }) -join ', '
+              $marcas = " · marcadores: $($lineas.Count) en el .txt ($($lineas[0]) … $($lineas[-1])), $($caps.Count) capítulos «Marcador N» en el MP4 ($primeros; $($todos.Count) en total)"
               if ($caps.Count -ne $lineas.Count) { Write-Host "Capítulos ($($caps.Count)) distintos de los renglones ($($lineas.Count)) en $f"; $code = 43 }
+              # Cada capítulo tiene que caer en el mismo segundo que su renglón (el .txt redondea hacia abajo).
+              for ($i = 0; $i -lt [math]::Min($caps.Count, $lineas.Count); $i++) {
+                $p = $lineas[$i].Split(' ')[0].Split(':'); $t = [int]$p[0] * 3600 + [int]$p[1] * 60 + [int]$p[2]
+                $d = [double]$caps[$i].start_time - $t
+                if ($d -lt -0.6 -or $d -gt 1.6) { Write-Host "Marcador $($i+1): capítulo en $($caps[$i].start_time) s y renglón $($lineas[$i])"; $code = 44 }
+              }
             }
             $line = "- ``$(Split-Path $f -Leaf)`` → $($v.codec_name) $($v.width)x$($v.height), $dur s, errores $errs$marcas → $(if ($ok) {'bien'} else {'MAL'})"
             Write-Host $line; $line >> $env:GITHUB_STEP_SUMMARY

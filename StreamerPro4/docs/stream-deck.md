@@ -137,7 +137,9 @@ Pedido de Marcos (20-dic): «me falta un botón para marcar las escenas que son 
     ```
     Es el formato de los capítulos de YouTube y se busca a mano en cualquier reproductor o editor.
   - **Capítulos en el MP4**: cada marcador también entra como capítulo («Marcador N») dentro del MP4 (`add_chapter` de
-    `mp4_output`, OBS 30.2+). libobs lo guarda en memoria y lo escribe al cerrar el archivo: no toca el video. Los ve el
+    `mp4_output`, OBS 30.2+). libobs lo guarda en memoria y lo escribe al cerrar el archivo: no toca el video. libobs agrega por su cuenta un
+    capítulo «Iniciar» en el segundo 0. Medido en el CI (run 50704865883): el capítulo cae 0.2–0.3 s después de la hora
+    del .txt (el .txt va en segundos completos, hacia abajo). Los ve el
     reproductor que lea capítulos de MP4 (p. ej. VLC: Reproducción → Capítulo); qué editores los importan falta probarlo en la PC. Si alguna vez se graba con `ffmpeg_muxer`, queda solo el .txt.
   - **En vivo sin grabar**: «Transmisión 2026-12-20 21-30-05.marcadores.txt» (la fecha y hora en que salió al aire), con
     la hora **relativa a cuando salió al aire** (la misma del reloj de la app). Si después se empieza a grabar en esa
@@ -188,8 +190,8 @@ Workflow **Stream Deck (SP4)** (`.github/workflows/streamdeck.yml`):
    - SP4 mide 30 s más con ese cliente conectado; luego **graba 30 s sin marcar y 30 s marcando cada segundo** (medida
      de CPU y memoria) y revisa que el .txt tenga un renglón por marcador, en orden; lo apaga en Ajustes (y revisa que el
      puerto se cierre);
-   - ffprobe de las grabaciones y el clip: que se lean enteros y que los **capítulos del MP4 sean tantos como los
-     renglones del .txt**.
+   - ffprobe de las grabaciones y el clip: que se lean enteros, que los **capítulos «Marcador N» del MP4 sean tantos como
+     los renglones del .txt** y que cada uno caiga en el mismo segundo que su renglón.
 
 ### Medida de rendimiento
 
