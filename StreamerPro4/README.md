@@ -515,6 +515,15 @@ el autotest). En la prueba de reabrir, la app graba **sin red** (el CI le bloque
 **Falta en la PC**: medir con NVENC (sesiones de NVENC: una por grabación que no reusa el stream), la tecla con un juego
 en pantalla completa, y un disco casi lleno de verdad.
 
+## Enviar informe (diagnóstico)
+
+**Enviar informe** (en Créditos, en el aviso de error y arriba de Actividad cuando hubo un error) arma un informe con el
+final de `sp4.log`, el equipo (Windows, GPU y driver), la configuración (sin canal ni clave), los números de la
+transmisión y los últimos eventos importantes. Se puede escribir «¿Qué pasó?», escoger qué va, **Ver lo que se envía**,
+**Guardar en un archivo…** o **Enviar**; al enviar sale un código corto (SP4-7K2Q) para decirlo en el Discord.
+**Nada se envía solo**: tras un cierre inesperado, al reabrir pregunta «¿Nos envías el informe?». Antes de salir se
+tachan las claves, el usuario de Windows, las rutas personales, correos e IP. Detalle: [`docs/informes.md`](docs/informes.md).
+
 ## Cómo está armado
 
 ```

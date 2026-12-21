@@ -85,6 +85,12 @@ public sealed class AppSettings
     /// <summary>Carpeta de las grabaciones y clips; null = «Videos\Streamer Pro».</summary>
     public string? RecordFolder { get; set; }
 
+    // ---- Informes de diagnóstico. Solo se usa si la persona manda un informe (nada se envía solo).
+
+    public const string DefaultReportUrl = "https://api.corillo.live/api/sp4/informe";
+    /// <summary>Adónde van los informes de «Enviar informe». Falta en ajustes viejos = el de Corillo.</summary>
+    public string ReportUrl { get; set; } = DefaultReportUrl;
+
     // ---- Prueba de conexión (docs/bitrate-dinamico.md)
 
     /// <summary>Fecha (yyyy-MM-dd) de la última prueba de conexión; null = nunca.</summary>
@@ -120,6 +126,7 @@ public sealed class AppSettings
     {
         nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
         nameof(RecentBorderColors), nameof(Window), nameof(ConnectionTestedOn), nameof(ConnectionHintDay),
+        nameof(ReportUrl),
     };
 
     /// <summary>
@@ -141,6 +148,7 @@ public sealed class AppSettings
     /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
     public AppSettings Normalize()
     {
+        if (string.IsNullOrWhiteSpace(ReportUrl)) ReportUrl = DefaultReportUrl;
         if (Width < 320 || Width > 7680) Width = 1920;
         if (Height < 240 || Height > 4320) Height = 1080;
         Width -= Width % 2; Height -= Height % 2;

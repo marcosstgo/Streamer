@@ -167,9 +167,10 @@ public partial class StudioViewModel
         if (!ok || (rec && r.FilePath == null))
         {
             string msg = L.F("s.rec.error.noarranco", CanvasName(vertical), r.LastError ?? "?") + (live ? " " + L.T("s.rec.sigue") : "");
+            AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")}: no arrancó ({r.LastError})");
+            ReportService.Session.RecordingFailed();
             AddActivity(msg, "error");
             Banner = msg;
-            AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")}: no arrancó ({r.LastError})");
             if (!ok) { _recFailed.Add((vertical, false)); _recFailed.Add((vertical, true)); r.Dispose(); return null; }
             if (rec && r.FilePath == null) _recFailed.Add((vertical, false));
         }
@@ -260,6 +261,7 @@ public partial class StudioViewModel
                     string why = ev.Code == ObsRecorder.CodeNoSpace ? L.T("s.rec.error.disco") : r.ReadLastError(ev.Kind == RecordEventKind.ClipsStopped) ?? StreamEvent.DescribeStopCode(ev.Code);
                     string msg = L.F(ev.Kind == RecordEventKind.ClipsStopped ? "s.rec.error.clips" : "s.rec.error.caida", CanvasName(vertical), why)
                         + (IsLive ? " " + L.T("s.rec.sigue") : "");
+                    ReportService.Session.RecordingFailed();
                     AddActivity(msg, "error");
                     Banner = msg;
                     AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")} ({(ev.Kind == RecordEventKind.ClipsStopped ? "clips" : "archivo")}) se paró: {why}");

@@ -40,6 +40,34 @@ public sealed class AutoTestReopen
         else if (now != expected) _failures.Add($"ventana: abrió en {now}, se esperaba {expected}");
     }
 
+    /// <summary>
+    /// --autotest dejó la marca de una sesión «caída» (proceso que ya no existe): al abrir se tiene que notar, y la
+    /// pregunta y la ventana del informe se ven bien (capturas). Nada se envía.
+    /// </summary>
+    async Task CheckCrashPrompt()
+    {
+        var u = ReportService.UncleanSession;
+        _result["cierre_inesperado"] = new { detectado = u != null, version = u?.Version ?? "" };
+        AppLog.Info($"Autotest (reabrir): cierre inesperado detectado = {u != null} ({u?.Version})");
+        if (u == null || u.Version != "4.0.0-prueba-cierre") { _failures.Add("no se notó el cierre inesperado de la vez anterior"); return; }
+        var ask = new Windows.PromptWindow(L.F("s.informe.preguntar", u.Version, u.StartedUtc.ToLocalTime().ToString("g")), null,
+            L.T("s.informe.preguntar.si"), L.T("s.informe.preguntar.no")) { Owner = _window };
+        ask.Show();
+        await Task.Delay(700);
+        Save(ask, "99-cierre-pregunta.png");
+        ask.Close();
+        var rw = _window.OpenReport(Core.Diagnostics.ReportReasons.Crash, u, modal: false);
+        await Task.Delay(700);
+        Save(rw, "99b-cierre-informe.png");
+        rw.Close();
+    }
+
+    void Save(System.Windows.Window w, string file)
+    {
+        bool ok = Screenshot.Save(w, Path.Combine(_o.OutDir, file));
+        AppLog.Info($"Captura {file}: {(ok ? "ok" : "falló")}");
+    }
+
     public async Task RunAsync()
     {
         int code = 1;
@@ -59,6 +87,7 @@ public sealed class AutoTestReopen
     async Task<int> RunCore()
     {
         CheckBounds();
+        await CheckCrashPrompt();
         _window.Width = 1600; _window.Height = 900; _window.Left = 0; _window.Top = 0;
         for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
         if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }

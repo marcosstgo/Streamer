@@ -15,6 +15,14 @@ public partial class CreditsWindow : Window
 
     void Cerrar_Click(object sender, RoutedEventArgs e) => Close();
 
+    /// <summary>«Enviar informe» (siempre disponible: es manual).</summary>
+    void Informe_Click(object sender, RoutedEventArgs e)
+    {
+        if (Owner is not MainWindow main) return;
+        Close();
+        main.OpenReport(Core.Diagnostics.ReportReasons.Manual);
+    }
+
     async void Buscar_Click(object sender, RoutedEventArgs e)
     {
         if (UpdateCoordinator.Current is not { } updates) return;

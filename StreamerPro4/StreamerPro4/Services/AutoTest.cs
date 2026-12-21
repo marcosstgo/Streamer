@@ -209,6 +209,9 @@ public sealed partial class AutoTest
         // Grabar en esta PC y clips: sin transmitir (sin clave), los dos en vivo grabando, y vertical solo grabado.
         await CheckRecording();
 
+        // «Enviar informe»: sin ningún secreto, sin trabar la interfaz, y con mensaje claro si no hay servidor.
+        await CheckReport();
+
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
         Shot("03-estudio-despues.png");

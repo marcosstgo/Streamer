@@ -8,9 +8,11 @@ public partial class PromptWindow : Window
 {
     public string Value => Entrada.Text.Trim();
 
-    public PromptWindow(string message, string? initial)
+    public PromptWindow(string message, string? initial, string? yes = null, string? no = null)
     {
         InitializeComponent();
+        if (yes != null) Si.Content = yes;
+        if (no != null) No.Content = no;
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         Mensaje.Text = message;
         if (initial != null)
