@@ -66,13 +66,16 @@ public sealed class AutoTestRed
         if (key.Length > 0)
         {
             AppLog.Redactor.AddSecret(key);
-            var (srvHost, srvPort) = ConnectionTestPlan.HostPort(_o.Server);
+            // El proxy limitado es TCP crudo: va por el RTMP normal de Corillo aunque --server sea el RTMPS (el TLS
+            // validaría el nombre contra 127.0.0.1 y fallaría).
+            string rtmpServer = StreamTarget.CorilloRtmpFallback(_o.Server) ?? _o.Server;
+            var (srvHost, srvPort) = ConnectionTestPlan.HostPort(rtmpServer);
             foreach (var (name, limit) in new[] { ("rtmp_libre", 0.0), ("rtmp_2500", 2500.0), ("rtmp_inestable", -1.0) })
             {
                 using var proxy = new ThrottledProxy(srvHost, srvPort) { LimitKbps = Math.Max(0, limit) };
                 using var cts = new CancellationTokenSource();
                 Task? wobble = limit < 0 ? Wobble(proxy, cts.Token) : null; // alterna 6000 y 1800 kbps cada 3 s
-                string path = new Uri(StreamTarget.NormalizeServer(_o.Server)).AbsolutePath; // «/pruebas»
+                string path = new Uri(StreamTarget.NormalizeServer(rtmpServer)).AbsolutePath; // «/pruebas»
                 var (server, streamKey) = StreamTarget.Build($"rtmp://127.0.0.1:{proxy.Port}{path}", $"{_o.StreamName}-red", key);
                 var plan = new ConnectionTestPlan(UploadMethod.Rtmp, srvHost, srvPort, server, streamKey, ConnectionTestPlan.Ceiling(corillo.MaxKbps, 4000));
                 var r = await ConnectionTester.RunAsync(engine, plan, 160, corillo.MaxKbps, 4000, "auto", preset, rtmpSeconds: 15);
@@ -119,7 +122,58 @@ public sealed class AutoTestRed
             }
         }
         else _failures.Add("no hay MediaMTX local en 127.0.0.1:1935 (prueba del bitrate dinámico)");
+
+        // ---------------- C) respaldo RTMPS → RTMP (el workflow bloquea el 1936 de salida para esta app) ----------------
+        await RtmpsFallback(key);
         return 0;
+    }
+
+    /// <summary>
+    /// Con el 1936 bloqueado (firewall del runner), SALIR EN VIVO a Corillo por RTMPS tiene que reintentar UNA vez por RTMP
+    /// (1935), avisar y llegar a EN VIVO. Va por el mismo camino que el botón (StartLiveAsync), al canal de pruebas.
+    /// </summary>
+    async Task RtmpsFallback(string key)
+    {
+        if (key.Length == 0) { _failures.Add("falta CORILLO_PRUEBAS_KEY (respaldo RTMPS)"); return; }
+        var r = new Dictionary<string, object?>();
+        _result["respaldo_rtmps"] = r;
+        bool open1936 = await PortOpen(StreamTarget.CorilloMediaHost, StreamTarget.CorilloRtmpsPort);
+        bool open1935 = await PortOpen(StreamTarget.CorilloMediaHost, 1935);
+        r["puerto_1936_abierto"] = open1936;
+        r["puerto_1935_abierto"] = open1935;
+        if (open1936) { _failures.Add("respaldo RTMPS: el 1936 no está bloqueado (la prueba no vale)"); return; }
+        if (!open1935) { _failures.Add("respaldo RTMPS: el 1935 tampoco abre"); return; }
+
+        string path = new Uri(StreamTarget.NormalizeServer(StreamTarget.CorilloRtmpFallback(_o.Server) ?? _o.Server)).AbsolutePath.TrimEnd('/');
+        string rtmps = $"rtmps://{StreamTarget.CorilloMediaHost}:{StreamTarget.CorilloRtmpsPort}{path}";
+        var s = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(_vm.Settings))!;
+        s.Platform = Platforms.Corillo;
+        s.ServerUrl = rtmps;
+        s.Channel = $"{_o.StreamName}-respaldo";
+        _vm.ApplySettings(s, key);
+        int before = _vm.CorilloRtmpFallbacks.Count;
+        var t0 = DateTime.Now;
+        bool started = await _vm.StartLiveAsync();
+        for (int i = 0; i < 120 && started && !_vm.IsLive && _vm.LiveState != LiveState.Idle; i++) await Task.Delay(500);
+        r["servidor_pedido"] = rtmps;
+        r["servidor_usado"] = _vm.PrimaryServer;
+        r["en_vivo"] = _vm.IsLive;
+        r["segundos_hasta_envivo"] = Math.Round((DateTime.Now - t0).TotalSeconds, 1);
+        r["respaldos"] = _vm.CorilloRtmpFallbacks.Skip(before).ToList();
+        r["aviso"] = _vm.Banner;
+        AppLog.Info($"Red C respaldo RTMPS: {JsonSerializer.Serialize(r)}");
+        if (_vm.CorilloRtmpFallbacks.Count - before != 1) _failures.Add($"respaldo RTMPS: {_vm.CorilloRtmpFallbacks.Count - before} respaldos (tenía que ser 1)");
+        if (!_vm.IsLive) _failures.Add("respaldo RTMPS: no llegó a EN VIVO por RTMP: " + (_vm.Banner ?? "?"));
+        if (_vm.PrimaryServer?.StartsWith("rtmp://", StringComparison.OrdinalIgnoreCase) != true) _failures.Add("respaldo RTMPS: no salió por RTMP");
+        if (string.IsNullOrEmpty(_vm.Banner) || !_vm.Banner.Contains("1936")) _failures.Add("respaldo RTMPS: no avisó arriba");
+        if (_vm.IsLive)
+        {
+            await Task.Delay(5000);
+            var st = _vm.LiveNumbers;
+            r["kbps"] = st.Kbps;
+            await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "red-04-respaldo-rtmp.png"));
+        }
+        await _vm.StopLiveAsync();
     }
 
     async Task Screens()

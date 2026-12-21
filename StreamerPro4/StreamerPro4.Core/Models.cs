@@ -5,7 +5,11 @@ namespace StreamerPro4.Core;
 /// <summary>Ajustes de la app (se guardan en %APPDATA%\StreamerPro4\ajustes.json). La clave va cifrada con DPAPI.</summary>
 public sealed class AppSettings
 {
-    public const string CorilloServer = "rtmp://media.corillo.live/live";
+    /// <summary>
+    /// Corillo por RTMPS (TLS, puerto 1936) desde el 21-dic-2026: la clave no viaja en claro. El RTMP normal
+    /// (<see cref="StreamTarget.CorilloRtmpServer"/>, puerto 1935) queda solo de respaldo si la red bloquea el 1936.
+    /// </summary>
+    public const string CorilloServer = "rtmps://media.corillo.live:1936/live";
 
     /// <summary>
     /// Plataforma (corillo, twitch, youtube, kick, facebook, custom). Falta en ajustes viejos = se deduce del servidor
@@ -199,6 +203,9 @@ public sealed class AppSettings
         MarkerHotkey = Hotkeys.NormalizeMarker(MarkerHotkey);
         ActionHotkeys = Hotkeys.NormalizeActions(ActionHotkeys);
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
+        // Corillo guardado con su RTMP de siempre («rtmp://media.corillo.live/live», «/» al final, el viejo corillo.live):
+        // pasa al RTMPS. Otro servidor de Corillo (pruebas) y las demás plataformas (Personalizado incluido) no cambian.
+        if (Platform == Platforms.Corillo) ServerUrl = StreamTarget.UpgradeCorillo(ServerUrl);
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);
         // Ajustes viejos (una sola clave, sin la lista): la clave es de la plataforma que estaba escogida.

@@ -180,6 +180,7 @@
     <sys:String x:Key="s.cod.salida.grabar">Grabación ({0})</sys:String>
     <sys:String x:Key="s.cod.respaldo">{0}: la tarjeta {1} no abrió ({2}). Va con el procesador (x264); lo demás sigue igual.</sys:String>
     <sys:String x:Key="s.cod.respaldo.vivo">{0}: el codificador de la tarjeta {1} falló en vivo. Se vuelve a conectar con el procesador (x264) para no caerse.</sys:String>
+    <sys:String x:Key="s.rtmps.respaldo">{0}: no se pudo conectar a Corillo por la conexión cifrada (RTMPS, puerto 1936); puede que tu red la bloquee. Se intenta una vez por RTMP normal (puerto 1935): funciona igual, pero la clave viaja sin cifrar.</sys:String>
     <sys:String x:Key="s.diag.titulo">Diagnóstico del codificador</sys:String>
     <sys:String x:Key="s.diag.ayuda">Para quien prueba: guarda en un solo archivo (en el Escritorio) qué tarjeta se encontró, qué codificador usa cada salida, el CPU, la tarjeta y los cuadros perdidos.</sys:String>
     <sys:String x:Key="s.diag.empezar">Empezar diagnóstico</sys:String>

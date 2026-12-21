@@ -32,7 +32,8 @@ public sealed class AppOptions
     public bool Control { get; private set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
-    public string Server { get; private set; } = "rtmp://media.corillo.live/pruebas";
+    /// <summary>Canal de pruebas de Corillo por RTMPS (como sale la app de fábrica); «rtmp://media.corillo.live/pruebas» también sirve.</summary>
+    public string Server { get; private set; } = "rtmps://media.corillo.live:1936/pruebas";
     public string StreamName { get; private set; } = "sp4-prueba";
     public int Seconds { get; private set; } = 45;
     public string? VideoPath { get; private set; }

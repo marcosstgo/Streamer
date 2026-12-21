@@ -365,7 +365,7 @@ public static class VerticalDestinations
         if (d.Id == Record) return ("", "");
         if (d.Id == Corillo)
         {
-            string server = Platforms.IsCorillo(s.ServerUrl) ? StreamTarget.NormalizeServer(s.ServerUrl) : AppSettings.CorilloServer;
+            string server = Platforms.IsCorillo(s.ServerUrl) ? StreamTarget.NormalizeServer(StreamTarget.UpgradeCorillo(s.ServerUrl)) : AppSettings.CorilloServer;
             string ch = (s.Channel ?? "").Trim().Trim('/');
             return (server, ch.Length == 0 ? "" : ch + "_v");
         }

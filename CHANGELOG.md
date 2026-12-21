@@ -1,5 +1,15 @@
 # Changelog
 
+## [Sin publicar] (Streamer Pro 4)
+
+### Cambiado
+- **Corillo por RTMPS**: Streamer Pro 4 transmite a Corillo por `rtmps://media.corillo.live:1936/live` (conexión cifrada)
+  con la misma clave; la clave ya no viaja en claro. Los ajustes guardados con el RTMP de siempre pasan solos al RTMPS.
+  Twitch, YouTube, Kick, Facebook y Personalizado no cambian.
+- Si tu red bloquea el puerto 1936, Streamer Pro lo intenta **una vez** por RTMP normal (1935) y te avisa arriba.
+- Rendimiento: la misma transmisión 1080p60 a 8 Mbps medida contra Corillo gastó 1.0–1.25 % de un núcleo por RTMP y
+  1.1–1.7 % por RTMPS (cliente FFmpeg/OpenSSL; libobs usa mbedTLS); en el servidor, sin diferencia medible.
+
 ## [v4.0.0-beta.7] - 2026-12-21 (Streamer Pro 4, beta)
 
 Beta 7 de **Streamer Pro 4**. Todo lo nuevo es opcional y viene apagado de fábrica.

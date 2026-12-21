@@ -156,7 +156,7 @@ jobs:
           $mezcla = (Resolve-Path mezcla).Path
           $camara = (Resolve-Path camara.mp4).Path
           $slog3 = (Resolve-Path slog3.mp4).Path
-          $appArgs = @('--autotest','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--video-list',"`"$lista`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--color-video',"`"$slog3`"",'--out',"`"$env:OUT`"")
+          $appArgs = @('--autotest','--server','rtmps://media.corillo.live:1936/pruebas','--name',$env:STREAM_NAME,'--seconds','150','--x264-preset','superfast','--video',"`"$video`"",'--music',"`"$musica`"",'--video-list',"`"$lista`"",'--audio',"`"$mezcla`"",'--camera-video',"`"$camara`"",'--color-video',"`"$slog3`"",'--out',"`"$env:OUT`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           # Mientras transmite, leer el canal desde fuera (lectura libre, sin clave).
           $ok = $false
@@ -411,10 +411,14 @@ jobs:
           $red = 'C:\sp4-red'
           New-Item -ItemType Directory -Force $red | Out-Null
           $video = (Resolve-Path prueba.mp4).Path
+          # El proxy limitado de la prueba A es TCP crudo: va por RTMP (1935). La prueba C (respaldo RTMPS → RTMP) necesita
+          # el 1936 bloqueado de salida para esta app: firewall del runner solo para el 1936.
+          try { Set-NetFirewallProfile -All -Enabled True; New-NetFirewallRule -DisplayName 'sp4-sin-1936' -Direction Outbound -Program "$env:PKG\StreamerPro4.exe" -Protocol TCP -RemotePort 1936 -Action Block | Out-Null; Write-Host "1936 bloqueado para StreamerPro4.exe" } catch { Write-Host "No se pudo bloquear el 1936: $_" }
           $appArgs = @('--autotest','--red','--server','rtmp://media.corillo.live/pruebas','--name',$env:STREAM_NAME,'--x264-preset','superfast','--video',"`"$video`"",'--out',"`"$red`"")
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -ArgumentList $appArgs -PassThru -WorkingDirectory $env:PKG
           if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host "La prueba de red no terminó en 20 min" }
           $code = $p.ExitCode
+          Remove-NetFirewallRule -DisplayName 'sp4-sin-1936' -ErrorAction SilentlyContinue
           Stop-Process -Id $m.Id -ErrorAction SilentlyContinue
           Copy-Item "$env:RUNNER_TEMP\mtx.log" $red -ErrorAction SilentlyContinue
           $j = Get-Content "$red\red.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
@@ -430,6 +434,8 @@ jobs:
               $s += "`n**$k** (perdidos total $($d.resumen.perdidos_total) de $($d.resumen.cuadros_total))`n`n| Fase | Límite | Enviado prom. | Cola máx (ms) | Cola final | Cod. mín | Cod. final | Perdidos | s hasta cola < 1 s | Cambios |`n|---|---|---|---|---|---|---|---|---|---|`n"
               foreach ($f in $d.resumen.fases) { $s += "| $($f.desde)-$($f.hasta) | $($f.limite) | $($f.enviado_prom) | $($f.cola_max_ms) | $($f.cola_final_ms) | $($f.codificador_min) | $($f.codificador_final) | $($f.perdidos) | $($f.segundos_hasta_cola_baja) | $($f.cambios_de_bitrate) |`n" }
             }
+            $rr = $j.respaldo_rtmps
+            if ($rr) { $s += "`n**Respaldo RTMPS → RTMP** (1936 bloqueado): en vivo $($rr.en_vivo) en $($rr.segundos_hasta_envivo) s por ``$($rr.servidor_usado)``; respaldos: $($rr.respaldos -join ', ')`n" }
             if ($j.fallas.Count) { $s += "`n**FALLAS:** $($j.fallas -join '; ')`n" }
           } else { $s += "sin red.json`n" }
           $s >> $env:GITHUB_STEP_SUMMARY

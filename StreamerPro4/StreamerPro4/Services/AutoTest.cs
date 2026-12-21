@@ -143,6 +143,12 @@ public sealed partial class AutoTest
         if (!_vm.IsLive) { _failures.Add("no llegó a EN VIVO: " + (_vm.Banner ?? "?")); return 3; }
         AppLog.Info($"Autotest: EN VIVO en {(DateTime.Now - start).TotalSeconds:0.0} s");
         _result["segundos_hasta_envivo"] = Math.Round((DateTime.Now - start).TotalSeconds, 1);
+        // Corillo por RTMPS: tiene que salir por el 1936 (cifrado), no por el respaldo RTMP.
+        _result["servidor_usado"] = _vm.PrimaryServer ?? "";
+        _result["respaldo_rtmp"] = _vm.CorilloRtmpFallbacks.ToList();
+        AppLog.Info($"Autotest: salió por {_vm.PrimaryServer} (respaldos RTMP: {_vm.CorilloRtmpFallbacks.Count})");
+        if (StreamTarget.CorilloRtmpFallback(_o.Server) != null && _vm.CorilloRtmpFallbacks.Count > 0)
+            _failures.Add("RTMPS: no conectó por el 1936 y salió por el respaldo RTMP");
         if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
         {
             await Task.Delay(500);

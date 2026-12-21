@@ -690,6 +690,7 @@ public sealed partial class StudioViewModel
                 case StreamEventKind.Stopped:
                     // El codificador de la tarjeta falló en vivo: el vertical sigue con x264 (el horizontal ni se entera).
                     if (await TryRescueVerticalAsync(ev, stream)) return;
+                    if (await TryCorilloRtmpFallbackVerticalAsync(ev, stream)) return;
                     string why = StreamEvent.DescribeStopCode(ev.Code);
                     string? detail = stream.ReadLastError();
                     AddActivity(L.F("s.v.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})"), "error");

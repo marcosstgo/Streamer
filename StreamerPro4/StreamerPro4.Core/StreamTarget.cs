@@ -4,7 +4,7 @@ namespace StreamerPro4.Core;
 public static class StreamTarget
 {
     /// <summary>
-    /// Corillo: servidor «rtmp://media.corillo.live/live», canal «marcos» y clave → «marcos?secret=clave».
+    /// Corillo: servidor «rtmps://media.corillo.live:1936/live», canal «marcos» y clave → «marcos?secret=clave».
     /// Otras plataformas (Twitch, YouTube...): canal vacío y la clave sola.
     /// </summary>
     public static (string Server, string StreamKey) Build(string server, string channel, string key)
@@ -49,6 +49,46 @@ public static class StreamTarget
             if (server.StartsWith(old, StringComparison.OrdinalIgnoreCase))
                 server = "rtmp://media.corillo.live/" + server[old.Length..];
         return server;
+    }
+
+    /// <summary>Servidor de medios de Corillo y su puerto RTMPS (el 1935 sigue con RTMP normal).</summary>
+    public const string CorilloMediaHost = "media.corillo.live";
+    public const int CorilloRtmpsPort = 1936;
+    /// <summary>RTMP normal de Corillo: solo para el respaldo si el RTMPS no conecta (<see cref="CorilloRtmpFallback"/>).</summary>
+    public const string CorilloRtmpServer = "rtmp://media.corillo.live/live";
+
+    /// <summary>
+    /// El RTMP de siempre de Corillo («rtmp://media.corillo.live/live», con o sin «:1935» y «/» al final, o el viejo
+    /// «rtmp://corillo.live/live») pasa al RTMPS («rtmps://media.corillo.live:1936/live»): la clave ya no viaja en claro.
+    /// Solo la aplicación «live»; cualquier otro servidor (otra app de Corillo como «pruebas», otro puerto, otra
+    /// plataforma) se devuelve tal cual, sin tocar.
+    /// </summary>
+    public static string UpgradeCorillo(string? server)
+    {
+        string original = server ?? "";
+        string s = NormalizeServer(original);
+        if (!Uri.TryCreate(s, UriKind.Absolute, out var u)) return original;
+        bool rtmp = u.Scheme == "rtmp" && (u.IsDefaultPort || u.Port is -1 or 1935);
+        if (rtmp && u.Host.Equals(CorilloMediaHost, StringComparison.OrdinalIgnoreCase)
+            && u.AbsolutePath.Trim('/').Equals("live", StringComparison.Ordinal)
+            && string.IsNullOrEmpty(u.Query) && string.IsNullOrEmpty(u.UserInfo))
+            return AppSettings.CorilloServer;
+        return original;
+    }
+
+    /// <summary>
+    /// El mismo servidor de Corillo por RTMP normal (puerto 1935) si <paramref name="server"/> es el RTMPS de Corillo
+    /// («rtmps://media.corillo.live:1936/&lt;app&gt;»); null si no lo es. Para reintentar UNA vez cuando la red bloquea el 1936
+    /// (el respaldo es RTMP, así que nunca se encadena otro).
+    /// </summary>
+    public static string? CorilloRtmpFallback(string? server)
+    {
+        string s = NormalizeServer(server ?? "");
+        if (!Uri.TryCreate(s, UriKind.Absolute, out var u)) return null;
+        if (u.Scheme != "rtmps" || u.Port != CorilloRtmpsPort || !u.Host.Equals(CorilloMediaHost, StringComparison.OrdinalIgnoreCase)) return null;
+        string path = u.AbsolutePath.Trim('/');
+        if (path.Length == 0 || !string.IsNullOrEmpty(u.Query)) return null;
+        return $"rtmp://{CorilloMediaHost}/{path}";
     }
 
     /// <summary>Dirección para mostrar sin la clave: «rtmp://media.corillo.live/live/marcos».</summary>
@@ -107,7 +147,7 @@ public static class Platforms
 
     /// <summary>
     /// Servidor que se usa con esta plataforma: el fijo (Twitch, YouTube, Facebook); en Corillo el guardado si es de
-    /// corillo.live (p. ej. el canal de pruebas) y si no el de siempre; en Kick y Personalizado el que se escribió
+    /// corillo.live (p. ej. el canal de pruebas; el RTMP de siempre pasa a RTMPS) y si no el de siempre; en Kick y Personalizado el que se escribió
     /// (Kick sin nada escrito = el de Kick).
     /// </summary>
     public static string ServerFor(PlatformInfo p, string? stored)
@@ -115,7 +155,7 @@ public static class Platforms
         string s = StreamTarget.NormalizeServer(stored ?? "");
         return p.Id switch
         {
-            Corillo => IsCorillo(s) ? s : AppSettings.CorilloServer,
+            Corillo => IsCorillo(s) ? StreamTarget.UpgradeCorillo(s) : AppSettings.CorilloServer,
             Kick => s.Length > 0 && !IsCorillo(s) ? s : StreamTarget.NormalizeServer(p.Server),
             Custom => s,
             _ => StreamTarget.NormalizeServer(p.Server),

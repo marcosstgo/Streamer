@@ -200,7 +200,7 @@ public class ConnectionPlanTests
         var co = ConnectionTestPlan.For(Platforms.Get(Platforms.Corillo)!, AppSettings.CorilloServer, "secreto", 6000);
         Assert.Equal(UploadMethod.Http, co.Method);
         Assert.Null(co.RtmpKey);
-        Assert.Equal(("media.corillo.live", 1935), (co.IngestHost, co.IngestPort));
+        Assert.Equal(("media.corillo.live", 1936), (co.IngestHost, co.IngestPort));
 
         foreach (var id in new[] { Platforms.YouTube, Platforms.Kick, Platforms.Facebook })
             Assert.Equal(UploadMethod.Http, ConnectionTestPlan.For(Platforms.Get(id)!, Platforms.Get(id)!.Server, "k", 6000).Method);
@@ -211,6 +211,7 @@ public class ConnectionPlanTests
 
     [Theory]
     [InlineData("rtmp://media.corillo.live/live", "media.corillo.live", 1935)]
+    [InlineData("rtmps://media.corillo.live:1936/live", "media.corillo.live", 1936)]
     [InlineData("rtmps://live-api-s.facebook.com:443/rtmp", "live-api-s.facebook.com", 443)]
     [InlineData("rtmps://x.global-contribute.live-video.net/app", "x.global-contribute.live-video.net", 443)]
     [InlineData("rtmp://host:1936/app", "host", 1936)]

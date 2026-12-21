@@ -9,7 +9,7 @@ En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.
 2. Descomprimir en `C:\StreamerPro4\` (debe quedar `C:\StreamerPro4\StreamerPro4.exe` y la carpeta `C:\StreamerPro4\obs\`).
 3. Abrir `StreamerPro4.exe`. No hace falta instalar .NET ni OBS: todo va en la carpeta.
 4. La primera vez crea la escena **Principal** con la pantalla principal, el audio del escritorio y el micrófono.
-5. **Ajustes** (engranaje arriba a la derecha): servidor `rtmp://media.corillo.live/live`, canal y clave.
+5. **Ajustes** (engranaje arriba a la derecha): servidor `rtmps://media.corillo.live:1936/live` (fijo; la clave va cifrada), canal y clave.
    La clave se guarda cifrada con DPAPI (solo tu usuario de Windows la puede leer) y nunca sale en el registro.
 6. **SALIR EN VIVO**.
 
@@ -173,6 +173,21 @@ cifrada con DPAPI y es **una por plataforma** (beta 4, `ProtectedKeys` en `ajust
 Corillo, la de Twitch en Twitch. Al cambiar de plataforma, Ajustes dice si esa ya tiene clave («Falta la clave de
 Twitch…»), y salir en vivo sin clave para esa plataforma no sale ni manda la de otra: avisa «Falta la clave de Twitch».
 Unos ajustes viejos con una sola clave la pasan a la plataforma que estaba escogida (pruebas en `PlatformKeyTests`).
+
+### Corillo por RTMPS (sin publicar)
+Corillo sale por **RTMPS** de fábrica: `rtmps://media.corillo.live:1936/live`, misma clave `canal?secret=…`; así la clave no
+viaja en claro. Ajustes guardados con el RTMP de siempre (`rtmp://media.corillo.live/live`, con `/` o `:1935`, o el viejo
+`rtmp://corillo.live/live`) pasan solos al RTMPS (`StreamTarget.UpgradeCorillo`, en `AppSettings.Normalize` y
+`Platforms.ServerFor`). Lo que se pega del panel de Corillo («rtmp://media.corillo.live/live/tea?secret=abc») se separa en
+canal y clave y sale por RTMPS. Otro servidor de Corillo (`pruebas`, otro puerto) y las demás plataformas, Personalizado
+incluido, no cambian.
+**Respaldo:** si al arrancar libobs dice que no pudo conectar (código −2; p. ej. una red que bloquea el 1936), se
+reintenta **una vez** por RTMP (1935) y se avisa arriba (no modal), en Actividad y en el registro (solo servidores, nunca la
+clave). Vale para la transmisión y para el vertical de Corillo (`canal_v`). Si ya estaba en vivo, reconecta libobs como
+siempre (sigue por RTMPS). El RTMPS lo hace `rtmp_output` con mbedTLS enlazado dentro de `obs-outputs.dll` del OBS
+33.0.3 oficial, con los certificados raíz de Windows (Let's Encrypt). Pruebas: `CorilloRtmpsTests`; en el CI la prueba de
+humo sale por RTMPS y exige que no use el respaldo, y la prueba de red bloquea el 1936 con el firewall y exige un respaldo
+que llegue a EN VIVO.
 
 ## Prueba de conexión
 
@@ -621,7 +636,7 @@ lienzo 1920×1080 a 6000 kbps por defecto, y la captura de juego usa `capture_mo
 `.github/workflows/streamer-pro-4.yml` (cada push a `streamer-pro-4`): pruebas → baja OBS 33.0.3 y lo recorta
 (`ObsProto/medir-minimo.ps1`) → publica la app autocontenida junto a `obs\` → **prueba de humo**:
 `StreamerPro4.exe --autotest` abre la app de verdad, sale en vivo con el mismo código del botón a
-`rtmp://media.corillo.live/pruebas/sp4-ci-<run_id>` (clave del secreto `CORILLO_PRUEBAS_KEY`, guardada con DPAPI como en
+`rtmps://media.corillo.live:1936/pruebas/sp4-ci-<run_id>` (RTMPS, como sale la app; clave del secreto `CORILLO_PRUEBAS_KEY`, guardada con DPAPI como en
 la PC), transmite 150 s, exige bytes > 0, 0 cuadros perdidos, vista previa creada y medidores moviéndose, y guarda
 capturas de la ventana, Ajustes (también con Twitch y Kick), Créditos, el menú Agregar fuente, Agregar juego, Agregar
 música, el panel ⚙ de bajar al hablar, la vista previa apagada y la ventana a 1280×720 (artefacto **sp4-autotest**). También agrega

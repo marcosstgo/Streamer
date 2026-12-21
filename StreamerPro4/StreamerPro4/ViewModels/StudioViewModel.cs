@@ -1024,6 +1024,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             case StreamEventKind.Stopped when LiveState != LiveState.Stopping:
                 // El codificador de la tarjeta falló en vivo: sigue con x264 en vez de caerse.
                 if (TryRescuePrimary(ev, stream)) break;
+                // Corillo por RTMPS no conectó al arrancar (¿red que bloquea el 1936?): una vez por RTMP.
+                if (TryCorilloRtmpFallback(ev, stream)) break;
                 OnPrimaryDropped(ev, stream);
                 break;
         }

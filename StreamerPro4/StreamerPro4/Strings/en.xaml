@@ -180,6 +180,7 @@
     <sys:String x:Key="s.cod.salida.grabar">Recording ({0})</sys:String>
     <sys:String x:Key="s.cod.respaldo">{0}: the {1} card did not open ({2}). It goes on with the processor (x264); everything else stays the same.</sys:String>
     <sys:String x:Key="s.cod.respaldo.vivo">{0}: the {1} card encoder failed while live. Reconnecting with the processor (x264) so it does not drop.</sys:String>
+    <sys:String x:Key="s.rtmps.respaldo">{0}: could not connect to Corillo over the encrypted connection (RTMPS, port 1936); your network may be blocking it. Trying once over plain RTMP (port 1935): it works the same, but the key travels unencrypted.</sys:String>
     <sys:String x:Key="s.diag.titulo">Encoder diagnostics</sys:String>
     <sys:String x:Key="s.diag.ayuda">For testers: saves to a single file (on the Desktop) which card was found, which encoder each output uses, CPU, card usage and lost frames.</sys:String>
     <sys:String x:Key="s.diag.empezar">Start diagnostics</sys:String>
