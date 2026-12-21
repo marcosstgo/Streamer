@@ -34,7 +34,7 @@ public partial class MainWindow : Window
         if (Updater.TestBuildLabel is { } prueba)
         {
             TextoPrueba.Text = prueba;
-            MarcaPrueba.ToolTip = Updater.CurrentVersion;
+            MarcaPrueba.ToolTip = $"{prueba} — {Updater.CurrentVersion}";
             MarcaPrueba.Visibility = Visibility.Visible;
             Title = $"Streamer Pro 4 — {prueba} — {Updater.CurrentVersion}";
         }

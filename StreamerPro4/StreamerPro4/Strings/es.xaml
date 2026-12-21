@@ -198,6 +198,7 @@
     <sys:String x:Key="s.creditos">Créditos</sys:String>
     <sys:String x:Key="s.cred.version">Versión {0} · beta</sys:String>
     <sys:String x:Key="s.cred.version.prueba">Versión {0}</sys:String>
+    <sys:String x:Key="s.prueba.corto">PRUEBA</sys:String>
     <sys:String x:Key="s.prueba.marca">PRUEBA · rama {0}</sys:String>
     <sys:String x:Key="s.cred.lema">El streamer de Corillo, con el motor de OBS</sys:String>
     <sys:String x:Key="s.cred.equipo">EQUIPO</sys:String>
