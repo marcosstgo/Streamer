@@ -101,6 +101,16 @@ public static class DiagnosticReport
                     var child = obj[key];
                     if (child is JsonValue v && v.TryGetValue<string>(out var s)) obj[key] = redactor.Redact(s);
                     else RedactAll(child, redactor);
+                    // Los nombres también (p. ej. los tipos de fuente vienen de la escena): si cambian, se renombra.
+                    string clean = redactor.Redact(key);
+                    if (clean != key)
+                    {
+                        var moved = obj[key];
+                        obj.Remove(key);
+                        string k2 = clean;
+                        for (int n = 2; obj.ContainsKey(k2); n++) k2 = $"{clean} ({n})";
+                        obj[k2] = moved;
+                    }
                 }
                 break;
             case JsonArray arr:

@@ -207,7 +207,7 @@ public partial class ReportWindow : Window
             }
             else
             {
-                AppLog.Warn($"Informe {_code}: no se pudo enviar ({r.Outcome}{(r.Status != null ? " " + r.Status : "")}{(r.Detail != null ? ": " + r.Detail : "")})");
+                AppLog.Warn($"Informe {_code}: no se pudo enviar ({r.Outcome}{(r.Status != null ? " " + r.Status : "")}{(r.Detail != null ? ": " + new ReportRedactor(null, Environment.UserName, Environment.MachineName).Redact(r.Detail) : "")})");
                 string why = r.Outcome switch
                 {
                     SendOutcome.TooMany => L.T("s.informe.error.muchos"),

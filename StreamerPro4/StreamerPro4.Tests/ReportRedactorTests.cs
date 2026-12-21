@@ -240,6 +240,18 @@ public class ReportRedactorTests
     }
 
     [Fact]
+    public void Los_nombres_del_json_tambien_se_tachan()
+    {
+        var o = new JsonObject { ["fuentes"] = new JsonObject { ["Camera"] = 1, [TwitchKey] = 2, [@"C:\Users\Ana\x"] = "y" } };
+        DiagnosticReport.RedactAll(o, R());
+        string t = o.ToJsonString();
+        Assert.DoesNotContain(TwitchKey[6..], t);
+        Assert.DoesNotContain("Ana", t);
+        Assert.Contains("Camera", t);
+        Assert.Equal(3, o["fuentes"]!.AsObject().Count);
+    }
+
+    [Fact]
     public void Vacio_y_null() { Assert.Equal("", R().Redact(null)); Assert.Equal("", R().Redact("")); }
 
     // ------------------------------------------------------------------ el informe completo
