@@ -88,7 +88,7 @@ public sealed partial class AutoTest
         string text = File.Exists(d.FilePath) ? await File.ReadAllTextAsync(d.FilePath) : "";
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         int samples = lines.Count(l => Regex.IsMatch(l, @"^\d\d:\d\d:\d\d \| "));
-        string Need(string what) => text.Contains(what) ? "sí" : "FALTA";
+        string Need(string what) => text.Contains(what, StringComparison.OrdinalIgnoreCase) ? "sí" : "FALTA";
         r["archivo"] = Path.GetFileName(d.FilePath);
         r["bytes"] = text.Length;
         r["muestras"] = samples;
@@ -101,7 +101,7 @@ public sealed partial class AutoTest
             ["prueba_qsv"] = Need("obs-qsv-test.exe:"),
             ["horizontal"] = Need("transmisión horizontal: "),
             ["vertical"] = Need("transmisión vertical: "),
-            ["respaldo"] = Need("RESPALDO"),
+            ["respaldo"] = Need("[respaldo]"),   // el vertical va con x264 de respaldo en las muestras
             ["resumen"] = Need("== Resumen =="),
             ["tarjetas"] = Need("Tarjeta: "),
         };
