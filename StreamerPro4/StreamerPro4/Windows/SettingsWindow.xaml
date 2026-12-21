@@ -295,6 +295,10 @@
                         <TextBlock x:Name="ControlAyuda" Text="{DynamicResource s.aj.sd.token.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                         <TextBlock x:Name="ControlEstado" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
                     </StackPanel>
+                    <!-- Marcadores: la tecla global (funciona aunque el control local esté apagado) -->
+                    <TextBlock Text="{DynamicResource s.aj.mk.tecla}" Style="{StaticResource Etiqueta}" Margin="0,16,0,0"/>
+                    <TextBox x:Name="MarcadorTecla" Width="200" HorizontalAlignment="Left" MaxLength="24"/>
+                    <TextBlock Text="{DynamicResource s.aj.mk.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 

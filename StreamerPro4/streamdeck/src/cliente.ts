@@ -27,6 +27,10 @@ export type Estado = {
 	kbps: number;
 	perdidos: number;
 	perdidos_pct: number;
+	/** Marcadores de la sesión (vuelve a 0 cuando empieza otra transmisión o grabación). */
+	marcadores?: number;
+	/** Hora del último marcador («00:12:34»), o null. */
+	ultimo_marcador?: string | null;
 };
 
 export type Respuesta = {

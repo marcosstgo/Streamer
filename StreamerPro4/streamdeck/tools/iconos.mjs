@@ -31,6 +31,9 @@ const dibujos = {
 		<rect x="8" y="12" width="32" height="24" rx="4" stroke="${c}" stroke-width="3.2" fill="none"/>
 		<path d="M8 19h32M15 12l-3 7M24 12l-3 7M33 12l-3 7" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
 		<path d="M21 24.5v7l6-3.5z" fill="${c}"/>`,
+	marcador: (c, lleno) => `
+		<path d="M14 6.5h20a1.5 1.5 0 0 1 1.5 1.5v33l-11.5-8.5-11.5 8.5v-33a1.5 1.5 0 0 1 1.5-1.5z" stroke="${c}" stroke-width="3.2" fill="${lleno ? c : "none"}" stroke-linejoin="round"/>
+		${lleno ? "" : `<path d="M24 13.5l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z" fill="${c}"/>`}`,
 	escena: (c) => `
 		<rect x="7" y="11" width="34" height="22" rx="3.5" stroke="${c}" stroke-width="3.2" fill="none"/>
 		<path d="M18 39h12M24 33v6" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/>
@@ -70,6 +73,12 @@ escribir("acciones/grabar/icono.svg", iconoLista((c) => dibujos.grabar(c, false)
 // Clip
 escribir("acciones/clip/tecla.svg", tecla(dibujos.clip));
 escribir("acciones/clip/icono.svg", iconoLista(dibujos.clip));
+// Marcador: sin nada que marcar, apagado (claro y tenue); en vivo o grabando, naranja con borde; al marcar, destello
+// naranja con el marcador lleno (2 s, con «✓ 00:12:34»).
+escribir("acciones/marcador/tecla.svg", tecla((c) => dibujos.marcador(c, false), { color: "#6f7aa6" }));
+escribir("acciones/marcador/tecla-lista.svg", tecla((c) => dibujos.marcador(c, false), { borde: ACENTO }));
+escribir("acciones/marcador/tecla-marcado.svg", tecla((c) => dibujos.marcador(c, true), { fondo: ACENTO, color: FONDO }));
+escribir("acciones/marcador/icono.svg", iconoLista((c) => dibujos.marcador(c, false)));
 // Escena: la activa con el fondo naranja
 escribir("acciones/escena/tecla.svg", tecla(dibujos.escena, { color: CLARO }));
 escribir("acciones/escena/tecla-activa.svg", tecla(dibujos.escena, { fondo: ACENTO, color: FONDO }));
@@ -96,14 +105,15 @@ for (const [nombre, ancho] of [["plugin/icono.png", 256], ["plugin/icono@2x.png"
 	escribir(nombre, png);
 }
 // Vista previa de todas las teclas juntas (solo para revisar; no va en el plugin).
-const previa = ["vivo/tecla", "vivo/tecla-envivo", "grabar/tecla", "grabar/tecla-grabando", "clip/tecla", "escena/tecla", "escena/tecla-activa", "mic/tecla", "mic/tecla-silenciado", "volumen/tecla"];
+const previa = ["vivo/tecla", "vivo/tecla-envivo", "grabar/tecla", "grabar/tecla-grabando", "clip/tecla", "marcador/tecla", "marcador/tecla-lista", "marcador/tecla-marcado", "escena/tecla", "escena/tecla-activa", "mic/tecla", "mic/tecla-silenciado", "volumen/tecla"];
 const { readFileSync } = await import("node:fs");
 const piezas = previa.map((p, i) => {
 	const svg = readFileSync(path.join(raiz, "acciones", p + ".svg"), "utf8").replace(/<\?xml[^>]*>/, "");
 	const b64 = Buffer.from(svg).toString("base64");
 	return `<image x="${(i % 5) * 152 + 8}" y="${Math.floor(i / 5) * 152 + 8}" width="144" height="144" href="data:image/svg+xml;base64,${b64}"/>`;
 });
-const hoja = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="312"><rect width="768" height="312" fill="#1b1b1f"/>${piezas.join("")}</svg>`;
+const filas = Math.ceil(previa.length / 5);
+const hoja = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="${filas * 152 + 8}"><rect width="768" height="${filas * 152 + 8}" fill="#1b1b1f"/>${piezas.join("")}</svg>`;
 mkdirSync(path.resolve(raiz, "..", "..", "iconos"), { recursive: true });
 writeFileSync(path.resolve(raiz, "..", "..", "iconos", "teclas.png"), new Resvg(hoja).render().asPng());
 console.log("Íconos listos en", raiz);

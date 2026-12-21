@@ -5,7 +5,8 @@ namespace StreamerPro4.Services;
 
 /// <summary>
 /// Una tecla global de Windows (funciona con el juego en primer plano) en una ventana de solo mensajes propia: no toca
-/// la ventana principal. Solo existe mientras se usa (Register/Dispose): con los clips apagados no se roba ninguna tecla.
+/// la ventana principal. Solo existe mientras se usa (Register/Dispose): con los clips apagados no se roba ninguna tecla
+/// (la de marcar, solo en vivo o grabando).
 /// </summary>
 public sealed class GlobalHotkey : IDisposable
 {
@@ -22,10 +23,10 @@ public sealed class GlobalHotkey : IDisposable
     GlobalHotkey(Action pressed) { _pressed = pressed; }
 
     /// <summary>Registra la tecla; null si otro programa ya la tiene.</summary>
-    public static GlobalHotkey? Register(uint modifiers, uint vk, Action pressed)
+    public static GlobalHotkey? Register(uint modifiers, uint vk, Action pressed, string name = "sp4-tecla-clip")
     {
         var h = new GlobalHotkey(pressed);
-        var p = new HwndSourceParameters("sp4-tecla-clip") { ParentWindow = new IntPtr(-3), WindowStyle = 0 }; // HWND_MESSAGE
+        var p = new HwndSourceParameters(name) { ParentWindow = new IntPtr(-3), WindowStyle = 0 }; // HWND_MESSAGE
         h._src = new HwndSource(p);
         h._src.AddHook(h.Hook);
         if (!RegisterHotKey(h._src.Handle, Id, modifiers | MOD_NOREPEAT, vk))

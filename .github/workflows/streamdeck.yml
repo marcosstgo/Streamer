@@ -3,11 +3,12 @@ name: Stream Deck (SP4)
 # Plugin de Stream Deck y control local de Streamer Pro 4 (StreamerPro4/docs/stream-deck.md).
 # 1) plugin: compila, valida y empaqueta el .streamDeckPlugin con la CLI de Elgato (artefacto).
 # 2) punta-a-punta: arma SP4 en Windows, lo abre con --autotest --control y un cliente de prueba (el mismo cliente del
-#    plugin) manda grabar, clip, escena, mic, volumen y en vivo (a un MediaMTX local) con confirmación; mide CPU y memoria
-#    con el control apagado, prendido y con un cliente. No toca el servidor de Corillo ni publica nada.
+#    plugin) manda grabar, marcadores, clip, escena, mic, volumen y en vivo (a un MediaMTX local) con confirmación; mide CPU
+#    y memoria con el control apagado, prendido, con un cliente, y grabando sin marcar / marcando cada segundo. Revisa los
+#    .marcadores.txt y los capítulos del MP4. No toca el servidor de Corillo ni publica nada.
 on:
   push:
-    branches: [sp4-streamdeck, streamer-pro-4]
+    branches: [sp4-streamdeck, sp4-marcadores, streamer-pro-4]
     paths:
       - 'StreamerPro4/**'
       - '.github/workflows/streamdeck.yml'
@@ -151,11 +152,12 @@ jobs:
           } else { $s += "sin cliente.json`n" }
           if ($j) {
             $s += "`n### Rendimiento (proceso de SP4, $($j.medida_apagado.segundos) s cada una, sin transmitir)`n`n| Control | CPU prom. | CPU máx. | Memoria prom. (MB) | Memoria máx. | Privada prom. | Hilos |`n|---|---|---|---|---|---|---|`n"
-            foreach ($k in 'medida_apagado','medida_prendido_sin_clientes','medida_prendido_con_cliente') {
+            foreach ($k in 'medida_apagado','medida_prendido_sin_clientes','medida_prendido_con_cliente','medida_grabando_sin_marcar','medida_grabando_marcando') {
               $x = $j.$k; if (-not $x) { continue }
               $s += "| $k | $($x.cpu_prom) % | $($x.cpu_max) % | $($x.memoria_mb_prom) | $($x.memoria_mb_max) | $($x.privada_mb_prom) | $($x.hilos) |`n"
             }
             $s += "`nComandos atendidos: $($j.comandos_atendidos) · conexiones rechazadas: $($j.conexiones_rechazadas) · apagado de fábrica: $($j.apagado_de_fabrica) · apagado al final: $($j.apagado_al_final)`n"
+            if ($j.marcadores_medida) { $s += "`nMarcadores (grabando y marcando cada segundo): $($j.marcadores_medida | ConvertTo-Json -Compress)`n" }
             if ($j.fallas.Count) { $s += "`n**FALLAS:** $($j.fallas -join '; ')`n" }
           } else { $s += "`nsin control-autotest.json`n" }
           $s >> $env:GITHUB_STEP_SUMMARY
@@ -170,7 +172,17 @@ jobs:
             $errs = (ffmpeg -v error -i "$f" -f null - 2>&1 | Measure-Object -Line).Lines
             $dur = [math]::Round([double]$pj.format.duration, 1)
             $ok = ($v.codec_name -eq 'h264') -and ($dur -ge 3) -and ($errs -eq 0)
-            $line = "- ``$(Split-Path $f -Leaf)`` → $($v.codec_name) $($v.width)x$($v.height), $dur s, errores $errs → $(if ($ok) {'bien'} else {'MAL'})"
+            # Marcadores: el .txt de al lado y los capítulos que quedaron dentro del MP4 (tienen que coincidir).
+            $txt = Join-Path (Split-Path $f) ([IO.Path]::GetFileNameWithoutExtension($f) + '.marcadores.txt')
+            $marcas = ''
+            if (Test-Path $txt) {
+              $lineas = @(Get-Content $txt | Where-Object { $_.Trim() })
+              $caps = @((ffprobe -v error -show_chapters -of json "$f" | ConvertFrom-Json).chapters)
+              $primeros = ($caps | Select-Object -First 3 | ForEach-Object { "$([math]::Round([double]$_.start_time,1)) s «$($_.tags.title)»" }) -join ', '
+              $marcas = " · marcadores: $($lineas.Count) en el .txt ($($lineas[0]) … $($lineas[-1])), $($caps.Count) capítulos en el MP4 ($primeros)"
+              if ($caps.Count -ne $lineas.Count) { Write-Host "Capítulos ($($caps.Count)) distintos de los renglones ($($lineas.Count)) en $f"; $code = 43 }
+            }
+            $line = "- ``$(Split-Path $f -Leaf)`` → $($v.codec_name) $($v.width)x$($v.height), $dur s, errores $errs$marcas → $(if ($ok) {'bien'} else {'MAL'})"
             Write-Host $line; $line >> $env:GITHUB_STEP_SUMMARY
             if (-not $ok) { $code = 42 }
           }

@@ -93,7 +93,7 @@ public class ControlProtocolTests
             };
             var r = P($"{{\"id\":\"a1\",\"comando\":\"{c}\"{extra}}}", out var err);
             Assert.Null(err);
-            Assert.Equal(c, r!.Command);
+            Assert.Equal(c == ControlProtocol.Commands.MarkerAlias ? ControlProtocol.Commands.Marker : c, r!.Command);
             Assert.Equal("a1", (string?)r.Id);
         }
         var v = P("{\"comando\":\"volumen\",\"canal\":\"Micrófono\",\"paso_db\":-2.5}", out _)!;

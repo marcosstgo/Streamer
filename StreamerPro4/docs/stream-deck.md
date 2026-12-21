@@ -25,7 +25,7 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 
 1. Baja `live.corillo.streamerpro.streamDeckPlugin` (artefacto **streamer-pro-streamdeck-plugin** del CI «Stream Deck (SP4)»,
    o la versión publicada) y ábrelo con doble clic: Stream Deck lo instala. Requiere **Stream Deck 7.1 o más nuevo** en Windows 10/11.
-2. En Stream Deck aparece la categoría **Streamer Pro** con 6 acciones: En vivo, Grabar, Clip, Escena, Micrófono y Volumen.
+2. En Stream Deck aparece la categoría **Streamer Pro** con 7 acciones: En vivo, Grabar, Clip, Marcador, Escena, Micrófono y Volumen.
 3. Pon una acción en una tecla, y en su panel de ajustes (Property Inspector) pega el **token** y deja el **puerto** (4466).
    Esos dos son del plugin entero: se ponen una vez. El punto verde dice «Conectado · SP4 4.0.0-…».
 
@@ -34,6 +34,7 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 | **En vivo** | SALIR EN VIVO; si ya está en vivo, TERMINAR con **dos toques en 5 s** («¿Terminar? Toca otra vez») | Roja mientras transmite, con el bitrate («EN VIVO 5.9 Mbps») y los cuadros perdidos si hay |
 | **Grabar** | GRABAR / PARAR (el botón GRABAR de SP4) | Punto rojo y borde mientras graba |
 | **Clip** | Guarda los últimos segundos (como Ctrl+Alt+C) | ✓ si se guardó; «Clips apagados» si no están prendidos en Ajustes |
+| **Marcador** | Marca el momento (como Ctrl+Alt+M; ver [Marcadores](#marcadores)) | Apagada (gris) sin nada que marcar; naranja con borde en vivo o grabando, con «MARCAR · N marcas» de la sesión. Al marcar destella 2 s con «✓ 00:12:34» (también si se marcó con el teclado); sin nada que marcar dice «Nada que marcar» |
 | **Escena** | Cambia a la escena escogida (lista en el panel) | Naranja cuando es la que sale |
 | **Micrófono** | Silencia / activa el micrófono (u otro canal escogido) | Tachado en rojo cuando está silenciado |
 | **Volumen** | Tecla: sube o baja N dB (paso con signo, +2 de fábrica). Stream Deck +: la perilla gira el volumen y al apretarla o tocar la pantalla silencia | El canal y sus dB |
@@ -74,6 +75,7 @@ Al conectar SP4 manda `{"tipo":"hola","app":"Streamer Pro 4","version":"4.0.0-be
 | `escena` | `escena` (nombre) | Cambia de escena. Si no existe: `no_encontrado` con la lista en `escenas` |
 | `mic.silenciar` / `mic.activar` / `mic.alternar` | `canal` (opcional: id o nombre) | Sin `canal`, el primer micrófono del mezclador |
 | `volumen` | `canal` (id o nombre), `paso_db` (−20…20, sin 0) | Mueve el deslizador. Desde −∞ sube a −40 dB; por debajo de −60 dB queda en −∞ |
+| `marcador` (o `marker`) | — | Marca el momento. Responde `marcador` (número en la sesión), `hora` («00:12:34»), `segundos` y `archivos` (`tipo`: `transmision`/`horizontal`/`vertical`, `archivo`, `hora`, `segundos`). Sin estar en vivo ni grabando: `nada_que_marcar` |
 
 ### Respuestas
 
@@ -83,7 +85,7 @@ Al conectar SP4 manda `{"tipo":"hola","app":"Streamer Pro 4","version":"4.0.0-be
 ```
 
 Errores: `json` (no es un objeto JSON), `comando_desconocido`, `parametro`, `no_listo` (el motor arrancando),
-`ocupado`, `confirmar`, `no_salio` (con el motivo en `mensaje`), `no_encontrado`, `clips_apagados`, `limite`, `interno`.
+`ocupado`, `confirmar`, `no_salio` (con el motivo en `mensaje`), `no_encontrado`, `clips_apagados`, `nada_que_marcar`, `limite`, `interno`.
 `"ya": true` en una respuesta buena quiere decir que ya estaba así (p. ej. `grabar.iniciar` grabando).
 
 ### Estado (SP4 → cliente)
@@ -94,10 +96,12 @@ Se manda entero cada vez que algo cambia (mientras haya algún cliente se revisa
 {"tipo":"estado","listo":true,"vivo":"en_vivo","en_vivo":true,"grabando":false,"boton_grabar":false,
  "clips":true,"clips_guardados":2,"escena":"Juego","escenas":["Principal","Juego"],"mic_silenciado":false,
  "canales":[{"id":"…","nombre":"Micrófono","db":-3.2,"silenciado":false,"mic":true}],
- "kbps":5980,"perdidos":0,"perdidos_pct":0.0}
+ "kbps":5980,"perdidos":0,"perdidos_pct":0.0,"marcadores":2,"ultimo_marcador":"00:12:34"}
 ```
 
-`vivo`: `inactivo`, `conectando`, `en_vivo`, `reconectando` o `terminando`. `db` es `null` para −∞.
+`vivo`: `inactivo`, `conectando`, `en_vivo`, `reconectando` o `terminando`. `db` es `null` para −∞. `marcadores`: cuántos
+van en la sesión (vuelve a 0 cuando empieza otra transmisión o grabación con nada activo); `ultimo_marcador`: la hora del
+último, o `null`.
 
 ### SALIR EN VIVO y TERMINAR
 
@@ -109,6 +113,44 @@ Se manda entero cada vez que algo cambia (mientras haya algún cliente se revisa
   **no termina**: responde `error: "confirmar"` con `confirmacion` (código de un solo uso) y `segundos: 5`. Solo un
   `vivo.terminar` con ese código, antes de 5 s, termina. Cada código nuevo invalida al anterior, y el código es de la transmisión que estaba al aire: si esa termina o empieza otra, ya no vale. Lo exige SP4, así que
   ningún cliente se lo puede saltar. El plugin lo muestra como «¿Terminar? Toca otra vez».
+
+## Marcadores
+
+Pedido de Marcos (20-dic): «me falta un botón para marcar las escenas que son chéveres; si pasa algo, le doy y lo marco».
+
+- **Cómo**: la tecla global **Ctrl+Alt+M** (funciona con el juego enfocado), el botón **Marcador** del Stream Deck o el
+  comando `marcador`. Los tres pasan por lo mismo (`StudioViewModel.MarkAsync`).
+- **Cuándo**: en vivo o grabando. Si no hay nada, no se escribe nada y se dice «No hay nada que marcar» (en la actividad
+  y en la tecla). La tecla global **solo se registra en vivo o grabando** (como la de clips): fuera de eso no se le roba
+  a ningún programa. Si otro programa ya la tiene, se avisa una vez y queda el botón del Stream Deck.
+- **Cambiar la tecla**: Ajustes → Stream Deck y botoneras → «Tecla para marcar un momento». Ctrl, Alt o Win con una
+  letra, un número o F1–F24 (`Ctrl+Shift+K`, `Win+F5`); **F13–F24 pueden ir solas** (las mandan las botoneras baratas y
+  ningún teclado las tiene). Vacía = sin tecla. No puede ser Ctrl+Alt+C (la de clips). Funciona aunque el control
+  local esté apagado.
+- **Qué queda** (todo en la carpeta de grabaciones, de fábrica `Videos\Streamer Pro`):
+  - **Grabando**: al lado de cada archivo, uno con el mismo nombre y `.marcadores.txt`
+    («Horizontal 2026-12-20 21-30-05.marcadores.txt», «Vertical …»), con la hora **relativa al inicio de esa grabación**
+    (el horizontal y el vertical tienen cada uno la suya). Un renglón por marcador:
+    ```
+    00:00:12  Marcador 1
+    00:12:34  Marcador 2
+    ```
+    Es el formato de los capítulos de YouTube y se busca a mano en cualquier reproductor o editor.
+  - **Capítulos en el MP4**: cada marcador también entra como capítulo («Marcador N») dentro del MP4 (`add_chapter` de
+    `mp4_output`, OBS 30.2+). libobs lo guarda en memoria y lo escribe al cerrar el archivo: no toca el video. Los ve el
+    reproductor que lea capítulos de MP4 (p. ej. VLC: Reproducción → Capítulo); qué editores los importan falta probarlo en la PC. Si alguna vez se graba con `ffmpeg_muxer`, queda solo el .txt.
+  - **En vivo sin grabar**: «Transmisión 2026-12-20 21-30-05.marcadores.txt» (la fecha y hora en que salió al aire), con
+    la hora **relativa a cuando salió al aire** (la misma del reloj de la app). Si después se empieza a grabar en esa
+    misma transmisión, ese archivo sigue recibiendo los marcadores además del de la grabación.
+- **Número**: «Marcador N» cuenta en la sesión (de que empieza a transmitir o grabar hasta que no queda nada activo):
+  el mismo marcador lleva el mismo número en el horizontal, el vertical y la transmisión.
+- **Aviso en la app**: «Marcador 2 · 00:12:34» en la actividad (la hora de la transmisión si está en vivo; si no, la de la grabación).
+- **Costo**: ninguno mientras no se marca. No hay temporizadores ni se procesa video: al empezar a grabar o a transmitir se
+  guarda un número (`Stopwatch`), y al marcar se resta y se escribe un renglón (fuera del hilo de la interfaz). La hora
+  de la grabación cuenta desde que arrancó su salida en libobs: puede ir unas décimas por delante del archivo; el capítulo
+  del MP4 sí es exacto.
+- **Siguiente paso (necesita el sí de Marcos, toca el servidor)**: capítulos en los VODs de Corillo con los marcadores de
+  la transmisión, y un clip automático en el servidor alrededor de cada marcador.
 
 ## Seguridad, en corto
 
@@ -139,9 +181,15 @@ Workflow **Stream Deck (SP4)** (`.github/workflows/streamdeck.yml`):
    - el cliente (`streamdeck/tools/prueba-control.mjs`, con el **mismo** `cliente.ts` del plugin) revisa los rechazos (sin
      token, token malo, Origin, Host), errores de protocolo, escena, mic, volumen ±3 dB, grabar → clip → parar, y en vivo
      a un MediaMTX local: el estado trae el bitrate, TERMINAR sin confirmar / con un código falso / con el viejo no termina,
-     con la segunda pulsación sí;
-   - SP4 mide 30 s más con ese cliente conectado, lo apaga en Ajustes (y revisa que el puerto se cierre);
-   - ffprobe de la grabación y el clip que pidió el cliente.
+     con la segunda pulsación sí; **marcadores**: sin nada activo `nada_que_marcar` (también `marker`), grabando marca dos
+     veces a 3 s, revisa que entre los dos pasó lo mismo que en su reloj (±0.5 s), el estado (`marcadores`,
+     `ultimo_marcador`) y, al parar, que el `.marcadores.txt` tenga los 2 renglones con las horas que respondió SP4; en
+     vivo sin grabar, que vaya al archivo de la transmisión;
+   - SP4 mide 30 s más con ese cliente conectado; luego **graba 30 s sin marcar y 30 s marcando cada segundo** (medida
+     de CPU y memoria) y revisa que el .txt tenga un renglón por marcador, en orden; lo apaga en Ajustes (y revisa que el
+     puerto se cierre);
+   - ffprobe de las grabaciones y el clip: que se lean enteros y que los **capítulos del MP4 sean tantos como los
+     renglones del .txt**.
 
 ### Medida de rendimiento
 

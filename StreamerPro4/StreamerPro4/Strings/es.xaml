@@ -497,7 +497,7 @@
     <sys:String x:Key="s.red.sugerir.no">Salir en vivo igual</sys:String>
     <!-- Control local: Stream Deck y botoneras (docs/stream-deck.md) -->
     <sys:String x:Key="s.aj.sd.titulo">Stream Deck y botoneras</sys:String>
-    <sys:String x:Key="s.aj.sd.sub">Controla Streamer Pro con el plugin de Stream Deck (también el Virtual Stream Deck): salir en vivo, grabar, clips, escenas, micrófono y volúmenes, con los botones mostrando el estado.</sys:String>
+    <sys:String x:Key="s.aj.sd.sub">Controla Streamer Pro con el plugin de Stream Deck (también el Virtual Stream Deck): salir en vivo, grabar, clips, marcadores, escenas, micrófono y volúmenes, con los botones mostrando el estado.</sys:String>
     <sys:String x:Key="s.aj.sd.permitir">Permitir control desde Stream Deck y otras botoneras</sys:String>
     <sys:String x:Key="s.aj.sd.permitir.ayuda">Apagado de fábrica. Solo esta PC (127.0.0.1) y con el token: ni la red ni una página web pueden conectarse.</sys:String>
     <sys:String x:Key="s.aj.sd.puerto">Puerto</sys:String>
@@ -521,4 +521,14 @@
     <sys:String x:Key="s.sd.escena.nohay">No hay una escena «{0}».</sys:String>
     <sys:String x:Key="s.sd.mic.nohay">No hay micrófono en el mezclador.</sys:String>
     <sys:String x:Key="s.sd.canal.nohay">No hay «{0}» en el mezclador.</sys:String>
+    <!-- Marcadores (docs/stream-deck.md, «Marcadores») -->
+    <sys:String x:Key="s.mk.hecho">Marcador {0} · {1}</sys:String>
+    <sys:String x:Key="s.mk.nada">No hay nada que marcar: no estás en vivo ni grabando.</sys:String>
+    <sys:String x:Key="s.mk.listo">Para marcar un momento chévere: {0} (o el botón «Marcador» del Stream Deck).</sys:String>
+    <sys:String x:Key="s.mk.error.tecla">La tecla {0} para marcar la tiene otro programa: usa el botón «Marcador» del Stream Deck o cambia la tecla en Ajustes.</sys:String>
+    <sys:String x:Key="s.mk.error.escribir">No se pudo guardar el marcador en {0}.</sys:String>
+    <sys:String x:Key="s.aj.mk.tecla">Tecla para marcar un momento</sys:String>
+    <sys:String x:Key="s.aj.mk.ayuda">Cuando pasa algo chévere, tócala (o el botón «Marcador» del Stream Deck): la hora queda en un .txt al lado de cada grabación y como capítulo del MP4. Funciona con el juego enfocado, solo mientras estás en vivo o grabando. Ctrl+Alt+M de fábrica; vacía = sin tecla.</sys:String>
+    <sys:String x:Key="s.aj.mk.error">La tecla para marcar no sirve. Escribe algo como Ctrl+Alt+M: Ctrl, Alt o Win con una letra, un número o F1–F24 (F13–F24 pueden ir solas). Vacía = sin tecla.</sys:String>
+    <sys:String x:Key="s.aj.mk.error.clip">La tecla para marcar no puede ser {0}: es la de los clips.</sys:String>
 </ResourceDictionary>

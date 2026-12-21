@@ -101,6 +101,11 @@ public sealed class AppSettings
     /// <summary>Token del control local, cifrado con DPAPI como las claves. Lo genera SP4; Ajustes lo muestra y lo regenera.</summary>
     public string ProtectedRemoteToken { get; set; } = "";
 
+    // ---- Marcadores (docs/stream-deck.md, «Marcadores»). Falta en ajustes viejos = la de fábrica.
+
+    /// <summary>Tecla global para marcar un momento («Ctrl+Alt+M» de fábrica; "" = sin tecla). Solo se registra en vivo o grabando.</summary>
+    public string MarkerHotkey { get; set; } = Hotkeys.DefaultMarker;
+
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
 
@@ -122,6 +127,7 @@ public sealed class AppSettings
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
         nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
+        nameof(MarkerHotkey),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>
@@ -175,6 +181,7 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(RecordFolder)) RecordFolder = null;
         if (RemoteControlPort is < Control.ControlProtocol.MinPort or > Control.ControlProtocol.MaxPort) RemoteControlPort = Control.ControlProtocol.DefaultPort;
         ProtectedRemoteToken ??= "";
+        MarkerHotkey = Hotkeys.NormalizeMarker(MarkerHotkey);
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);

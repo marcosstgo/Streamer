@@ -73,6 +73,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             bool wasIdle = _liveState == LiveState.Idle;
             if (!Set(ref _liveState, value)) return;
             if (wasIdle != (value == LiveState.Idle)) LiveSession++;
+            if (value == LiveState.Idle) UpdateMarkers();
             Raise(nameof(IsLive)); Raise(nameof(IsBusy)); Raise(nameof(CanEditVideo)); Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
             Raise(nameof(HorizontalIsLive)); Raise(nameof(VerticalIsLive)); Raise(nameof(VerticalStatusText)); Raise(nameof(VerticalCanRetry));
         }
@@ -769,6 +770,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Format.HasVertical() && _vCanvas == null && Engine != null) ApplyFormat();
         RaiseSettingsTexts();
         RaiseVerticalTexts();
+        ApplyMarkerSettings();
         SettingsApplied?.Invoke();
         AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
     }
@@ -967,6 +969,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         bool first = !_liveSince.HasValue;
         LiveState = LiveState.Live;
         _liveSince ??= DateTime.Now;
+        UpdateMarkers();
         AddActivity(L.F("s.act.envivo", Format == OutputFormat.Vertical ? VerticalDestinationText : DestinationText), "live");
         if (first) MusicOnLive(true);
     }
@@ -1040,6 +1043,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _timer.Stop();
         try
         {
+            DisposeMarkers();
             DisposeRecording();
             _stream?.Dispose();
             _vStream?.Dispose();

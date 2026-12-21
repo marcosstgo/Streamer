@@ -120,6 +120,7 @@ public partial class StudioViewModel
             if (isOn && !wasOn) _recSince = DateTime.Now;
             if (!isOn) { _recSince = null; RecordText = ""; }
             UpdateClipKey();
+            UpdateMarkerKey();
             UpdateRecordText();
         }
         catch (Exception ex) { AppLog.Error("grabación", ex); }
@@ -175,6 +176,7 @@ public partial class StudioViewModel
         }
         if (r.FilePath != null)
         {
+            MarkerRecordingStarted(r, vertical);
             AddActivity(L.F("s.rec.empezo", Path.GetFileName(r.FilePath)), "live");
             AppLog.Info($"Grabando {(vertical ? "vertical" : "horizontal")} con {r.EncoderId} ({(r.SharesEncoder ? "el de la transmisión" : "propio")}) vía {r.RecordOutputId}");
         }
@@ -195,6 +197,7 @@ public partial class StudioViewModel
     async Task FinishRecorderAsync(ObsRecorder r, bool vertical)
     {
         string? file = r.FilePath;
+        MarkerRecordingEnded(file); // un marcador de ahora en adelante ya no va a este archivo
         var stats = await Task.Run(r.GetStats);
         await Task.Run(r.Dispose);
         await DrainRecorderEventsAsync(r, vertical);
@@ -273,6 +276,7 @@ public partial class StudioViewModel
                     else
                     {
                         _recFailed.Add((vertical, false));
+                        MarkerRecordingEnded(r.FilePath);
                         if (await Task.Run(r.DropRecording) is { } partial && File.Exists(partial)) LastRecordedFiles.Add(partial);
                     }
                     _ = ApplyRecordPlanAsync();

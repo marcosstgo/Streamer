@@ -4,7 +4,7 @@
 	"Name": "Streamer Pro",
 	"Version": "0.1.0.0",
 	"Author": "Corillo",
-	"Description": "Controla Streamer Pro 4: salir en vivo, grabar, clips, escenas, micrófono y volúmenes, con el estado en cada tecla.",
+	"Description": "Controla Streamer Pro 4: salir en vivo, grabar, clips, marcadores, escenas, micrófono y volúmenes, con el estado en cada tecla.",
 	"URL": "https://github.com/marcosstgo/Streamer",
 	"Category": "Streamer Pro",
 	"CategoryIcon": "imgs/plugin/categoria",
@@ -86,6 +86,30 @@
 			"States": [
 				{
 					"Image": "imgs/acciones/clip/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Marcador",
+			"UUID": "live.corillo.streamerpro.marcador",
+			"Icon": "imgs/acciones/marcador/icono",
+			"Tooltip": "Marca un momento chévere: la hora queda en la grabación y la transmisión (como Ctrl+Alt+M). Dice cuántos van.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Nada que marcar",
+					"Image": "imgs/acciones/marcador/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "En vivo o grabando",
+					"Image": "imgs/acciones/marcador/tecla-lista",
 					"TitleAlignment": "bottom",
 					"FontSize": 12
 				}

@@ -12,8 +12,10 @@ namespace StreamerPro4.Services;
 /// A) 30 s con el control APAGADO (costo de fábrica; el puerto no debe estar abierto);
 /// B) se prende en Ajustes como lo haría una persona y se mide 30 s escuchando sin clientes;
 /// C) escribe control.json (puerto y token) para el cliente de prueba de afuera (streamdeck/tools/prueba-control.mjs,
-///    que usa el mismo cliente del plugin), espera a que termine sus comandos (grabar, clip, escena, mic, volumen, en vivo
-///    con confirmación) y mide 30 s con ese cliente conectado. Escribe control-autotest.json en --out.
+///    que usa el mismo cliente del plugin), espera a que termine sus comandos (grabar, marcadores, clip, escena, mic,
+///    volumen, en vivo con confirmación) y mide 30 s con ese cliente conectado;
+/// D) marcadores: graba 30 s sin marcar y 30 s marcando cada segundo (medida de CPU y memoria) y revisa el .txt.
+/// Escribe control-autotest.json en --out.
 /// </summary>
 public sealed class AutoTestControl
 {
@@ -108,6 +110,10 @@ public sealed class AutoTestControl
         _result["medida_prendido_con_cliente"] = await MeasureAsync("prendido con un cliente");
         File.WriteAllText(Path.Combine(_o.OutDir, "fin-medida.txt"), "listo");
 
+        // ---- D. Marcadores: lo que cuestan. Grabando 30 s sin marcar y 30 s marcando cada segundo (mucho más de lo
+        // que marca una persona); el .txt tiene que tener un renglón por marcador, a ~1 s uno del otro.
+        await MarkerCostAsync();
+
         _result["comandos_atendidos"] = remote.Server?.CommandsHandled ?? 0;
         _result["conexiones_rechazadas"] = remote.Server?.Rejected ?? 0;
         if ((remote.Server?.Rejected ?? 0) < 3) _failures.Add("el servidor no rechazó las conexiones malas del cliente (token, Origin, Host)");
@@ -129,6 +135,48 @@ public sealed class AutoTestControl
         _result["apagado_al_final"] = _window.Remote?.Running != true && !await PortOpen(remote.Port);
         if (_window.Remote?.Running == true || await PortOpen(remote.Port)) _failures.Add("al apagarlo en Ajustes el puerto siguió abierto");
         return 0;
+    }
+
+    async Task MarkerCostAsync()
+    {
+        if (_vm.RecordButtonOn || _vm.IsLive) { _failures.Add("marcadores: algo seguía grabando o en vivo antes de medir"); return; }
+        if (await _vm.MarkAsync() != null) _failures.Add("marcadores: sin grabar ni transmitir hubo algo que marcar");
+        await _vm.ToggleRecordAsync();
+        if (!_vm.RecordingOn) { _failures.Add("marcadores: no arrancó la grabación para medir"); return; }
+        await Task.Delay(3000);
+        _result["medida_grabando_sin_marcar"] = await MeasureAsync("grabando sin marcar");
+        using var stop = new CancellationTokenSource();
+        int made = 0;
+        var marking = Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await _window.Dispatcher.InvokeAsync(async () => { if (await _vm.MarkAsync() != null) made++; }).Task.Unwrap();
+                try { await Task.Delay(1000, stop.Token); } catch (TaskCanceledException) { }
+            }
+        });
+        _result["medida_grabando_marcando"] = await MeasureAsync("grabando y marcando cada segundo");
+        stop.Cancel();
+        await marking;
+        await _vm.ToggleRecordAsync(); // parar: el MP4 se cierra con los capítulos
+        string? file = _vm.LastRecordedFiles.LastOrDefault();
+        var txt = file == null ? null : MarkerBook.FileFor(file);
+        var times = txt != null && File.Exists(txt) ? MarkerBook.ParseFile(File.ReadAllLines(txt)) : new List<TimeSpan>();
+        var gaps = times.Zip(times.Skip(1), (a, b) => (b - a).TotalSeconds).ToList();
+        _result["marcadores_medida"] = new
+        {
+            archivo = txt,
+            hechos = made,
+            renglones = times.Count,
+            primero = times.Count > 0 ? MarkerBook.FormatTime(times[0]) : null,
+            ultimo = times.Count > 0 ? MarkerBook.FormatTime(times[^1]) : null,
+            salto_max_s = gaps.Count > 0 ? gaps.Max() : 0,
+        };
+        if (made < 20) _failures.Add($"marcadores: solo se hicieron {made} en 30 s");
+        if (times.Count != made) _failures.Add($"marcadores: el .txt tiene {times.Count} renglones y se hicieron {made}");
+        // Las horas suben de a ~1 s (el renglón es en segundos completos: 0, 1 o 2 entre uno y otro).
+        if (gaps.Any(g => g < 0 || g > 3)) _failures.Add($"marcadores: horas fuera de orden o con saltos ({string.Join(",", gaps)})");
+        if (times.Count > 0 && times[0] < TimeSpan.FromSeconds(30)) _failures.Add($"marcadores: el primero ({times[0]}) llegó antes de los 30 s grabando sin marcar");
     }
 
     static async Task<bool> PortOpen(int port)

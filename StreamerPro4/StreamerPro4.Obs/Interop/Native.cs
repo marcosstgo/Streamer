@@ -328,6 +328,8 @@ internal static unsafe class Native
     public static extern bool proc_handler_call(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref calldata_t data);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool calldata_get_string(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, out IntPtr str);
+    /// <summary>calldata_set_string es inline en calldata.h: llama a esta con el texto y su \0.</summary>
+    [DllImport(Lib)] public static extern void calldata_set_data(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* input, nuint size);
 
     // --- Lienzos (canvas, OBS 31+; obs.h 33.0.3 «Canvases»): el vertical es un lienzo aparte con su propia mezcla de video ---
     public const uint CANVAS_ACTIVATE = 1 << 1, CANVAS_MIX_AUDIO = 1 << 2;

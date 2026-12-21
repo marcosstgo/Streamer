@@ -34,6 +34,9 @@
 			<div class="fila"><label for="paso">Paso (dB)</label><input id="paso" type="number" min="-20" max="20" step="0.5" placeholder="2" /></div>
 			<div class="ayuda">Tecla: +2 sube, −2 baja. Perilla (Stream Deck +): dB por cada clic.</div>
 		</div>
+		<div id="sec-marcador" hidden>
+			<div class="ayuda" style="margin-left:0">Marca el momento en la grabación y en la transmisión (como Ctrl+Alt+M en SP4). La hora queda en un .txt al lado de cada grabación y como capítulo del MP4. La tecla dice cuántos van en la sesión.</div>
+		</div>
 	</section>
 
 	<h4>Conexión con Streamer Pro</h4>
@@ -92,6 +95,7 @@
 			$("sec-escena").hidden = fin !== "escena";
 			$("sec-canal").hidden = !(fin === "mic" || fin === "volumen");
 			$("sec-paso").hidden = fin !== "volumen";
+			$("sec-marcador").hidden = fin !== "marcador";
 			$("paso").value = ajustes.paso ?? "";
 		}
 

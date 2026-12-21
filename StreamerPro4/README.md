@@ -486,6 +486,13 @@ y después «también grabar el horizontal» y «jugar una partida sin transmiti
   para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla solo se registra mientras hay clips (si otro
   programa la tiene, se avisa y queda el botón).
 - **Nombres**: «Horizontal 2026-12-20 21-30-05.mp4», «Vertical …»; nunca se pisa uno (« (2)»).
+- **Marcadores** (pedido de Marcos, 20-dic: «un botón para marcar las escenas que son chéveres»): en vivo o grabando,
+  **Ctrl+Alt+M** (tecla global, se cambia en Ajustes → Stream Deck y botoneras; vacía = sin tecla) o el botón
+  **Marcador** del Stream Deck guardan la hora del momento. Al lado de cada grabación queda
+  «Horizontal 2026-12-20 21-30-05.marcadores.txt» con un renglón por marcador (`00:12:34  Marcador 3`), y el mismo
+  marcador va como **capítulo** dentro del MP4 (los reproductores y editores lo ven). En vivo sin grabar quedan en
+  «Transmisión 2026-12-20 21-30-05.marcadores.txt» en la carpeta de grabaciones (hora de cuando salió al aire). Sin
+  temporizadores ni procesar video: solo una resta y un renglón al marcar. Detalle: [`docs/stream-deck.md`](docs/stream-deck.md#marcadores).
 
 **Cómo está hecho** (`ObsRecorder`, `StudioViewModel.Recording.cs`, lógica pura en `Core/Recording.cs`): un grabador por
 lienzo. Si ese lienzo **ya se transmite**, reusa el codificador del stream (`obs_encoder_get_ref`: no se codifica dos
@@ -519,8 +526,8 @@ en pantalla completa, y un disco casi lleno de verdad.
 
 Ajustes → **Stream Deck y botoneras** (apagado de fábrica): SP4 escucha **solo en 127.0.0.1** (puerto 4466) con un
 token que genera él mismo, y rechaza cualquier conexión de una página web (cabecera `Origin`). El plugin oficial
-(`streamdeck/`, UUID `live.corillo.streamerpro`, SDK de Elgato v3) trae En vivo, Grabar, Clip, Escena, Micrófono y
-Volumen (también la perilla del Stream Deck +). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
+(`streamdeck/`, UUID `live.corillo.streamerpro`, SDK de Elgato v3) trae En vivo, Grabar, Clip, **Marcador**, Escena,
+Micrófono y Volumen (también la perilla del Stream Deck +). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
 toques. Protocolo, seguridad, instalación y qué prueba el CI: [`docs/stream-deck.md`](docs/stream-deck.md).
 
 ## Cómo está armado

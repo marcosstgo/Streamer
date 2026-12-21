@@ -241,6 +241,26 @@ public sealed unsafe class ObsRecorder : IDisposable
         finally { FreeCalldata(ref cd); }
     });
 
+    /// <summary>
+    /// Mete un capítulo en el MP4 que se está grabando, en el momento de ahora (proc «add_chapter» de mp4_output, OBS 30.2+;
+    /// libobs lo guarda en memoria y lo escribe al cerrar el archivo). Con ffmpeg_muxer no hay capítulos: false.
+    /// </summary>
+    public bool AddChapter(string name) => _engine.Invoke(() =>
+    {
+        if (_record == IntPtr.Zero || RecordOutputId != "mp4_output" || !obs_output_active(_record)) return false;
+        IntPtr ph = obs_output_get_proc_handler(_record);
+        if (ph == IntPtr.Zero) return false;
+        var cd = new calldata_t();
+        try
+        {
+            byte[] text = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+            fixed (byte* p = text) calldata_set_data(ref cd, "chapter_name", p, (nuint)text.Length);
+            return proc_handler_call(ph, "add_chapter", ref cd);
+        }
+        catch (EntryPointNotFoundException) { return false; }
+        finally { FreeCalldata(ref cd); }
+    });
+
     /// <summary>La ruta del último clip guardado, preguntada a libobs (get_last_replay); null si no se sabe.</summary>
     public string? LastClipPath() => _engine.Invoke(() =>
     {

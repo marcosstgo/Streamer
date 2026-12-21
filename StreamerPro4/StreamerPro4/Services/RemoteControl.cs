@@ -124,7 +124,7 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             _vm.EngineState == EngineState.Ready, live, _vm.RecordingOn, _vm.RecordButtonOn, _vm.ClipsOn, _vm.LastClipFiles.Count,
             _vm.SelectedScene?.Name, _vm.Scenes.Select(s => s.Name).ToList(),
             _vm.Mixer.Select(c => new ControlChannel(c.Config.Id, c.Name, ControlProtocol.FaderToDb(c.Fader), c.Muted, c.IsMic)).ToList(),
-            n.Kbps, n.Dropped, n.DroppedPct);
+            n.Kbps, n.Dropped, n.DroppedPct, _vm.MarkerCount, _vm.LastMarker);
     }
 
     // ================================================================ comandos
@@ -159,6 +159,7 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             case ControlProtocol.Commands.MicUnmute: return Mute(id, r.GetString("canal"), _ => false);
             case ControlProtocol.Commands.MicToggle: return Mute(id, r.GetString("canal"), ch => !ch.Muted);
             case ControlProtocol.Commands.Volume: return Volume(id, r.GetString("canal")!, r.GetDouble("paso_db")!.Value);
+            case ControlProtocol.Commands.Marker: return await MarkAsync(id);
         }
         return ControlReply.Fail(id, ControlProtocol.Errors.Unknown, r.Command);
     }
@@ -209,6 +210,29 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
         await _vm.ToggleRecordAsync(); // lo mismo que el botón GRABAR
         if (_vm.RecordButtonOn != on) return ControlReply.Fail(id, ControlProtocol.Errors.Failed, _vm.Banner ?? L.T("s.sd.grabar.nosalio"));
         return ControlReply.Success(id);
+    }
+
+    /// <summary>«Marcador»: lo mismo que la tecla de marcar. Sin estar en vivo ni grabando: nada_que_marcar.</summary>
+    async Task<ControlReply> MarkAsync(JsonNode? id)
+    {
+        var m = await _vm.MarkAsync();
+        if (m == null) return ControlReply.Fail(id, ControlProtocol.Errors.NothingToMark, L.T("s.mk.nada"));
+        var files = new JsonArray();
+        foreach (var e in m.Entries)
+            files.Add(new JsonObject
+            {
+                ["tipo"] = e.Kind switch { MarkerTargetKind.Stream => "transmision", MarkerTargetKind.Vertical => "vertical", _ => "horizontal" },
+                ["archivo"] = e.File,
+                ["hora"] = MarkerBook.FormatTime(e.At),
+                ["segundos"] = Math.Round(e.At.TotalSeconds, 2),
+            });
+        return ControlReply.Success(id, new JsonObject
+        {
+            ["marcador"] = m.Number,
+            ["hora"] = MarkerBook.FormatTime(m.Primary),
+            ["segundos"] = Math.Round(m.Primary.TotalSeconds, 2),
+            ["archivos"] = files,
+        });
     }
 
     ControlReply Scene(JsonNode? id, string name)

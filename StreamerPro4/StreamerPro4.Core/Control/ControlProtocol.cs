@@ -36,10 +36,14 @@ public static class ControlProtocol
         public const string MicUnmute = "mic.activar";
         public const string MicToggle = "mic.alternar";
         public const string Volume = "volumen";
+        /// <summary>Marca el momento (la hora en la transmisión y en cada grabación). «marker» se acepta igual.</summary>
+        public const string Marker = "marcador";
+        public const string MarkerAlias = "marker";
 
         public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
         {
             State, LiveStart, LiveStop, RecordStart, RecordStop, RecordToggle, Clip, Scene, MicMute, MicUnmute, MicToggle, Volume,
+            Marker, MarkerAlias,
         };
     }
 
@@ -55,6 +59,8 @@ public static class ControlProtocol
         public const string Failed = "no_salio";
         public const string NotFound = "no_encontrado";
         public const string ClipsOff = "clips_apagados";
+        /// <summary>«marcador» sin estar en vivo ni grabando.</summary>
+        public const string NothingToMark = "nada_que_marcar";
         public const string RateLimit = "limite";
         public const string Internal = "interno";
     }
@@ -82,6 +88,7 @@ public static class ControlProtocol
         if (string.IsNullOrEmpty(cmd)) { error = ControlReply.Fail(id, Errors.Param, "Falta «comando»."); return null; }
         if (!Commands.All.Contains(cmd)) { error = ControlReply.Fail(id, Errors.Unknown, $"No conozco el comando «{Trim(cmd)}»."); return null; }
 
+        if (cmd == Commands.MarkerAlias) cmd = Commands.Marker;
         var req = new ControlRequest(cmd, id, obj);
         // Parámetros: se revisan aquí para que la app reciba solo comandos bien formados.
         switch (cmd)
@@ -148,6 +155,8 @@ public static class ControlProtocol
             ["kbps"] = s.Kbps,
             ["perdidos"] = s.Dropped,
             ["perdidos_pct"] = Math.Round(s.DroppedPct, 1),
+            ["marcadores"] = s.Markers,
+            ["ultimo_marcador"] = s.LastMarker,
         }.ToJsonString();
     }
 
@@ -219,6 +228,6 @@ public sealed class ControlReply
 public sealed record ControlState(
     bool Ready, string Live, bool Recording, bool RecordButton, bool Clips, int ClipsSaved,
     string? Scene, IReadOnlyList<string> Scenes, IReadOnlyList<ControlChannel> Channels,
-    int Kbps, int Dropped, double DroppedPct);
+    int Kbps, int Dropped, double DroppedPct, int Markers = 0, string? LastMarker = null);
 
 public sealed record ControlChannel(string Id, string Name, double? Db, bool Muted, bool IsMic);

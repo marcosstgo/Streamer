@@ -497,7 +497,7 @@
     <sys:String x:Key="s.red.sugerir.no">Go live anyway</sys:String>
     <!-- Control local: Stream Deck y botoneras (docs/stream-deck.md) -->
     <sys:String x:Key="s.aj.sd.titulo">Stream Deck and button panels</sys:String>
-    <sys:String x:Key="s.aj.sd.sub">Control Streamer Pro with the Stream Deck plugin (Virtual Stream Deck too): go live, record, clips, scenes, mic and volumes, with keys showing the state.</sys:String>
+    <sys:String x:Key="s.aj.sd.sub">Control Streamer Pro with the Stream Deck plugin (Virtual Stream Deck too): go live, record, clips, markers, scenes, mic and volumes, with keys showing the state.</sys:String>
     <sys:String x:Key="s.aj.sd.permitir">Allow control from Stream Deck and other button panels</sys:String>
     <sys:String x:Key="s.aj.sd.permitir.ayuda">Off by default. Only this PC (127.0.0.1) and with the token: neither the network nor a web page can connect.</sys:String>
     <sys:String x:Key="s.aj.sd.puerto">Port</sys:String>
@@ -521,4 +521,14 @@
     <sys:String x:Key="s.sd.escena.nohay">There is no scene «{0}».</sys:String>
     <sys:String x:Key="s.sd.mic.nohay">There is no microphone in the mixer.</sys:String>
     <sys:String x:Key="s.sd.canal.nohay">There is no «{0}» in the mixer.</sys:String>
+    <!-- Markers (docs/stream-deck.md) -->
+    <sys:String x:Key="s.mk.hecho">Marker {0} · {1}</sys:String>
+    <sys:String x:Key="s.mk.nada">Nothing to mark: you are not live or recording.</sys:String>
+    <sys:String x:Key="s.mk.listo">To mark a great moment: {0} (or the Stream Deck «Marker» button).</sys:String>
+    <sys:String x:Key="s.mk.error.tecla">Another program has the {0} marker key: use the Stream Deck «Marker» button or change the key in Settings.</sys:String>
+    <sys:String x:Key="s.mk.error.escribir">Could not save the marker in {0}.</sys:String>
+    <sys:String x:Key="s.aj.mk.tecla">Key to mark a moment</sys:String>
+    <sys:String x:Key="s.aj.mk.ayuda">When something great happens, press it (or the Stream Deck «Marker» button): the time goes to a .txt next to each recording and as an MP4 chapter. Works with the game focused, only while live or recording. Ctrl+Alt+M by default; empty = no key.</sys:String>
+    <sys:String x:Key="s.aj.mk.error">The marker key is not valid. Type something like Ctrl+Alt+M: Ctrl, Alt or Win with a letter, a number or F1–F24 (F13–F24 can go alone). Empty = no key.</sys:String>
+    <sys:String x:Key="s.aj.mk.error.clip">The marker key cannot be {0}: that is the clip key.</sys:String>
 </ResourceDictionary>

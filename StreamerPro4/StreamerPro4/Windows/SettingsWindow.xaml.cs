@@ -230,6 +230,15 @@ public partial class SettingsWindow : Window
             if (ControlRemoto.IsChecked == true) { ShowError(L.T("s.aj.sd.error.puerto")); return; }
             cport = _vm.Settings.RemoteControlPort;
         }
+        // Tecla de marcar: vacía = sin tecla; si no se entiende o choca con la de los clips, no se guarda.
+        string mk = MarcadorTecla.Text.Trim();
+        if (mk.Length > 0)
+        {
+            if (!Hotkeys.TryParse(mk, out var mkCombo)) { ShowError(L.T("s.aj.mk.error")); return; }
+            mk = Hotkeys.Format(mkCombo);
+            if (string.Equals(mk, Recording.HotkeyText, StringComparison.OrdinalIgnoreCase)) { ShowError(L.F("s.aj.mk.error.clip", Recording.HotkeyText)); return; }
+        }
+        updated.MarkerHotkey = mk;
         updated.RemoteControl = ControlRemoto.IsChecked == true;
         updated.RemoteControlPort = cport;
         // El token se guarda cifrado con DPAPI (como las claves); si nunca se prendió, queda vacío.
@@ -434,6 +443,7 @@ public partial class SettingsWindow : Window
         string saved = SecretProtector.Unprotect(s.ProtectedRemoteToken);
         _controlToken = ControlAuth.IsUsableToken(saved) ? saved : null;
         ControlEstado.Text = _vm.RemoteControlStatus;
+        MarcadorTecla.Text = s.MarkerHotkey;
         ShowRemoteControl();
     }
 
