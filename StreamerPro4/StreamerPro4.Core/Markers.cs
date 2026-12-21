@@ -6,11 +6,14 @@ public enum MarkerTargetKind { Stream, Horizontal, Vertical }
 /// <summary>Un marcador en un archivo: la hora relativa al inicio de esa transmisión o grabación y el renglón que se escribe.</summary>
 public sealed record MarkerEntry(MarkerTargetKind Kind, string File, string? Media, TimeSpan At, string Line);
 
-/// <summary>Un marcador hecho: su número en la sesión y un renglón por cada cosa que estaba activa.</summary>
-public sealed record MarkerResult(int Number, IReadOnlyList<MarkerEntry> Entries)
+/// <summary>
+/// Un marcador hecho: su número en la sesión, un renglón por cada archivo que lo recibe y, si está en vivo, la hora de la
+/// transmisión (aunque su archivo no se escriba porque se está grabando).
+/// </summary>
+public sealed record MarkerResult(int Number, IReadOnlyList<MarkerEntry> Entries, TimeSpan? StreamAt = null)
 {
     /// <summary>La hora que se le enseña a la persona: la de la transmisión si está en vivo; si no, la de la primera grabación.</summary>
-    public TimeSpan Primary => (Entries.FirstOrDefault(e => e.Kind == MarkerTargetKind.Stream) ?? Entries[0]).At;
+    public TimeSpan Primary => StreamAt ?? Entries[0].At;
 }
 
 /// <summary>
@@ -96,7 +99,8 @@ public sealed class MarkerBook
         var entries = new List<MarkerEntry>();
         if (_stream != null && (_recordings.Count == 0 || _stream.Lines > 0)) entries.Add(Entry(_stream, now, n));
         foreach (var r in _recordings) entries.Add(Entry(r, now, n));
-        var result = new MarkerResult(n, entries);
+        TimeSpan? streamAt = _stream == null ? null : TimeSpan.FromSeconds(Math.Max(0, (now - _stream.Start) / _ticksPerSecond));
+        var result = new MarkerResult(n, entries, streamAt);
         Last = FormatTime(result.Primary);
         return result;
     }

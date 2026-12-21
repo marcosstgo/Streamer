@@ -84,7 +84,9 @@ public class MarkerTests
         var e = Assert.Single(m.Entries); // grabando: no se crea el archivo de la transmisión
         Assert.Equal(MarkerTargetKind.Horizontal, e.Kind);
         Assert.Equal(TimeSpan.FromSeconds(60), e.At);
-        Assert.Equal(TimeSpan.FromSeconds(60), m.Primary);
+        // …pero lo que se enseña (actividad, Stream Deck) es la hora de la transmisión (hallazgo de Codex en el PR #10).
+        Assert.Equal(TimeSpan.FromSeconds(90), m.Primary);
+        Assert.Equal("00:01:30", b.Last);
     }
 
     [Fact]
