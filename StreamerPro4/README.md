@@ -515,6 +515,31 @@ el autotest). En la prueba de reabrir, la app graba **sin red** (el CI le bloque
 **Falta en la PC**: medir con NVENC (sesiones de NVENC: una por grabación que no reusa el stream), la tecla con un juego
 en pantalla completa, y un disco casi lleno de verdad.
 
+## Codificador: NVIDIA, AMD, Intel o el procesador
+
+Rama `sp4-amd-intel` (20-dic, aprobado por Marcos; en revisión). Detalle técnico en
+[docs/codificadores.md](docs/codificadores.md); instrucciones cortas para quien prueba en
+[docs/probar-amd-intel.md](docs/probar-amd-intel.md).
+
+- **Ajustes → Video → Codificador**: «Automático (recomendado)» de fábrica, «NVIDIA», «AMD», «Intel», «Procesador». Solo
+  salen las marcas que hay en esa PC; debajo dice qué se va a usar de verdad. Lo guardado antes (automático, NVENC, x264)
+  no cambia.
+- **Automático** = NVENC → AMF (`h264_texture_amf`) → QSV (`obs_qsv11_v2`) → x264. libobs solo registra los de tarjeta
+  que pasaron `obs-nvenc-test.exe`, `obs-amf-test.exe` y `obs-qsv-test.exe` (van junto al .exe; el CI falla si falta
+  uno).
+- Todos transmiten en CBR al bitrate escogido, clave cada 2 s y **sin cuadros B** (AMF y QSV los traen prendidos de
+  fábrica: se apagan). Grabar con codificador propio: calidad constante (CQP 18 / CRF 18).
+- **Respaldo por salida**: transmisión, vertical, grabación y clips prueban cada uno la tarjeta y, si no abre, x264 solo
+  para esa salida, con aviso arriba («Vertical: la tarjeta AMD no abrió (…). Va con el procesador (x264)…»). Si el
+  codificador de la tarjeta falla **en vivo** (código −8), esa salida se reconecta sola con x264 en vez de caerse.
+- **Diagnóstico** (Ajustes → General → Empezar diagnóstico; apagado de fábrica): un archivo en el Escritorio con las
+  tarjetas y el driver, lo que dijeron las pruebas de OBS, qué usa cada salida y, cada 5 s, CPU, tarjeta (3D y
+  codificador), fps y cuadros perdidos o saltados. Se cierra al cerrar la app. Es lo que manda quien prueba.
+- **Medido en el CI** (sin tarjeta): «Automático» cae a `obs_x264` sin errores; con «Horizontal + Vertical» el vertical
+  pide AMF (que el runner no tiene) y sigue con x264 avisando, sin tocar el horizontal; el diagnóstico de ese minuto
+  tiene todo. **Falta con tarjeta de verdad**: AMF y QSV transmitiendo, carga de la tarjeta y cuadros del juego, dos
+  sesiones a la vez y el respaldo en vivo con una falla real (lo prueba el hijo de Marcos con una RX 7000).
+
 ## Cómo está armado
 
 ```
@@ -540,8 +565,8 @@ StreamerPro4/
   callback de dibujo que pinta la textura principal ajustada a la ventana.
 - `ObsSource.OnMediaEnded` y `obs_source_media_*` (pausa, reinicio, estado, duración): señales de una fuente con
   `signal_handler_connect` sobre `obs_source_get_signal_handler`, callback estático + `GCHandle` (lo usa la Música).
-- `ObsStream`: NVENC (`obs_nvenc_h264_tex`) si hay, si no x264, ambos sin cuadros B (el HLS de MediaMTX y WebRTC los rechazan); AAC; `rtmp_custom` + `rtmp_output`; reconexión;
-  señales `start/stop/reconnect` de libobs; si NVENC no arranca, prueba con x264.
+- `ObsStream`: el codificador de `EncoderChoice` (NVENC, AMF, QSV o x264), todos sin cuadros B (el HLS de MediaMTX y WebRTC los rechazan); AAC; `rtmp_custom` + `rtmp_output`; reconexión;
+  señales `start/stop/reconnect` de libobs; si el de la tarjeta no arranca, prueba con x264 (`FellBack`).
 
 **La app**: `StudioViewModel` arma escenas, fuentes y mezclador desde `escenas.json`, maneja la transmisión y las
 estadísticas (tiempo, kbps, cuadros perdidos, CPU, fps). Tema oscuro en `Theme/Tema.xaml` (naranja Corillo `#FF6A3D`,
@@ -636,6 +661,7 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 - El color (LUT) no se ha probado con una cámara en Log de verdad (Sony ZV-E10 en S-Log3 por la RØDE Streamer X) ni con la carpeta de LUTs de Marcos: ver «Color».
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
+- AMD (AMF) e Intel (QSV): hechos en la rama `sp4-amd-intel`; falta probarlos con una tarjeta de verdad (ver «Codificador»).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
 - Grabar en esta PC y clips: hecho en la rama `sp4-grabar` (falta probarlo en la PC con NVENC y un juego en pantalla completa).
 - Vertical: falta medirlo en la PC con NVENC doble y probar TikTok, YouTube e Instagram de verdad (el CI solo sale a Corillo).
