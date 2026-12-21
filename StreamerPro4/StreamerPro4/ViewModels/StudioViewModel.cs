@@ -89,7 +89,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState.Live => L.T("s.estado.envivo"),
         LiveState.Reconnecting => L.T("s.estado.reconectando"),
         LiveState.Stopping => L.T("s.estado.terminando"),
-        _ when RecordingOn => L.T("s.v.grabando"),
+        _ when RecordingOn => L.T(RecordingPaused ? "s.rec.pausa" : "s.v.grabando"),
         _ => EngineState == EngineState.Ready ? L.T("s.estado.listo") : EngineState == EngineState.Failed ? L.T("s.estado.sinmotor") : L.T("s.estado.arrancando"),
     };
 

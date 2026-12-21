@@ -533,7 +533,7 @@ public sealed partial class StudioViewModel
     public bool VerticalCanRetry => Format == OutputFormat.Both && IsLive && VerticalState == VerticalLiveState.Failed;
 
     public string VerticalStatusText => Format == OutputFormat.Vertical ? StatusText
-        : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T("s.v.grabando") : L.T("s.v.sintransmitir"))
+        : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T(_recV.Paused ? "s.rec.pausa" : "s.v.grabando") : L.T("s.v.sintransmitir"))
         : VerticalState switch
     {
         VerticalLiveState.Connecting => L.T("s.estado.conectando"),

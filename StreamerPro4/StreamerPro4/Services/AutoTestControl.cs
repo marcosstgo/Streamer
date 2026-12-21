@@ -240,6 +240,8 @@ public sealed class AutoTestControl
         for (int i = 0; i < 20 && !_vm.RecordingPaused; i++) await Task.Delay(150);
         r["pausar_con_tecla"] = _vm.RecordingPaused;
         if (!_vm.RecordingPaused) _failures.Add("teclas: Ctrl+Alt+F10 no pausó la grabación");
+        r["pastilla_en_pausa"] = _vm.StatusText;
+        if (_vm.RecordingPaused && _vm.StatusText != L.T("s.rec.pausa")) _failures.Add($"teclas: en pausa la pastilla dice «{_vm.StatusText}»");
         await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "sd-04-grabacion-en-pausa.png"));
         await PressAsync(pause);
         for (int i = 0; i < 20 && _vm.RecordingPaused; i++) await Task.Delay(150);

@@ -17,7 +17,8 @@ public partial class MainWindow
         // repinte, vuelve a poner el rojo de grabar encima.
         if (e.PropertyName == nameof(StudioViewModel.RecordingOn)) { UpdateLiveVisuals(); UpdateCanvasLabels(); }
         if (!_vm.RecordingOn) return;
-        var red = (Brush)FindResource("B.Vivo");
+        // En pausa, el punto va en ámbar (la pastilla dice «EN PAUSA»).
+        var red = (Brush)FindResource(_vm.RecordingPaused ? "B.Aviso" : "B.Vivo");
         if (_vm.LiveState == LiveState.Idle && _vm.RecordingOn) PuntoEstado.Fill = red;
         if (_vm.RecordingOn && Recording.VerticalRecordsOnly(_vm.Settings)) PuntoVertical.Fill = red;
     }
