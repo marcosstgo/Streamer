@@ -124,7 +124,14 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             _vm.EngineState == EngineState.Ready, live, _vm.RecordingOn, _vm.RecordButtonOn, _vm.ClipsOn, _vm.LastClipFiles.Count,
             _vm.SelectedScene?.Name, _vm.Scenes.Select(s => s.Name).ToList(),
             _vm.Mixer.Select(c => new ControlChannel(c.Config.Id, c.Name, ControlProtocol.FaderToDb(c.Fader), c.Muted, c.IsMic)).ToList(),
-            n.Kbps, n.Dropped, n.DroppedPct, _vm.MarkerCount, _vm.LastMarker);
+            n.Kbps, n.Dropped, n.DroppedPct, _vm.MarkerCount, _vm.LastMarker)
+        {
+            Paused = _vm.RecordingPaused,
+            CanPause = _vm.CanPauseRecording,
+            ClipsEnabled = _vm.ClipsEnabled,
+            Sources = _vm.ControlSources(),
+            Luts = _vm.ControlLuts(),
+        };
     }
 
     // ================================================================ comandos
@@ -160,6 +167,17 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             case ControlProtocol.Commands.MicToggle: return Mute(id, r.GetString("canal"), ch => !ch.Muted);
             case ControlProtocol.Commands.Volume: return Volume(id, r.GetString("canal")!, r.GetDouble("paso_db")!.Value);
             case ControlProtocol.Commands.Marker: return await MarkAsync(id);
+            case ControlProtocol.Commands.PauseOn: return await PauseAsync(id, true);
+            case ControlProtocol.Commands.PauseOff: return await PauseAsync(id, false);
+            case ControlProtocol.Commands.PauseToggle: return await PauseAsync(id, !_vm.RecordingPaused);
+            case ControlProtocol.Commands.ClipsOn: return await ClipsAsync(id, true);
+            case ControlProtocol.Commands.ClipsOff: return await ClipsAsync(id, false);
+            case ControlProtocol.Commands.ClipsToggle: return await ClipsAsync(id, !_vm.ClipsEnabled);
+            case ControlProtocol.Commands.SourceShow: return Source(id, r, _ => true);
+            case ControlProtocol.Commands.SourceHide: return Source(id, r, _ => false);
+            case ControlProtocol.Commands.SourceToggle: return Source(id, r, s => !s.Visible);
+            case ControlProtocol.Commands.Screenshot: return await ScreenshotAsync(id);
+            case ControlProtocol.Commands.Lut: return Lut(id, r);
         }
         return ControlReply.Fail(id, ControlProtocol.Errors.Unknown, r.Command);
     }
@@ -233,6 +251,51 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             ["segundos"] = Math.Round(m.Primary.TotalSeconds, 2),
             ["archivos"] = files,
         });
+    }
+
+    async Task<ControlReply> PauseAsync(JsonNode? id, bool pause)
+    {
+        if (_vm.RecordingOn && _vm.RecordingPaused == pause) return ControlReply.Success(id, new JsonObject { ["ya"] = true, ["pausado"] = pause });
+        if (await _vm.SetRecordingPausedAsync(pause) is { } err) return ControlReply.Fail(id, err.Error, err.Message);
+        return ControlReply.Success(id, new JsonObject { ["pausado"] = _vm.RecordingPaused });
+    }
+
+    async Task<ControlReply> ClipsAsync(JsonNode? id, bool on)
+    {
+        if (_vm.ClipsEnabled == on) return ControlReply.Success(id, new JsonObject { ["ya"] = true, ["clips_prendidos"] = on });
+        await _vm.SetClipsEnabledAsync(on);
+        return ControlReply.Success(id, new JsonObject { ["clips_prendidos"] = _vm.ClipsEnabled, ["clips"] = _vm.ClipsOn });
+    }
+
+    ControlReply Source(JsonNode? id, ControlRequest r, Func<SourceVM, bool> visible)
+    {
+        string name = r.GetString("fuente")!;
+        var s = _vm.FindSourceFor(name, r.GetString("escena"));
+        if (s == null) return ControlReply.Fail(id, ControlProtocol.Errors.NotFound, L.F("s.sd.fuente.nohay", name));
+        _vm.SetSourceVisible(s, visible(s)); // lo mismo que el ojo de la lista de fuentes
+        return ControlReply.Success(id, new JsonObject { ["fuente"] = s.Config.Id, ["nombre"] = s.Config.Name, ["visible"] = s.Visible });
+    }
+
+    async Task<ControlReply> ScreenshotAsync(JsonNode? id)
+    {
+        var shots = await _vm.SaveScreenshotsAsync();
+        if (shots.Count == 0) return ControlReply.Fail(id, ControlProtocol.Errors.Failed, L.T("s.ac.captura.no"));
+        var files = new JsonArray();
+        foreach (var (canvas, file, w, h, ms) in shots)
+            files.Add(new JsonObject { ["lienzo"] = canvas, ["archivo"] = file, ["ancho"] = w, ["alto"] = h, ["ms"] = ms });
+        return ControlReply.Success(id, new JsonObject { ["archivos"] = files });
+    }
+
+    ControlReply Lut(JsonNode? id, ControlRequest r)
+    {
+        string name = r.GetString("fuente")!, lut = r.GetString("lut")!.Trim();
+        var s = _vm.FindSourceFor(name, r.GetString("escena"));
+        if (s == null) return ControlReply.Fail(id, ControlProtocol.Errors.NotFound, L.F("s.sd.fuente.nohay", name));
+        if (!StudioViewModel.CanHaveLut(s)) return ControlReply.Fail(id, ControlProtocol.Errors.Param, L.F("s.sd.lut.sinimagen", s.Config.Name));
+        // Solo los LUT que ofrece SP4 (incluidos y favoritos): la botonera no puede hacer que libobs abra cualquier archivo.
+        if (lut.Length > 0 && _vm.ControlLuts().All(l => l.Id != lut)) return ControlReply.Fail(id, ControlProtocol.Errors.NotFound, L.F("s.sd.lut.nohay", lut));
+        _vm.SetSourceLut(s, lut);
+        return ControlReply.Success(id, new JsonObject { ["fuente"] = s.Config.Id, ["nombre"] = s.Config.Name, ["lut"] = s.Config.Color?.Lut });
     }
 
     ControlReply Scene(JsonNode? id, string name)

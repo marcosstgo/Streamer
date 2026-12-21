@@ -239,6 +239,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         ApplyDucking();
 
         EngineState = EngineState.Ready;
+        UpdateActionKeys();
         Raise(nameof(StatusText));
         Raise(nameof(EngineText));
         SelectedScene = Scenes.FirstOrDefault(s => s.Name == Collection.CurrentScene) ?? Scenes.FirstOrDefault();
@@ -771,6 +772,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         RaiseSettingsTexts();
         RaiseVerticalTexts();
         ApplyMarkerSettings();
+        ApplyActionKeySettings();
         SettingsApplied?.Invoke();
         AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
     }
@@ -1044,6 +1046,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         try
         {
             DisposeMarkers();
+            DisposeActionKeys();
             DisposeRecording();
             _stream?.Dispose();
             _vStream?.Dispose();

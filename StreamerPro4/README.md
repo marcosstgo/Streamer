@@ -526,8 +526,10 @@ en pantalla completa, y un disco casi lleno de verdad.
 
 Ajustes → **Stream Deck y botoneras** (apagado de fábrica): SP4 escucha **solo en 127.0.0.1** (puerto 4466) con un
 token que genera él mismo, y rechaza cualquier conexión de una página web (cabecera `Origin`). El plugin oficial
-(`streamdeck/`, UUID `live.corillo.streamerpro`, SDK de Elgato v3) trae En vivo, Grabar, Clip, **Marcador**, Escena,
-Micrófono y Volumen (también la perilla del Stream Deck +). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
+(`streamdeck/`, UUID `live.corillo.streamerpro`, SDK de Elgato v3) trae En vivo, Grabar, Clip, **Marcador**, **Pausar
+grabación**, **Clips sí / no**, **Captura** (PNG del lienzo), Escena, **Micrófono / canal** (cualquier canal), Volumen
+(también la perilla del Stream Deck +), **Fuente** (mostrar/ocultar) y **LUT**. Pausar, clips, micrófono y captura tienen
+además tecla global opcional (ninguna de fábrica). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
 toques. Protocolo, seguridad, instalación y qué prueba el CI: [`docs/stream-deck.md`](docs/stream-deck.md).
 
 ## Cómo está armado

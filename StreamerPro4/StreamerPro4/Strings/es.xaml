@@ -531,4 +531,29 @@
     <sys:String x:Key="s.aj.mk.ayuda">Cuando pasa algo chévere, tócala (o el botón «Marcador» del Stream Deck): la hora queda en un .txt al lado de cada grabación y como capítulo del MP4. Funciona con el juego enfocado, solo mientras estás en vivo o grabando. Ctrl+Alt+M de fábrica; vacía = sin tecla.</sys:String>
     <sys:String x:Key="s.aj.mk.error">La tecla para marcar no sirve. Escribe algo como Ctrl+Alt+M: Ctrl, Alt o Win con una letra, un número o F1–F24 (F13–F24 pueden ir solas). Vacía = sin tecla.</sys:String>
     <sys:String x:Key="s.aj.mk.error.clip">La tecla para marcar no puede ser {0}: es la de los clips.</sys:String>
+    <!-- Más acciones de Stream Deck y teclas (docs/stream-deck.md, «Más acciones») -->
+    <sys:String x:Key="s.rec.pausa">EN PAUSA</sys:String>
+    <sys:String x:Key="s.ac.pausa.nada">No hay ninguna grabación que pausar.</sys:String>
+    <sys:String x:Key="s.ac.pausa.stream">No se puede pausar: la grabación usa el codificador de la transmisión y pausarla pausaría el stream. Para poder pausar, empieza a grabar con GRABAR antes de salir en vivo.</sys:String>
+    <sys:String x:Key="s.ac.pausa.nopuede">Esta grabación no se puede pausar (libobs no lo permite con este formato).</sys:String>
+    <sys:String x:Key="s.ac.pausa.si">Grabación en pausa (los clips también se detienen).</sys:String>
+    <sys:String x:Key="s.ac.pausa.no">Grabación reanudada.</sys:String>
+    <sys:String x:Key="s.ac.clips.si">Clips prendidos (lienzo {0}).</sys:String>
+    <sys:String x:Key="s.ac.clips.no">Clips apagados.</sys:String>
+    <sys:String x:Key="s.ac.captura">Captura guardada: {0}</sys:String>
+    <sys:String x:Key="s.ac.captura.no">No se pudo sacar la captura del lienzo.</sys:String>
+    <sys:String x:Key="s.ac.mic.si">Micrófono silenciado.</sys:String>
+    <sys:String x:Key="s.ac.mic.no">Micrófono activo.</sys:String>
+    <sys:String x:Key="s.ac.error.tecla">La tecla {0} la tiene otro programa: usa el botón del Stream Deck o cámbiala en Ajustes.</sys:String>
+    <sys:String x:Key="s.sd.fuente.nohay">No hay una fuente «{0}».</sys:String>
+    <sys:String x:Key="s.sd.lut.sinimagen">«{0}» no tiene imagen: no lleva LUT.</sys:String>
+    <sys:String x:Key="s.sd.lut.nohay">No hay un LUT «{0}» entre los incluidos ni los favoritos.</sys:String>
+    <sys:String x:Key="s.aj.ac.titulo">Otras teclas (ninguna de fábrica)</sys:String>
+    <sys:String x:Key="s.aj.ac.pausa">Pausar / reanudar grabación</sys:String>
+    <sys:String x:Key="s.aj.ac.clips">Prender / apagar clips</sys:String>
+    <sys:String x:Key="s.aj.ac.mic">Silenciar el micrófono</sys:String>
+    <sys:String x:Key="s.aj.ac.captura">Captura del lienzo (PNG)</sys:String>
+    <sys:String x:Key="s.aj.ac.ayuda">Funcionan con el juego enfocado. Escribe la tecla (p. ej. Ctrl+Alt+P o F13); vacía = sin tecla. Mostrar u ocultar una fuente y el LUT se hacen desde el Stream Deck (ahí se escoge cuál).</sys:String>
+    <sys:String x:Key="s.aj.ac.error">La tecla de «{0}» no sirve. Escribe algo como Ctrl+Alt+P: Ctrl, Alt o Win con una letra, un número o F1–F24 (F13–F24 pueden ir solas).</sys:String>
+    <sys:String x:Key="s.aj.ac.choque">La tecla {0} está puesta dos veces (o es la de los clips, Ctrl+Alt+C).</sys:String>
 </ResourceDictionary>

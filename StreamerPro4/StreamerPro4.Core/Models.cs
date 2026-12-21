@@ -82,6 +82,8 @@ public sealed class AppSettings
     /// <summary>Clips con tecla: «no» (de fábrica), horizontal o vertical.</summary>
     public string ClipCanvas { get; set; } = Recording.Off;
     public int ClipSeconds { get; set; } = Recording.DefaultClipSeconds;
+    /// <summary>El lienzo de los clips antes de apagarlos con el botón «Clips» (para volver a él al prenderlos).</summary>
+    public string? LastClipCanvas { get; set; }
     /// <summary>Carpeta de las grabaciones y clips; null = «Videos\Streamer Pro».</summary>
     public string? RecordFolder { get; set; }
 
@@ -105,6 +107,8 @@ public sealed class AppSettings
 
     /// <summary>Tecla global para marcar un momento («Ctrl+Alt+M» de fábrica; "" = sin tecla). Solo se registra en vivo o grabando.</summary>
     public string MarkerHotkey { get; set; } = Hotkeys.DefaultMarker;
+    /// <summary>Teclas globales de otras acciones (<see cref="Hotkeys.Actions"/>): ninguna de fábrica.</summary>
+    public Dictionary<string, string> ActionHotkeys { get; set; } = new();
 
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
@@ -127,14 +131,14 @@ public sealed class AppSettings
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
         nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
-        nameof(MarkerHotkey),
+        nameof(MarkerHotkey), nameof(ActionHotkeys),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>
     public static readonly string[] KeptOutsideSettings =
     {
         nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
-        nameof(RecentBorderColors), nameof(Window), nameof(ConnectionTestedOn), nameof(ConnectionHintDay),
+        nameof(RecentBorderColors), nameof(Window), nameof(ConnectionTestedOn), nameof(ConnectionHintDay), nameof(LastClipCanvas),
     };
 
     /// <summary>
@@ -182,6 +186,7 @@ public sealed class AppSettings
         if (RemoteControlPort is < Control.ControlProtocol.MinPort or > Control.ControlProtocol.MaxPort) RemoteControlPort = Control.ControlProtocol.DefaultPort;
         ProtectedRemoteToken ??= "";
         MarkerHotkey = Hotkeys.NormalizeMarker(MarkerHotkey);
+        ActionHotkeys = Hotkeys.NormalizeActions(ActionHotkeys);
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);

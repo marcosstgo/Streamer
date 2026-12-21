@@ -24,5 +24,7 @@ export function infoParaPI(): Record<string, unknown> {
 		version: sp4.version,
 		escenas: e?.escenas ?? [],
 		canales: (e?.canales ?? []).map((c) => ({ id: c.id, nombre: c.nombre, mic: c.mic })),
+		fuentes: (e?.fuentes ?? []).map((f) => ({ id: f.id, nombre: f.nombre, escena: f.escena, visual: f.visual })),
+		luts: e?.luts ?? [],
 	};
 }

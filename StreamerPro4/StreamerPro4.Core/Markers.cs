@@ -31,6 +31,10 @@ public sealed class MarkerBook
         public string? Media { get; init; }
         public required long Start { get; init; }
         public int Lines { get; set; }
+        /// <summary>Tiempo en pausa ya cerrado (en ticks) y, si está en pausa ahora, desde cuándo.</summary>
+        public long Paused { get; set; }
+        public long? PausedSince { get; set; }
+        public long Elapsed(long now) => now - Start - Paused - (PausedSince is { } p ? now - p : 0);
     }
 
     readonly Func<long> _now;
@@ -82,6 +86,19 @@ public sealed class MarkerBook
 
     public void RecordingEnded(string media) => _recordings.RemoveAll(r => SamePath(r.Media, media));
 
+    /// <summary>
+    /// La grabación se pausó o se reanudó: el tiempo en pausa no está en el archivo, así que no cuenta (un marcador en
+    /// pausa queda en el punto donde se pausó).
+    /// </summary>
+    public void RecordingPaused(string media, bool paused)
+    {
+        var r = _recordings.FirstOrDefault(x => SamePath(x.Media, media));
+        if (r == null) return;
+        long now = _now();
+        if (paused && r.PausedSince == null) r.PausedSince = now;
+        else if (!paused && r.PausedSince is { } since) { r.Paused += now - since; r.PausedSince = null; }
+    }
+
     static bool SamePath(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -103,7 +120,7 @@ public sealed class MarkerBook
 
     MarkerEntry Entry(Target t, long now, int n)
     {
-        var at = TimeSpan.FromSeconds(Math.Max(0, (now - t.Start) / _ticksPerSecond));
+        var at = TimeSpan.FromSeconds(Math.Max(0, t.Elapsed(now) / _ticksPerSecond));
         t.Lines++;
         return new MarkerEntry(t.Kind, t.File, t.Media, at, Line(at, n));
     }
@@ -163,6 +180,41 @@ public static class Hotkeys
 {
     /// <summary>De fábrica, la de marcar.</summary>
     public const string DefaultMarker = "Ctrl+Alt+M";
+
+    /// <summary>Acciones con tecla global opcional (sin asignar de fábrica). La de marcar y la de clips van aparte.</summary>
+    public static class Actions
+    {
+        public const string Pause = "pausa", Clips = "clips", Mic = "mic", Screenshot = "captura";
+        public static readonly string[] All = { Pause, Clips, Mic, Screenshot };
+    }
+
+    /// <summary>
+    /// Las teclas de las acciones como quedan guardadas: solo las acciones conocidas, cada una en su forma de siempre;
+    /// las vacías o que no se entienden se quitan (sin tecla).
+    /// </summary>
+    public static Dictionary<string, string> NormalizeActions(Dictionary<string, string>? keys)
+    {
+        var r = new Dictionary<string, string>();
+        if (keys == null) return r;
+        foreach (var a in Actions.All)
+            if (keys.TryGetValue(a, out var t) && TryParse(t, out var c)) r[a] = Format(c);
+        return r;
+    }
+
+    /// <summary>
+    /// Revisa que ninguna tecla se repita (contando la de clips, que es fija). Devuelve el texto de la que choca, o null.
+    /// </summary>
+    public static string? FindConflict(IEnumerable<string> keys, string clipKey)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { clipKey };
+        foreach (var k in keys)
+        {
+            if (string.IsNullOrWhiteSpace(k)) continue;
+            string f = TryParse(k, out var c) ? Format(c) : k.Trim();
+            if (!seen.Add(f)) return f;
+        }
+        return null;
+    }
 
     public static bool TryParse(string? text, out HotkeyCombo combo)
     {

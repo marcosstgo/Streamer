@@ -299,6 +299,26 @@
                     <TextBlock Text="{DynamicResource s.aj.mk.tecla}" Style="{StaticResource Etiqueta}" Margin="0,16,0,0"/>
                     <TextBox x:Name="MarcadorTecla" Width="200" HorizontalAlignment="Left" MaxLength="24"/>
                     <TextBlock Text="{DynamicResource s.aj.mk.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <!-- Otras acciones con tecla global (ninguna de fábrica) -->
+                    <TextBlock Text="{DynamicResource s.aj.ac.titulo}" Style="{StaticResource Etiqueta}" Margin="0,16,0,4"/>
+                    <Grid x:Name="TeclasAcciones">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="{DynamicResource s.aj.ac.pausa}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="TeclaPausa" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="1" Text="{DynamicResource s.aj.ac.clips}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TeclaClips" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="2" Text="{DynamicResource s.aj.ac.mic}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="TeclaMic" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="3" Text="{DynamicResource s.aj.ac.captura}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="TeclaCaptura" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.ac.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 

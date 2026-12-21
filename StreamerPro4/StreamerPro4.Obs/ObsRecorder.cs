@@ -159,49 +159,87 @@ public sealed unsafe class ObsRecorder : IDisposable
             FilePath = req.FilePath;
         }
 
-        if (req.ClipFolder != null)
-        {
-            int secs = Math.Clamp(req.ClipSeconds, 5, 600);
-            IntPtr rd = new ObsSettings
-            {
-                ["directory"] = req.ClipFolder,
-                ["format"] = req.ClipNameFormat,
-                ["extension"] = "mp4",
-                ["allow_spaces"] = true,
-                ["max_time_sec"] = secs,
-                // Tope de memoria: ~25 MB por cada 10 s a calidad alta en juegos movidos; 2 GB máximo.
-                ["max_size_mb"] = Math.Min(2048, Math.Max(512, secs * 25)),
-            }.ToData();
-            _replay = obs_output_create("replay_buffer", "sp4-clips" + tag, rd, IntPtr.Zero);
-            obs_data_release(rd);
-            if (_replay == IntPtr.Zero)
-            {
-                // Sin clips, la grabación (si hay) sigue.
-                LastError = "no se pudo crear el búfer de clips";
-                ObsEngine.Emit(ObsLogLevel.Warning, $"[clips{tag}] {LastError}");
-                return FilePath != null;
-            }
-            obs_output_set_video_encoder(_replay, _venc);
-            obs_output_set_audio_encoder(_replay, _aenc, 0);
-            _repSignals = obs_output_get_signal_handler(_replay);
-            if (_repSignals != IntPtr.Zero)
-            {
-                signal_handler_connect(_repSignals, "saved", &OnClipSaved, me);
-                signal_handler_connect(_repSignals, "stop", &OnClipsStop, me);
-            }
-            ObsEngine.Emit(ObsLogLevel.Info, $"[clips{tag}] búfer de {secs} s, {how}, {size}");
-            if (!obs_output_start(_replay))
-            {
-                LastError = "no arrancó el búfer de clips: " + (Str(obs_output_get_last_error(_replay)) ?? "?");
-                ObsEngine.Emit(ObsLogLevel.Warning, $"[clips{tag}] {LastError}");
-                ReleaseReplay();
-                return FilePath != null;
-            }
-        }
+        if (req.ClipFolder != null && !StartReplayCore(req, how, size)) return FilePath != null;
         return true;
     }
 
     public bool ClipsOn => _replay != IntPtr.Zero;
+
+    /// <summary>Crea y arranca el búfer de clips sobre los codificadores que ya hay. false = sin clips (lo demás sigue).</summary>
+    bool StartReplayCore(RecordRequest req, string how, string size)
+    {
+        string tag = req.Tag;
+        if (!_self.IsAllocated) _self = GCHandle.Alloc(this);
+        IntPtr me = GCHandle.ToIntPtr(_self);
+        int secs = Math.Clamp(req.ClipSeconds, 5, 600);
+        IntPtr rd = new ObsSettings
+        {
+            ["directory"] = req.ClipFolder,
+            ["format"] = req.ClipNameFormat,
+            ["extension"] = "mp4",
+            ["allow_spaces"] = true,
+            ["max_time_sec"] = secs,
+            // Tope de memoria: ~25 MB por cada 10 s a calidad alta en juegos movidos; 2 GB máximo.
+            ["max_size_mb"] = Math.Min(2048, Math.Max(512, secs * 25)),
+        }.ToData();
+        _replay = obs_output_create("replay_buffer", "sp4-clips" + tag, rd, IntPtr.Zero);
+        obs_data_release(rd);
+        if (_replay == IntPtr.Zero)
+        {
+            // Sin clips, la grabación (si hay) sigue.
+            LastError = "no se pudo crear el búfer de clips";
+            ObsEngine.Emit(ObsLogLevel.Warning, $"[clips{tag}] {LastError}");
+            return false;
+        }
+        obs_output_set_video_encoder(_replay, _venc);
+        obs_output_set_audio_encoder(_replay, _aenc, 0);
+        _repSignals = obs_output_get_signal_handler(_replay);
+        if (_repSignals != IntPtr.Zero)
+        {
+            signal_handler_connect(_repSignals, "saved", &OnClipSaved, me);
+            signal_handler_connect(_repSignals, "stop", &OnClipsStop, me);
+        }
+        ObsEngine.Emit(ObsLogLevel.Info, $"[clips{tag}] búfer de {secs} s, {how}, {size}");
+        if (!obs_output_start(_replay))
+        {
+            LastError = "no arrancó el búfer de clips: " + (Str(obs_output_get_last_error(_replay)) ?? "?");
+            ObsEngine.Emit(ObsLogLevel.Warning, $"[clips{tag}] {LastError}");
+            ReleaseReplay();
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Prende los clips en una grabación que ya corre, con el mismo codificador (sin cortar el archivo). false si no se
+    /// pudo (el motivo en <see cref="LastError"/>).
+    /// </summary>
+    public bool StartClips(RecordRequest req) => _engine.Invoke(() =>
+    {
+        if (_replay != IntPtr.Zero) return true;
+        if (_venc == IntPtr.Zero || _aenc == IntPtr.Zero) { LastError = "no hay codificador"; return false; }
+        string how = SharesEncoder ? $"{EncoderId} de la transmisión" : $"{EncoderId} propio";
+        return StartReplayCore(req, how, req.Canvas == null ? "lienzo principal" : $"{req.Canvas.Width}x{req.Canvas.Height}");
+    });
+
+    /// <summary>La grabación del archivo está en pausa.</summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>
+    /// libobs deja pausar esta grabación: la salida lo permite (mp4_output y ffmpeg_muxer sí) y el codificador es propio.
+    /// Con el de la transmisión, pausar pausaría el codificador de la transmisión: no se permite (igual que OBS).
+    /// </summary>
+    public bool CanPause => !SharesEncoder && _record != IntPtr.Zero && (_canPause ??= _engine.Invoke(() => _record != IntPtr.Zero && obs_output_can_pause(_record)));
+    bool? _canPause; // no cambia mientras dura la salida: se pregunta una vez
+
+    /// <summary>Pausa o reanuda el archivo (los clips del mismo codificador también se pausan). false si libobs no pudo.</summary>
+    public bool Pause(bool pause) => _engine.Invoke(() =>
+    {
+        if (_record == IntPtr.Zero || SharesEncoder || !obs_output_can_pause(_record)) return false;
+        if (!obs_output_pause(_record, pause)) return false;
+        Paused = obs_output_paused(_record);
+        return Paused == pause;
+    });
 
     /// <summary>Quita solo el búfer de clips (se cayó): la grabación del archivo sigue con el mismo codificador.</summary>
     public void DropClips() => _engine.InvokeIfAlive(() =>
@@ -227,6 +265,8 @@ public sealed unsafe class ObsRecorder : IDisposable
             _record = IntPtr.Zero;
         }
         FilePath = null;
+        Paused = false;
+        _canPause = null;
         return file;
     });
 
@@ -357,6 +397,8 @@ public sealed unsafe class ObsRecorder : IDisposable
 
     void ReleaseAll()
     {
+        Paused = false;
+        _canPause = null;
         ReleaseReplay();
         if (_record != IntPtr.Zero)
         {

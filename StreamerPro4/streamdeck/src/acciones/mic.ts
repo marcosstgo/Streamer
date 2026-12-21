@@ -11,7 +11,10 @@ export function canalDe(s: { canal?: string }): Canal | undefined {
 	return (s.canal ? canales.find((c) => c.id === s.canal || c.nombre === s.canal) : undefined) ?? (s.canal ? undefined : canales.find((c) => c.mic));
 }
 
-/** Silencia o activa el micrófono (u otro canal del mezclador): lo mismo que el botón del mezclador. */
+/**
+ * Silencia o activa un canal del mezclador (de fábrica el micrófono; en el Property Inspector se escoge cualquier otro):
+ * lo mismo que el botón del mezclador. El UUID («…mic») y el ajuste «canal» no cambian: las teclas ya puestas siguen igual.
+ */
 @action({ UUID: "live.corillo.streamerpro.mic" })
 export class Mic extends AccionSP4<Ajustes> {
 	override async onKeyDown(ev: KeyDownEvent<Ajustes>): Promise<void> {
@@ -32,6 +35,7 @@ export class Mic extends AccionSP4<Ajustes> {
 			return a.setTitle("Sin\nmicrófono");
 		}
 		await a.setState(c.silenciado ? 1 : 0);
-		return a.setTitle(c.silenciado ? "SILENCIADO" : c.mic ? "MIC" : c.nombre);
+		if (c.mic) return a.setTitle(c.silenciado ? "SILENCIADO" : "MIC");
+		return a.setTitle(c.silenciado ? `${c.nombre}\nsilenciado` : c.nombre);
 	}
 }

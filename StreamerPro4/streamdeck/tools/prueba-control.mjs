@@ -216,6 +216,118 @@ const marcadores = {};
 	revisar("clip sin grabar ni transmitir → clips_apagados", !rc2.ok && rc2.error === "clips_apagados");
 }
 
+// Más acciones: canal cualquiera, fuente, LUT, captura, clips sí/no y pausa
+const acciones = {};
+{
+	const e = sp4.estado;
+	// Silenciar un canal que no es el micrófono (la acción «Micrófono / canal» con otro canal escogido)
+	const otro = e.canales.find((c) => !c.mic);
+	if (otro) {
+		const r1 = await sp4.enviar("mic.alternar", { canal: otro.id });
+		const ok1 = r1.ok && (await hasta(() => sp4.estado?.canales.find((c) => c.id === otro.id)?.silenciado === true, 3000)) >= 0;
+		const r2 = await sp4.enviar("mic.alternar", { canal: otro.id });
+		const ok2 = r2.ok && (await hasta(() => sp4.estado?.canales.find((c) => c.id === otro.id)?.silenciado === false, 3000)) >= 0;
+		revisar(`silenciar y activar otro canal («${otro.nombre}»)`, ok1 && ok2);
+	} else revisar("hay un canal que no es el micrófono", false);
+
+	// Fuente: ocultar / alternar
+	const fuentes = sp4.estado?.fuentes ?? [];
+	const f = fuentes.find((x) => x.escena === sp4.estado?.escena && x.visual) ?? fuentes.find((x) => x.escena === sp4.estado?.escena);
+	acciones.fuentes = fuentes.map((x) => `${x.escena}/${x.nombre}${x.visual ? "" : " (audio)"}`);
+	if (f) {
+		const visible = (v) => sp4.estado?.fuentes?.find((x) => x.id === f.id && x.escena === f.escena)?.visible === v;
+		const r1 = await sp4.enviar("fuente.ocultar", { fuente: f.nombre, escena: f.escena });
+		revisar(`ocultar la fuente «${f.nombre}»`, r1.ok && r1.visible === false && (await hasta(() => visible(false), 3000)) >= 0);
+		const r2 = await sp4.enviar("fuente.alternar", { fuente: f.id });
+		revisar("alternar la vuelve a mostrar (por id, en la escena que sale)", r2.ok && r2.visible === true && (await hasta(() => visible(true), 3000)) >= 0);
+		const r3 = await sp4.enviar("fuente.alternar", { fuente: "No existe" });
+		revisar("fuente que no existe → no_encontrado", !r3.ok && r3.error === "no_encontrado");
+	} else revisar("hay una fuente en la escena", false, JSON.stringify(fuentes));
+
+	// LUT: poner, quitar, y uno de afuera de la lista no
+	const fv = fuentes.find((x) => x.visual);
+	const luts = sp4.estado?.luts ?? [];
+	acciones.luts = luts.map((l) => l.nombre);
+	if (fv && luts.length) {
+		const lut = luts.find((l) => l.id === "incluido:calido") ?? luts[0];
+		const tiene = (v) => sp4.estado?.fuentes?.find((x) => x.id === fv.id)?.lut === v;
+		const r1 = await sp4.enviar("lut", { fuente: fv.id, lut: lut.id });
+		revisar(`LUT «${lut.nombre}» en «${fv.nombre}»`, r1.ok && r1.lut === lut.id && (await hasta(() => tiene(lut.id), 3000)) >= 0, r1.mensaje ?? "");
+		const r2 = await sp4.enviar("lut", { fuente: fv.id, lut: "" });
+		revisar("LUT vacío → lo quita", r2.ok && (await hasta(() => tiene(null), 3000)) >= 0, JSON.stringify(r2));
+		const r3 = await sp4.enviar("lut", { fuente: fv.id, lut: "C:\\Windows\\win.ini" });
+		revisar("un archivo que no es de la lista → no_encontrado (no se abre)", !r3.ok && r3.error === "no_encontrado");
+		const audio = fuentes.find((x) => !x.visual);
+		if (audio) {
+			const r4 = await sp4.enviar("lut", { fuente: audio.id, lut: lut.id });
+			revisar("LUT en una fuente sin imagen → parametro", !r4.ok && r4.error === "parametro");
+		}
+	} else revisar("hay una fuente con imagen y LUTs", false, `${!!fv} ${luts.length}`);
+
+	// Captura del lienzo: PNG con el tamaño del lienzo
+	{
+		const r = await sp4.enviar("captura");
+		const a = (r.archivos ?? [])[0];
+		let dims = null;
+		if (a && existsSync(a.archivo)) {
+			const b = readFileSync(a.archivo);
+			if (b.subarray(1, 4).toString() === "PNG") dims = { w: b.readUInt32BE(16), h: b.readUInt32BE(20), kb: Math.round(b.length / 1024) };
+		}
+		acciones.captura = { respuesta: r.archivos ?? r.error, png: dims };
+		revisar("captura → PNG del lienzo", r.ok && dims && dims.w === a.ancho && dims.h === a.alto && dims.w >= 640, JSON.stringify({ ms: a?.ms, ...dims }));
+	}
+
+	// Pausa sin grabar
+	{
+		const r = await sp4.enviar("grabar.pausa");
+		revisar("pausar sin grabar → sin_grabacion", !r.ok && r.error === "sin_grabacion");
+	}
+
+	// Clips sí/no sin grabar (solo el ajuste)
+	{
+		const antes = sp4.estado?.clips_prendidos;
+		const r1 = await sp4.enviar("clips.apagar");
+		revisar("clips.apagar → clips_prendidos false", r1.ok && (await hasta(() => sp4.estado?.clips_prendidos === false, 3000)) >= 0, `antes ${antes}`);
+		const r2 = await sp4.enviar("clips.prender");
+		revisar("clips.prender → clips_prendidos true", r2.ok && (await hasta(() => sp4.estado?.clips_prendidos === true, 3000)) >= 0);
+	}
+
+	// Grabar con pausa y clips sí/no a mitad: la grabación no se corta y los marcadores descuentan la pausa
+	{
+		const r0 = await sp4.enviar("grabar.iniciar");
+		const graba = r0.ok && (await hasta(() => sp4.estado?.grabando === true && sp4.estado?.clips === true, 8000)) >= 0;
+		revisar("grabar otra vez (para la pausa)", graba);
+		revisar("se puede pausar (codificador propio)", sp4.estado?.pausa_posible === true);
+		await esperar(2000);
+		const m1 = await sp4.enviar("marcador");
+		const p1 = await sp4.enviar("grabar.pausar");
+		revisar("grabar.pausar → pausado", p1.ok && (await hasta(() => sp4.estado?.pausado === true, 3000)) >= 0, p1.mensaje ?? "");
+		await esperar(3000);
+		const m2 = await sp4.enviar("marcador");
+		const p2 = await sp4.enviar("grabar.reanudar");
+		revisar("grabar.reanudar → sigue grabando", p2.ok && (await hasta(() => sp4.estado?.pausado === false && sp4.estado?.grabando === true, 3000)) >= 0);
+		await esperar(2000);
+		const m3 = await sp4.enviar("marcador");
+		const h = (m) => m.archivos?.find((x) => x.tipo === "horizontal");
+		const d12 = h(m2)?.segundos - h(m1)?.segundos, d23 = h(m3)?.segundos - h(m2)?.segundos;
+		revisar("la pausa (3 s) no cuenta: marcador en pausa ≈ donde se pausó", d12 >= 0 && d12 < 0.8, `${d12?.toFixed(2)} s`);
+		revisar("después de reanudar cuenta solo lo grabado (~2 s)", d23 > 1.5 && d23 < 2.8, `${d23?.toFixed(2)} s`);
+		// Clips no / sí a mitad de la grabación: el archivo sigue (mismo archivo en el marcador siguiente)
+		const c1 = await sp4.enviar("clips.apagar");
+		revisar("clips.apagar grabando → sin búfer, la grabación sigue", c1.ok && (await hasta(() => sp4.estado?.clips === false, 5000)) >= 0 && sp4.estado?.grabando === true);
+		const c2 = await sp4.enviar("clips.prender");
+		revisar("clips.prender grabando → búfer otra vez, la grabación sigue", c2.ok && (await hasta(() => sp4.estado?.clips === true, 5000)) >= 0 && sp4.estado?.grabando === true);
+		await esperar(1000);
+		const m4 = await sp4.enviar("marcador");
+		revisar("el mismo archivo antes y después de apagar/prender los clips", h(m4)?.archivo === h(m1)?.archivo, h(m4)?.archivo ?? "");
+		const rp = await sp4.enviar("grabar.parar");
+		revisar("parar la grabación con pausa", rp.ok && (await hasta(() => sp4.estado?.grabando === false, 8000)) >= 0);
+		const l = leerMarcadores(h(m1)?.archivo);
+		revisar("su .txt tiene los 4 marcadores", l?.length === 4, JSON.stringify(l?.map((x) => x.texto)));
+		acciones.pausa = { marcadores: [m1, m2, m3, m4].map((m) => h(m)?.hora), renglones: l?.map((x) => x.texto) };
+	}
+}
+
 // En vivo con confirmación (a un MediaMTX local que arranca el workflow)
 if (!sinVivo) {
 	const t = Date.now();
@@ -247,7 +359,7 @@ if (!sinVivo) {
 }
 
 // 4. Listo: SP4 mide con este cliente conectado hasta fin-medida.txt
-const resumen = () => ({ bien: revisiones.every((r) => r.bien), revisiones, tiempos, estados_recibidos: estados, marcadores });
+const resumen = () => ({ bien: revisiones.every((r) => r.bien), revisiones, tiempos, estados_recibidos: estados, marcadores, acciones });
 writeFileSync(path.join(out, "cliente.json"), JSON.stringify(resumen(), null, 2));
 writeFileSync(path.join(out, "cliente-listo.json"), JSON.stringify({ listo: true }));
 const mensajesAntes = mensajes;

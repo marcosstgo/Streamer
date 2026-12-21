@@ -4,7 +4,7 @@
 	"Name": "Streamer Pro",
 	"Version": "0.1.0.0",
 	"Author": "Corillo",
-	"Description": "Controla Streamer Pro 4: salir en vivo, grabar, clips, marcadores, escenas, micrófono y volúmenes, con el estado en cada tecla.",
+	"Description": "Controla Streamer Pro 4: salir en vivo, grabar y pausar, clips, marcadores, capturas, escenas, fuentes, LUT, micrófono y volúmenes, con el estado en cada tecla.",
 	"URL": "https://github.com/marcosstgo/Streamer",
 	"Category": "Streamer Pro",
 	"CategoryIcon": "imgs/plugin/categoria",
@@ -116,6 +116,70 @@
 			]
 		},
 		{
+			"Name": "Pausar grabación",
+			"UUID": "live.corillo.streamerpro.pausa",
+			"Icon": "imgs/acciones/pausa/icono",
+			"Tooltip": "Pausa y reanuda la grabación (si tiene su propio codificador).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Grabando",
+					"Image": "imgs/acciones/pausa/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "En pausa",
+					"Image": "imgs/acciones/pausa/tecla-pausado",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Clips sí / no",
+			"UUID": "live.corillo.streamerpro.clips",
+			"Icon": "imgs/acciones/clips/icono",
+			"Tooltip": "Prende o apaga los clips (el búfer de los últimos segundos) sin cortar la grabación.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Apagados",
+					"Image": "imgs/acciones/clips/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Prendidos",
+					"Image": "imgs/acciones/clips/tecla-prendidos",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Captura",
+			"UUID": "live.corillo.streamerpro.captura",
+			"Icon": "imgs/acciones/captura/icono",
+			"Tooltip": "Foto del lienzo (horizontal y vertical si hay) en PNG, en la carpeta de grabaciones.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/acciones/captura/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
 			"Name": "Escena",
 			"UUID": "live.corillo.streamerpro.escena",
 			"Icon": "imgs/acciones/escena/icono",
@@ -141,10 +205,10 @@
 			]
 		},
 		{
-			"Name": "Micrófono",
+			"Name": "Micrófono / canal",
 			"UUID": "live.corillo.streamerpro.mic",
 			"Icon": "imgs/acciones/mic/icono",
-			"Tooltip": "Silencia o activa el micrófono (u otro canal del mezclador).",
+			"Tooltip": "Silencia o activa el micrófono o cualquier canal del mezclador (se escoge en los ajustes de la tecla).",
 			"Controllers": [
 				"Keypad"
 			],
@@ -189,6 +253,54 @@
 					"Touch": "Silenciar / activar"
 				}
 			}
+		},
+		{
+			"Name": "Fuente",
+			"UUID": "live.corillo.streamerpro.fuente",
+			"Icon": "imgs/acciones/fuente/icono",
+			"Tooltip": "Muestra u oculta una fuente (escoge la escena y la fuente).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Oculta",
+					"Image": "imgs/acciones/fuente/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Visible",
+					"Image": "imgs/acciones/fuente/tecla-visible",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "LUT",
+			"UUID": "live.corillo.streamerpro.lut",
+			"Icon": "imgs/acciones/lut/icono",
+			"Tooltip": "Pone o quita un LUT en una fuente (los incluidos y tus favoritos).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Sin ese LUT",
+					"Image": "imgs/acciones/lut/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Puesto",
+					"Image": "imgs/acciones/lut/tecla-puesto",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
 		}
 	]
 }

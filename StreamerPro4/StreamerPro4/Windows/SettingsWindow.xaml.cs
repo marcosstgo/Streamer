@@ -239,6 +239,17 @@ public partial class SettingsWindow : Window
             if (string.Equals(mk, Recording.HotkeyText, StringComparison.OrdinalIgnoreCase)) { ShowError(L.F("s.aj.mk.error.clip", Recording.HotkeyText)); return; }
         }
         updated.MarkerHotkey = mk;
+        // Teclas de las otras acciones: vacías = sin tecla; ninguna se puede repetir (ni ser la de clips).
+        var actionKeys = new Dictionary<string, string>();
+        foreach (var (box, action, label) in ActionKeyBoxes())
+        {
+            string t = box.Text.Trim();
+            if (t.Length == 0) continue;
+            if (!Hotkeys.TryParse(t, out var ac)) { ShowError(L.F("s.aj.ac.error", L.T(label))); return; }
+            actionKeys[action] = Hotkeys.Format(ac);
+        }
+        if (Hotkeys.FindConflict(actionKeys.Values.Prepend(mk), Recording.HotkeyText) is { } clash) { ShowError(L.F("s.aj.ac.choque", clash)); return; }
+        updated.ActionHotkeys = actionKeys;
         updated.RemoteControl = ControlRemoto.IsChecked == true;
         updated.RemoteControlPort = cport;
         // El token se guarda cifrado con DPAPI (como las claves); si nunca se prendió, queda vacío.
@@ -444,6 +455,7 @@ public partial class SettingsWindow : Window
         _controlToken = ControlAuth.IsUsableToken(saved) ? saved : null;
         ControlEstado.Text = _vm.RemoteControlStatus;
         MarcadorTecla.Text = s.MarkerHotkey;
+        foreach (var (box, action, _) in ActionKeyBoxes()) box.Text = s.ActionHotkeys.TryGetValue(action, out var k) ? k : "";
         ShowRemoteControl();
     }
 
@@ -472,6 +484,17 @@ public partial class SettingsWindow : Window
         ControlEstado.Text = L.T("s.aj.sd.nuevo");
         AppLog.Info("Control local: token regenerado en Ajustes (vale al guardar)");
     }
+
+    (TextBox Box, string Action, string Label)[] ActionKeyBoxes() => new[]
+    {
+        (TeclaPausa, Hotkeys.Actions.Pause, "s.aj.ac.pausa"),
+        (TeclaClips, Hotkeys.Actions.Clips, "s.aj.ac.clips"),
+        (TeclaMic, Hotkeys.Actions.Mic, "s.aj.ac.mic"),
+        (TeclaCaptura, Hotkeys.Actions.Screenshot, "s.aj.ac.captura"),
+    };
+
+    /// <summary>Autotest: escribe la tecla de una acción como lo haría una persona.</summary>
+    public void SetActionKeyForTest(string action, string text) => ActionKeyBoxes().First(b => b.Action == action).Box.Text = text;
 
     /// <summary>Autotest: prende o apaga la opción como lo haría una persona.</summary>
     public void SetRemoteControlForTest(bool on, int? port = null)

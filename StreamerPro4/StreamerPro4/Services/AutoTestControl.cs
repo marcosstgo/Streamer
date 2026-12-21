@@ -14,7 +14,8 @@ namespace StreamerPro4.Services;
 /// C) escribe control.json (puerto y token) para el cliente de prueba de afuera (streamdeck/tools/prueba-control.mjs,
 ///    que usa el mismo cliente del plugin), espera a que termine sus comandos (grabar, marcadores, clip, escena, mic,
 ///    volumen, en vivo con confirmación) y mide 30 s con ese cliente conectado;
-/// D) marcadores: graba 30 s sin marcar y 30 s marcando cada segundo (medida de CPU y memoria) y revisa el .txt.
+/// D) marcadores: graba 30 s sin marcar y 30 s marcando cada segundo (medida de CPU y memoria) y revisa el .txt;
+/// E) teclas globales: asigna captura y pausa en Ajustes, las aprieta (keybd_event) con la de marcar, y las quita.
 /// Escribe control-autotest.json en --out.
 /// </summary>
 public sealed class AutoTestControl
@@ -114,6 +115,9 @@ public sealed class AutoTestControl
         // que marca una persona); el .txt tiene que tener un renglón por marcador, a ~1 s uno del otro.
         await MarkerCostAsync();
 
+        // ---- E. Teclas globales de verdad: se asignan en Ajustes como una persona y se aprietan con SendInput.
+        await HotkeysAsync();
+
         _result["comandos_atendidos"] = remote.Server?.CommandsHandled ?? 0;
         _result["conexiones_rechazadas"] = remote.Server?.Rejected ?? 0;
         if ((remote.Server?.Rejected ?? 0) < 3) _failures.Add("el servidor no rechazó las conexiones malas del cliente (token, Origin, Host)");
@@ -177,6 +181,85 @@ public sealed class AutoTestControl
         // Las horas suben de a ~1 s (el renglón es en segundos completos: 0, 1 o 2 entre uno y otro).
         if (gaps.Any(g => g < 0 || g > 3)) _failures.Add($"marcadores: horas fuera de orden o con saltos ({string.Join(",", gaps)})");
         if (times.Count > 0 && times[0] < TimeSpan.FromSeconds(30)) _failures.Add($"marcadores: el primero ({times[0]}) llegó antes de los 30 s grabando sin marcar");
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+    /// <summary>Aprieta y suelta una combinación (como el teclado: Windows la manda a quien registró la tecla global).</summary>
+    static async Task PressAsync(HotkeyCombo c)
+    {
+        var mods = new List<byte>();
+        if ((c.Modifiers & HotkeyCombo.Ctrl) != 0) mods.Add(0x11);
+        if ((c.Modifiers & HotkeyCombo.Alt) != 0) mods.Add(0x12);
+        if ((c.Modifiers & HotkeyCombo.Shift) != 0) mods.Add(0x10);
+        foreach (var m in mods) keybd_event(m, 0, 0, UIntPtr.Zero);
+        keybd_event((byte)c.Vk, 0, 0, UIntPtr.Zero);
+        await Task.Delay(60);
+        keybd_event((byte)c.Vk, 0, 2, UIntPtr.Zero);
+        foreach (var m in Enumerable.Reverse(mods)) keybd_event(m, 0, 2, UIntPtr.Zero);
+    }
+
+    async Task HotkeysAsync()
+    {
+        var r = new Dictionary<string, object?>();
+        _result["teclas"] = r;
+        // Sin asignar (de fábrica) no hay ninguna tecla de las acciones.
+        if (_vm.Settings.ActionHotkeys.Count != 0) _failures.Add("teclas: vinieron asignadas de fábrica");
+        var aj = _window.OpenSettings(modal: false);
+        await Task.Delay(600);
+        aj.SetActionKeyForTest(Hotkeys.Actions.Screenshot, "Ctrl+Alt+F9");
+        aj.SetActionKeyForTest(Hotkeys.Actions.Pause, "Ctrl+Alt+F10");
+        aj.ScrollToRemoteControl();
+        await Task.Delay(500);
+        await Screenshot.SaveSettledAsync(aj, Path.Combine(_o.OutDir, "sd-03-ajustes-teclas.png"));
+        aj.SaveForTest();
+        await Task.Delay(800);
+        r["guardadas"] = new Dictionary<string, string>(_vm.Settings.ActionHotkeys);
+        string folder = _vm.RecordFolderPath;
+        int Shots() => Directory.Exists(folder) ? Directory.GetFiles(folder, "Captura *.png").Length : 0;
+
+        // Captura con la tecla
+        int before = Shots();
+        Hotkeys.TryParse("Ctrl+Alt+F9", out var shot);
+        await PressAsync(shot);
+        for (int i = 0; i < 30 && Shots() == before; i++) await Task.Delay(200);
+        r["captura_con_tecla"] = Shots() > before;
+        if (Shots() <= before) _failures.Add("teclas: Ctrl+Alt+F9 (captura) no sacó la captura");
+
+        // Marcar y pausar con las teclas mientras graba
+        await _vm.ToggleRecordAsync();
+        await Task.Delay(2500);
+        int marks = _vm.MarkerCount;
+        Hotkeys.TryParse(_vm.Settings.MarkerHotkey, out var mk);
+        await PressAsync(mk);
+        for (int i = 0; i < 20 && _vm.MarkerCount == marks; i++) await Task.Delay(150);
+        r["marcar_con_tecla"] = _vm.MarkerCount > marks;
+        if (_vm.MarkerCount <= marks) _failures.Add($"teclas: {_vm.Settings.MarkerHotkey} (marcar) no marcó");
+        Hotkeys.TryParse("Ctrl+Alt+F10", out var pause);
+        await PressAsync(pause);
+        for (int i = 0; i < 20 && !_vm.RecordingPaused; i++) await Task.Delay(150);
+        r["pausar_con_tecla"] = _vm.RecordingPaused;
+        if (!_vm.RecordingPaused) _failures.Add("teclas: Ctrl+Alt+F10 no pausó la grabación");
+        await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "sd-04-grabacion-en-pausa.png"));
+        await PressAsync(pause);
+        for (int i = 0; i < 20 && _vm.RecordingPaused; i++) await Task.Delay(150);
+        r["reanudar_con_tecla"] = !_vm.RecordingPaused;
+        if (_vm.RecordingPaused) _failures.Add("teclas: Ctrl+Alt+F10 no reanudó");
+        await Task.Delay(1500);
+        await _vm.ToggleRecordAsync();
+
+        // Quitarlas en Ajustes: se sueltan (la tecla ya no hace nada).
+        var aj2 = _window.OpenSettings(modal: false);
+        await Task.Delay(500);
+        aj2.SetActionKeyForTest(Hotkeys.Actions.Screenshot, "");
+        aj2.SetActionKeyForTest(Hotkeys.Actions.Pause, "");
+        aj2.SaveForTest();
+        await Task.Delay(800);
+        before = Shots();
+        await PressAsync(shot);
+        await Task.Delay(1500);
+        r["sin_tecla_no_hace_nada"] = Shots() == before;
+        if (Shots() != before) _failures.Add("teclas: después de quitarla, Ctrl+Alt+F9 siguió sacando capturas");
     }
 
     static async Task<bool> PortOpen(int port)

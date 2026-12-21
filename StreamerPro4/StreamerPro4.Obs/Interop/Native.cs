@@ -301,6 +301,10 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_output_stop(IntPtr output);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_active(IntPtr output);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_reconnecting(IntPtr output);
+    /// <summary>Pausa o reanuda una salida que lo permite (OBS_OUTPUT_CAN_PAUSE). Pausa sus codificadores.</summary>
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_pause(IntPtr output, [MarshalAs(UnmanagedType.U1)] bool pause);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_paused(IntPtr output);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_can_pause(IntPtr output);
     [DllImport(Lib)] public static extern IntPtr obs_output_get_last_error(IntPtr output);
     [DllImport(Lib)] public static extern ulong obs_output_get_total_bytes(IntPtr output);
     [DllImport(Lib)] public static extern int obs_output_get_total_frames(IntPtr output);

@@ -9,6 +9,9 @@ import WebSocket from "ws";
 export const PUERTO_DE_FABRICA = 4466;
 
 export type Canal = { id: string; nombre: string; db: number | null; silenciado: boolean; mic: boolean };
+/** Una fuente de una escena (la misma fuente puede estar en varias escenas: cada una es un renglón). */
+export type Fuente = { id: string; nombre: string; escena: string; visible: boolean; visual: boolean; lut: string | null };
+export type Lut = { id: string; nombre: string };
 
 /** Lo que SP4 empuja cada vez que algo cambia. */
 export type Estado = {
@@ -31,6 +34,13 @@ export type Estado = {
 	marcadores?: number;
 	/** Hora del último marcador («00:12:34»), o null. */
 	ultimo_marcador?: string | null;
+	/** La grabación del archivo está en pausa / se puede pausar (codificador propio). */
+	pausado?: boolean;
+	pausa_posible?: boolean;
+	/** «Clips con tecla» prendido en Ajustes (el búfer, `clips`, existe solo en vivo o grabando). */
+	clips_prendidos?: boolean;
+	fuentes?: Fuente[];
+	luts?: Lut[];
 };
 
 export type Respuesta = {

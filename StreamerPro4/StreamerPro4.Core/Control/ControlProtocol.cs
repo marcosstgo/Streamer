@@ -39,11 +39,20 @@ public static class ControlProtocol
         /// <summary>Marca el momento (la hora en la transmisión y en cada grabación). «marker» se acepta igual.</summary>
         public const string Marker = "marcador";
         public const string MarkerAlias = "marker";
+        public const string PauseOn = "grabar.pausar", PauseOff = "grabar.reanudar", PauseToggle = "grabar.pausa";
+        public const string ClipsOn = "clips.prender", ClipsOff = "clips.apagar", ClipsToggle = "clips.alternar";
+        /// <summary>Mostrar u ocultar una fuente: <c>fuente</c> (id o nombre) y <c>escena</c> (opcional; si no, la que sale).</summary>
+        public const string SourceShow = "fuente.mostrar", SourceHide = "fuente.ocultar", SourceToggle = "fuente.alternar";
+        /// <summary>Foto del lienzo de programa (horizontal y vertical si hay) en PNG.</summary>
+        public const string Screenshot = "captura";
+        /// <summary>Pone un LUT en una fuente (<c>fuente</c>, <c>lut</c>: id; "" = quitarlo).</summary>
+        public const string Lut = "lut";
 
         public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
         {
             State, LiveStart, LiveStop, RecordStart, RecordStop, RecordToggle, Clip, Scene, MicMute, MicUnmute, MicToggle, Volume,
-            Marker, MarkerAlias,
+            Marker, MarkerAlias, PauseOn, PauseOff, PauseToggle, ClipsOn, ClipsOff, ClipsToggle,
+            SourceShow, SourceHide, SourceToggle, Screenshot, Lut,
         };
     }
 
@@ -61,6 +70,10 @@ public static class ControlProtocol
         public const string ClipsOff = "clips_apagados";
         /// <summary>«marcador» sin estar en vivo ni grabando.</summary>
         public const string NothingToMark = "nada_que_marcar";
+        /// <summary>Pausar sin estar grabando un archivo.</summary>
+        public const string NotRecording = "sin_grabacion";
+        /// <summary>libobs no deja pausar esa grabación (p. ej. usa el codificador de la transmisión).</summary>
+        public const string CannotPause = "no_pausa";
         public const string RateLimit = "limite";
         public const string Internal = "interno";
     }
@@ -106,6 +119,14 @@ public static class ControlProtocol
                 break;
             case Commands.MicMute or Commands.MicUnmute or Commands.MicToggle:
                 if (obj["canal"] is { } c && c.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«canal» tiene que ser texto."); return null; }
+                break;
+            case Commands.SourceShow or Commands.SourceHide or Commands.SourceToggle:
+                if (string.IsNullOrWhiteSpace(req.GetString("fuente"))) { error = ControlReply.Fail(id, Errors.Param, "Falta «fuente» (id o nombre)."); return null; }
+                if (obj["escena"] is { } e && e.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«escena» tiene que ser texto."); return null; }
+                break;
+            case Commands.Lut:
+                if (string.IsNullOrWhiteSpace(req.GetString("fuente"))) { error = ControlReply.Fail(id, Errors.Param, "Falta «fuente» (id o nombre)."); return null; }
+                if (req.GetString("lut") == null) { error = ControlReply.Fail(id, Errors.Param, "Falta «lut» (el id de un LUT, o \"\" para quitarlo)."); return null; }
                 break;
             case Commands.LiveStop:
                 if (obj["confirmacion"] is { } k && k.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«confirmacion» tiene que ser texto."); return null; }
@@ -157,7 +178,45 @@ public static class ControlProtocol
             ["perdidos_pct"] = Math.Round(s.DroppedPct, 1),
             ["marcadores"] = s.Markers,
             ["ultimo_marcador"] = s.LastMarker,
+            ["pausado"] = s.Paused,
+            ["pausa_posible"] = s.CanPause,
+            ["clips_prendidos"] = s.ClipsEnabled,
+            ["fuentes"] = Sources(s.Sources),
+            ["luts"] = Luts(s.Luts),
         }.ToJsonString();
+    }
+
+    static JsonArray Sources(IReadOnlyList<ControlSource>? list)
+    {
+        var a = new JsonArray();
+        foreach (var f in list ?? Array.Empty<ControlSource>())
+            a.Add(new JsonObject { ["id"] = f.Id, ["nombre"] = f.Name, ["escena"] = f.Scene, ["visible"] = f.Visible, ["visual"] = f.Visual, ["lut"] = f.Lut });
+        return a;
+    }
+
+    static JsonArray Luts(IReadOnlyList<ControlLut>? list)
+    {
+        var a = new JsonArray();
+        foreach (var l in list ?? Array.Empty<ControlLut>()) a.Add(new JsonObject { ["id"] = l.Id, ["nombre"] = l.Name });
+        return a;
+    }
+
+    /// <summary>
+    /// Busca una fuente: en la escena pedida (por nombre), o si no se dice, primero en la que sale y luego en las demás.
+    /// Por id exacto, o por nombre (sin importar mayúsculas). null si no está.
+    /// </summary>
+    public static T? FindSource<T>(IEnumerable<(string Scene, bool IsProgram, T Item, string Id, string Name)> all, string source, string? scene) where T : class
+    {
+        var list = all.ToList();
+        if (!string.IsNullOrWhiteSpace(scene))
+        {
+            var inScene = list.Where(x => x.Scene == scene).ToList();
+            if (inScene.Count == 0) inScene = list.Where(x => string.Equals(x.Scene, scene.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+            list = inScene;
+        }
+        var ordered = list.OrderByDescending(x => x.IsProgram).ToList();
+        return ordered.FirstOrDefault(x => x.Id == source).Item
+            ?? ordered.FirstOrDefault(x => string.Equals(x.Name, source.Trim(), StringComparison.CurrentCultureIgnoreCase)).Item;
     }
 
     /// <summary>Volumen de un deslizador (posición 0..1, volumen = posición³) en dB; null = −∞.</summary>
@@ -228,6 +287,19 @@ public sealed class ControlReply
 public sealed record ControlState(
     bool Ready, string Live, bool Recording, bool RecordButton, bool Clips, int ClipsSaved,
     string? Scene, IReadOnlyList<string> Scenes, IReadOnlyList<ControlChannel> Channels,
-    int Kbps, int Dropped, double DroppedPct, int Markers = 0, string? LastMarker = null);
+    int Kbps, int Dropped, double DroppedPct, int Markers = 0, string? LastMarker = null)
+{
+    public bool Paused { get; init; }
+    public bool CanPause { get; init; }
+    public bool ClipsEnabled { get; init; }
+    public IReadOnlyList<ControlSource>? Sources { get; init; }
+    public IReadOnlyList<ControlLut>? Luts { get; init; }
+}
+
+/// <summary>Una fuente de una escena, para el botón «Fuente» (visible) y «LUT» (visual = tiene imagen).</summary>
+public sealed record ControlSource(string Id, string Name, string Scene, bool Visible, bool Visual, string? Lut);
+
+/// <summary>Un LUT que se puede escoger desde la botonera (los incluidos y los favoritos de la galería).</summary>
+public sealed record ControlLut(string Id, string Name);
 
 public sealed record ControlChannel(string Id, string Name, double? Db, bool Muted, bool IsMic);

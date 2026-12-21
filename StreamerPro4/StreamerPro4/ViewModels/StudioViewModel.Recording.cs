@@ -146,23 +146,34 @@ public partial class StudioViewModel
     async Task<ObsRecorder?> SetRecorderAsync(ObsRecorder? cur, bool vertical, bool rec, bool clips, string folder, bool live)
     {
         if (Matches(cur, rec, clips)) return cur;
+        // Solo cambian los clips (botón «Clips» o tecla) y el archivo sigue: se prenden o apagan sobre el mismo
+        // codificador, sin cortar la grabación.
+        if (cur?.FilePath != null && rec && cur.ClipsOn != clips)
+        {
+            if (!clips)
+            {
+                await Task.Run(cur.DropClips);
+                AppLog.Info($"Clips {(vertical ? "vertical" : "horizontal")}: apagados (la grabación sigue)");
+                return cur;
+            }
+            var creq = MakeRecordRequest(vertical, null, true, folder);
+            if (await Task.Run(() => cur.StartClips(creq)))
+            {
+                AddActivity(L.F("s.rec.clips.listos", CanvasName(vertical), Recording.HotkeyText, Settings.ClipSeconds), "info");
+                AppLog.Info($"Clips {(vertical ? "vertical" : "horizontal")}: prendidos sobre la grabación que corre");
+            }
+            else
+            {
+                _recFailed.Add((vertical, true));
+                AddActivity(L.F("s.rec.error.clips", CanvasName(vertical), cur.LastError ?? "?"), "warn");
+            }
+            return cur;
+        }
         if (cur != null) await FinishRecorderAsync(cur, vertical);
         if (!rec && !clips) return null;
 
         string? file = rec ? Recording.UniquePath(folder, Recording.FileName(vertical, DateTime.Now), File.Exists) : null;
-        var req = new RecordRequest
-        {
-            Canvas = vertical ? _vCanvas : null,
-            ShareFrom = StreamFor(vertical),
-            FilePath = file,
-            ClipFolder = clips ? folder : null,
-            ClipNameFormat = Recording.ClipNameFormat(vertical),
-            ClipSeconds = Settings.ClipSeconds,
-            EncoderPreference = Settings.Encoder,
-            X264Preset = Options.X264Preset ?? "veryfast",
-            AudioBitrateKbps = Math.Max(192, Settings.AudioBitrateKbps),
-            Tag = vertical ? "-gv" : "-gh",
-        };
+        var req = MakeRecordRequest(vertical, file, clips, folder);
         var r = new ObsRecorder(Engine!);
         bool ok = await Task.Run(() => r.Start(req));
         if (!ok || (rec && r.FilePath == null))
@@ -192,6 +203,20 @@ public partial class StudioViewModel
         }
         return r;
     }
+
+    RecordRequest MakeRecordRequest(bool vertical, string? file, bool clips, string folder) => new()
+    {
+        Canvas = vertical ? _vCanvas : null,
+        ShareFrom = StreamFor(vertical),
+        FilePath = file,
+        ClipFolder = clips ? folder : null,
+        ClipNameFormat = Recording.ClipNameFormat(vertical),
+        ClipSeconds = Settings.ClipSeconds,
+        EncoderPreference = Settings.Encoder,
+        X264Preset = Options.X264Preset ?? "veryfast",
+        AudioBitrateKbps = Math.Max(192, Settings.AudioBitrateKbps),
+        Tag = vertical ? "-gv" : "-gh",
+    };
 
     /// <summary>Cierra la grabación (el MP4 queda listo) y dice dónde quedó.</summary>
     async Task FinishRecorderAsync(ObsRecorder r, bool vertical)
@@ -317,7 +342,7 @@ public partial class StudioViewModel
         foreach (var r in new[] { _recH, _recV })
             if (r?.FilePath != null) bytes += r.GetStats().RecordedBytes;
         var t = _recSince.HasValue ? DateTime.Now - _recSince.Value : TimeSpan.Zero;
-        RecordText = L.F("s.rec.texto", t.ToString(@"hh\:mm\:ss"), bytes / 1048576.0);
+        RecordText = (RecordingPaused ? L.T("s.rec.pausa") + " · " : "") + L.F("s.rec.texto", t.ToString(@"hh\:mm\:ss"), bytes / 1048576.0);
     }
 
     // ================================================================ carpeta

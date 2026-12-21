@@ -531,4 +531,29 @@
     <sys:String x:Key="s.aj.mk.ayuda">When something great happens, press it (or the Stream Deck «Marker» button): the time goes to a .txt next to each recording and as an MP4 chapter. Works with the game focused, only while live or recording. Ctrl+Alt+M by default; empty = no key.</sys:String>
     <sys:String x:Key="s.aj.mk.error">The marker key is not valid. Type something like Ctrl+Alt+M: Ctrl, Alt or Win with a letter, a number or F1–F24 (F13–F24 can go alone). Empty = no key.</sys:String>
     <sys:String x:Key="s.aj.mk.error.clip">The marker key cannot be {0}: that is the clip key.</sys:String>
+    <!-- More Stream Deck actions and keys -->
+    <sys:String x:Key="s.rec.pausa">PAUSED</sys:String>
+    <sys:String x:Key="s.ac.pausa.nada">There is no recording to pause.</sys:String>
+    <sys:String x:Key="s.ac.pausa.stream">Cannot pause: the recording uses the stream encoder and pausing it would pause the stream. To be able to pause, start recording with RECORD before going live.</sys:String>
+    <sys:String x:Key="s.ac.pausa.nopuede">This recording cannot be paused (libobs does not allow it with this format).</sys:String>
+    <sys:String x:Key="s.ac.pausa.si">Recording paused (clips pause too).</sys:String>
+    <sys:String x:Key="s.ac.pausa.no">Recording resumed.</sys:String>
+    <sys:String x:Key="s.ac.clips.si">Clips on ({0} canvas).</sys:String>
+    <sys:String x:Key="s.ac.clips.no">Clips off.</sys:String>
+    <sys:String x:Key="s.ac.captura">Screenshot saved: {0}</sys:String>
+    <sys:String x:Key="s.ac.captura.no">Could not take the canvas screenshot.</sys:String>
+    <sys:String x:Key="s.ac.mic.si">Microphone muted.</sys:String>
+    <sys:String x:Key="s.ac.mic.no">Microphone on.</sys:String>
+    <sys:String x:Key="s.ac.error.tecla">Another program has the {0} key: use the Stream Deck button or change it in Settings.</sys:String>
+    <sys:String x:Key="s.sd.fuente.nohay">There is no source «{0}».</sys:String>
+    <sys:String x:Key="s.sd.lut.sinimagen">«{0}» has no image: it cannot take a LUT.</sys:String>
+    <sys:String x:Key="s.sd.lut.nohay">There is no LUT «{0}» among the included ones or the favorites.</sys:String>
+    <sys:String x:Key="s.aj.ac.titulo">Other keys (none by default)</sys:String>
+    <sys:String x:Key="s.aj.ac.pausa">Pause / resume recording</sys:String>
+    <sys:String x:Key="s.aj.ac.clips">Turn clips on / off</sys:String>
+    <sys:String x:Key="s.aj.ac.mic">Mute the microphone</sys:String>
+    <sys:String x:Key="s.aj.ac.captura">Canvas screenshot (PNG)</sys:String>
+    <sys:String x:Key="s.aj.ac.ayuda">They work with the game focused. Type the key (e.g. Ctrl+Alt+P or F13); empty = no key. Showing or hiding a source and the LUT are done from the Stream Deck (that is where you pick which).</sys:String>
+    <sys:String x:Key="s.aj.ac.error">The «{0}» key is not valid. Type something like Ctrl+Alt+P: Ctrl, Alt or Win with a letter, a number or F1–F24 (F13–F24 can go alone).</sys:String>
+    <sys:String x:Key="s.aj.ac.choque">The {0} key is set twice (or it is the clip key, Ctrl+Alt+C).</sys:String>
 </ResourceDictionary>

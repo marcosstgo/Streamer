@@ -8,7 +8,7 @@ name: Stream Deck (SP4)
 #    .marcadores.txt y los capítulos del MP4. No toca el servidor de Corillo ni publica nada.
 on:
   push:
-    branches: [sp4-streamdeck, sp4-marcadores, streamer-pro-4]
+    branches: [sp4-streamdeck, sp4-marcadores, sp4-acciones, streamer-pro-4]
     paths:
       - 'StreamerPro4/**'
       - '.github/workflows/streamdeck.yml'
@@ -157,6 +157,8 @@ jobs:
               $s += "| $k | $($x.cpu_prom) % | $($x.cpu_max) % | $($x.memoria_mb_prom) | $($x.memoria_mb_max) | $($x.privada_mb_prom) | $($x.hilos) |`n"
             }
             $s += "`nComandos atendidos: $($j.comandos_atendidos) · conexiones rechazadas: $($j.conexiones_rechazadas) · apagado de fábrica: $($j.apagado_de_fabrica) · apagado al final: $($j.apagado_al_final)`n"
+            if ($j.teclas) { $s += "`nTeclas globales (asignadas en Ajustes y apretadas con keybd_event): $($j.teclas | ConvertTo-Json -Compress -Depth 4)`n" }
+            if ($cj.acciones) { $s += "`nMás acciones: $($cj.acciones | ConvertTo-Json -Compress -Depth 5)`n" }
             if ($j.marcadores_medida) { $s += "`nMarcadores (grabando y marcando cada segundo): $($j.marcadores_medida | ConvertTo-Json -Compress)`n" }
             if ($j.fallas.Count) { $s += "`n**FALLAS:** $($j.fallas -join '; ')`n" }
           } else { $s += "`nsin control-autotest.json`n" }

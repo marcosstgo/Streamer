@@ -89,6 +89,8 @@ public class ControlProtocolTests
             {
                 ControlProtocol.Commands.Scene => ",\"escena\":\"Juego\"",
                 ControlProtocol.Commands.Volume => ",\"canal\":\"Micrófono\",\"paso_db\":-2.5",
+                ControlProtocol.Commands.SourceShow or ControlProtocol.Commands.SourceHide or ControlProtocol.Commands.SourceToggle => ",\"fuente\":\"Cámara\"",
+                ControlProtocol.Commands.Lut => ",\"fuente\":\"Cámara\",\"lut\":\"\"",
                 _ => "",
             };
             var r = P($"{{\"id\":\"a1\",\"comando\":\"{c}\"{extra}}}", out var err);
