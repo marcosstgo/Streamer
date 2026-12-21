@@ -232,7 +232,7 @@ public partial class MainWindow : Window
     /// <summary>La vez anterior se cerró sola: «¿Nos envías el informe?» Sí abre la ventana del informe (todavía sin enviar).</summary>
     public void AskCrashReport(SessionInfo unclean)
     {
-        var ask = new PromptWindow(L.F("s.informe.preguntar", unclean.Version, unclean.StartedUtc.ToLocalTime().ToString("g")), null,
+        var ask = new PromptWindow(L.F("s.informe.preguntar", unclean.Version, unclean.StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")), null,
             L.T("s.informe.preguntar.si"), L.T("s.informe.preguntar.no")) { Owner = this };
         if (ask.ShowDialog() == true) OpenReport(ReportReasons.Crash, unclean);
         else AppLog.Info("Cierre inesperado: la persona no quiso enviar el informe");

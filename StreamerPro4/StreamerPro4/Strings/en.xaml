@@ -502,7 +502,7 @@
     <sys:String x:Key="s.informe.que">What is sent</sys:String>
     <sys:String x:Key="s.informe.registro">The app log (sp4.log)</sys:String>
     <sys:String x:Key="s.informe.equipo">Your PC: Windows, processor, memory, graphics card and driver</sys:String>
-    <sys:String x:Key="s.informe.config">Your setup: format, canvas, platform and source types (no channel or key)</sys:String>
+    <sys:String x:Key="s.informe.config">Your setup, without channel or key</sys:String>
     <sys:String x:Key="s.informe.stats">Stream numbers and the latest important events</sys:String>
     <sys:String x:Key="s.informe.privado">Kept for 90 days and only seen by the Streamer Pro team. Your IP is not stored.</sys:String>
     <sys:String x:Key="s.informe.ver">See what is sent</sys:String>

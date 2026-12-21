@@ -39,7 +39,7 @@ public partial class ReportWindow : Window
         if (crash != null)
         {
             CajaCierre.Visibility = Visibility.Visible;
-            TextoCierre.Text = L.F("s.informe.cierre", crash.Version, crash.StartedUtc.ToLocalTime().ToString("g"));
+            TextoCierre.Text = L.F("s.informe.cierre", crash.Version, crash.StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
         }
         else if (startupError != null)
         {
