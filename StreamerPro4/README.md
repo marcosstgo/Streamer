@@ -538,7 +538,8 @@ Rama `sp4-amd-intel` (20-dic, aprobado por Marcos; en revisión). Detalle técni
 - **Medido en el CI** (sin tarjeta): «Automático» cae a `obs_x264` sin errores; con «Horizontal + Vertical» el vertical
   pide AMF (que el runner no tiene) y sigue con x264 avisando, sin tocar el horizontal; el diagnóstico de ese minuto
   tiene todo. **Falta con tarjeta de verdad**: AMF y QSV transmitiendo, carga de la tarjeta y cuadros del juego, dos
-  sesiones a la vez y el respaldo en vivo con una falla real (lo prueba el hijo de Marcos con una RX 7000).
+  sesiones a la vez y el respaldo en vivo con una falla real (se va a probar con una AMD RX 7000 en Rust, Rainbow Six
+  Siege con BattlEye y Roblox).
 
 ## Cómo está armado
 

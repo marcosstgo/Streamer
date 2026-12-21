@@ -18,9 +18,13 @@ Gracias por probar. Son unos 15 minutos y al final mandas **un solo archivo**.
    Si dice otra cosa, sácale foto a esa parte.
 3. Baja a **General** → **Empezar diagnóstico** → **Guardar**.
 
-## 3. Warzone, 5 minutos
+## 3. Jugar 5 minutos
 
-Pon Warzone en **Pantalla completa sin bordes** (borderless).
+Usa **Rust** o **Rainbow Six Siege** (Rainbow tiene el anticheat BattlEye: es buena prueba de que la captura del juego
+funciona). Si quieres, después un rato de **Roblox**. Pon el juego en **Pantalla completa sin bordes** (borderless).
+Streamer Pro de fábrica graba la pantalla entera. Para probar la captura del juego (la que pelea con BattlEye): con el
+juego abierto, **Agregar fuente → Juego** → escoge Rainbow Six. Si en la vista previa el juego sale negro, sácale foto
+y dilo.
 
 - **Prueba 1 (obligatoria, no hace falta cuenta):** en Streamer Pro dale a **GRABAR**, juega 5 minutos y dale otra vez
   para parar.
@@ -39,4 +43,5 @@ Cierra Streamer Pro con la **X** (eso cierra el diagnóstico). En el **Escritori
 Dile también:
 - qué tarjeta es (en Windows: Administrador de tareas → Rendimiento → GPU; el nombre sale arriba a la derecha),
 - si el juego se sintió más lento que sin grabar,
+- con qué juegos probaste,
 - y si los videos de `Videos\Streamer Pro` se ven bien (no hace falta mandarlos).
