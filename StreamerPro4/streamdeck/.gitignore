@@ -1,0 +1,6 @@
+node_modules/
+dist/
+build/
+live.corillo.streamerpro.sdPlugin/bin/
+live.corillo.streamerpro.sdPlugin/logs/
+*.streamDeckPlugin

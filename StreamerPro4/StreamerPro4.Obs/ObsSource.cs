@@ -210,21 +210,22 @@ public sealed class ObsSource : IDisposable
     });
 
     /// <summary>
-    /// «Escuchar» (monitoreo de OBS): true = OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT (se oye en el aparato de
-    /// «Escuchar por» y sigue saliendo a la transmisión igual); false = OBS_MONITORING_TYPE_NONE.
+    /// «Escuchar» (monitoreo de OBS): true = se oye en el aparato de «Escuchar por» y sigue saliendo a la transmisión
+    /// igual (lo que antes era OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT); false = nada. Usa obs_source_set/get_monitoring_enabled:
+    /// en libobs 33 las de «monitoring_type» son obsoletas y escriben un aviso en el registro cada vez que se llaman.
     /// </summary>
     public bool Monitoring
     {
-        get => Handle != IntPtr.Zero && obs_source_get_monitoring_type(Handle) == OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT;
+        get => Handle != IntPtr.Zero && obs_source_get_monitoring_enabled(Handle);
         set
         {
             var h = Handle;
-            if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_monitoring_type(h, value ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE));
+            if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_monitoring_enabled(h, value));
         }
     }
 
-    /// <summary>El tipo de monitoreo tal como lo tiene libobs (0 nada, 1 solo escuchar, 2 escuchar y transmitir).</summary>
-    public int MonitoringType => Handle == IntPtr.Zero ? 0 : obs_source_get_monitoring_type(Handle);
+    /// <summary>El tipo de monitoreo con los números de antes (0 nada, 2 escuchar y transmitir), para el autotest.</summary>
+    public int MonitoringType => Handle != IntPtr.Zero && obs_source_get_monitoring_enabled(Handle) ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE;
 
     /// <summary>Retraso del audio en milisegundos (sync_offset; positivo = el audio sale más tarde, para cuadrar con una imagen atrasada).</summary>
     public int SyncOffsetMs

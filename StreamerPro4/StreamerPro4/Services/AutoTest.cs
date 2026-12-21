@@ -96,6 +96,7 @@ public sealed partial class AutoTest
         _result["libobs"] = _vm.Engine?.Version ?? "";
         _result["codificadores"] = _vm.Engine?.EncoderTypes ?? (IReadOnlyList<string>)Array.Empty<string>();
         if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }
+        CheckEncoderDetection();
         var monitors = await Task.Run(() => Obs.ObsCatalog.Monitors(_vm.Engine!));
         _result["monitores"] = monitors.Select(m => m.Label).ToList();
         _result["escenas"] = _vm.Scenes.Select(s => new { s.Name, fuentes = s.Sources.Select(x => $"{x.Config.Kind}:{x.Name}:{x.Obs?.Width}x{x.Obs?.Height}").ToList() }).ToList();
@@ -187,6 +188,7 @@ public sealed partial class AutoTest
         _result["segundos"] = Math.Round(t?.Duration.TotalSeconds ?? 0, 1);
         _result["kbps_promedio"] = t == null || t.Duration.TotalSeconds <= 0 ? 0 : Math.Round(t.Bytes * 8 / 1000.0 / t.Duration.TotalSeconds);
         _result["codificador"] = t?.Encoder ?? "";
+        CheckAutoEncoderResult(t?.Encoder);
         _result["errores_registro"] = AppLog.ErrorCount;
         if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
         {
@@ -208,6 +210,9 @@ public sealed partial class AutoTest
 
         // Grabar en esta PC y clips: sin transmitir (sin clave), los dos en vivo grabando, y vertical solo grabado.
         await CheckRecording();
+
+        // «Enviar informe»: sin ningún secreto, sin trabar la interfaz, y con mensaje claro si no hay servidor.
+        await CheckReport();
 
         // 4. Capturas de los diálogos
         await Task.Delay(1500);

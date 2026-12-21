@@ -42,6 +42,10 @@ public partial class StudioViewModel
     public string RecordText { get => _recordText; private set => Set(ref _recordText, value); }
     public bool RecordStatusVisible => RecordingOn || ClipsOn;
     public string ClipButtonTip => L.F("s.rec.clip.tip", Settings.ClipSeconds, Recording.HotkeyText);
+    /// <summary>En vivo (o conectando) o grabando un archivo: el búfer de clips solo existe entonces.</summary>
+    bool ClipsActive => LiveState is LiveState.Connecting or LiveState.Live or LiveState.Reconnecting || RecordingOn;
+    /// <summary>«Guardar clip» se ve con el búfer prendido, o en vivo/grabando con los clips apagados (avisa y ofrece prenderlos).</summary>
+    public bool ClipButtonVisible => Recording.ShowClipButton(ClipsEnabled, ClipsOn, ClipsActive);
 
     /// <summary>Archivos de la última sesión de grabación (autotest).</summary>
     public List<string> LastRecordedFiles { get; } = new();
@@ -53,6 +57,7 @@ public partial class StudioViewModel
     {
         Raise(nameof(RecordingOn)); Raise(nameof(RecordButtonOn)); Raise(nameof(ClipsOn)); Raise(nameof(RecordButtonText));
         Raise(nameof(RecordStatusVisible)); Raise(nameof(CanEditVideo)); Raise(nameof(VerticalStatusText)); Raise(nameof(ClipButtonTip));
+        Raise(nameof(ClipButtonVisible));
         Raise(nameof(StatusText));
     }
 
@@ -120,6 +125,7 @@ public partial class StudioViewModel
             if (isOn && !wasOn) _recSince = DateTime.Now;
             if (!isOn) { _recSince = null; RecordText = ""; }
             UpdateClipKey();
+            UpdateMarkerKey();
             UpdateRecordText();
         }
         catch (Exception ex) { AppLog.Error("grabación", ex); }
@@ -145,36 +151,50 @@ public partial class StudioViewModel
     async Task<ObsRecorder?> SetRecorderAsync(ObsRecorder? cur, bool vertical, bool rec, bool clips, string folder, bool live)
     {
         if (Matches(cur, rec, clips)) return cur;
+        // Solo cambian los clips (botón «Clips» o tecla) y el archivo sigue: se prenden o apagan sobre el mismo
+        // codificador, sin cortar la grabación.
+        if (cur?.FilePath != null && rec && cur.ClipsOn != clips)
+        {
+            if (!clips)
+            {
+                await Task.Run(cur.DropClips);
+                AppLog.Info($"Clips {(vertical ? "vertical" : "horizontal")}: apagados (la grabación sigue)");
+                return cur;
+            }
+            var creq = MakeRecordRequest(vertical, null, true, folder);
+            if (await Task.Run(() => cur.StartClips(creq)))
+            {
+                AddActivity(L.F("s.rec.clips.listos", CanvasName(vertical), Recording.HotkeyText, Settings.ClipSeconds), "info");
+                AppLog.Info($"Clips {(vertical ? "vertical" : "horizontal")}: prendidos sobre la grabación que corre");
+            }
+            else
+            {
+                _recFailed.Add((vertical, true));
+                AddActivity(L.F("s.rec.error.clips", CanvasName(vertical), cur.LastError ?? "?"), "warn");
+            }
+            return cur;
+        }
         if (cur != null) await FinishRecorderAsync(cur, vertical);
         if (!rec && !clips) return null;
 
         string? file = rec ? Recording.UniquePath(folder, Recording.FileName(vertical, DateTime.Now), File.Exists) : null;
-        var req = new RecordRequest
-        {
-            Canvas = vertical ? _vCanvas : null,
-            ShareFrom = StreamFor(vertical),
-            FilePath = file,
-            ClipFolder = clips ? folder : null,
-            ClipNameFormat = Recording.ClipNameFormat(vertical),
-            ClipSeconds = Settings.ClipSeconds,
-            EncoderPreference = Settings.Encoder,
-            X264Preset = Options.X264Preset ?? "veryfast",
-            AudioBitrateKbps = Math.Max(192, Settings.AudioBitrateKbps),
-            Tag = vertical ? "-gv" : "-gh",
-        };
+        var req = MakeRecordRequest(vertical, file, clips, folder);
         var r = new ObsRecorder(Engine!);
         bool ok = await Task.Run(() => r.Start(req));
         if (!ok || (rec && r.FilePath == null))
         {
             string msg = L.F("s.rec.error.noarranco", CanvasName(vertical), r.LastError ?? "?") + (live ? " " + L.T("s.rec.sigue") : "");
+            AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")}: no arrancó ({r.LastError})");
+            ReportService.Session.RecordingFailed();
             AddActivity(msg, "error");
             Banner = msg;
-            AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")}: no arrancó ({r.LastError})");
             if (!ok) { _recFailed.Add((vertical, false)); _recFailed.Add((vertical, true)); r.Dispose(); return null; }
             if (rec && r.FilePath == null) _recFailed.Add((vertical, false));
         }
+        if (ok && r.FellBack) NotifyFallback(L.F("s.cod.salida.grabar", CanvasName(vertical)), r.RequestedEncoderId, r.FallbackReason);
         if (r.FilePath != null)
         {
+            MarkerRecordingStarted(r, vertical);
             AddActivity(L.F("s.rec.empezo", Path.GetFileName(r.FilePath)), "live");
             AppLog.Info($"Grabando {(vertical ? "vertical" : "horizontal")} con {r.EncoderId} ({(r.SharesEncoder ? "el de la transmisión" : "propio")}) vía {r.RecordOutputId}");
         }
@@ -191,10 +211,25 @@ public partial class StudioViewModel
         return r;
     }
 
+    RecordRequest MakeRecordRequest(bool vertical, string? file, bool clips, string folder) => new()
+    {
+        Canvas = vertical ? _vCanvas : null,
+        ShareFrom = StreamFor(vertical),
+        FilePath = file,
+        ClipFolder = clips ? folder : null,
+        ClipNameFormat = Recording.ClipNameFormat(vertical),
+        ClipSeconds = Settings.ClipSeconds,
+        EncoderPreference = Settings.Encoder,
+        X264Preset = Options.X264Preset ?? "veryfast",
+        AudioBitrateKbps = Math.Max(192, Settings.AudioBitrateKbps),
+        Tag = vertical ? "-gv" : "-gh",
+    };
+
     /// <summary>Cierra la grabación (el MP4 queda listo) y dice dónde quedó.</summary>
     async Task FinishRecorderAsync(ObsRecorder r, bool vertical)
     {
         string? file = r.FilePath;
+        MarkerRecordingEnded(file); // un marcador de ahora en adelante ya no va a este archivo
         var stats = await Task.Run(r.GetStats);
         await Task.Run(r.Dispose);
         await DrainRecorderEventsAsync(r, vertical);
@@ -208,24 +243,82 @@ public partial class StudioViewModel
     // ================================================================ clips
 
     /// <summary>«Guardar clip» (botón o tecla): los últimos N segundos del lienzo escogido.</summary>
-    public async Task SaveClipAsync()
+    public async Task<bool> SaveClipAsync()
     {
         var r = _recV?.ClipsOn == true ? _recV : _recH?.ClipsOn == true ? _recH : null;
-        if (r == null) return;
+        if (r == null) { ClipAskedWithoutBuffer(); return false; }
         bool ok = await Task.Run(r.SaveClip);
         AppLog.Info($"Clip pedido: {(ok ? "guardando" : "no se pudo")}");
         if (!ok) AddActivity(L.T("s.rec.clip.nohay"), "warn");
+        return ok;
+    }
+
+    /// <summary>
+    /// Pidieron un clip y no hay búfer. Con los clips apagados sale el aviso «Los clips están apagados» con el botón
+    /// «Prender clips» (no es una ventana: no roba el foco del juego ni bloquea nada). Devuelve el motivo, para el Stream Deck.
+    /// </summary>
+    public string ClipAskedWithoutBuffer()
+    {
+        var ask = Recording.WhenClipAsked(ClipsEnabled, ClipsOn, ClipsActive);
+        AppLog.Info($"Clip pedido sin búfer: {ask}");
+        switch (ask)
+        {
+            case ClipAsk.Off:
+                ShowClipsOffNotice();
+                return L.T("s.clips.aviso.corto");
+            case ClipAsk.NotActive:
+                AddActivity(L.T("s.clips.reposo"), "info");
+                return L.T("s.clips.reposo");
+            default:
+                AddActivity(L.T("s.clips.nofunciona"), "warn");
+                return L.T("s.clips.nofunciona");
+        }
+    }
+
+    // ================================================================ aviso «Los clips están apagados»
+
+    bool _clipsOffNotice;
+    DateTime _clipsOffNoticeUntil;
+    /// <summary>Cuánto se queda el aviso si nadie lo toca (la persona puede estar en el juego y verlo después).</summary>
+    static readonly TimeSpan ClipsOffNoticeTime = TimeSpan.FromMinutes(2);
+
+    /// <summary>El aviso de arriba con «Prender clips» (se quita solo al prenderlos, con la X o a los 2 min).</summary>
+    public bool ClipsOffNoticeVisible { get => _clipsOffNotice; private set { if (Set(ref _clipsOffNotice, value)) Raise(nameof(ClipsOffNoticeText)); } }
+    public string ClipsOffNoticeText => L.F("s.clips.aviso", Recording.HotkeyText, Settings.ClipSeconds);
+
+    void ShowClipsOffNotice()
+    {
+        _clipsOffNoticeUntil = DateTime.Now + ClipsOffNoticeTime;
+        if (!ClipsOffNoticeVisible) AddActivity(L.T("s.clips.aviso.corto"), "warn");
+        Raise(nameof(ClipsOffNoticeText));
+        ClipsOffNoticeVisible = true;
+    }
+
+    public void CloseClipsOffNotice() => ClipsOffNoticeVisible = false;
+
+    /// <summary>«Prender clips» del aviso: lo mismo que el ajuste «Clips con tecla» (o la acción del Stream Deck).</summary>
+    public async Task TurnOnClipsFromNoticeAsync()
+    {
+        if (!await SetClipsEnabledAsync(true)) { AddActivity(L.T("s.ac.clips.ocupado"), "warn"); return; }
+        if (ClipsEnabled) ClipsOffNoticeVisible = false;
+    }
+
+    /// <summary>Cada segundo: el aviso se va si ya se prendieron (en Ajustes, Stream Deck…) o pasó su tiempo.</summary>
+    void ExpireClipsOffNotice()
+    {
+        if (ClipsOffNoticeVisible && (ClipsEnabled || DateTime.Now > _clipsOffNoticeUntil)) ClipsOffNoticeVisible = false;
     }
 
     void UpdateClipKey()
     {
-        if (ClipsOn && _clipKey == null && OperatingSystem.IsWindows())
+        bool want = Recording.WantsClipKey(ClipsEnabled, ClipsOn, ClipsActive);
+        if (want && _clipKey == null && OperatingSystem.IsWindows())
         {
             _clipKey = GlobalHotkey.Register(GlobalHotkey.MOD_CONTROL | GlobalHotkey.MOD_ALT, 0x43 /* C */, () => _ = SaveClipAsync());
             if (_clipKey == null) AddActivity(L.F("s.rec.error.tecla", Recording.HotkeyText), "warn");
-            else AppLog.Info($"Tecla de clip {Recording.HotkeyText} registrada");
+            else AppLog.Info($"Tecla de clip {Recording.HotkeyText} registrada{(ClipsOn ? "" : " (clips apagados: avisa)")}");
         }
-        else if (!ClipsOn && _clipKey != null)
+        else if (!want && _clipKey != null)
         {
             _clipKey.Dispose();
             _clipKey = null;
@@ -260,6 +353,7 @@ public partial class StudioViewModel
                     string why = ev.Code == ObsRecorder.CodeNoSpace ? L.T("s.rec.error.disco") : r.ReadLastError(ev.Kind == RecordEventKind.ClipsStopped) ?? StreamEvent.DescribeStopCode(ev.Code);
                     string msg = L.F(ev.Kind == RecordEventKind.ClipsStopped ? "s.rec.error.clips" : "s.rec.error.caida", CanvasName(vertical), why)
                         + (IsLive ? " " + L.T("s.rec.sigue") : "");
+                    ReportService.Session.RecordingFailed();
                     AddActivity(msg, "error");
                     Banner = msg;
                     AppLog.Error($"Grabación {(vertical ? "vertical" : "horizontal")} ({(ev.Kind == RecordEventKind.ClipsStopped ? "clips" : "archivo")}) se paró: {why}");
@@ -272,6 +366,7 @@ public partial class StudioViewModel
                     else
                     {
                         _recFailed.Add((vertical, false));
+                        MarkerRecordingEnded(r.FilePath);
                         if (await Task.Run(r.DropRecording) is { } partial && File.Exists(partial)) LastRecordedFiles.Add(partial);
                     }
                     _ = ApplyRecordPlanAsync();
@@ -312,7 +407,7 @@ public partial class StudioViewModel
         foreach (var r in new[] { _recH, _recV })
             if (r?.FilePath != null) bytes += r.GetStats().RecordedBytes;
         var t = _recSince.HasValue ? DateTime.Now - _recSince.Value : TimeSpan.Zero;
-        RecordText = L.F("s.rec.texto", t.ToString(@"hh\:mm\:ss"), bytes / 1048576.0);
+        RecordText = (RecordingPaused ? L.T("s.rec.pausa") + " · " : "") + L.F("s.rec.texto", t.ToString(@"hh\:mm\:ss"), bytes / 1048576.0);
     }
 
     // ================================================================ carpeta

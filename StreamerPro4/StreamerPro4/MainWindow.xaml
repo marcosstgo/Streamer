@@ -316,6 +316,11 @@
                     <Border Background="{StaticResource B.AcentoDegradado}" CornerRadius="6" Padding="7,1,7,2" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="4" FontSize="13" FontWeight="Bold" Foreground="White"/>
                     </Border>
+                    <!-- Copia de prueba (no publicada): que no se confunda con la beta -->
+                    <Border x:Name="MarcaPrueba" Visibility="Collapsed" Background="{StaticResource B.AcentoSuave}" BorderBrush="{StaticResource B.Acento}"
+                            BorderThickness="1" CornerRadius="6" Padding="8,2,8,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TextoPrueba" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource B.AcentoClaro}"/>
+                    </Border>
                     <!-- Plataforma y lienzo: en una ventana angosta no caben (salen igual en la tarjeta de transmisión) -->
                     <StackPanel x:Name="TituloLienzo" Orientation="Horizontal">
                         <Border Width="1" Height="20" Background="{StaticResource B.Borde}" Margin="16,0"/>
@@ -463,8 +468,9 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
+                    <StackPanel Grid.Row="0">
                     <!-- Aviso de error -->
-                    <Border x:Name="Aviso" Grid.Row="0" CornerRadius="12" Background="{StaticResource B.VivoSuave}" BorderBrush="#55F2384A" BorderThickness="1"
+                    <Border x:Name="Aviso" CornerRadius="12" Background="{StaticResource B.VivoSuave}" BorderBrush="#55F2384A" BorderThickness="1"
                             Padding="14,10" Margin="0,0,0,12" Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -474,9 +480,33 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Vivo}" Margin="0,0,10,0"/>
                             <TextBlock Grid.Column="1" Text="{Binding Banner}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAviso_Click"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource BotonBase}" Padding="8,2" FontSize="12" Margin="8,0,4,0" Foreground="{StaticResource B.AcentoClaro}"
+                                        Content="{DynamicResource s.informe.boton}" Click="EnviarInforme_Click"/>
+                                <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAviso_Click"/>
+                            </StackPanel>
                         </Grid>
                     </Border>
+
+                    <!-- Clip pedido con los clips apagados: aviso con «Prender clips». No es ventana: no roba el foco del juego. -->
+                    <Border x:Name="AvisoClips" CornerRadius="12" Background="{StaticResource B.AvisoSuave}" BorderBrush="#55F7B23B" BorderThickness="1"
+                            Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ClipsOffNoticeVisible, Converter={StaticResource BoolVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Aviso}" Margin="0,0,10,0"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ClipsOffNoticeText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BotonPrenderClips" Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="8,0,4,0"
+                                        Content="{DynamicResource s.clips.prender}" Click="PrenderClips_Click"/>
+                                <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAvisoClips_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    </StackPanel>
 
                     <!-- Escenario: la vista previa de libobs -->
                     <Border x:Name="TarjetaEscenario" Grid.Row="1" Style="{StaticResource Tarjeta}" Padding="0">
@@ -1141,7 +1171,7 @@
                                 </Button>
                                 <Button x:Name="BotonClip" Grid.Column="1" Style="{StaticResource BotonSecundario}" Padding="10,7" Margin="8,0,0,0"
                                         Click="Clip_Click" Content="{DynamicResource s.rec.clip.boton}" ToolTip="{Binding ClipButtonTip}"
-                                        Visibility="{Binding ClipsOn, Converter={StaticResource BoolVis}}"/>
+                                        Visibility="{Binding ClipButtonVisible, Converter={StaticResource BoolVis}}"/>
                             </Grid>
                             <TextBlock x:Name="TextoGrabar" Text="{Binding RecordText}" FontSize="11.5" Margin="2,6,0,0" Foreground="{StaticResource B.Vivo}"
                                        FontWeight="SemiBold" Visibility="{Binding RecordStatusVisible, Converter={StaticResource BoolVis}}"/>
@@ -1197,7 +1227,13 @@
                     <!-- Actividad -->
                     <Border x:Name="TarjetaActividad" Grid.Row="2" Style="{StaticResource Tarjeta}" Padding="16,14,10,10">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource s.actividad}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <TextBlock Text="{DynamicResource s.actividad}" Style="{StaticResource T.Seccion}" VerticalAlignment="Center"/>
+                                <!-- Hubo un error: se ofrece el informe aquí, discreto (nunca una ventana encima del juego). -->
+                                <Button x:Name="InformeActividad" Style="{StaticResource BotonBase}" HorizontalAlignment="Right" Padding="6,0" FontSize="12"
+                                        Foreground="{StaticResource B.AcentoClaro}" Content="{DynamicResource s.informe.boton}" Click="EnviarInforme_Click"
+                                        Visibility="{Binding ReportSuggested, Converter={StaticResource BoolVis}}"/>
+                            </Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <ItemsControl ItemsSource="{Binding Activity}" ItemTemplate="{StaticResource PlantillaActividad}" Margin="0,0,6,0"/>
                             </ScrollViewer>

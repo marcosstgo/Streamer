@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using StreamerPro4.Core;
+using StreamerPro4.Core.Control;
 using StreamerPro4.Obs;
 using StreamerPro4.Services;
 using StreamerPro4.ViewModels;
@@ -76,17 +77,16 @@ public partial class SettingsWindow : Window
 
         (s.Fps == 60 ? Fps60 : Fps30).IsChecked = true;
         Bitrate.Text = s.BitrateKbps.ToString();
-        (s.Encoder switch { "nvenc" => CodNvenc, "x264" => CodX264, _ => CodAuto }).IsChecked = true;
+        InitEncoder(s.Encoder);
         Reconectar.IsChecked = s.Reconnect;
         Idioma.SelectedIndex = s.Language == "en" ? 1 : 0;
 
-        var types = vm.Engine?.EncoderTypes ?? Array.Empty<string>();
-        string auto = EncoderChoice.Pick(types, "auto");
-        Detectado.Text = EncoderChoice.IsNvenc(auto) ? L.T("s.aj.cod.hay.nvenc") : L.T("s.aj.cod.no.nvenc");
+        UpdateDiagUI();
 
         InitVertical(focusVertical);
         InitRecording();
         InitAudio();
+        InitRemoteControl();
 
         if (!vm.CanEditVideo)
         {
@@ -148,6 +148,81 @@ public partial class SettingsWindow : Window
     /// Prueba de conexión con lo que está escrito ahora (plataforma, servidor, canal, clave y bitrate), aunque no se haya
     /// guardado. «Usar este bitrate» solo llena el campo: se guarda con «Guardar», como todo lo demás.
     /// </summary>
+    // ---------------------------------------------------------------- codificador
+
+    RadioButton EncoderButton(string pref) => pref switch
+    {
+        EncoderChoice.PrefNvenc => CodNvenc,
+        EncoderChoice.PrefAmf => CodAmf,
+        EncoderChoice.PrefQsv => CodQsv,
+        EncoderChoice.PrefX264 => CodX264,
+        _ => CodAuto,
+    };
+
+    string SelectedEncoder =>
+        new[] { EncoderChoice.PrefNvenc, EncoderChoice.PrefAmf, EncoderChoice.PrefQsv, EncoderChoice.PrefX264 }
+            .FirstOrDefault(p => EncoderButton(p).IsChecked == true) ?? EncoderChoice.Auto;
+
+    /// <summary>Solo las marcas que libobs encontró en esta PC (más la guardada, si ya no está: así se ve qué pasa).</summary>
+    void InitEncoder(string saved)
+    {
+        var types = _vm.Engine?.EncoderTypes ?? Array.Empty<string>();
+        var shown = EncoderChoice.AvailablePreferences(types);
+        foreach (var p in new[] { EncoderChoice.PrefNvenc, EncoderChoice.PrefAmf, EncoderChoice.PrefQsv })
+            EncoderButton(p).Visibility = shown.Contains(p) || p == saved ? Visibility.Visible : Visibility.Collapsed;
+        EncoderButton(EncoderChoice.IsKnownPreference(saved) ? saved : EncoderChoice.Auto).IsChecked = true;
+        UpdateDetected();
+    }
+
+    void Cod_Checked(object sender, RoutedEventArgs e) { if (IsLoaded) UpdateDetected(); }
+
+    /// <summary>Qué va a usar de verdad con lo escogido, en palabras.</summary>
+    void UpdateDetected()
+    {
+        var types = _vm.Engine?.EncoderTypes ?? Array.Empty<string>();
+        string pref = SelectedEncoder;
+        string id = EncoderChoice.Pick(types, pref);
+        string auto = EncoderChoice.Pick(types, EncoderChoice.Auto);
+        if (_vm.Engine == null || !_vm.Engine.IsStarted) Detectado.Text = L.T("s.aj.cod.sinmotor");
+        else if (pref != EncoderChoice.Auto && pref != EncoderChoice.PrefX264 && !EncoderChoice.IsHardware(id))
+            Detectado.Text = L.F("s.aj.cod.noesta", VendorName(pref));
+        else if (EncoderChoice.IsHardware(id))
+            Detectado.Text = L.F(pref == EncoderChoice.Auto ? "s.aj.cod.auto.usa" : "s.aj.cod.usa", EncoderChoice.Vendor(id), EncoderChoice.Friendly(id));
+        else if (pref == EncoderChoice.PrefX264 && EncoderChoice.IsHardware(auto))
+            Detectado.Text = L.F("s.aj.cod.cpu.aviso", EncoderChoice.Vendor(auto));
+        else Detectado.Text = L.T("s.aj.cod.sintarjeta");
+    }
+
+    static string VendorName(string pref) => pref switch
+    {
+        EncoderChoice.PrefNvenc => "NVIDIA",
+        EncoderChoice.PrefAmf => "AMD",
+        EncoderChoice.PrefQsv => "Intel",
+        _ => pref,
+    };
+
+    // ---------------------------------------------------------------- diagnóstico
+
+    void UpdateDiagUI()
+    {
+        var d = _vm.Diagnostics;
+        bool on = d?.IsRunning == true;
+        DiagBoton.Content = L.T(on ? "s.diag.terminar" : "s.diag.empezar");
+        DiagEstado.Text = on ? L.F("s.diag.prendido", d!.FilePath)
+            : d?.FilePath != null ? L.F("s.diag.listo", d.FilePath)
+            : L.T("s.diag.ayuda");
+        DiagAbrir.Visibility = d?.FilePath != null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Diag_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Diagnostics?.IsRunning == true) _vm.StopDiagnostics();
+        else _vm.StartDiagnostics();
+        UpdateDiagUI();
+    }
+
+    void DiagAbrir_Click(object sender, RoutedEventArgs e) => _vm.Diagnostics?.Reveal();
+
     void ProbarConexion_Click(object sender, RoutedEventArgs e) => OpenConnectionTest();
 
     public ConnectionTestWindow OpenConnectionTest(bool modal = true)
@@ -195,7 +270,7 @@ public partial class SettingsWindow : Window
             Fps = Fps60.IsChecked == true ? 60 : 30,
             BitrateKbps = kbps,
             AudioBitrateKbps = _vm.Settings.AudioBitrateKbps,
-            Encoder = CodNvenc.IsChecked == true ? "nvenc" : CodX264.IsChecked == true ? "x264" : "auto",
+            Encoder = SelectedEncoder,
             Reconnect = Reconectar.IsChecked == true,
             ReconnectRetries = _vm.Settings.ReconnectRetries,
             ReconnectDelaySec = _vm.Settings.ReconnectDelaySec,
@@ -223,6 +298,35 @@ public partial class SettingsWindow : Window
         updated.ClipCanvas = ClipsH.IsChecked == true ? Recording.Horizontal : ClipsV.IsChecked == true ? Recording.Vertical : Recording.Off;
         updated.ClipSeconds = ClipSegundos.SelectedItem is ComboBoxItem { Tag: int secs } ? secs : Recording.DefaultClipSeconds;
         updated.RecordFolder = _recordFolder;
+        if (!int.TryParse(ControlPuerto.Text.Trim(), out int cport) || cport < ControlProtocol.MinPort || cport > ControlProtocol.MaxPort)
+        {
+            if (ControlRemoto.IsChecked == true) { ShowError(L.T("s.aj.sd.error.puerto")); return; }
+            cport = _vm.Settings.RemoteControlPort;
+        }
+        // Tecla de marcar: vacía = sin tecla; si no se entiende o choca con la de los clips, no se guarda.
+        string mk = MarcadorTecla.Text.Trim();
+        if (mk.Length > 0)
+        {
+            if (!Hotkeys.TryParse(mk, out var mkCombo)) { ShowError(L.T("s.aj.mk.error")); return; }
+            mk = Hotkeys.Format(mkCombo);
+            if (string.Equals(mk, Recording.HotkeyText, StringComparison.OrdinalIgnoreCase)) { ShowError(L.F("s.aj.mk.error.clip", Recording.HotkeyText)); return; }
+        }
+        updated.MarkerHotkey = mk;
+        // Teclas de las otras acciones: vacías = sin tecla; ninguna se puede repetir (ni ser la de clips).
+        var actionKeys = new Dictionary<string, string>();
+        foreach (var (box, action, label) in ActionKeyBoxes())
+        {
+            string t = box.Text.Trim();
+            if (t.Length == 0) continue;
+            if (!Hotkeys.TryParse(t, out var ac)) { ShowError(L.F("s.aj.ac.error", L.T(label))); return; }
+            actionKeys[action] = Hotkeys.Format(ac);
+        }
+        if (Hotkeys.FindConflict(actionKeys.Values.Prepend(mk), Recording.HotkeyText) is { } clash) { ShowError(L.F("s.aj.ac.choque", clash)); return; }
+        updated.ActionHotkeys = actionKeys;
+        updated.RemoteControl = ControlRemoto.IsChecked == true;
+        updated.RemoteControlPort = cport;
+        // El token se guarda cifrado con DPAPI (como las claves); si nunca se prendió, queda vacío.
+        updated.ProtectedRemoteToken = _controlToken != null ? SecretProtector.Protect(_controlToken) : _vm.Settings.ProtectedRemoteToken;
         string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
         _vm.ApplySettings(updated, newKey, newVKey);
         Clave.Clear();
@@ -409,4 +513,69 @@ public partial class SettingsWindow : Window
         Error.Text = text;
         Error.Visibility = Visibility.Visible;
     }
+
+    // ================================================================ Stream Deck y botoneras (control local)
+
+    /// <summary>Token que se ve (el guardado, o uno nuevo sin guardar). null = no hay ninguno y la opción está apagada.</summary>
+    string? _controlToken;
+
+    void InitRemoteControl()
+    {
+        var s = _vm.Settings;
+        ControlRemoto.IsChecked = s.RemoteControl;
+        ControlPuerto.Text = s.RemoteControlPort.ToString();
+        string saved = SecretProtector.Unprotect(s.ProtectedRemoteToken);
+        _controlToken = ControlAuth.IsUsableToken(saved) ? saved : null;
+        ControlEstado.Text = _vm.RemoteControlStatus;
+        MarcadorTecla.Text = s.MarkerHotkey;
+        foreach (var (box, action, _) in ActionKeyBoxes()) box.Text = s.ActionHotkeys.TryGetValue(action, out var k) ? k : "";
+        ShowRemoteControl();
+    }
+
+    void ShowRemoteControl()
+    {
+        bool on = ControlRemoto.IsChecked == true;
+        // Al prenderlo por primera vez ya se ve el token que va a valer (se guarda con «Guardar»).
+        if (on && _controlToken == null) _controlToken = ControlAuth.NewToken();
+        ControlToken.Text = _controlToken ?? "";
+        ControlDetalles.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void ControlRemoto_Changed(object sender, RoutedEventArgs e) { if (IsLoaded || ControlDetalles != null) ShowRemoteControl(); }
+
+    void CopiarToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_controlToken)) return;
+        try { Clipboard.SetText(_controlToken); ControlEstado.Text = L.T("s.aj.sd.copiado"); }
+        catch (System.Runtime.InteropServices.COMException) { } // el portapapeles lo tenía otro programa
+    }
+
+    void RegenerarToken_Click(object sender, RoutedEventArgs e)
+    {
+        _controlToken = ControlAuth.NewToken();
+        ControlToken.Text = _controlToken;
+        ControlEstado.Text = L.T("s.aj.sd.nuevo");
+        AppLog.Info("Control local: token regenerado en Ajustes (vale al guardar)");
+    }
+
+    (TextBox Box, string Action, string Label)[] ActionKeyBoxes() => new[]
+    {
+        (TeclaPausa, Hotkeys.Actions.Pause, "s.aj.ac.pausa"),
+        (TeclaClips, Hotkeys.Actions.Clips, "s.aj.ac.clips"),
+        (TeclaMic, Hotkeys.Actions.Mic, "s.aj.ac.mic"),
+        (TeclaCaptura, Hotkeys.Actions.Screenshot, "s.aj.ac.captura"),
+    };
+
+    /// <summary>Autotest: escribe la tecla de una acción como lo haría una persona.</summary>
+    public void SetActionKeyForTest(string action, string text) => ActionKeyBoxes().First(b => b.Action == action).Box.Text = text;
+
+    /// <summary>Autotest: prende o apaga la opción como lo haría una persona.</summary>
+    public void SetRemoteControlForTest(bool on, int? port = null)
+    {
+        ControlRemoto.IsChecked = on;
+        if (port is int p) ControlPuerto.Text = p.ToString();
+    }
+
+    /// <summary>Lleva la vista a «Stream Deck y botoneras» (autotest: captura).</summary>
+    public void ScrollToRemoteControl() { SeccionBotoneras.BringIntoView(); UpdateLayout(); }
 }

@@ -28,6 +28,8 @@ public sealed class ConfigStore
     public string SettingsPath => Path.Combine(Directory, SettingsFile);
     public string ScenesPath => Path.Combine(Directory, ScenesFile);
     public bool HasScenes => File.Exists(ScenesPath);
+    /// <summary>Archivos que no se pudieron leer (dañados): se guardó una copia «.danado» y se usó lo de fábrica.</summary>
+    public List<string> Damaged { get; } = new();
 
     public AppSettings LoadSettings() => (Read<AppSettings>(SettingsPath) ?? new AppSettings()).Normalize();
     public void SaveSettings(AppSettings s) => Write(SettingsPath, s);
@@ -46,6 +48,7 @@ public sealed class ConfigStore
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
         {
             try { File.Copy(path, path + ".danado", overwrite: true); } catch { }
+            lock (Damaged) Damaged.Add($"{Path.GetFileName(path)} ({ex.GetType().Name}: {ex.Message})");
             return null;
         }
     }

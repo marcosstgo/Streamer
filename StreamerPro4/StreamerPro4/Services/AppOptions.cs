@@ -28,6 +28,8 @@ public sealed class AppOptions
     public bool AutoTestReopen { get; private set; }
     /// <summary>--red (con --autotest): en vez del autotest de siempre, la prueba de red (conexión y bitrate dinámico; ver AutoTestRed).</summary>
     public bool Red { get; private set; }
+    /// <summary>--control (con --autotest): la prueba del control local de Stream Deck (ver AutoTestControl).</summary>
+    public bool Control { get; private set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
     public string Server { get; private set; } = "rtmp://media.corillo.live/pruebas";
@@ -49,6 +51,8 @@ public sealed class AppOptions
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
 
     public string? UpdateFeed { get; private set; }
+    /// <summary>--report-url URL: adónde mandar los informes en vez de ajustes.json (pruebas: un receptor en la misma PC).</summary>
+    public string? ReportUrl { get; private set; }
     public bool AutoTestUpdate { get; private set; }
     public bool AutoTestUpdateDone { get; private set; }
     public bool ApplyUpdate { get; private set; }
@@ -78,6 +82,7 @@ public sealed class AppOptions
                 case "--autotest": o.AutoTest = true; break;
                 case "--autotest-reopen": o.AutoTestReopen = true; break;
                 case "--red": o.Red = true; break;
+                case "--control": o.Control = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
@@ -90,6 +95,7 @@ public sealed class AppOptions
                 case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
                 case "--update-feed": o.UpdateFeed = Next(ref i); break;
+                case "--report-url": o.ReportUrl = Next(ref i); break;
                 case "--autotest-update": o.AutoTestUpdate = true; break;
                 case "--autotest-update-done": o.AutoTestUpdateDone = true; break;
                 case "--apply-update": o.ApplyUpdate = true; break;

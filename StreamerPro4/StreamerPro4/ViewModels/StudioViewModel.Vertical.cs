@@ -533,7 +533,7 @@ public sealed partial class StudioViewModel
     public bool VerticalCanRetry => Format == OutputFormat.Both && IsLive && VerticalState == VerticalLiveState.Failed;
 
     public string VerticalStatusText => Format == OutputFormat.Vertical ? StatusText
-        : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T("s.v.grabando") : L.T("s.v.sintransmitir"))
+        : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T(_recV.Paused ? "s.rec.pausa" : "s.v.grabando") : L.T("s.v.sintransmitir"))
         : VerticalState switch
     {
         VerticalLiveState.Connecting => L.T("s.estado.conectando"),
@@ -612,6 +612,7 @@ public sealed partial class StudioViewModel
             X264Preset = Options.X264Preset ?? "veryfast",
             Canvas = _vCanvas,
             Tag = "-v",
+            ForceEncoderId = TestForceVerticalEncoderId,
         };
     }
 
@@ -634,7 +635,9 @@ public sealed partial class StudioViewModel
             AppLog.Error($"Vertical: no arrancó ({stream.LastError}); el horizontal sigue");
             return;
         }
+        _verticalReq = req;
         VerticalEncoderText = EncoderChoice.Friendly(stream.EncoderId);
+        CheckFallback(stream, req);
         _vLastBytes = 0;
         _vLastBytesAt = _clock.Elapsed.TotalSeconds;
         LastVerticalTotals = null;
@@ -685,6 +688,8 @@ public sealed partial class StudioViewModel
                     AddActivity(L.T("s.v.act.reconectado"), "ok");
                     break;
                 case StreamEventKind.Stopped:
+                    // El codificador de la tarjeta falló en vivo: el vertical sigue con x264 (el horizontal ni se entera).
+                    if (await TryRescueVerticalAsync(ev, stream)) return;
                     string why = StreamEvent.DescribeStopCode(ev.Code);
                     string? detail = stream.ReadLastError();
                     AddActivity(L.F("s.v.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})"), "error");

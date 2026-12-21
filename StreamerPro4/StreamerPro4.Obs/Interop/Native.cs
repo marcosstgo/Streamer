@@ -149,12 +149,13 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_source_set_sync_offset(IntPtr source, long offset);
     [DllImport(Lib)] public static extern long obs_source_get_sync_offset(IntPtr source);
 
-    // --- Escuchar (monitoreo de audio, obs.h de 33.0.3). enum obs_monitoring_type: 0 NONE, 1 MONITOR_ONLY, 2 MONITOR_AND_OUTPUT.
+    // --- Escuchar (monitoreo de audio, obs.h de 33.0.3). Las de «monitoring_type» están marcadas OBS_DEPRECATED y escriben
+    // «… is deprecated» en el registro en cada llamada; las de «monitoring_enabled» están exportadas en el obs.dll 33.0.3
+    // (revisado en la tabla de exportaciones) y hacen lo mismo que MONITOR_AND_OUTPUT / NONE.
     public const int OBS_MONITORING_TYPE_NONE = 0;
-    public const int OBS_MONITORING_TYPE_MONITOR_ONLY = 1;
     public const int OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT = 2;
-    [DllImport(Lib)] public static extern void obs_source_set_monitoring_type(IntPtr source, int type);
-    [DllImport(Lib)] public static extern int obs_source_get_monitoring_type(IntPtr source);
+    [DllImport(Lib)] public static extern void obs_source_set_monitoring_enabled(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool enabled);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_get_monitoring_enabled(IntPtr source);
     /// <summary>typedef bool (*obs_enum_audio_device_cb)(void *data, const char *name, const char *id);</summary>
     [DllImport(Lib)] public static extern void obs_enum_audio_monitoring_devices(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, byte> cb, IntPtr data);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
@@ -301,6 +302,10 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_output_stop(IntPtr output);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_active(IntPtr output);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_reconnecting(IntPtr output);
+    /// <summary>Pausa o reanuda una salida que lo permite (OBS_OUTPUT_CAN_PAUSE). Pausa sus codificadores.</summary>
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_pause(IntPtr output, [MarshalAs(UnmanagedType.U1)] bool pause);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_paused(IntPtr output);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_can_pause(IntPtr output);
     [DllImport(Lib)] public static extern IntPtr obs_output_get_last_error(IntPtr output);
     [DllImport(Lib)] public static extern ulong obs_output_get_total_bytes(IntPtr output);
     [DllImport(Lib)] public static extern int obs_output_get_total_frames(IntPtr output);
@@ -328,6 +333,8 @@ internal static unsafe class Native
     public static extern bool proc_handler_call(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref calldata_t data);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool calldata_get_string(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, out IntPtr str);
+    /// <summary>calldata_set_string es inline en calldata.h: llama a esta con el texto y su \0.</summary>
+    [DllImport(Lib)] public static extern void calldata_set_data(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* input, nuint size);
 
     // --- Lienzos (canvas, OBS 31+; obs.h 33.0.3 «Canvases»): el vertical es un lienzo aparte con su propia mezcla de video ---
     public const uint CANVAS_ACTIVATE = 1 << 1, CANVAS_MIX_AUDIO = 1 << 2;

@@ -1,5 +1,26 @@
 # Changelog
 
+## [v4.0.0-beta.7] - 2026-12-21 (Streamer Pro 4, beta)
+
+Beta 7 de **Streamer Pro 4**. Todo lo nuevo es opcional y viene apagado de fábrica.
+
+### Nuevo
+- **Stream Deck**: plugin oficial con 12 acciones (En vivo, Grabar, Clip, Marcador, Pausar grabación, Clips sí / no,
+  Captura, Escena, Micrófono / canal, Volumen, Fuente, LUT). Se prende en Ajustes → Stream Deck y botoneras; solo
+  escucha en tu PC y pide token. El `.streamDeckPlugin` va en el release.
+- **Marcador**: Ctrl+Alt+M (o el botón del Stream Deck) marca el momento chévere mientras transmites o grabas; queda como
+  capítulo dentro del MP4 y en un `.txt` al lado.
+- Teclas globales opcionales para pausar la grabación, prender/apagar clips, silenciar el micrófono y sacar captura.
+- **AMD e Intel**: Ajustes → Video → Codificador («Automático» de fábrica) usa la tarjeta AMD o Intel si la tienes, en
+  vez del procesador. Si la tarjeta falla, sigue con el procesador y avisa.
+- **Enviar informe**: si algo falla, un botón manda un informe (sin claves, usuario, correos ni IP) y te da un código
+  corto para decirlo en el Discord de Corillo. Nada se envía sin que le des a Enviar.
+- **Clips apagados**: pedir un clip con los clips apagados ya no hace nada en silencio: sale un aviso con
+  **Prender clips** (no roba el foco del juego).
+
+### Arreglado
+- 🎧 Escuchar ya no llena el registro con avisos de libobs cada vez que se toca.
+
 ## [v3.1.0] - 2026-12-17
 
 Versión de estabilidad y el nuevo tema Corillo. Cada arreglo lleva su prueba: 221 unitarias, 8 de integración con un

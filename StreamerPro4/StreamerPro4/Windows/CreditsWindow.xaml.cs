@@ -11,9 +11,22 @@ public partial class CreditsWindow : Window
         InitializeComponent();
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         Version.Text = L.F("s.cred.version", Updater.CurrentVersion);
+        if (Updater.TestBuildLabel is { } prueba)
+        {
+            Version.Text = $"{L.F("s.cred.version.prueba", Updater.CurrentVersion)} · {prueba}";
+            Version.Foreground = (System.Windows.Media.Brush)FindResource("B.AcentoClaro");
+        }
     }
 
     void Cerrar_Click(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>«Enviar informe» (siempre disponible: es manual).</summary>
+    void Informe_Click(object sender, RoutedEventArgs e)
+    {
+        if (Owner is not MainWindow main) return;
+        Close();
+        main.OpenReport(Core.Diagnostics.ReportReasons.Manual);
+    }
 
     async void Buscar_Click(object sender, RoutedEventArgs e)
     {

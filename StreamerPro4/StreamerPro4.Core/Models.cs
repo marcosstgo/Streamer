@@ -28,7 +28,10 @@ public sealed class AppSettings
     public int Fps { get; set; } = 30;
     public int BitrateKbps { get; set; } = 6000;
     public int AudioBitrateKbps { get; set; } = 160;
-    /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
+    /// <summary>
+    /// auto (la tarjeta que haya: NVIDIA, AMD o Intel; si no, x264), nvenc, amf, qsv o x264. Lo guardado de antes
+    /// (auto, nvenc, x264) sigue igual.
+    /// </summary>
     public string Encoder { get; set; } = "auto";
     public bool Reconnect { get; set; } = true;
     public int ReconnectRetries { get; set; } = 20;
@@ -82,8 +85,16 @@ public sealed class AppSettings
     /// <summary>Clips con tecla: «no» (de fábrica), horizontal o vertical.</summary>
     public string ClipCanvas { get; set; } = Recording.Off;
     public int ClipSeconds { get; set; } = Recording.DefaultClipSeconds;
+    /// <summary>El lienzo de los clips antes de apagarlos con el botón «Clips» (para volver a él al prenderlos).</summary>
+    public string? LastClipCanvas { get; set; }
     /// <summary>Carpeta de las grabaciones y clips; null = «Videos\Streamer Pro».</summary>
     public string? RecordFolder { get; set; }
+
+    // ---- Informes de diagnóstico. Solo se usa si la persona manda un informe (nada se envía solo).
+
+    public const string DefaultReportUrl = "https://api.corillo.live/api/sp4/informe";
+    /// <summary>Adónde van los informes de «Enviar informe». Falta en ajustes viejos = el de Corillo.</summary>
+    public string ReportUrl { get; set; } = DefaultReportUrl;
 
     // ---- Prueba de conexión (docs/bitrate-dinamico.md)
 
@@ -91,6 +102,22 @@ public sealed class AppSettings
     public string? ConnectionTestedOn { get; set; }
     /// <summary>Día (yyyy-MM-dd) en que se sugirió la prueba antes de salir en vivo (una vez al día, solo si nunca se probó).</summary>
     public string? ConnectionHintDay { get; set; }
+
+    // ---- Control local: Stream Deck y otras botoneras (docs/stream-deck.md). Falta en ajustes viejos = apagado.
+
+    /// <summary>«Permitir control desde Stream Deck y otras botoneras». Apagado de fábrica: sin esto no se abre ningún puerto.</summary>
+    public bool RemoteControl { get; set; }
+    /// <summary>Puerto en 127.0.0.1 (solo esta PC).</summary>
+    public int RemoteControlPort { get; set; } = Control.ControlProtocol.DefaultPort;
+    /// <summary>Token del control local, cifrado con DPAPI como las claves. Lo genera SP4; Ajustes lo muestra y lo regenera.</summary>
+    public string ProtectedRemoteToken { get; set; } = "";
+
+    // ---- Marcadores (docs/stream-deck.md, «Marcadores»). Falta en ajustes viejos = la de fábrica.
+
+    /// <summary>Tecla global para marcar un momento («Ctrl+Alt+M» de fábrica; "" = sin tecla). Solo se registra en vivo o grabando.</summary>
+    public string MarkerHotkey { get; set; } = Hotkeys.DefaultMarker;
+    /// <summary>Teclas globales de otras acciones (<see cref="Hotkeys.Actions"/>): ninguna de fábrica.</summary>
+    public Dictionary<string, string> ActionHotkeys { get; set; } = new();
 
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
@@ -112,14 +139,16 @@ public sealed class AppSettings
         nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
-        nameof(ProtectedKey), nameof(ProtectedKeys),
+        nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
+        nameof(MarkerHotkey), nameof(ActionHotkeys),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>
     public static readonly string[] KeptOutsideSettings =
     {
         nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
-        nameof(RecentBorderColors), nameof(Window), nameof(ConnectionTestedOn), nameof(ConnectionHintDay),
+        nameof(RecentBorderColors), nameof(Window), nameof(ConnectionTestedOn), nameof(ConnectionHintDay), nameof(LastClipCanvas),
+        nameof(ReportUrl),
     };
 
     /// <summary>
@@ -141,13 +170,14 @@ public sealed class AppSettings
     /// <summary>Corrige valores fuera de rango (archivo editado a mano o de una versión vieja).</summary>
     public AppSettings Normalize()
     {
+        if (string.IsNullOrWhiteSpace(ReportUrl)) ReportUrl = DefaultReportUrl;
         if (Width < 320 || Width > 7680) Width = 1920;
         if (Height < 240 || Height > 4320) Height = 1080;
         Width -= Width % 2; Height -= Height % 2;
         if (Fps is not (24 or 25 or 30 or 48 or 50 or 60)) Fps = 30;
         if (BitrateKbps < 500 || BitrateKbps > 50000) BitrateKbps = 6000;
         if (AudioBitrateKbps is < 64 or > 320) AudioBitrateKbps = 160;
-        if (Encoder is not ("auto" or "nvenc" or "x264")) Encoder = "auto";
+        if (Encoder is not ("auto" or "nvenc" or "amf" or "qsv" or "x264")) Encoder = "auto";
         if (ReconnectRetries is < 0 or > 100) ReconnectRetries = 20;
         if (ReconnectDelaySec is < 1 or > 60) ReconnectDelaySec = 3;
         if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;
@@ -164,6 +194,10 @@ public sealed class AppSettings
         ClipCanvas = Recording.NormalizeClipCanvas(ClipCanvas);
         ClipSeconds = Recording.NormalizeClipSeconds(ClipSeconds);
         if (string.IsNullOrWhiteSpace(RecordFolder)) RecordFolder = null;
+        if (RemoteControlPort is < Control.ControlProtocol.MinPort or > Control.ControlProtocol.MaxPort) RemoteControlPort = Control.ControlProtocol.DefaultPort;
+        ProtectedRemoteToken ??= "";
+        MarkerHotkey = Hotkeys.NormalizeMarker(MarkerHotkey);
+        ActionHotkeys = Hotkeys.NormalizeActions(ActionHotkeys);
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         ProtectedKeys ??= new();
         foreach (var k in ProtectedKeys.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) ProtectedKeys.Remove(k);

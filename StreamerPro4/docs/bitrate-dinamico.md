@@ -24,6 +24,9 @@ En OBS se llama «Cambiar el bitrate dinámicamente para manejar la congestión�
   - `obs_nvenc_h264_tex` y `obs_nvenc_h264_soft` (`plugins/obs-nvenc/nvenc.c:1407` y `:1471`), solo si la tarjeta
     dice `NV_ENC_CAPS_SUPPORT_DYN_BITRATE_CHANGE` (`nvenc.c:354`). Si no lo dice, `nvenc_update` no hace nada y el
     bitrate no cambia aunque libobs crea que sí.
+  - `h264_texture_amf` y `obs_qsv11_v2` (rama `sp4-amd-intel`) también lo tienen. AMF en CBR cambia el bitrate sin
+    vaciar el codificador pero fuerza un cuadro clave en cada cambio, como NVENC (`texture-amf.cpp:1437-1450`); QSV lo
+    cambia con `qsv_encoder_reconfig` (`obs-qsv11.c:735`). Ver [codificadores.md](codificadores.md).
 - Se apaga solo si hay retraso de transmisión (`obs_output_get_delay != 0`, `rtmp-stream.c:1438`). Streamer Pro 4 no usa retraso.
 - Tabla de interpolación: sin `interpolation_table_data` usa dos puntos {0, bitrate original} (`rtmp-stream.c:1379-1423`),
   o sea que el bitrate del codificador es exactamente el que decide el algoritmo.

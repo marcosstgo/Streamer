@@ -62,12 +62,18 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public EngineState EngineState { get => _engineState; private set { if (Set(ref _engineState, value)) Raise(nameof(EngineText)); } }
 
     LiveState _liveState = LiveState.Idle;
+    /// <summary>Cambia cada vez que una transmisión empieza o termina: la confirmación de TERMINAR desde una botonera
+    /// queda amarrada a la transmisión que estaba al aire cuando se pidió.</summary>
+    public long LiveSession { get; private set; }
     public LiveState LiveState
     {
         get => _liveState;
         private set
         {
+            bool wasIdle = _liveState == LiveState.Idle;
             if (!Set(ref _liveState, value)) return;
+            if (wasIdle != (value == LiveState.Idle)) LiveSession++;
+            if (value == LiveState.Idle) UpdateMarkers();
             Raise(nameof(IsLive)); Raise(nameof(IsBusy)); Raise(nameof(CanEditVideo)); Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
             Raise(nameof(HorizontalIsLive)); Raise(nameof(VerticalIsLive)); Raise(nameof(VerticalStatusText)); Raise(nameof(VerticalCanRetry));
         }
@@ -83,7 +89,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState.Live => L.T("s.estado.envivo"),
         LiveState.Reconnecting => L.T("s.estado.reconectando"),
         LiveState.Stopping => L.T("s.estado.terminando"),
-        _ when RecordingOn => L.T("s.v.grabando"),
+        _ when RecordingOn => L.T(RecordingPaused ? "s.rec.pausa" : "s.v.grabando"),
         _ => EngineState == EngineState.Ready ? L.T("s.estado.listo") : EngineState == EngineState.Failed ? L.T("s.estado.sinmotor") : L.T("s.estado.arrancando"),
     };
 
@@ -132,6 +138,16 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     };
 
     public StreamTotals? LastTotals { get; private set; }
+
+    /// <summary>Últimos números de la transmisión (kbps enviados, cuadros perdidos y su %), para el control local.</summary>
+    public (int Kbps, int Dropped, double DroppedPct) LiveNumbers { get; private set; }
+
+    /// <summary>Estado del control local (Stream Deck) para Ajustes: «Escuchando en 127.0.0.1:4466 · 1 conectado».</summary>
+    string _remoteStatus = "";
+    public string RemoteControlStatus { get => _remoteStatus; set => Set(ref _remoteStatus, value); }
+
+    /// <summary>Se guardaron los Ajustes (el control local se prende, se apaga o cambia de puerto).</summary>
+    public event Action? SettingsApplied;
     public bool PreviewCreated => _display != null;
 
     SceneVM? _selectedScene;
@@ -179,6 +195,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             EngineState = EngineState.Failed;
             Banner = L.T("s.error.sinobs");
             AppLog.Error("No encuentro el runtime de OBS (carpeta «obs» junto a la app)");
+            AddActivity(Banner, "error");
+            CheckStartupHealth();
             return;
         }
 
@@ -193,7 +211,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             EngineState = EngineState.Failed;
             Banner = L.F("s.error.motor", ex.Message);
-            AppLog.Error("El motor no arrancó", ex);
+            AppLog.Crash("El motor no arrancó", ex);
+            AddActivity(Banner, "error");
+            CheckStartupHealth();
             return;
         }
 
@@ -223,11 +243,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         ApplyDucking();
 
         EngineState = EngineState.Ready;
+        UpdateActionKeys();
         Raise(nameof(StatusText));
         Raise(nameof(EngineText));
         SelectedScene = Scenes.FirstOrDefault(s => s.Name == Collection.CurrentScene) ?? Scenes.FirstOrDefault();
         if (Format != OutputFormat.Horizontal) ApplyFormat(); // el lienzo vertical solo se crea si el formato lo usa
         AddActivity(L.F("s.act.listo", Engine.Version), "ok");
+        CheckStartupHealth();
         _timer.Start();
     }
 
@@ -754,6 +776,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Format.HasVertical() && _vCanvas == null && Engine != null) ApplyFormat();
         RaiseSettingsTexts();
         RaiseVerticalTexts();
+        ApplyMarkerSettings();
+        ApplyActionKeySettings();
+        SettingsApplied?.Invoke();
         AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
     }
 
@@ -854,8 +879,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             AppLog.Error($"No arrancó la salida: {stream.LastError}");
             return false;
         }
+        _primaryReq = req;
         EncoderText = EncoderChoice.Friendly(stream.EncoderId);
         if (req.Canvas != null) VerticalEncoderText = EncoderText;
+        CheckFallback(stream, req);
         _lastBytes = 0;
         _lastBytesAt = _clock.Elapsed.TotalSeconds;
         LastTotals = null;
@@ -870,6 +897,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         if (_stream == null || LiveState is LiveState.Idle or LiveState.Stopping) return;
         LiveState = LiveState.Stopping;
+        _liveSession++;
+        _primaryRescueBusy = false;
         var stream = _stream;
         var stats = await Task.Run(stream.GetStats);
         var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
@@ -879,10 +908,12 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         await vstop;
         VerticalState = VerticalLiveState.Off;
         LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration, stream.EncoderId);
+        ReportService.Session.StreamEnded(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration);
         _liveSince = null;
         LiveState = LiveState.Idle;
         TimeText = "00:00:00";
         KbpsText = "0";
+        LiveNumbers = (0, LiveNumbers.Dropped, LiveNumbers.DroppedPct);
         MusicOnLive(false);
         await ApplyRecordPlanAsync();
         string summary = L.F("s.act.terminada", FormatDuration(duration), stats.TotalBytes / 1048576.0, stats.DroppedFrames);
@@ -905,19 +936,23 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             {
                 double pct = (cpu - _lastCpu).TotalSeconds / Math.Max(0.001, now - _lastCpuAt) / Environment.ProcessorCount * 100;
                 CpuText = $"{pct:0.0} %";
+                _appCpuPct = pct;
             }
             _lastCpu = cpu; _lastCpuAt = now;
 
             var render = await Task.Run(Engine.GetRenderStats);
+            if (_stream == null || LiveState == LiveState.Idle) WatchSpikes(render, now, null);
             FpsText = $"{render.ActiveFps:0.0}";
             LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
 
+            if (Diagnostics?.Due(now) == true) await SampleDiagnosticsAsync(render);
             RefreshDetails();
             RelayoutChanged();
             RelayoutVerticalChanged();
             if (_vStream != null && LiveState != LiveState.Idle) await TickVerticalAsync(now);
             if (_recH != null || _recV != null) await TickRecordingAsync();
             if (_hwProbe.Count > 0) ProbeNewVideos();
+            ExpireClipsOffNotice();
             foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;
@@ -935,6 +970,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 KbpsText = $"{kbps:0}";
                 BitrateSample?.Invoke(kbps);
             }
+            LiveNumbers = (IsLive ? (int)Math.Round(kbps) : 0, s.DroppedFrames, s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0);
+            WatchSpikes(render, now, (s.DroppedFrames, s.TotalFrames));
             DroppedText = $"{s.DroppedFrames}";
             DroppedPctText = $"{(s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0):0.0} %";
             if (_liveSince.HasValue) TimeText = (DateTime.Now - _liveSince.Value).ToString(@"hh\:mm\:ss");
@@ -949,6 +986,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         bool first = !_liveSince.HasValue;
         LiveState = LiveState.Live;
         _liveSince ??= DateTime.Now;
+        UpdateMarkers();
+        if (first) ReportService.Session.StreamStarted();
         AddActivity(L.F("s.act.envivo", Format == OutputFormat.Vertical ? VerticalDestinationText : DestinationText), "live");
         if (first) MusicOnLive(true);
     }
@@ -975,6 +1014,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 break;
             case StreamEventKind.Reconnecting:
                 LiveState = LiveState.Reconnecting;
+                ReportService.Session.Reconnecting();
                 AddActivity(L.T("s.act.reconectando"), "warn");
                 break;
             case StreamEventKind.Reconnected:
@@ -982,31 +1022,42 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 AddActivity(L.T("s.act.reconectado"), "ok");
                 break;
             case StreamEventKind.Stopped when LiveState != LiveState.Stopping:
-                // Se cayó sola (no la paramos nosotros).
-                var stats = stream.GetStats();
-                LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames,
-                    _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero, stream.EncoderId);
-                string why = StreamEvent.DescribeStopCode(ev.Code);
-                string? detail = stream.ReadLastError();
-                Banner = L.F("s.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})");
-                AddActivity(Banner, "error");
-                stream.Stop();
-                // Sin la principal se termina la sesión: el vertical aparte también para.
-                if (_vStream != null && VerticalState != VerticalLiveState.Off) { _ = StopVerticalAsync(); VerticalState = VerticalLiveState.Off; }
-                _liveSince = null;
-                LiveState = LiveState.Idle;
-                MusicOnLive(false);
-                TimeText = "00:00:00";
-                KbpsText = "0";
-                _ = ApplyRecordPlanAsync();
+                // El codificador de la tarjeta falló en vivo: sigue con x264 en vez de caerse.
+                if (TryRescuePrimary(ev, stream)) break;
+                OnPrimaryDropped(ev, stream);
                 break;
         }
+    }
+
+    /// <summary>La salida principal se cayó sola (no la paramos nosotros): se termina la sesión y se dice por qué.</summary>
+    void OnPrimaryDropped(StreamEvent ev, ObsStream stream)
+    {
+        var stats = stream.GetStats();
+        LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames,
+            _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero, stream.EncoderId);
+        string why = StreamEvent.DescribeStopCode(ev.Code);
+        string? detail = stream.ReadLastError();
+        ReportService.Session.Disconnected();
+        ReportService.Session.StreamEnded(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, LastTotals.Duration);
+        Banner = L.F("s.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})");
+        AddActivity(Banner, "error");
+        stream.Stop();
+        // Sin la principal se termina la sesión: el vertical aparte también para.
+        if (_vStream != null && VerticalState != VerticalLiveState.Off) { _ = StopVerticalAsync(); VerticalState = VerticalLiveState.Off; }
+        _liveSince = null;
+        LiveState = LiveState.Idle;
+        MusicOnLive(false);
+        TimeText = "00:00:00";
+        KbpsText = "0";
+        LiveNumbers = (0, LiveNumbers.Dropped, LiveNumbers.DroppedPct);
+        _ = ApplyRecordPlanAsync();
     }
 
     public void AddActivity(string text, string kind)
     {
         void Add()
         {
+            NoteActivity(text, kind);
             Activity.Insert(0, new ActivityItem(DateTime.Now.ToString("HH:mm:ss"), text, kind));
             while (Activity.Count > 40) Activity.RemoveAt(Activity.Count - 1);
         }
@@ -1021,6 +1072,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _timer.Stop();
         try
         {
+            DisposeMarkers();
+            DisposeActionKeys();
+            StopDiagnostics(closing: true);
             DisposeRecording();
             _stream?.Dispose();
             _vStream?.Dispose();

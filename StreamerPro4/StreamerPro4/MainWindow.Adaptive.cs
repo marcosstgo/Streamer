@@ -26,6 +26,7 @@ public partial class MainWindow
     const double StageBarBelowWidth = 1000;
     /// <summary>Más angosta que esto, la plataforma y el lienzo salen solo en la tarjeta de transmisión, no en el título.</summary>
     const double TitleCanvasBelowWidth = 980;
+    const double TestLabelFullWidth = 1280;
     /// <summary>Angosta y más bajita que esto: sin la gráfica del bitrate.</summary>
     const double CompactGraphFromHeight = 1500;
     const double Gap = 14, MinListsHeight = 240, ActivityHeight = 190, StageMaxShare = 0.46;
@@ -88,6 +89,8 @@ public partial class MainWindow
             AppLog.Info($"Ventana {w:0}×{h:0}: disposición {(compact ? "apilada" : "ancha")}");
         }
         TituloLienzo.Visibility = w < TitleCanvasBelowWidth ? Visibility.Collapsed : Visibility.Visible;
+        // Copia de prueba: en una ventana angosta solo «PRUEBA» (la rama y el commit, en el globito y en el título).
+        if (Updater.TestBuildLabel is { } prueba) TextoPrueba.Text = w < TestLabelFullWidth ? L.T("s.prueba.corto") : prueba;
         if (_compact) ArrangeCompact(w);
     }
 

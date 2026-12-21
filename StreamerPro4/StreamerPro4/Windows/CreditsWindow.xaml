@@ -135,7 +135,10 @@
         <Border Grid.Row="2" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14">
             <Grid>
                 <TextBlock Text="{DynamicResource s.cred.pie}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
-                <Button Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.cerrar}" HorizontalAlignment="Right" MinWidth="110" Click="Cerrar_Click" IsDefault="True" IsCancel="True"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BotonInforme" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.informe.boton}" Margin="0,0,10,0" Click="Informe_Click"/>
+                    <Button Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.cerrar}" MinWidth="110" Click="Cerrar_Click" IsDefault="True" IsCancel="True"/>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

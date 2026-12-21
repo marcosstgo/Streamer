@@ -130,12 +130,15 @@
                     </StackPanel>
 
                     <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}"/>
-                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="NVENC"/>
-                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="x264"/>
-                    </StackPanel>
-                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}"/>
+                    <!-- Solo se ven las marcas que hay en esta PC (y la guardada, si ya no está). -->
+                    <WrapPanel Orientation="Horizontal">
+                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.nvidia}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodAmf" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.amd}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodQsv" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.intel}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.cpu}" Checked="Cod_Checked"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -253,6 +256,75 @@
                 </StackPanel>
             </Border>
 
+            <!-- Stream Deck y botoneras: control local en 127.0.0.1 con token (apagado de fábrica; docs/stream-deck.md) -->
+            <Border x:Name="SeccionBotoneras" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="&#xE765;" Style="{StaticResource T.Icono}" FontSize="14" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.sd.titulo}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.sd.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <CheckBox x:Name="ControlRemoto" Style="{StaticResource Interruptor}" Checked="ControlRemoto_Changed" Unchecked="ControlRemoto_Changed">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.sd.permitir}" FontWeight="Medium"/>
+                            <TextBlock Text="{DynamicResource s.aj.sd.permitir.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </CheckBox>
+                    <StackPanel x:Name="ControlDetalles" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource s.aj.sd.puerto}" Style="{StaticResource Etiqueta}"/>
+                                <TextBox x:Name="ControlPuerto" MaxLength="5"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource s.aj.sd.token}" Style="{StaticResource Etiqueta}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ControlToken" IsReadOnly="True" FontFamily="Consolas"/>
+                                    <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.copiar}" Margin="8,0,0,0" Padding="12,6" Click="CopiarToken_Click"/>
+                                    <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.regenerar}" Margin="8,0,0,0" Padding="12,6" Click="RegenerarToken_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="ControlAyuda" Text="{DynamicResource s.aj.sd.token.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ControlEstado" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <!-- Marcadores: la tecla global (funciona aunque el control local esté apagado) -->
+                    <TextBlock Text="{DynamicResource s.aj.mk.tecla}" Style="{StaticResource Etiqueta}" Margin="0,16,0,0"/>
+                    <TextBox x:Name="MarcadorTecla" Width="200" HorizontalAlignment="Left" MaxLength="24"/>
+                    <TextBlock Text="{DynamicResource s.aj.mk.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <!-- Otras acciones con tecla global (ninguna de fábrica) -->
+                    <TextBlock Text="{DynamicResource s.aj.ac.titulo}" Style="{StaticResource Etiqueta}" Margin="0,16,0,4"/>
+                    <Grid x:Name="TeclasAcciones">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="{DynamicResource s.aj.ac.pausa}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="TeclaPausa" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="1" Text="{DynamicResource s.aj.ac.clips}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TeclaClips" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="2" Text="{DynamicResource s.aj.ac.mic}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="TeclaMic" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="3" Text="{DynamicResource s.aj.ac.captura}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="TeclaCaptura" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.ac.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
             <!-- Audio: «Escuchar por» (el aparato donde suena 🎧 de cada fuente; no cambia lo que sale al stream) -->
             <Border x:Name="SeccionAudio" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>
@@ -281,6 +353,21 @@
                             <TextBlock Text="{DynamicResource s.aj.reconectar.ayuda}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
                         </StackPanel>
                     </CheckBox>
+                    <!-- Diagnóstico del codificador: un solo archivo en el Escritorio para mandar (fuera de «Video»: se puede prender en vivo). -->
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{DynamicResource s.diag.titulo}" FontWeight="Medium"/>
+                            <TextBlock x:Name="DiagEstado" Text="{DynamicResource s.diag.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="DiagBoton" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.diag.empezar}" Padding="14,6" Click="Diag_Click"/>
+                            <Button x:Name="DiagAbrir" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.diag.abrir}" Padding="12,6" Margin="8,0,0,0" Click="DiagAbrir_Click" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Grid>
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>

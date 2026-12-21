@@ -1,7 +1,7 @@
 # Streamer Pro 4
 
 El streamer de Corillo con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva en WPF.
-En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.6** (20-dic-2026: grabar en la PC y clips, prueba de conexión, monitor de lado, clave pegada de Corillo). Se actualiza sola.
+En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.7** (21-dic-2026: plugin de Stream Deck, Marcador, AMD/Intel, Enviar informe, aviso de clips apagados). Se actualiza sola.
 
 ## Probarlo en la PC
 
@@ -22,6 +22,12 @@ hay red) la versión más nueva en `api.github.com/repos/marcosstgo/Streamer/rel
 con etiqueta `v4…` y el asset `StreamerPro4-<versión>-win-x64.zip` (las betas también; la 3.x lee `releases/latest`, que
 no ve los prerelease). Compara con semver completo (`4.0.0-beta.10` > `beta.9`; `4.0.0` > cualquier beta).
 También está **Buscar actualizaciones** en Créditos.
+
+**Copias de PRUEBA.** Todo build que no sale de una etiqueta `v4*` (el CI de las ramas, `workflow_dispatch`, uno local)
+lleva la versión `4.0.0-beta.7.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
+commit» (también en el título de la ventana). En el comparador va después de la beta publicada y antes de la siguiente:
+al salir `beta.8` se le ofrece la actualización (`UpdateTests.Test_builds_sit_between_the_published_beta_and_the_next`).
+No se usa `beta.8-prueba`: en semver «8-prueba» es texto y quedaría por encima de `beta.8`. Las etiquetas no cambian.
 
 **Nunca actualiza sola**: pregunta «Hay una versión nueva de Streamer Pro 4: X. ¿Actualizar ahora?» con las notas,
 **Actualizar** / **Ahora no**. Si está en vivo no pregunta: sale un aviso pequeño («Versión nueva») en la barra de título
@@ -125,8 +131,9 @@ Para oír tú mismo, al momento y a la par con la vista previa, un video o la m�
 para comentar un recap en vivo; corillo.live tiene retraso).
 
 - **🎧 en cada tarjeta del mezclador**, junto al silencio: «Escuchar en tus audífonos (no cambia lo que sale al
-  stream)». Por dentro es `obs_source_set_monitoring_type`: prendido = `OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT`,
-  apagado = `NONE`. **Apagado de fábrica en todo** (para que no haga eco); se guarda por fuente (`Monitor` en
+  stream)». Por dentro es `obs_source_set_monitoring_enabled` (lo mismo que el viejo
+  `OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT`; desde la beta 7 ya no se usa `obs_source_set/get_monitoring_type`, que en
+  libobs 33 está obsoleta y llenaba el registro con «… is deprecated» cada vez que se tocaba 🎧). **Apagado de fábrica en todo** (para que no haga eco); se guarda por fuente (`Monitor` en
   `escenas.json`; falta = apagado).
 - A un video o una música nuevos les sale **una sola vez** el consejo «¿Quieres escucharlo? Toca 🎧» (no lo prende;
   un clic lo cierra). Queda anotado en `ajustes.json` (`MonitorHintShown`).
@@ -483,9 +490,22 @@ y después «también grabar el horizontal» y «jugar una partida sin transmiti
   grabación. Con el formato «Vertical» este destino no sale en vivo (se avisa: para grabar sin transmitir está GRABAR).
 - **Clips**: mientras se transmite o se graba, **Ctrl+Alt+C** (tecla global: funciona con el juego en primer plano) o el
   botón **Guardar clip** guardan los últimos N segundos del lienzo escogido: «Clip vertical 2026-12-20 21-30-05.mp4»
-  para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla solo se registra mientras hay clips (si otro
+  para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla se registra mientras hay clips (si otro
   programa la tiene, se avisa y queda el botón).
+- **Clip con los clips apagados** (beta 7; antes no pasaba nada y no se sabía qué hacer): en vivo o grabando, la tecla,
+  el botón **Guardar clip** (que ya se ve aunque estén apagados) o el Stream Deck sacan arriba de la vista previa el aviso
+  «Los clips están apagados: este no se guardó…» con **Prender clips** (lo mismo que *Clips con tecla* en Ajustes y que
+  la acción «Clips sí / no»). No es una ventana: no roba el foco del juego ni bloquea nada; se quita al prenderlos, con
+  la X o a los 2 minutos. Sin transmitir ni grabar la tecla no se toma (no se le quita a otro programa). Lógica en
+  `Recording.WhenClipAsked` / `WantsClipKey` (con pruebas); el CI lo prueba de verdad (`AutoTestControl`, paso F).
 - **Nombres**: «Horizontal 2026-12-20 21-30-05.mp4», «Vertical …»; nunca se pisa uno (« (2)»).
+- **Marcadores** (pedido de Marcos, 20-dic: «un botón para marcar las escenas que son chéveres»): en vivo o grabando,
+  **Ctrl+Alt+M** (tecla global, se cambia en Ajustes → Stream Deck y botoneras; vacía = sin tecla) o el botón
+  **Marcador** del Stream Deck guardan la hora del momento. Al lado de cada grabación queda
+  «Horizontal 2026-12-20 21-30-05.marcadores.txt» con un renglón por marcador (`00:12:34  Marcador 3`), y el mismo
+  marcador va como **capítulo** dentro del MP4 (los reproductores y editores lo ven). En vivo sin grabar quedan en
+  «Transmisión 2026-12-20 21-30-05.marcadores.txt» en la carpeta de grabaciones (hora de cuando salió al aire). Sin
+  temporizadores ni procesar video: solo una resta y un renglón al marcar. Detalle: [`docs/stream-deck.md`](docs/stream-deck.md#marcadores).
 
 **Cómo está hecho** (`ObsRecorder`, `StudioViewModel.Recording.cs`, lógica pura en `Core/Recording.cs`): un grabador por
 lienzo. Si ese lienzo **ya se transmite**, reusa el codificador del stream (`obs_encoder_get_ref`: no se codifica dos
@@ -515,6 +535,51 @@ el autotest). En la prueba de reabrir, la app graba **sin red** (el CI le bloque
 **Falta en la PC**: medir con NVENC (sesiones de NVENC: una por grabación que no reusa el stream), la tecla con un juego
 en pantalla completa, y un disco casi lleno de verdad.
 
+## Stream Deck y botoneras
+
+Ajustes → **Stream Deck y botoneras** (apagado de fábrica): SP4 escucha **solo en 127.0.0.1** (puerto 4466) con un
+token que genera él mismo, y rechaza cualquier conexión de una página web (cabecera `Origin`). El plugin oficial
+(`streamdeck/`, UUID `live.corillo.streamerpro`, SDK de Elgato v3) trae En vivo, Grabar, Clip, **Marcador**, **Pausar
+grabación**, **Clips sí / no**, **Captura** (PNG del lienzo), Escena, **Micrófono / canal** (cualquier canal), Volumen
+(también la perilla del Stream Deck +), **Fuente** (mostrar/ocultar) y **LUT**. Pausar, clips, micrófono y captura tienen
+además tecla global opcional (ninguna de fábrica). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
+toques. Protocolo, seguridad, instalación y qué prueba el CI: [`docs/stream-deck.md`](docs/stream-deck.md).
+
+## Codificador: NVIDIA, AMD, Intel o el procesador
+
+En la beta 7 (rama `sp4-amd-intel`, 20-dic, aprobado por Marcos). Detalle técnico en
+[docs/codificadores.md](docs/codificadores.md); instrucciones cortas para quien prueba en
+[docs/probar-amd-intel.md](docs/probar-amd-intel.md).
+
+- **Ajustes → Video → Codificador**: «Automático (recomendado)» de fábrica, «NVIDIA», «AMD», «Intel», «Procesador». Solo
+  salen las marcas que hay en esa PC; debajo dice qué se va a usar de verdad. Lo guardado antes (automático, NVENC, x264)
+  no cambia.
+- **Automático** = NVENC → AMF (`h264_texture_amf`) → QSV (`obs_qsv11_v2`) → x264. libobs solo registra los de tarjeta
+  que pasaron `obs-nvenc-test.exe`, `obs-amf-test.exe` y `obs-qsv-test.exe` (van junto al .exe; el CI falla si falta
+  uno).
+- Todos transmiten en CBR al bitrate escogido, clave cada 2 s y **sin cuadros B** (AMF y QSV los traen prendidos de
+  fábrica: se apagan). Grabar con codificador propio: calidad constante (CQP 18 / CRF 18).
+- **Respaldo por salida**: transmisión, vertical, grabación y clips prueban cada uno la tarjeta y, si no abre, x264 solo
+  para esa salida, con aviso arriba («Vertical: la tarjeta AMD no abrió (…). Va con el procesador (x264)…»). Si el
+  codificador de la tarjeta falla **en vivo** (código −8), esa salida se reconecta sola con x264 en vez de caerse.
+- **Diagnóstico** (Ajustes → General → Empezar diagnóstico; apagado de fábrica): un archivo en el Escritorio con las
+  tarjetas y el driver, lo que dijeron las pruebas de OBS, qué usa cada salida y, cada 5 s, CPU, tarjeta (3D y
+  codificador), fps y cuadros perdidos o saltados. Se cierra al cerrar la app. Es lo que manda quien prueba.
+- **Medido en el CI** (sin tarjeta): «Automático» cae a `obs_x264` sin errores; con «Horizontal + Vertical» el vertical
+  pide AMF (que el runner no tiene) y sigue con x264 avisando, sin tocar el horizontal; el diagnóstico de ese minuto
+  tiene todo. **Falta con tarjeta de verdad**: AMF y QSV transmitiendo, carga de la tarjeta y cuadros del juego, dos
+  sesiones a la vez y el respaldo en vivo con una falla real (se va a probar con una AMD RX 7000 en Rust, Rainbow Six
+  Siege con BattlEye y Roblox).
+
+## Enviar informe (diagnóstico)
+
+**Enviar informe** (en Créditos, en el aviso de error y arriba de Actividad cuando hubo un error) arma un informe con el
+final de `sp4.log`, el equipo (Windows, GPU y driver), la configuración (sin canal ni clave), los números de la
+transmisión y los últimos eventos importantes. Se puede escribir «¿Qué pasó?», escoger qué va, **Ver lo que se envía**,
+**Guardar en un archivo…** o **Enviar**; al enviar sale un código corto (SP4-7K2Q) para decirlo en el Discord.
+**Nada se envía solo**: tras un cierre inesperado, al reabrir pregunta «¿Nos envías el informe?». Antes de salir se
+tachan las claves, el usuario de Windows, las rutas personales, correos e IP. Detalle: [`docs/informes.md`](docs/informes.md).
+
 ## Cómo está armado
 
 ```
@@ -540,8 +605,8 @@ StreamerPro4/
   callback de dibujo que pinta la textura principal ajustada a la ventana.
 - `ObsSource.OnMediaEnded` y `obs_source_media_*` (pausa, reinicio, estado, duración): señales de una fuente con
   `signal_handler_connect` sobre `obs_source_get_signal_handler`, callback estático + `GCHandle` (lo usa la Música).
-- `ObsStream`: NVENC (`obs_nvenc_h264_tex`) si hay, si no x264, ambos sin cuadros B (el HLS de MediaMTX y WebRTC los rechazan); AAC; `rtmp_custom` + `rtmp_output`; reconexión;
-  señales `start/stop/reconnect` de libobs; si NVENC no arranca, prueba con x264.
+- `ObsStream`: el codificador de `EncoderChoice` (NVENC, AMF, QSV o x264), todos sin cuadros B (el HLS de MediaMTX y WebRTC los rechazan); AAC; `rtmp_custom` + `rtmp_output`; reconexión;
+  señales `start/stop/reconnect` de libobs; si el de la tarjeta no arranca, prueba con x264 (`FellBack`).
 
 **La app**: `StudioViewModel` arma escenas, fuentes y mezclador desde `escenas.json`, maneja la transmisión y las
 estadísticas (tiempo, kbps, cuadros perdidos, CPU, fps). Tema oscuro en `Theme/Tema.xaml` (naranja Corillo `#FF6A3D`,
@@ -636,6 +701,7 @@ Opciones de línea de comandos: `--data-dir DIR`, `--obs DIR`, y para la prueba 
 - El color (LUT) no se ha probado con una cámara en Log de verdad (Sony ZV-E10 en S-Log3 por la RØDE Streamer X) ni con la carpeta de LUTs de Marcos: ver «Color».
 - «Libre» (Shift) estira la cámara; con estilo, las esquinas redondeadas se estiran con ella.
 - Captura de juego y NVENC no se han probado todavía en la PC real (el runner no tiene GPU).
+- AMD (AMF) e Intel (QSV): hechos en la rama `sp4-amd-intel`; falta probarlos con una tarjeta de verdad (ver «Codificador»).
 - El cambio de idioma (español/inglés) no se ha probado a fondo: los textos que arma el código en el momento pueden quedarse en el idioma anterior hasta que se actualicen.
 - Grabar en esta PC y clips: hecho en la rama `sp4-grabar` (falta probarlo en la PC con NVENC y un juego en pantalla completa).
 - Vertical: falta medirlo en la PC con NVENC doble y probar TikTok, YouTube e Instagram de verdad (el CI solo sale a Corillo).
