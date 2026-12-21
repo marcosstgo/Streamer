@@ -27,7 +27,7 @@ public partial class StudioViewModel
     public List<string> EncoderFallbacks { get; } = new();
 
     /// <summary>«Transmisión», «Vertical»… para los avisos.</summary>
-    static string OutputName(StreamRequest req) => req.Tag == "-v" || (req.Canvas != null && req.Tag == "") ? L.T("s.cod.salida.v") : L.T("s.cod.salida.h");
+    static string OutputName(StreamRequest req) => req.Tag == "-v" ? L.T("s.cod.salida.v") : L.T("s.cod.salida.h");
 
     /// <summary>La tarjeta no abrió en esta salida y va con x264: se dice claro (actividad + aviso arriba) una vez.</summary>
     void NotifyFallback(string output, string requestedId, string? reason)
@@ -77,7 +77,9 @@ public partial class StudioViewModel
                 else
                 {
                     AppLog.Error($"Tampoco arrancó con obs_x264: {stream.LastError}");
-                    OnPrimaryDropped(new StreamEvent(StreamEventKind.Stopped, ev.Code, DateTime.Now), stream);
+                    // Solo si sigue siendo la misma sesión (no la paró ni la cambió nadie mientras se reconectaba).
+                    if (ReferenceEquals(_stream, stream) && LiveState == LiveState.Connecting)
+                        OnPrimaryDropped(new StreamEvent(StreamEventKind.Stopped, ev.Code, DateTime.Now), stream);
                 }
             }
             if (System.Windows.Application.Current?.Dispatcher is { } d) d.BeginInvoke(After); else After();
