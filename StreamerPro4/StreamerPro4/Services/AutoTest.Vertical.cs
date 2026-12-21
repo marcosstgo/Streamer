@@ -264,6 +264,9 @@ public sealed partial class AutoTest
             var startV = DateTime.Now;
             var render0 = await Task.Run(eng.GetRenderStats);
             var vframes0 = vc.GetVideoFrames();
+            // Respaldo por salida: el vertical pide AMF (el runner no lo tiene, como una tarjeta que no abre) y tiene que
+            // seguir con x264 avisando; el horizontal sigue con lo suyo.
+            _vm.TestForceVerticalEncoderId = "h264_texture_amf";
             await _vm.StartLiveAsync();
             for (int i = 0; i < 40 && (_vm.LiveState == LiveState.Connecting || _vm.VerticalState == VerticalLiveState.Connecting); i++) await Task.Delay(500);
             r["ambos_conectaron"] = new { horizontal = _vm.IsLive, vertical = _vm.VerticalState.ToString(), segundos = Math.Round((DateTime.Now - startV).TotalSeconds, 1) };
@@ -272,6 +275,14 @@ public sealed partial class AutoTest
             var encoders = await Task.Run(eng.LiveEncoderNames);
             r["codificadores_ambos"] = encoders;
             if (!encoders.Contains("sp4-video") || !encoders.Contains("sp4-video-v")) _failures.Add("vertical: en «Horizontal + Vertical» no están los dos codificadores");
+            _vm.TestForceVerticalEncoderId = null;
+            r["respaldo_vertical"] = CheckVerticalFallback();
+            _vm.Banner = null;
+            // Diagnóstico del codificador durante este minuto con los dos en vivo (lo que mandaría quien prueba).
+            double frameNoDiag = await FrameMedianMs(10);
+            bool diagOn = _vm.StartDiagnostics(_o.OutDir);
+            var diag = _vm.Diagnostics;
+            double frameDiag = 0;
             var cpu = new List<double>();
             var hk = new List<double>();
             var vk = new List<double>();
@@ -292,8 +303,12 @@ public sealed partial class AutoTest
                     shot2 = true;
                     Shot("65-transmision-ambos.png");
                     frameBoth = await FrameMedianMs(10);
+                    frameDiag = frameBoth;
                 }
             }
+            _vm.StopDiagnostics();
+            r["diagnostico"] = diagOn ? await CheckDiagnosticsFile(diag, frameNoDiag, frameDiag) : new Dictionary<string, object> { ["error"] = _vm.Banner ?? "?" };
+            if (!diagOn) _failures.Add("diagnóstico: no arrancó: " + (_vm.Banner ?? "?"));
             var render1 = await Task.Run(eng.GetRenderStats);
             var vframes1 = vc.GetVideoFrames();
             var vstats = await Task.Run(_vm.VerticalStats);

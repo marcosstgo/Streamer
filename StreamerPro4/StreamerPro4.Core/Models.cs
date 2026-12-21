@@ -28,7 +28,10 @@ public sealed class AppSettings
     public int Fps { get; set; } = 30;
     public int BitrateKbps { get; set; } = 6000;
     public int AudioBitrateKbps { get; set; } = 160;
-    /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
+    /// <summary>
+    /// auto (la tarjeta que haya: NVIDIA, AMD o Intel; si no, x264), nvenc, amf, qsv o x264. Lo guardado de antes
+    /// (auto, nvenc, x264) sigue igual.
+    /// </summary>
     public string Encoder { get; set; } = "auto";
     public bool Reconnect { get; set; } = true;
     public int ReconnectRetries { get; set; } = 20;
@@ -166,7 +169,7 @@ public sealed class AppSettings
         if (Fps is not (24 or 25 or 30 or 48 or 50 or 60)) Fps = 30;
         if (BitrateKbps < 500 || BitrateKbps > 50000) BitrateKbps = 6000;
         if (AudioBitrateKbps is < 64 or > 320) AudioBitrateKbps = 160;
-        if (Encoder is not ("auto" or "nvenc" or "x264")) Encoder = "auto";
+        if (Encoder is not ("auto" or "nvenc" or "amf" or "qsv" or "x264")) Encoder = "auto";
         if (ReconnectRetries is < 0 or > 100) ReconnectRetries = 20;
         if (ReconnectDelaySec is < 1 or > 60) ReconnectDelaySec = 3;
         if (string.IsNullOrWhiteSpace(ServerUrl)) ServerUrl = CorilloServer;

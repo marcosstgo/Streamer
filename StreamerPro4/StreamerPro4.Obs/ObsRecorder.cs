@@ -23,8 +23,10 @@ public sealed record RecordRequest
     public string ClipNameFormat { get; init; } = "Clip %CCYY-%MM-%DD %hh-%mm-%ss";
     public int ClipSeconds { get; init; } = 30;
     public string EncoderPreference { get; init; } = "auto";
+    /// <summary>Solo pruebas: un id fijo aunque libobs no lo tenga (ver <see cref="StreamRequest.ForceEncoderId"/>).</summary>
+    public string? ForceEncoderId { get; init; }
     public string X264Preset { get; init; } = "veryfast";
-    /// <summary>Calidad constante (NVENC CQP / x264 CRF). 18 = casi sin pérdida a la vista, para editar después.</summary>
+    /// <summary>Calidad constante (CQP en NVENC, AMF y QSV / CRF en x264). 18 = casi sin pérdida a la vista, para editar después.</summary>
     public int Quality { get; init; } = 18;
     public int AudioBitrateKbps { get; init; } = 192;
     /// <summary>Sufijo de los nombres en libobs y en el registro («-h», «-v»).</summary>
@@ -41,7 +43,7 @@ public readonly record struct RecordStats(bool Recording, bool ClipsOn, ulong Re
 
 /// <summary>
 /// Graba un lienzo en la PC: con el codificador de su transmisión si ya sale en vivo (sin codificar dos veces), o con
-/// uno propio (NVENC o x264 a calidad constante) + AAC. Ese codificador alimenta dos salidas: la grabación larga
+/// uno propio (NVENC, AMF, QSV o x264 a calidad constante) + AAC. Ese codificador alimenta dos salidas: la grabación larga
 /// (mp4_output = MP4 híbrido de OBS 30.2+, que no se pierde si la PC se apaga; si no está, ffmpeg_muxer) y el búfer de
 /// clips (replay_buffer: guarda los últimos N segundos al pedirlo). No toca otras salidas: si la grabación falla, la
 /// transmisión sigue.
@@ -58,6 +60,11 @@ public sealed unsafe class ObsRecorder : IDisposable
     public string EncoderId { get; private set; } = "";
     /// <summary>Usa el codificador de la transmisión (true) o uno propio a calidad constante (false).</summary>
     public bool SharesEncoder { get; private set; }
+    /// <summary>El propio que se escogió primero (si <see cref="FellBack"/>, el que falló).</summary>
+    public string RequestedEncoderId { get; private set; } = "";
+    /// <summary>El propio de la tarjeta no arrancó y esta grabación va con x264.</summary>
+    public bool FellBack { get; private set; }
+    public string? FallbackReason { get; private set; }
     public string? LastError { get; private set; }
     public string? FilePath { get; private set; }
     /// <summary>Qué salida se usó para el archivo (mp4_output o ffmpeg_muxer).</summary>
@@ -68,6 +75,8 @@ public sealed unsafe class ObsRecorder : IDisposable
     public bool Start(RecordRequest req) => _engine.Invoke(() =>
     {
         StopCore();
+        FellBack = false;
+        FallbackReason = null;
         if (req.ShareFrom != null && req.ShareFrom.TryShareEncoders(out var sv, out var sa))
         {
             _venc = sv; _aenc = sa;
@@ -77,37 +86,25 @@ public sealed unsafe class ObsRecorder : IDisposable
             StopCore();
         }
         SharesEncoder = false;
-        string id = EncoderChoice.Pick(_engine.EncoderTypes, req.EncoderPreference);
-        if (StartCore(req, id)) return true;
-        if (EncoderChoice.IsNvenc(id))
+        var chain = EncoderChoice.Chain(_engine.EncoderTypes, req.EncoderPreference, req.ForceEncoderId);
+        RequestedEncoderId = chain[0];
+        for (int i = 0; i < chain.Count; i++)
         {
-            ObsEngine.Emit(ObsLogLevel.Warning, $"[grabación{req.Tag}] {id} no arrancó ({LastError}); pruebo con x264");
+            if (StartCore(req, chain[i])) { FellBack = i > 0; return true; }
+            if (i + 1 < chain.Count)
+            {
+                FallbackReason = LastError;
+                ObsEngine.Emit(ObsLogLevel.Warning, $"[grabación{req.Tag}] {chain[i]} ({EncoderChoice.Vendor(chain[i])}) no arrancó ({LastError}); pruebo con {chain[i + 1]}");
+            }
             StopCore();
-            if (StartCore(req, EncoderChoice.X264)) return true;
         }
-        StopCore();
         return false;
     });
 
     /// <summary>Codificador propio a calidad constante (más que la del stream: es para editar).</summary>
     bool CreateEncoders(RecordRequest req, string encoderId, IntPtr video)
     {
-        var vs = new ObsSettings { ["keyint_sec"] = 2 };
-        if (EncoderChoice.IsNvenc(encoderId))
-        {
-            vs["rate_control"] = "CQP";
-            vs["cqp"] = req.Quality;
-            vs["preset"] = "p5";
-            vs["tune"] = "hq";
-            vs["profile"] = "high";
-        }
-        else
-        {
-            vs["rate_control"] = "CRF";
-            vs["crf"] = req.Quality;
-            vs["preset"] = string.IsNullOrWhiteSpace(req.X264Preset) ? "veryfast" : req.X264Preset;
-            vs["profile"] = "high";
-        }
+        var vs = EncoderChoice.RecordSettings(encoderId, req.Quality, req.X264Preset);
         IntPtr vd = vs.ToData();
         _venc = obs_video_encoder_create(encoderId, "sp4-video-grabar" + req.Tag, vd, IntPtr.Zero);
         obs_data_release(vd);
