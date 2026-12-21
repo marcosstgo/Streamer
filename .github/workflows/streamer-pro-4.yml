@@ -82,7 +82,10 @@ jobs:
           # no desde la de obs.dll: sin esto NVENC no carga en la PC («CreateProcessW failed: 2»).
           $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
           foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force; Write-Host "ayudante junto al exe: $($a.Name)" }
-          if (-not (Test-Path "$env:PKG\obs-nvenc-test.exe")) { Write-Host "FALTA obs-nvenc-test.exe en el paquete"; exit 1 }
+          # Sin su prueba junto al .exe, libobs no registra el codificador de esa marca (NVIDIA, AMD, Intel).
+          foreach ($t in 'obs-nvenc-test.exe','obs-amf-test.exe','obs-qsv-test.exe') {
+            if (-not (Test-Path "$env:PKG\$t")) { Write-Host "FALTA $t en el paquete"; exit 1 }
+          }
           # Los 10 LUT incluidos (cámaras en Log y looks de Corillo) van en luts\ junto al .exe.
           $luts = @(Get-ChildItem "$env:PKG\luts" -Filter *.cube -ErrorAction SilentlyContinue)
           Write-Host "LUTs en el paquete: $($luts.Count) ($([math]::Round(($luts | Measure-Object Length -Sum).Sum / 1MB, 1)) MB)"
@@ -197,7 +200,7 @@ jobs:
           Write-Host "Volver a abrir: $reabrir"
           Get-Content "$env:OUT\autotest-reabrir.json" -ErrorAction SilentlyContinue
           # El repo es público: tachar la clave y las IP antes de mostrar o subir nada.
-          foreach ($f in Get-ChildItem $env:OUT -File -Include *.log,*.json -Recurse) {
+          foreach ($f in Get-ChildItem $env:OUT -File -Include *.log,*.json,*.txt -Recurse) {
             $t = Get-Content $f.FullName -Raw
             if ($t -and $env:CORILLO_PRUEBAS_KEY) { $t = $t.Replace($env:CORILLO_PRUEBAS_KEY, '***') }
             if ($t) { $t = $t -replace '\(\d{1,3}(\.\d{1,3}){3}\)', '(IP oculta)' -replace '\b\d{1,3}(\.\d{1,3}){3}\b', 'IP-oculta' }
@@ -246,6 +249,9 @@ jobs:
             if ($j.escuchar) { $e = $j.escuchar; $summary += "- escuchar: video tipo $($e.video.tipo_prendido) prendido, nivel $($e.video.nivel_sin_db) → $($e.video.nivel_con_db) dB; juego $($e.juego.tipo_prendido)/$($e.juego.tipo_apagado); aviso de eco $($e.escritorio_aviso_eco); aparatos [$($e.lista_escuchar_por -join ' | ')]`n" }
             if ($j.lista_videos) { $lv = $j.lista_videos; $summary += "- lista de videos: $($lv.videos) videos, en pausa al agregar $($lv.en_pausa_al_agregar); solo pasó a $($lv.avanzo_solo_a); siguiente $($lv.siguiente) → $($lv.siguiente_otra_vez) (vueltas $($lv.vueltas_botones)); anterior $($lv.anterior); vuelta sola $($lv.vuelta_sola); misma caja $($lv.misma_caja)`n" }
             $summary += "- volver a abrir: $reabrir`n"
+            if ($j.codificador_auto) { $summary += "- codificador: «Automático» escoge $($j.codificador_auto.escogido) (tarjeta: $($j.codificador_auto.hay_tarjeta)); transmitió con $($j.codificador_auto_resultado.usado), respaldos $(@($j.codificador_auto_resultado.respaldos).Count), errores de codificador $($j.codificador_auto_resultado.errores_de_codificador)`n" }
+            if ($j.vertical.respaldo_vertical) { $rv = $j.vertical.respaldo_vertical; $summary += "- respaldo por salida: el vertical pidió $($rv.pidio) y usa $($rv.vertical_usa); aviso «$($rv.aviso_arriba)»`n" }
+            if ($j.vertical.diagnostico) { $dg = $j.vertical.diagnostico; $summary += "- diagnóstico: $($dg.muestras) muestras, $($dg.bytes) bytes; cuadro $($dg.costo.cuadro_ms_sin) ms sin él y $($dg.costo.cuadro_ms_con) ms con él; muestra de la tarjeta $($dg.costo.muestra_tarjeta_ms) ms`n" }
             if ($j.disposicion) { $d = $j.disposicion; $summary += "- de lado: 1080x1920 vista previa $($d.'1080x1920'.vista_previa -join '×') ($($d.'1080x1920'.ancho_vista_previa) del ancho), 720x1280 $($d.'720x1280'.vista_previa -join '×'); ancha igual al volver: $($d.ancha_igual_al_volver)`n" }
             if ($j.vista_previa_apagada) { $v2 = $j.vista_previa_apagada; $summary += "- vista previa apagada en vivo: cuadro $($v2.cuadro_ms_prendida) ms → $($v2.cuadro_ms_apagada) ms, sigue en vivo: $($v2.en_vivo_con_ella_apagada)`n" }
             $summary += "- RTMPS: $($j.rtmps); mezclador 1600: $($j.mezclador_1600.columnas) columnas de $($j.mezclador_1600.ancho_tarjeta) px; 1280: $($j.mezclador_1280.columnas) columnas`n"

@@ -14,8 +14,10 @@ public sealed record StreamRequest
     public required string StreamKey { get; init; }
     public int VideoBitrateKbps { get; init; } = 6000;
     public int AudioBitrateKbps { get; init; } = 160;
-    /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
+    /// <summary>auto (NVIDIA, AMD o Intel si hay, si no x264), nvenc, amf, qsv o x264 (ver <see cref="EncoderChoice"/>).</summary>
     public string EncoderPreference { get; init; } = "auto";
+    /// <summary>Solo pruebas: un id de codificador fijo aunque libobs no lo tenga (para probar el respaldo a x264 sin tarjeta).</summary>
+    public string? ForceEncoderId { get; init; }
     /// <summary>Preset de x264 (CPU). veryfast por defecto; la prueba en CI usa uno más liviano porque el runner no tiene GPU.</summary>
     public string X264Preset { get; init; } = "veryfast";
     public bool Reconnect { get; init; } = true;
@@ -60,29 +62,7 @@ public readonly record struct StreamEvent(StreamEventKind Kind, int Code, DateTi
     };
 }
 
-/// <summary>Escoge el codificador de video según lo que libobs registró en esta máquina.</summary>
-public static class EncoderChoice
-{
-    /// <summary>NVENC de OBS 31+ (por textura), luego el NVENC viejo, luego x264.</summary>
-    public static readonly string[] NvencIds = { "obs_nvenc_h264_tex", "jim_nvenc", "obs_nvenc_h264_soft" };
-    public const string X264 = "obs_x264";
-
-    public static string Pick(IEnumerable<string> available, string preference)
-    {
-        var set = new HashSet<string>(available, StringComparer.OrdinalIgnoreCase);
-        if (!string.Equals(preference, "x264", StringComparison.OrdinalIgnoreCase))
-            foreach (var id in NvencIds)
-                if (set.Contains(id)) return id;
-        return X264;
-    }
-
-    public static bool IsNvenc(string id) => NvencIds.Contains(id, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Nombre corto para la interfaz.</summary>
-    public static string Friendly(string id) => IsNvenc(id) ? "NVENC H.264" : id == X264 ? "x264" : id;
-}
-
-/// <summary>Transmisión RTMP: codificador de video (NVENC o x264) + AAC, servicio rtmp_custom y salida rtmp_output.</summary>
+/// <summary>Transmisión RTMP: codificador de video (NVENC, AMF, QSV o x264) + AAC, servicio rtmp_custom y salida rtmp_output.</summary>
 public sealed unsafe class ObsStream : IDisposable
 {
     readonly ObsEngine _engine;
@@ -93,23 +73,36 @@ public sealed unsafe class ObsStream : IDisposable
     /// <summary>Avisos de libobs (llegan desde sus hilos); la interfaz los saca con TryDequeue.</summary>
     public ConcurrentQueue<StreamEvent> Events { get; } = new();
     public string EncoderId { get; private set; } = "";
+    /// <summary>El que se escogió primero (si <see cref="FellBack"/>, el que falló).</summary>
+    public string RequestedEncoderId { get; private set; } = "";
+    /// <summary>El de la tarjeta no arrancó y esta salida va con x264.</summary>
+    public bool FellBack { get; private set; }
+    /// <summary>Por qué no arrancó el de la tarjeta (si <see cref="FellBack"/>).</summary>
+    public string? FallbackReason { get; private set; }
     public string? LastError { get; private set; }
 
     public ObsStream(ObsEngine engine) { _engine = engine; }
 
     public bool IsActive => _output != IntPtr.Zero && obs_output_active(_output);
 
-    /// <summary>Arranca la transmisión. Si NVENC no arranca, prueba una vez con x264.</summary>
+    /// <summary>
+    /// Arranca la transmisión. Si el codificador de la tarjeta (NVIDIA, AMD o Intel) no arranca, prueba una vez con x264,
+    /// solo para esta salida (<see cref="FellBack"/> y <see cref="FallbackReason"/> dicen qué pasó).
+    /// </summary>
     public bool Start(StreamRequest req) => _engine.Invoke(() =>
     {
         StopCore();
-        string id = EncoderChoice.Pick(_engine.EncoderTypes, req.EncoderPreference);
-        if (StartCore(req, id)) return true;
-        if (EncoderChoice.IsNvenc(id))
+        FellBack = false;
+        FallbackReason = null;
+        var chain = EncoderChoice.Chain(_engine.EncoderTypes, req.EncoderPreference, req.ForceEncoderId);
+        RequestedEncoderId = chain[0];
+        for (int i = 0; i < chain.Count; i++)
         {
-            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida{req.Tag}] {id} no arrancó ({LastError}); pruebo con x264");
+            if (StartCore(req, chain[i])) { FellBack = i > 0; return true; }
+            if (i + 1 >= chain.Count) break;
+            FallbackReason = LastError;
+            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida{req.Tag}] {chain[i]} ({EncoderChoice.Vendor(chain[i])}) no arrancó ({LastError}); pruebo con {chain[i + 1]}");
             ReleaseAll();
-            return StartCore(req, EncoderChoice.X264);
         }
         return false;
     });
@@ -119,28 +112,7 @@ public sealed unsafe class ObsStream : IDisposable
         EncoderId = encoderId;
         LastError = null;
 
-        var vs = new ObsSettings
-        {
-            ["rate_control"] = "CBR",
-            ["bitrate"] = req.VideoBitrateKbps,
-            ["keyint_sec"] = 2,
-        };
-        if (EncoderChoice.IsNvenc(encoderId))
-        {
-            vs["preset"] = "p5";        // calidad alta sin pasarse de carga
-            vs["tune"] = "hq";
-            vs["multipass"] = "qres";
-            vs["profile"] = "high";
-            // Sin cuadros B: el HLS de MediaMTX se cae con «too many reordered frames» cuando OBS bota cuadros
-            // por la red, y WebRTC en el navegador no los acepta. Streamer Pro 3 tampoco los usa (zerolatency).
-            vs["bf"] = 0;
-        }
-        else
-        {
-            vs["preset"] = string.IsNullOrWhiteSpace(req.X264Preset) ? "veryfast" : req.X264Preset;
-            vs["profile"] = "main";
-            vs["x264opts"] = "bframes=0";
-        }
+        var vs = EncoderChoice.StreamSettings(encoderId, req.VideoBitrateKbps, req.X264Preset);
         IntPtr vd = vs.ToData();
         string tag = req.Tag ?? "";
         _venc = obs_video_encoder_create(encoderId, "sp4-video" + tag, vd, IntPtr.Zero);

@@ -76,13 +76,11 @@ public partial class SettingsWindow : Window
 
         (s.Fps == 60 ? Fps60 : Fps30).IsChecked = true;
         Bitrate.Text = s.BitrateKbps.ToString();
-        (s.Encoder switch { "nvenc" => CodNvenc, "x264" => CodX264, _ => CodAuto }).IsChecked = true;
+        InitEncoder(s.Encoder);
         Reconectar.IsChecked = s.Reconnect;
         Idioma.SelectedIndex = s.Language == "en" ? 1 : 0;
 
-        var types = vm.Engine?.EncoderTypes ?? Array.Empty<string>();
-        string auto = EncoderChoice.Pick(types, "auto");
-        Detectado.Text = EncoderChoice.IsNvenc(auto) ? L.T("s.aj.cod.hay.nvenc") : L.T("s.aj.cod.no.nvenc");
+        UpdateDiagUI();
 
         InitVertical(focusVertical);
         InitRecording();
@@ -148,6 +146,81 @@ public partial class SettingsWindow : Window
     /// Prueba de conexión con lo que está escrito ahora (plataforma, servidor, canal, clave y bitrate), aunque no se haya
     /// guardado. «Usar este bitrate» solo llena el campo: se guarda con «Guardar», como todo lo demás.
     /// </summary>
+    // ---------------------------------------------------------------- codificador
+
+    RadioButton EncoderButton(string pref) => pref switch
+    {
+        EncoderChoice.PrefNvenc => CodNvenc,
+        EncoderChoice.PrefAmf => CodAmf,
+        EncoderChoice.PrefQsv => CodQsv,
+        EncoderChoice.PrefX264 => CodX264,
+        _ => CodAuto,
+    };
+
+    string SelectedEncoder =>
+        new[] { EncoderChoice.PrefNvenc, EncoderChoice.PrefAmf, EncoderChoice.PrefQsv, EncoderChoice.PrefX264 }
+            .FirstOrDefault(p => EncoderButton(p).IsChecked == true) ?? EncoderChoice.Auto;
+
+    /// <summary>Solo las marcas que libobs encontró en esta PC (más la guardada, si ya no está: así se ve qué pasa).</summary>
+    void InitEncoder(string saved)
+    {
+        var types = _vm.Engine?.EncoderTypes ?? Array.Empty<string>();
+        var shown = EncoderChoice.AvailablePreferences(types);
+        foreach (var p in new[] { EncoderChoice.PrefNvenc, EncoderChoice.PrefAmf, EncoderChoice.PrefQsv })
+            EncoderButton(p).Visibility = shown.Contains(p) || p == saved ? Visibility.Visible : Visibility.Collapsed;
+        EncoderButton(EncoderChoice.IsKnownPreference(saved) ? saved : EncoderChoice.Auto).IsChecked = true;
+        UpdateDetected();
+    }
+
+    void Cod_Checked(object sender, RoutedEventArgs e) { if (IsLoaded) UpdateDetected(); }
+
+    /// <summary>Qué va a usar de verdad con lo escogido, en palabras.</summary>
+    void UpdateDetected()
+    {
+        var types = _vm.Engine?.EncoderTypes ?? Array.Empty<string>();
+        string pref = SelectedEncoder;
+        string id = EncoderChoice.Pick(types, pref);
+        string auto = EncoderChoice.Pick(types, EncoderChoice.Auto);
+        if (_vm.Engine == null || !_vm.Engine.IsStarted) Detectado.Text = L.T("s.aj.cod.sinmotor");
+        else if (pref != EncoderChoice.Auto && pref != EncoderChoice.PrefX264 && !EncoderChoice.IsHardware(id))
+            Detectado.Text = L.F("s.aj.cod.noesta", VendorName(pref));
+        else if (EncoderChoice.IsHardware(id))
+            Detectado.Text = L.F(pref == EncoderChoice.Auto ? "s.aj.cod.auto.usa" : "s.aj.cod.usa", EncoderChoice.Vendor(id), EncoderChoice.Friendly(id));
+        else if (pref == EncoderChoice.PrefX264 && EncoderChoice.IsHardware(auto))
+            Detectado.Text = L.F("s.aj.cod.cpu.aviso", EncoderChoice.Vendor(auto));
+        else Detectado.Text = L.T("s.aj.cod.sintarjeta");
+    }
+
+    static string VendorName(string pref) => pref switch
+    {
+        EncoderChoice.PrefNvenc => "NVIDIA",
+        EncoderChoice.PrefAmf => "AMD",
+        EncoderChoice.PrefQsv => "Intel",
+        _ => pref,
+    };
+
+    // ---------------------------------------------------------------- diagnóstico
+
+    void UpdateDiagUI()
+    {
+        var d = _vm.Diagnostics;
+        bool on = d?.IsRunning == true;
+        DiagBoton.Content = L.T(on ? "s.diag.terminar" : "s.diag.empezar");
+        DiagEstado.Text = on ? L.F("s.diag.prendido", d!.FilePath)
+            : d?.FilePath != null ? L.F("s.diag.listo", d.FilePath)
+            : L.T("s.diag.ayuda");
+        DiagAbrir.Visibility = d?.FilePath != null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Diag_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Diagnostics?.IsRunning == true) _vm.StopDiagnostics();
+        else _vm.StartDiagnostics();
+        UpdateDiagUI();
+    }
+
+    void DiagAbrir_Click(object sender, RoutedEventArgs e) => _vm.Diagnostics?.Reveal();
+
     void ProbarConexion_Click(object sender, RoutedEventArgs e) => OpenConnectionTest();
 
     public ConnectionTestWindow OpenConnectionTest(bool modal = true)
@@ -195,7 +268,7 @@ public partial class SettingsWindow : Window
             Fps = Fps60.IsChecked == true ? 60 : 30,
             BitrateKbps = kbps,
             AudioBitrateKbps = _vm.Settings.AudioBitrateKbps,
-            Encoder = CodNvenc.IsChecked == true ? "nvenc" : CodX264.IsChecked == true ? "x264" : "auto",
+            Encoder = SelectedEncoder,
             Reconnect = Reconectar.IsChecked == true,
             ReconnectRetries = _vm.Settings.ReconnectRetries,
             ReconnectDelaySec = _vm.Settings.ReconnectDelaySec,

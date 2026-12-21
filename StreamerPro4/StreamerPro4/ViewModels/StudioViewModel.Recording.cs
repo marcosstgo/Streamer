@@ -173,6 +173,7 @@ public partial class StudioViewModel
             if (!ok) { _recFailed.Add((vertical, false)); _recFailed.Add((vertical, true)); r.Dispose(); return null; }
             if (rec && r.FilePath == null) _recFailed.Add((vertical, false));
         }
+        if (ok && r.FellBack) NotifyFallback(L.F("s.cod.salida.grabar", CanvasName(vertical)), r.RequestedEncoderId, r.FallbackReason);
         if (r.FilePath != null)
         {
             AddActivity(L.F("s.rec.empezo", Path.GetFileName(r.FilePath)), "live");

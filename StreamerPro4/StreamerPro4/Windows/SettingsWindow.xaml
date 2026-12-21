@@ -130,12 +130,15 @@
                     </StackPanel>
 
                     <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}"/>
-                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="NVENC"/>
-                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="x264"/>
-                    </StackPanel>
-                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}"/>
+                    <!-- Solo se ven las marcas que hay en esta PC (y la guardada, si ya no está). -->
+                    <WrapPanel Orientation="Horizontal">
+                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.nvidia}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodAmf" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.amd}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodQsv" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.intel}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.cpu}" Checked="Cod_Checked"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -281,6 +284,21 @@
                             <TextBlock Text="{DynamicResource s.aj.reconectar.ayuda}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
                         </StackPanel>
                     </CheckBox>
+                    <!-- Diagnóstico del codificador: un solo archivo en el Escritorio para mandar (fuera de «Video»: se puede prender en vivo). -->
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{DynamicResource s.diag.titulo}" FontWeight="Medium"/>
+                            <TextBlock x:Name="DiagEstado" Text="{DynamicResource s.diag.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="DiagBoton" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.diag.empezar}" Padding="14,6" Click="Diag_Click"/>
+                            <Button x:Name="DiagAbrir" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.diag.abrir}" Padding="12,6" Margin="8,0,0,0" Click="DiagAbrir_Click" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Grid>
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
