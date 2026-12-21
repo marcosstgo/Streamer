@@ -229,6 +229,17 @@ public class ReportRedactorTests
     public void Lineas_normales_no_cambian(string line) => Assert.Equal(line, R().Redact(line));
 
     [Fact]
+    public void El_registro_entero_no_se_come_la_linea_siguiente()
+    {
+        // Se tacha el registro entero de una vez: «clave: » al final de una línea no puede llevarse la fecha de la otra.
+        const string log = "2026-12-20 22:52:03.519 [app] Ajustes guardados: plataforma custom, plataformas con clave: \n" +
+                           "2026-12-20 22:52:06.209 [obs] Device '' invalidated.\n" +
+                           "2026-12-20 22:52:07.000 [app] token:\n2026-12-20 22:52:08.000 [app] x\n";
+        Assert.Equal(log, R().Redact(log));
+        Assert.Equal("Authorization: Bearer ***", R().Redact("Authorization: Bearer " + StreamDeckToken));
+    }
+
+    [Fact]
     public void Vacio_y_null() { Assert.Equal("", R().Redact(null)); Assert.Equal("", R().Redact("")); }
 
     // ------------------------------------------------------------------ el informe completo

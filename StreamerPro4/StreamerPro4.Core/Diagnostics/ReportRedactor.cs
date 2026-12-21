@@ -87,9 +87,9 @@ public sealed class ReportRedactor
 
     // ---- textos con «nombre: valor»
 
-    static readonly Regex Bearer = new(@"\b(bearer\s+[A-Za-z0-9\-._~+/]{8,}=*|basic\s+[A-Za-z0-9+/]{16,}=*)", OI);
+    static readonly Regex Bearer = new(@"\b(bearer[ \t]+[A-Za-z0-9\-._~+/]{8,}=*|basic[ \t]+[A-Za-z0-9+/]{16,}=*)", OI);
     static readonly Regex KeyValue = new(
-        @"(""?\b(?:password|passwd|contrase(?:ñ|n)a|secret|secreto|token|access_token|api[_\-]?key|stream[_\-]?key|clave(?:\s+de\s+transmisi(?:ó|o)n)?|protected_?keys?|authorization|x-api-key|webhook(?:_?url)?)""?\s*[:=]\s*)(""[^""\r\n]*""|'[^'\r\n]*'|[^\s,;}&""']+)",
+        @"(""?\b(?:password|passwd|contrase(?:ñ|n)a|secret|secreto|token|access_token|api[_\-]?key|stream[_\-]?key|clave(?:\s+de\s+transmisi(?:ó|o)n)?|protected_?keys?|authorization|x-api-key|webhook(?:_?url)?)""?[ \t]*[:=][ \t]*)(""[^""\r\n]*""|'[^'\r\n]*'|[^\s,;}&""']+)",
         OI);
 
     // ---- cadenas al azar (tokens que no tienen formato conocido, p. ej. el del control del Stream Deck)
@@ -162,7 +162,7 @@ public sealed class ReportRedactor
     static readonly string[] Harmless =
     {
         "", "***", "<usuario>", "no", "si", "sí", "yes", "true", "false", "null", "none", "ninguna", "ninguno", "vacía", "vacia",
-        "empty", "missing", "falta", "ok", "cifrada", "guardada", "nueva", "(vacía)", "(sin", "sin",
+        "empty", "missing", "falta", "ok", "cifrada", "guardada", "nueva", "(vacía)", "(sin", "sin", "bearer", "basic",
     };
 
     static bool LooksSecretish(string v) =>
