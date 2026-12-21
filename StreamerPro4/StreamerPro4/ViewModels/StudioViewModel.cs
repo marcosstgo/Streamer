@@ -873,6 +873,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (_stream == null || LiveState is LiveState.Idle or LiveState.Stopping) return;
         LiveState = LiveState.Stopping;
         _liveSession++;
+        _primaryRescueBusy = false;
         var stream = _stream;
         var stats = await Task.Run(stream.GetStats);
         var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
@@ -1033,7 +1034,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _timer.Stop();
         try
         {
-            StopDiagnostics();
+            StopDiagnostics(closing: true);
             DisposeRecording();
             _stream?.Dispose();
             _vStream?.Dispose();

@@ -204,14 +204,15 @@ public sealed class EncoderDiagnostics : IDisposable
     }
 
     /// <summary>Cierra el archivo con los totales.</summary>
-    public void Stop(IEnumerable<string>? extra = null)
+    /// <param name="waitTestsMs">Cuánto esperar las pruebas de OBS si todavía corren (al cerrar la app, poco: no congelar la ventana).</param>
+    public void Stop(IEnumerable<string>? extra = null, int waitTestsMs = 12000)
     {
         if (!IsRunning) return;
         IsRunning = false;
         AppLog.Line -= _onLine;
         // Las pruebas de OBS tardan 10 s como máximo (van a la vez): se esperan para no perder lo que digan.
         bool testsDone = false;
-        try { testsDone = HardwareTests.Wait(12000); } catch { testsDone = true; }
+        try { testsDone = HardwareTests.Wait(waitTestsMs); } catch { testsDone = true; }
         if (!testsDone) Write("(las pruebas de OBS no terminaron a tiempo)");
         Section("Resumen");
         foreach (var l in _totals.Summary().Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0)) Write(l);

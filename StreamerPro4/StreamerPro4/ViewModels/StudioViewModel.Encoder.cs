@@ -20,6 +20,8 @@ public partial class StudioViewModel
     StreamRequest? _primaryReq, _verticalReq;
     /// <summary>Sube con cada TERMINAR: un respaldo en vivo que llega tarde no revive una transmisión terminada.</summary>
     volatile int _liveSession;
+    /// <summary>Hay un respaldo en vivo reconectando la salida principal: un segundo −8 no lanza otro Start a la vez.</summary>
+    bool _primaryRescueBusy;
     double? _appCpuPct;
 
     /// <summary>Solo autotest: el vertical pide este id aunque libobs no lo tenga (prueba el respaldo a x264 en el CI sin tarjeta).</summary>
@@ -53,6 +55,7 @@ public partial class StudioViewModel
     /// </summary>
     bool TryRescuePrimary(StreamEvent ev, ObsStream stream)
     {
+        if (_primaryRescueBusy) return true; // ya se está reconectando: este aviso es de la misma caída
         if (ev.Code != EncodeErrorCode || !EncoderChoice.IsHardware(stream.EncoderId) || _primaryReq == null) return false;
         var req = _primaryReq with { EncoderPreference = EncoderChoice.PrefX264, ForceEncoderId = null };
         string failed = stream.EncoderId;
@@ -65,15 +68,19 @@ public partial class StudioViewModel
         Diagnostics?.Write($"  RESPALDO EN VIVO: {output}: {failed} falló (código {ev.Code}); reconecto con obs_x264");
         LiveState = LiveState.Connecting;
         int session = _liveSession;
+        _primaryRescueBusy = true;
         // Si se pidió TERMINAR mientras tanto, no se vuelve a arrancar (y si ya arrancó, se para abajo).
         _ = Task.Run(() => session == _liveSession && stream.Start(req)).ContinueWith(t =>
         {
             void After()
             {
+                _primaryRescueBusy = false;
                 bool ok = t.Status == TaskStatus.RanToCompletion && t.Result;
                 if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping)
                 {
-                    if (ok) { _ = Task.Run(stream.Stop); AppLog.Info("Respaldo en vivo: se terminó la transmisión mientras reconectaba; paro la salida nueva"); }
+                    // El objeto de salida se reutiliza: si ya arrancó una transmisión NUEVA, la salida es de ella y no se toca.
+                    if (ok && LiveState is LiveState.Idle or LiveState.Stopping)
+                    { _ = Task.Run(stream.Stop); AppLog.Info("Respaldo en vivo: se terminó la transmisión mientras reconectaba; paro la salida nueva"); }
                     return;
                 }
                 if (ok)
@@ -111,7 +118,9 @@ public partial class StudioViewModel
         int session = _liveSession;
         await StartVerticalAlongsideAsync(req);
         // Si se pidió TERMINAR mientras reconectaba, el vertical nuevo no se queda prendido solo.
-        if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping) await StopVerticalAsync();
+        // (Si ya arrancó una transmisión nueva, el vertical es de ella y no se toca.)
+        if (LiveState is LiveState.Idle or LiveState.Stopping) await StopVerticalAsync();
+        else if (session != _liveSession) AppLog.Info("Respaldo del vertical: empezó otra transmisión mientras reconectaba; el vertical queda con ella");
         return true;
     }
 
@@ -174,11 +183,11 @@ public partial class StudioViewModel
                 yield return $"Ahora: grabación {(v ? "vertical" : "horizontal")} con {r.EncoderId} {(r.SharesEncoder ? "(el de la transmisión)" : "(propio)")}{(r.FellBack ? $" (respaldo: {r.RequestedEncoderId} no arrancó)" : "")}";
     }
 
-    public void StopDiagnostics()
+    public void StopDiagnostics(bool closing = false)
     {
         var d = Diagnostics;
         if (d == null || !d.IsRunning) return;
-        d.Stop(EncoderLines().Select(l => "Al terminar — " + l));
+        d.Stop(EncoderLines().Select(l => "Al terminar — " + l), closing ? 1000 : 12000);
         AddActivity(L.F("s.diag.act.termino", d.FilePath), "ok");
         AppLog.Info($"Diagnóstico del codificador guardado: {d.FilePath} ({d.Samples} muestras)");
     }
