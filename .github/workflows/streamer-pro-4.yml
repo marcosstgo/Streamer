@@ -295,6 +295,51 @@ jobs:
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
 
+      - name: Informe de diagnóstico — ningún secreto en lo que se envía (revisión aparte de la del autotest)
+        if: always()
+        shell: pwsh
+        env:
+          CORILLO_PRUEBAS_KEY: ${{ secrets.CORILLO_PRUEBAS_KEY }}
+        run: |
+          # Las mismas claves inventadas que planta el autotest (AutoTest.Report.cs), copiadas aquí a propósito: si alguien
+          # cambia la lista de la app, esta revisión sigue buscando las de siempre.
+          $plantadas = @(
+            'live_987654321_ZyXwVuTsRqPoNmLkJiHgFeDcBa9876', 'q4zm-8kd2-x7vb-3np9-w5tc', 'sk_us-east-1_Qw3eRt6yUi9oPa2sDf5gHj8k',
+            'FB-9876543210987654-0-ZyXwVuTsRqPoNmLk', 'Mp8Qz3Wx7Kc2Rv9Ln4Tb', 'Hs7_Kq2xVm9pLt4wZr8NbY3cJd6fGa1E',
+            'AbCdEf-GhIjKl_MnOpQrStUvWx0123456789', 'gatito-de-la-casa-77', 'yo@ejemplo.com')
+          $buscar = $plantadas + @($env:USERNAME, $env:COMPUTERNAME) + @($env:CORILLO_PRUEBAS_KEY | Where-Object { $_ })
+          $archivos = @{}
+          $gz = "$env:OUT\informe-recibido.json.gz"
+          if (Test-Path $gz) {
+            $in = [IO.File]::OpenRead($gz); $z = New-Object IO.Compression.GZipStream($in, [IO.Compression.CompressionMode]::Decompress)
+            $r = New-Object IO.StreamReader($z, [Text.Encoding]::UTF8); $archivos['recibido'] = $r.ReadToEnd(); $r.Close()
+          }
+          if (Test-Path "$env:OUT\informe-guardado.informe") { $archivos['guardado'] = Get-Content "$env:OUT\informe-guardado.informe" -Raw -Encoding utf8 }
+          $fallas = @()
+          if ($archivos.Count -ne 2) { $fallas += "faltan archivos del informe ($($archivos.Keys -join ', '))" }
+          foreach ($k in $archivos.Keys) {
+            $t = $archivos[$k]; $j = $null
+            foreach ($x in $buscar) { if ($x.Length -ge 4 -and $t.IndexOf($x, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $fallas += "$k lleva un secreto ($($x.Length) letras)" } }
+            try { $j = $t | ConvertFrom-Json } catch { $fallas += "$k no es JSON válido" }
+            if ($j -and $j.formato -ne 'sp4-informe') { $fallas += "$k sin formato sp4-informe" }
+          }
+          if ($fallas.Count) {
+            # Repo público: si algo se coló, los archivos no se suben como artefacto.
+            Remove-Item "$env:OUT\informe-recibido.json.gz", "$env:OUT\informe-guardado.informe" -ErrorAction SilentlyContinue
+          }
+          $a = Get-Content "$env:OUT\autotest.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+          $re = Get-Content "$env:OUT\autotest-reabrir.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+          $i = $a.informe
+          $sum = "## Informe de diagnóstico`n- código $($i.codigo), enviado $($i.enviado) en $($i.envio_ms) ms; $($i.kb) KB ($($i.kb_comprimido) KB comprimido); la interfaz tardó como mucho $($i.interfaz_max_ms) ms en contestar`n"
+          $sum += "- sin servidor: $($i.sin_servidor.resultado) en $($i.sin_servidor.ms) ms (interfaz $($i.sin_servidor.interfaz_max_ms) ms)`n"
+          $sum += "- secretos en lo enviado/guardado (autotest): $($i.secretos_enviado)/$($i.secretos_guardado); revisión aparte del CI: $(if ($fallas.Count) { $fallas -join '; ' } else { 'ninguno' })`n"
+          $sum += "- cierre inesperado al reabrir: detectado $($re.cierre_inesperado.detectado) ($($re.cierre_inesperado.version))`n"
+          $sum >> $env:GITHUB_STEP_SUMMARY
+          Write-Host $sum
+          if (-not $i.enviado) { $fallas += 'el autotest no envió el informe' }
+          if (-not $re.cierre_inesperado.detectado) { $fallas += 'no se notó el cierre inesperado' }
+          if ($fallas.Count) { Write-Host "FALLAS: $($fallas -join '; ')"; exit 1 }
+
       - name: Grabar en esta PC — ffprobe de las grabaciones y los clips
         if: always()
         shell: pwsh

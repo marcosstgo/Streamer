@@ -70,12 +70,16 @@ public sealed partial class AutoTest
             ["aviso_arriba"] = _vm.Banner ?? "",
             ["actividad"] = _vm.Activity.Select(a => a.Text).Where(t => t.Contains("x264")).Take(3).ToList(),
         };
+        // El respaldo queda también en el informe (evento «codificador» con lo que se pidió y el contexto).
+        var inReport = ReportService.Session.Events.Where(e => e.Kind == "codificador").Select(e => e.Text).ToList();
+        r["en_informe"] = inReport;
         AppLog.Info($"Autotest respaldo: vertical pidió {_vm.TestForceVerticalEncoderId} y usa {_vm.VerticalEncoderId}; avisos: {string.Join("; ", fall)}");
         if (types.Contains("h264_texture_amf")) return r; // con AMD de verdad la prueba no aplica
         if (_vm.VerticalEncoderId != EncoderChoice.X264) _failures.Add($"respaldo: el vertical pidió AMF (no está) y quedó con {_vm.VerticalEncoderId}, no con obs_x264");
         if (!fall.Any(f => f.Contains("h264_texture_amf"))) _failures.Add("respaldo: no avisó que el vertical pasó a x264");
         if (_vm.Banner == null || !_vm.Banner.Contains("x264")) _failures.Add($"respaldo: el aviso de arriba no dice x264 ({_vm.Banner})");
         if (fall.Count != 1) _failures.Add($"respaldo: se esperaba un solo aviso (el del vertical) y hubo {fall.Count}");
+        if (!inReport.Any(t => t.Contains("h264_texture_amf") && t.Contains("obs_x264"))) _failures.Add("respaldo: el informe no tiene el evento «codificador» del vertical");
         return r;
     }
 

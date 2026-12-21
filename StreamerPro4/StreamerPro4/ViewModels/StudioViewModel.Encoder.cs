@@ -38,6 +38,7 @@ public partial class StudioViewModel
     {
         string msg = L.F("s.cod.respaldo", output, EncoderChoice.Vendor(requestedId), string.IsNullOrWhiteSpace(reason) ? "?" : reason);
         EncoderFallbacks.Add($"{output}: {requestedId} → obs_x264 ({reason})");
+        NoteEncoderFallback($"{output}: {requestedId} no arrancó ({reason}); va con obs_x264", live: false);
         AddActivity(msg, "warn");
         Banner = msg;
         AppLog.Warn($"Respaldo del codificador: {output} pidió {requestedId} y va con obs_x264 ({reason})");
@@ -62,6 +63,7 @@ public partial class StudioViewModel
         string output = OutputName(req);
         string msg = L.F("s.cod.respaldo.vivo", output, EncoderChoice.Vendor(failed));
         EncoderFallbacks.Add($"{output}: {failed} falló en vivo → obs_x264");
+        NoteEncoderFallback($"{output}: {failed} falló en vivo (código {ev.Code}); reconecto con obs_x264", live: true);
         AddActivity(msg, "warn");
         Banner = msg;
         AppLog.Warn($"El codificador {failed} falló en vivo ({output}); reconecto con obs_x264");
@@ -112,6 +114,7 @@ public partial class StudioViewModel
         string output = L.T("s.cod.salida.v");
         string msg = L.F("s.cod.respaldo.vivo", output, EncoderChoice.Vendor(failed));
         EncoderFallbacks.Add($"{output}: {failed} falló en vivo → obs_x264");
+        NoteEncoderFallback($"{output}: {failed} falló en vivo (código {ev.Code}); reconecto con obs_x264", live: true);
         AddActivity(msg, "warn");
         AppLog.Warn($"El codificador {failed} del vertical falló en vivo; reconecto con obs_x264");
         Diagnostics?.Write($"  RESPALDO EN VIVO: {output}: {failed} falló (código {ev.Code}); reconecto con obs_x264");

@@ -51,6 +51,8 @@ public sealed class AppOptions
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
 
     public string? UpdateFeed { get; private set; }
+    /// <summary>--report-url URL: adónde mandar los informes en vez de ajustes.json (pruebas: un receptor en la misma PC).</summary>
+    public string? ReportUrl { get; private set; }
     public bool AutoTestUpdate { get; private set; }
     public bool AutoTestUpdateDone { get; private set; }
     public bool ApplyUpdate { get; private set; }
@@ -93,6 +95,7 @@ public sealed class AppOptions
                 case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
                 case "--update-feed": o.UpdateFeed = Next(ref i); break;
+                case "--report-url": o.ReportUrl = Next(ref i); break;
                 case "--autotest-update": o.AutoTestUpdate = true; break;
                 case "--autotest-update-done": o.AutoTestUpdateDone = true; break;
                 case "--apply-update": o.ApplyUpdate = true; break;

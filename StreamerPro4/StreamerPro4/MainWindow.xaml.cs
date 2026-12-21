@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using StreamerPro4.Core;
+using StreamerPro4.Core.Diagnostics;
 using StreamerPro4.Services;
 using StreamerPro4.ViewModels;
 using StreamerPro4.Windows;
@@ -218,6 +219,35 @@ public partial class MainWindow : Window
     public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow { Owner = this }.ShowDialog();
 
     void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
+
+    // ================================================================ informes de diagnóstico
+
+    void EnviarInforme_Click(object s, RoutedEventArgs e) => OpenReport(_vm.ReportSuggested || _vm.Banner != null ? ReportReasons.Error : ReportReasons.Manual);
+
+    /// <summary>«Enviar informe» (Créditos, el aviso de error, Actividad). Nada se envía hasta que la persona le da a Enviar.</summary>
+    public ReportWindow OpenReport(string reason, SessionInfo? crash = null, bool modal = true)
+    {
+        var w = new ReportWindow(_vm, _vm.Settings, reason, crash) { Owner = this };
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
+
+    /// <summary>Un error en la interfaz que no tumbó la app: aviso discreto (sin ventana encima del juego).</summary>
+    public void OfferReport(string text)
+    {
+        _vm.ReportSuggested = true;
+        _vm.AddActivity(text, "error");
+        _vm.Banner ??= text;
+    }
+
+    /// <summary>La vez anterior se cerró sola: «¿Nos envías el informe?» Sí abre la ventana del informe (todavía sin enviar).</summary>
+    public void AskCrashReport(SessionInfo unclean)
+    {
+        var ask = new PromptWindow(L.F("s.informe.preguntar", unclean.Version, ReportService.When(unclean)), null,
+            L.T("s.informe.preguntar.si"), L.T("s.informe.preguntar.no")) { Owner = this };
+        if (ask.ShowDialog() == true) OpenReport(ReportReasons.Crash, unclean);
+        else AppLog.Info("Cierre inesperado: la persona no quiso enviar el informe");
+    }
 
     // ================================================================ actualización
 

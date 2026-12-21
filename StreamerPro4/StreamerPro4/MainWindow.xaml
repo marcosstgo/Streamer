@@ -479,7 +479,11 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Vivo}" Margin="0,0,10,0"/>
                             <TextBlock Grid.Column="1" Text="{Binding Banner}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAviso_Click"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource BotonBase}" Padding="8,2" FontSize="12" Margin="8,0,4,0" Foreground="{StaticResource B.AcentoClaro}"
+                                        Content="{DynamicResource s.informe.boton}" Click="EnviarInforme_Click"/>
+                                <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAviso_Click"/>
+                            </StackPanel>
                         </Grid>
                     </Border>
 
@@ -1202,7 +1206,13 @@
                     <!-- Actividad -->
                     <Border x:Name="TarjetaActividad" Grid.Row="2" Style="{StaticResource Tarjeta}" Padding="16,14,10,10">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource s.actividad}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <TextBlock Text="{DynamicResource s.actividad}" Style="{StaticResource T.Seccion}" VerticalAlignment="Center"/>
+                                <!-- Hubo un error: se ofrece el informe aquí, discreto (nunca una ventana encima del juego). -->
+                                <Button x:Name="InformeActividad" Style="{StaticResource BotonBase}" HorizontalAlignment="Right" Padding="6,0" FontSize="12"
+                                        Foreground="{StaticResource B.AcentoClaro}" Content="{DynamicResource s.informe.boton}" Click="EnviarInforme_Click"
+                                        Visibility="{Binding ReportSuggested, Converter={StaticResource BoolVis}}"/>
+                            </Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <ItemsControl ItemsSource="{Binding Activity}" ItemTemplate="{StaticResource PlantillaActividad}" Margin="0,0,6,0"/>
                             </ScrollViewer>

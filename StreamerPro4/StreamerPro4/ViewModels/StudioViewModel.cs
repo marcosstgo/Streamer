@@ -195,6 +195,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             EngineState = EngineState.Failed;
             Banner = L.T("s.error.sinobs");
             AppLog.Error("No encuentro el runtime de OBS (carpeta «obs» junto a la app)");
+            AddActivity(Banner, "error");
+            CheckStartupHealth();
             return;
         }
 
@@ -209,7 +211,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             EngineState = EngineState.Failed;
             Banner = L.F("s.error.motor", ex.Message);
-            AppLog.Error("El motor no arrancó", ex);
+            AppLog.Crash("El motor no arrancó", ex);
+            AddActivity(Banner, "error");
+            CheckStartupHealth();
             return;
         }
 
@@ -245,6 +249,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         SelectedScene = Scenes.FirstOrDefault(s => s.Name == Collection.CurrentScene) ?? Scenes.FirstOrDefault();
         if (Format != OutputFormat.Horizontal) ApplyFormat(); // el lienzo vertical solo se crea si el formato lo usa
         AddActivity(L.F("s.act.listo", Engine.Version), "ok");
+        CheckStartupHealth();
         _timer.Start();
     }
 
@@ -903,6 +908,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         await vstop;
         VerticalState = VerticalLiveState.Off;
         LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration, stream.EncoderId);
+        ReportService.Session.StreamEnded(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration);
         _liveSince = null;
         LiveState = LiveState.Idle;
         TimeText = "00:00:00";
@@ -935,6 +941,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             _lastCpu = cpu; _lastCpuAt = now;
 
             var render = await Task.Run(Engine.GetRenderStats);
+            if (_stream == null || LiveState == LiveState.Idle) WatchSpikes(render, now, null);
             FpsText = $"{render.ActiveFps:0.0}";
             LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
 
@@ -963,6 +970,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 BitrateSample?.Invoke(kbps);
             }
             LiveNumbers = (IsLive ? (int)Math.Round(kbps) : 0, s.DroppedFrames, s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0);
+            WatchSpikes(render, now, (s.DroppedFrames, s.TotalFrames));
             DroppedText = $"{s.DroppedFrames}";
             DroppedPctText = $"{(s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0):0.0} %";
             if (_liveSince.HasValue) TimeText = (DateTime.Now - _liveSince.Value).ToString(@"hh\:mm\:ss");
@@ -978,6 +986,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState = LiveState.Live;
         _liveSince ??= DateTime.Now;
         UpdateMarkers();
+        if (first) ReportService.Session.StreamStarted();
         AddActivity(L.F("s.act.envivo", Format == OutputFormat.Vertical ? VerticalDestinationText : DestinationText), "live");
         if (first) MusicOnLive(true);
     }
@@ -1004,6 +1013,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 break;
             case StreamEventKind.Reconnecting:
                 LiveState = LiveState.Reconnecting;
+                ReportService.Session.Reconnecting();
                 AddActivity(L.T("s.act.reconectando"), "warn");
                 break;
             case StreamEventKind.Reconnected:
@@ -1026,6 +1036,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero, stream.EncoderId);
         string why = StreamEvent.DescribeStopCode(ev.Code);
         string? detail = stream.ReadLastError();
+        ReportService.Session.Disconnected();
+        ReportService.Session.StreamEnded(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, LastTotals.Duration);
         Banner = L.F("s.error.caida", why) + (string.IsNullOrEmpty(detail) ? "" : $" ({detail})");
         AddActivity(Banner, "error");
         stream.Stop();
@@ -1044,6 +1056,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         void Add()
         {
+            NoteActivity(text, kind);
             Activity.Insert(0, new ActivityItem(DateTime.Now.ToString("HH:mm:ss"), text, kind));
             while (Activity.Count > 40) Activity.RemoveAt(Activity.Count - 1);
         }

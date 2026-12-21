@@ -564,6 +564,15 @@ Rama `sp4-amd-intel` (20-dic, aprobado por Marcos; en revisión). Detalle técni
   sesiones a la vez y el respaldo en vivo con una falla real (se va a probar con una AMD RX 7000 en Rust, Rainbow Six
   Siege con BattlEye y Roblox).
 
+## Enviar informe (diagnóstico)
+
+**Enviar informe** (en Créditos, en el aviso de error y arriba de Actividad cuando hubo un error) arma un informe con el
+final de `sp4.log`, el equipo (Windows, GPU y driver), la configuración (sin canal ni clave), los números de la
+transmisión y los últimos eventos importantes. Se puede escribir «¿Qué pasó?», escoger qué va, **Ver lo que se envía**,
+**Guardar en un archivo…** o **Enviar**; al enviar sale un código corto (SP4-7K2Q) para decirlo en el Discord.
+**Nada se envía solo**: tras un cierre inesperado, al reabrir pregunta «¿Nos envías el informe?». Antes de salir se
+tachan las claves, el usuario de Windows, las rutas personales, correos e IP. Detalle: [`docs/informes.md`](docs/informes.md).
+
 ## Cómo está armado
 
 ```
