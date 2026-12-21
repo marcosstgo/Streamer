@@ -53,6 +53,12 @@ public partial class StudioViewModel
         string chapter = MarkerBook.ChapterName(m.Number);
         var work = _markerWrites.ContinueWith(_ =>
         {
+            // Primero el capítulo: libobs le pone la hora en que se llama, y escribir los .txt puede tardar (disco
+            // dormido o de red) (hallazgo de Codex en #10).
+            int chapters = 0;
+            foreach (var r in recorders)
+                try { if (r.AddChapter(chapter)) chapters++; }
+                catch (Exception ex) { AppLog.Warn($"Marcador: capítulo en el MP4 ({ex.GetType().Name})"); }
             var failed = new List<string>();
             foreach (var e in m.Entries)
             {
@@ -67,10 +73,6 @@ public partial class StudioViewModel
                     failed.Add($"{Path.GetFileName(e.File)} ({ex.Message})");
                 }
             }
-            int chapters = 0;
-            foreach (var r in recorders)
-                try { if (r.AddChapter(chapter)) chapters++; }
-                catch (Exception ex) { AppLog.Warn($"Marcador: capítulo en el MP4 ({ex.GetType().Name})"); }
             return (failed, chapters);
         }, TaskScheduler.Default);
         _markerWrites = work;
