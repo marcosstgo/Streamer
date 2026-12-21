@@ -25,6 +25,9 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 
 1. Baja `live.corillo.streamerpro.streamDeckPlugin` (artefacto **streamer-pro-streamdeck-plugin** del CI «Stream Deck (SP4)»,
    o la versión publicada) y ábrelo con doble clic: Stream Deck lo instala. Requiere **Stream Deck 7.1 o más nuevo** en Windows 10/11.
+   Stream Deck solo instala encima un plugin con versión **mayor** (con la misma, el doble clic no hace nada). Por eso
+   `tools/version.mjs` la pone sola en cada build: `0.2.<corrida del CI>.0` en las ramas y la de SP4 en una etiqueta
+   (`v4.0.0-beta.7` → `4.0.0.7`; la final → `4.0.0.9999`). El CI revisa la que lleva el paquete.
 2. En Stream Deck aparece la categoría **Streamer Pro** con 12 acciones: En vivo, Grabar, Clip, Marcador, Pausar grabación,
    Clips sí / no, Captura, Escena, Micrófono / canal, Volumen, Fuente y LUT.
 3. Pon una acción en una tecla, y en su panel de ajustes (Property Inspector) pega el **token** y deja el **puerto** (4466).

@@ -9,6 +9,7 @@ name: Stream Deck (SP4)
 on:
   push:
     branches: [sp4-streamdeck, sp4-marcadores, sp4-acciones, streamer-pro-4]
+    tags: ['v4*']   # el plugin de una etiqueta lleva la versión de SP4 (tools/version.mjs)
     paths:
       - 'StreamerPro4/**'
       - '.github/workflows/streamdeck.yml'
@@ -41,13 +42,22 @@ jobs:
         run: npm run verificar
       - name: Compilar
         run: npm run build
+      - name: Versión del plugin (4 enteros, creciente; Stream Deck no instala encima una igual)
+        run: |
+          v=$(node tools/version.mjs)
+          echo "Versión del plugin: $v"
+          echo "PLUGIN_VERSION=$v" >> $GITHUB_ENV
       - name: Validar con la CLI de Elgato
         run: npx streamdeck validate live.corillo.streamerpro.sdPlugin --no-update-check
       - name: Empaquetar (.streamDeckPlugin)
         run: |
           npm run empaquetar
           ls -la dist
+          # Lo que de verdad lleva el paquete: 4 enteros, mayor que 0.2.0.0 e igual a la que se puso.
+          dentro=$(node tools/version.mjs --revisar dist/*.streamDeckPlugin)
+          [ "$dentro" = "$PLUGIN_VERSION" ] || { echo "El paquete dice $dentro y se puso $PLUGIN_VERSION"; exit 1; }
           echo "## Plugin de Stream Deck" >> $GITHUB_STEP_SUMMARY
+          echo "- Versión del plugin: \`$dentro\`" >> $GITHUB_STEP_SUMMARY
           echo "- \`$(ls dist)\` · $(du -h dist/*.streamDeckPlugin | cut -f1)" >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
