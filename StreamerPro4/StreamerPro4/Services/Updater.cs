@@ -22,6 +22,27 @@ public static class Updater
     /// <summary>La versión de esta app (InformationalVersion sin el «+commit»).</summary>
     public static string CurrentVersion { get; } = ReadVersion();
 
+    /// <summary>
+    /// Copia de prueba (no salió de una etiqueta v4*): «PRUEBA · rama sp4-acciones · befe9ea». null en las publicadas.
+    /// La pone StreamerPro4.csproj (AssemblyMetadata «SP4Prueba» con la rama).
+    /// </summary>
+    public static string? TestBuildLabel => TestBranch == null ? null : L.F("s.prueba.marca", TestBranch) + (TestCommit.Length > 0 ? " · " + TestCommit : "");
+
+    /// <summary>La rama de una copia de prueba; null en las publicadas.</summary>
+    public static string? TestBranch { get; } = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "SP4Prueba")?.Value;
+
+    static string TestCommit
+    {
+        get
+        {
+            string full = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+            int plus = full.IndexOf('+');
+            string sha = plus > 0 ? full[(plus + 1)..] : "";
+            return sha.Length > 7 ? sha[..7] : sha;
+        }
+    }
+
     static string ReadVersion()
     {
         string v = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "4.0.0";

@@ -76,6 +76,13 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          # Copias de PRUEBA (StreamerPro4.csproj): fuera de una etiqueta v4* la versión lleva «.prueba.<corrida>».
+          $verPkg = (Get-Item "$env:PKG\StreamerPro4.dll").VersionInfo.ProductVersion
+          $esTag = "${{ github.ref }}".StartsWith('refs/tags/v4')
+          Write-Host "Versión del paquete: $verPkg (etiqueta: $esTag)"
+          if ($esTag -and $verPkg -match '\.prueba\.') { Write-Host "Una etiqueta v4* salió marcada de prueba"; exit 1 }
+          if (-not $esTag -and $verPkg -notmatch '\.prueba\.${{ github.run_number }}\+') { Write-Host "Esta copia no salió marcada de prueba"; exit 1 }
+          "Versión: ``$verPkg``$(if (-not $esTag) { ' — copia de PRUEBA (rama ${{ github.ref_name }})' })" >> $env:GITHUB_STEP_SUMMARY
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md "$env:PKG\" -Force
           Copy-Item StreamerPro4\README.md "$env:PKG\LEEME.md" -Force
           # libobs lanza sus ayudantes (prueba de NVENC/AMF/QSV, grabación) desde la carpeta del .exe principal,

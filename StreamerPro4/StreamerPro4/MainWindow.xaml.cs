@@ -30,6 +30,15 @@ public partial class MainWindow : Window
         _vm = vm;
         DataContext = vm;
 
+        // Copia de prueba: marca naranja arriba y en el título de la ventana (la barra de tareas), con la versión exacta.
+        if (Updater.TestBuildLabel is { } prueba)
+        {
+            TextoPrueba.Text = prueba;
+            MarcaPrueba.ToolTip = Updater.CurrentVersion;
+            MarcaPrueba.Visibility = Visibility.Visible;
+            Title = $"Streamer Pro 4 — {prueba} — {Updater.CurrentVersion}";
+        }
+
         Vista.Ready += (hwnd, w, h) =>
         {
             _previewHwnd = hwnd; _previewW = w; _previewH = h;

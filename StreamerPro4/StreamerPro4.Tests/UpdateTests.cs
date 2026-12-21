@@ -52,6 +52,28 @@ public class SemVersionTests
         Assert.False(SemVersion.IsNewer(s, "4.0.0-beta.1"));
     }
 
+    /// <summary>
+    /// Copias de prueba (StreamerPro4.csproj): «4.0.0-beta.6.prueba.N+sha» va después de la beta 6 publicada y antes de
+    /// la 7, con el mismo comparador que usa el actualizador. «beta.7-prueba» no serviría: «7-prueba» es texto y en semver
+    /// va DESPUÉS de «7», así que la beta 7 nunca se le ofrecería.
+    /// </summary>
+    [Fact]
+    public void Test_builds_sit_between_the_published_beta_and_the_next()
+    {
+        const string prueba = "4.0.0-beta.6.prueba.212+befe9ea70cbf9a473b56586f65fcad8c4eddeded";
+        Assert.True(SemVersion.IsNewer(prueba, "4.0.0-beta.6"));        // la beta publicada no «actualiza» la prueba hacia atrás
+        Assert.False(SemVersion.IsNewer("v4.0.0-beta.6", prueba));
+        Assert.True(SemVersion.IsNewer("v4.0.0-beta.7", prueba));       // al salir la beta 7 se le ofrece
+        Assert.True(SemVersion.IsNewer("v4.0.0", prueba));
+        Assert.True(SemVersion.IsNewer("4.0.0-beta.6.prueba.213", prueba)); // una corrida más nueva es más nueva
+        Assert.True(SemVersion.IsNewer("4.0.0-beta.6.prueba.1000", "4.0.0-beta.6.prueba.999"));
+        Assert.False(SemVersion.IsNewer(prueba, "4.0.0-beta.6.prueba.212")); // el +commit no cuenta
+        // Lo que NO se usa: «beta.7-prueba» quedaría por encima de la beta 7.
+        Assert.True(SemVersion.IsNewer("4.0.0-beta.7-prueba.1", "4.0.0-beta.7"));
+        // Y la «versión nueva» de la prueba de actualización del CI sigue siendo más nueva que una copia de prueba.
+        Assert.True(SemVersion.IsNewer("4.99.0-ci.55", prueba));
+    }
+
     [Fact]
     public void Prints_without_v_and_build_metadata()
     {

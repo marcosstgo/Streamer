@@ -11,6 +11,11 @@ public partial class CreditsWindow : Window
         InitializeComponent();
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         Version.Text = L.F("s.cred.version", Updater.CurrentVersion);
+        if (Updater.TestBuildLabel is { } prueba)
+        {
+            Version.Text = $"{L.F("s.cred.version.prueba", Updater.CurrentVersion)} · {prueba}";
+            Version.Foreground = (System.Windows.Media.Brush)FindResource("B.AcentoClaro");
+        }
     }
 
     void Cerrar_Click(object sender, RoutedEventArgs e) => Close();

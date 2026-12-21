@@ -23,6 +23,12 @@ con etiqueta `v4…` y el asset `StreamerPro4-<versión>-win-x64.zip` (las betas
 no ve los prerelease). Compara con semver completo (`4.0.0-beta.10` > `beta.9`; `4.0.0` > cualquier beta).
 También está **Buscar actualizaciones** en Créditos.
 
+**Copias de PRUEBA.** Todo build que no sale de una etiqueta `v4*` (el CI de las ramas, `workflow_dispatch`, uno local)
+lleva la versión `4.0.0-beta.6.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
+commit» (también en el título de la ventana). En el comparador va después de la beta publicada y antes de la siguiente:
+al salir `beta.7` se le ofrece la actualización (`UpdateTests.Test_builds_sit_between_the_published_beta_and_the_next`).
+No se usa `beta.7-prueba`: en semver «7-prueba» es texto y quedaría por encima de `beta.7`. Las etiquetas no cambian.
+
 **Nunca actualiza sola**: pregunta «Hay una versión nueva de Streamer Pro 4: X. ¿Actualizar ahora?» con las notas,
 **Actualizar** / **Ahora no**. Si está en vivo no pregunta: sale un aviso pequeño («Versión nueva») en la barra de título
 y lo ofrece al terminar de transmitir. Con «Ahora no» el aviso se queda para actualizar más tarde.
