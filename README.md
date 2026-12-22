@@ -5,7 +5,7 @@
 <h1 align="center">Streamer Pro 4</h1>
 
 <p align="center">
-  <b>Transmite y graba tus partidas con la calidad de OBS, sin el lío de OBS.</b><br/>
+  <b>Transmite y graba tus partidas con el motor de OBS Studio, en una sola pantalla sencilla.</b><br/>
   Gratis, en español, sin cuenta, sin anuncios y sin rastreo. Hecho en Puerto Rico 🇵🇷
 </p>
 
@@ -19,8 +19,9 @@
 
 ## Por qué Streamer Pro
 
-Por dentro lleva el **motor de OBS Studio**: la misma captura, la misma codificación y la misma calidad. Por fuera es una
-sola pantalla, clara, donde todo está a la mano. Lo que en OBS son plugins, filtros y tutoriales, aquí es un clic.
+Por dentro lleva el **motor de OBS Studio**, el proyecto libre que usan millones de streamers: la misma captura, la misma
+codificación y la misma calidad. Streamer Pro lo envuelve en una sola pantalla pensada para salir en vivo rápido, con lo
+más común (cámara con estilo, vertical, clips, color) listo con un clic.
 
 - **Confiable.** Si se cae tu internet, vuelve a conectar solo. No te deja a mitad del stream.
 - **Liviano.** Con tarjeta NVIDIA, AMD o Intel, la tarjeta hace el trabajo del stream y el procesador queda para tu juego.
@@ -32,7 +33,7 @@ sola pantalla, clara, donde todo está a la mano. Lo que en OBS son plugins, fil
 | | |
 |---|---|
 | 🎮 **Horizontal y vertical a la vez** | Twitch o YouTube y TikTok desde una sola escena. O transmites el horizontal y el vertical se graba para tus reels. |
-| 📹 **Cámara con estilo en dos clics** | Esquinas redondas, círculo, borde y sombra, sin plugins ni máscaras. |
+| 📹 **Cámara con estilo en dos clics** | Esquinas redondas, círculo, borde y sombra, listos para escoger. |
 | 🎨 **Color de cine, si lo quieres** | Más de 350 looks (LUT) listos, incluidos los de cámaras que graban en Log: Sony, Panasonic, Canon, Fujifilm, Nikon y DJI. |
 | ✂️ **Clips con una tecla** | Pasó la jugada: Ctrl+Alt+C y se guardan los últimos segundos, aunque estés dentro del juego. |
 | ⏺ **Graba sin transmitir** | Guarda la partida para editarla: horizontal, vertical o los dos. Sin clave y sin internet. |
@@ -104,7 +105,8 @@ dotnet test StreamerPro4.Tests
 - **[Corillo](https://corillo.live)**: la comunidad y la plataforma de streaming de Puerto Rico.
 
 **Tecnología:** [OBS Studio / libobs](https://obsproject.com) (captura, composición, codificación, RTMP y RTMPS, HDR),
-[FFmpeg](https://ffmpeg.org) y x264. Streamer Pro no está afiliado con el proyecto OBS.
+[FFmpeg](https://ffmpeg.org) y x264. Gracias al equipo y a la comunidad de OBS Studio: sin su trabajo libre, Streamer Pro
+no existiría. Streamer Pro no está afiliado con el proyecto OBS.
 
 ---
 
