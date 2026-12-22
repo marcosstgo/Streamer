@@ -91,6 +91,56 @@
                 </StackPanel>
             </Border>
 
+            <!-- Varias plataformas a la vez: el mismo horizontal a otros destinos (hasta 3 en total) -->
+            <Border x:Name="SeccionDestinos" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="{DynamicResource s.aj.multi}" Style="{StaticResource T.Seccion}"/>
+                        <TextBlock x:Name="AvisoDestinosVivo" Text="{DynamicResource s.aj.multi.envivo}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" HorizontalAlignment="Right" Visibility="Collapsed"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.multi.sub}" Style="{StaticResource Ayuda}" Margin="0,0,0,10"/>
+                    <StackPanel x:Name="ListaDestinos"/>
+                    <Button x:Name="AgregarDestino" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.aj.multi.agregar}" Padding="14,6" HorizontalAlignment="Left" Margin="0,4,0,0" Click="AgregarDestino_Click"/>
+                    <TextBlock x:Name="MaxDestinos" Text="{DynamicResource s.aj.multi.max}" Style="{StaticResource Ayuda}" Visibility="Collapsed"/>
+                    <Border x:Name="PanelNuevoDestino" Visibility="Collapsed" Background="#0F131C" CornerRadius="10" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="14,12" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.multi.plataforma}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="NuevoPlataforma" SelectionChanged="NuevoPlataforma_Changed"/>
+                            <StackPanel x:Name="PanelNuevoServidor" Margin="0,10,0,0">
+                                <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
+                                <TextBox x:Name="NuevoServidor"/>
+                            </StackPanel>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel x:Name="PanelNuevoCanal">
+                                    <TextBlock Text="{DynamicResource s.aj.canal}" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox x:Name="NuevoCanal"/>
+                                </StackPanel>
+                                <StackPanel x:Name="PanelNuevaClave" Grid.Column="2">
+                                    <TextBlock Text="{DynamicResource s.aj.clave}" Style="{StaticResource Etiqueta}"/>
+                                    <Grid>
+                                        <PasswordBox x:Name="NuevaClave"/>
+                                        <TextBlock x:Name="NuevaMarcaClave" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                   Text="{DynamicResource s.aj.clave.marca}" Style="{StaticResource T.Tenue}" Visibility="Collapsed"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="NuevoError" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Vivo}" Visibility="Collapsed"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.multi.cancelar}" Padding="14,6" Click="CancelarDestino_Click"/>
+                                <Button x:Name="ConfirmarDestino" Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.aj.multi.boton}" Padding="16,6" Margin="10,0,0,0" Click="ConfirmarDestino_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="AvisoSubida" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Aviso}" Visibility="Collapsed"/>
+                    <TextBlock x:Name="AvisoBitrateMulti" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
             <!-- Video -->
             <Border x:Name="SeccionVideo" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>

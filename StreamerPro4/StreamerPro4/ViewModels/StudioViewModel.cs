@@ -244,6 +244,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         ApplyDucking();
 
         EngineState = EngineState.Ready;
+        RaiseMultiTexts();
         RefreshSdrWhite();
         UpdateActionKeys();
         Raise(nameof(StatusText));
@@ -761,7 +762,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public string CurrentKey() => KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(Settings.Platform)) : "");
 
     /// <summary>Guarda los ajustes nuevos. Si cambió el lienzo o los fps, reinicia el video de libobs y reajusta las fuentes.</summary>
-    public void ApplySettings(AppSettings updated, string? newKey, string? newVerticalKey = null)
+    public void ApplySettings(AppSettings updated, string? newKey, string? newVerticalKey = null, IReadOnlyDictionary<string, string>? newExtraKeys = null)
     {
         bool videoChanged = updated.Width != Settings.Width || updated.Height != Settings.Height || updated.Fps != Settings.Fps;
         // Una clave por plataforma: lo que se escribe (o «Borrar») es solo para la plataforma escogida; las demás se quedan.
@@ -784,6 +785,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 updated.ProtectedKeys[VerticalDestinations.KeyId(vDest)] = SecretProtector.Protect(newVerticalKey);
                 AppLog.Redactor.AddSecret(newVerticalKey);
             }
+        }
+        // Claves de los destinos extra (varias plataformas): cada una en su plataforma, nunca en la principal.
+        foreach (var (pid, k) in newExtraKeys ?? new Dictionary<string, string>())
+        {
+            if (string.IsNullOrEmpty(k) || pid == platformId || !OperatingSystem.IsWindows()) continue;
+            updated.ProtectedKeys[pid] = SecretProtector.Protect(k);
+            AppLog.Redactor.AddSecret(k);
         }
         string oldLang = Settings.Language;
         // Lo que se guarda fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejo de
@@ -808,10 +816,11 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Format.HasVertical() && _vCanvas == null && Engine != null) ApplyFormat();
         RaiseSettingsTexts();
         RaiseVerticalTexts();
+        RaiseMultiTexts();
         ApplyMarkerSettings();
         ApplyActionKeySettings();
         SettingsApplied?.Invoke();
-        AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}");
+        AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}; destinos extra: {(Settings.ExtraDestinations.Count == 0 ? "ninguno" : string.Join(", ", Settings.ExtraDestinations.Select(d => d.Platform)))}");
     }
 
     void RaiseSettingsTexts()
@@ -840,6 +849,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         if (Engine == null || EngineState != EngineState.Ready || LiveState != LiveState.Idle) return false;
         Banner = null;
+        _pendingExtras.Clear();
         // El vertical se revisa antes de salir: si le falta algo se dice ahora (no a mitad de la transmisión).
         StreamRequest? vreq = null;
         if (Format == OutputFormat.Vertical && Recording.VerticalRecordsOnly(Settings))
@@ -888,7 +898,20 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             ReconnectDelaySec = Settings.ReconnectDelaySec,
             X264Preset = Options.X264Preset ?? "veryfast",
         };
-        return await StartPrimaryAsync(req, DestinationText, vreq);
+        // Varias plataformas: cada destino extra con la clave de su plataforma; si a uno le falta algo, no se sale.
+        if (!PrepareExtras(req, out string? xerr))
+        {
+            Banner = xerr;
+            AddActivity(xerr!, "warn");
+            return false;
+        }
+        // Con más de un destino el codificador es de todos: nada de bitrate dinámico (un destino lento bajaría a todos).
+        if (req.DynamicBitrate && !MultiDestinations.DynamicBitrateAllowed(1 + _pendingExtras.Count)) req = req with { DynamicBitrate = false };
+        BuildIdleRows();
+        if (_mainRow != null) _mainRow.State = DestinationState.Connecting;
+        bool started = await StartPrimaryAsync(req, DestinationText, vreq);
+        if (!started) { _pendingExtras.Clear(); BuildIdleRows(); }
+        return started;
     }
 
     /// <summary>
@@ -934,12 +957,15 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _liveSession++;
         _primaryRescueBusy = false;
         var stream = _stream;
-        var stats = await Task.Run(stream.GetStats);
+        var statsFrom = StatsStream(stream);
+        var stats = await Task.Run(statsFrom.GetStats);
         var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
-        // Las dos a la vez (TERMINAR para las dos).
+        // Las dos a la vez (TERMINAR para las dos), y los destinos extra.
         var vstop = _vStream != null && VerticalState != VerticalLiveState.Off ? StopVerticalAsync() : Task.CompletedTask;
+        var xstop = _extras.Count > 0 || _pendingExtras.Count > 0 ? StopExtrasAsync() : Task.CompletedTask;
         await Task.Run(stream.Stop);
         await vstop;
+        await xstop;
         VerticalState = VerticalLiveState.Off;
         LastTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration, stream.EncoderId);
         ReportService.Session.StreamEnded(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, duration);
@@ -984,6 +1010,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             RelayoutChanged();
             RelayoutVerticalChanged();
             if (_vStream != null && LiveState != LiveState.Idle) await TickVerticalAsync(now);
+            if (_extras.Count > 0 && LiveState != LiveState.Idle) await TickExtrasAsync(now);
             if (_recH != null || _recV != null) await TickRecordingAsync();
             if (_hwProbe.Count > 0) ProbeNewVideos();
             ExpireClipsOffNotice();
@@ -994,7 +1021,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             while (stream.Events.TryDequeue(out var ev)) HandleStreamEvent(ev, stream);
             if (LiveState is LiveState.Idle or LiveState.Stopping) return;
 
-            var s = await Task.Run(stream.GetStats);
+            // Si la principal se cayó y otro destino sigue en vivo, los números salen de ese.
+            var src = StatsStream(stream);
+            var s = await Task.Run(src.GetStats);
+            if (!ReferenceEquals(src, _statsStream)) { if (_statsStream != null) _lastBytes = s.TotalBytes; _statsStream = src; }
             if (s.Active && LiveState == LiveState.Connecting && s.TotalBytes > 0) MarkLive();
             double dt = Math.Max(0.2, now - _lastBytesAt);
             double kbps = s.TotalBytes >= _lastBytes ? (s.TotalBytes - _lastBytes) * 8 / 1000.0 / dt : 0;
@@ -1003,6 +1033,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             {
                 KbpsText = $"{kbps:0}";
                 BitrateSample?.Invoke(kbps);
+                if (_mainRow != null && !_primaryDown) _mainRow.Kbps = (int)Math.Round(kbps);
             }
             LiveNumbers = (IsLive ? (int)Math.Round(kbps) : 0, s.DroppedFrames, s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0);
             WatchSpikes(render, now, (s.DroppedFrames, s.TotalFrames));
@@ -1024,6 +1055,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (first) ReportService.Session.StreamStarted();
         AddActivity(L.F("s.act.envivo", Format == OutputFormat.Vertical ? VerticalDestinationText : DestinationText), "live");
         if (first) MusicOnLive(true);
+        OnMainLive();
+        // Varias plataformas: los extra salen cuando la principal ya está en vivo, con su mismo codificador.
+        if (first) StartExtras();
     }
 
     /// <summary>«Empezar a tocar al salir en vivo» (apagado de fábrica): toca al salir en vivo y pausa al terminar.</summary>
@@ -1044,14 +1078,20 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         switch (ev.Kind)
         {
             case StreamEventKind.Started:
+                _primaryDown = false; // «Reintentar» de la principal: volvió
                 MarkLive();
+                OnMainLive();
                 break;
             case StreamEventKind.Reconnecting:
+                if (_mainRow != null && !_primaryDown) _mainRow.State = DestinationState.Reconnecting;
+                if (_primaryDown) break; // la sesión sigue por los otros destinos
                 LiveState = LiveState.Reconnecting;
                 ReportService.Session.Reconnecting();
                 AddActivity(L.T("s.act.reconectando"), "warn");
                 break;
             case StreamEventKind.Reconnected:
+                if (_mainRow != null) _mainRow.State = DestinationState.Live;
+                if (_primaryDown) break;
                 LiveState = LiveState.Live;
                 AddActivity(L.T("s.act.reconectado"), "ok");
                 break;
@@ -1060,6 +1100,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 if (TryRescuePrimary(ev, stream)) break;
                 // Corillo por RTMPS no conectó al arrancar (¿red que bloquea el 1936?): una vez por RTMP.
                 if (TryCorilloRtmpFallback(ev, stream)) break;
+                // Varias plataformas: si otro destino sigue en vivo, la transmisión sigue.
+                if (KeepLiveOnExtras(ev, stream)) break;
                 OnPrimaryDropped(ev, stream);
                 break;
         }
@@ -1080,6 +1122,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         stream.Stop();
         // Sin la principal se termina la sesión: el vertical aparte también para.
         if (_vStream != null && VerticalState != VerticalLiveState.Off) { _ = StopVerticalAsync(); VerticalState = VerticalLiveState.Off; }
+        if (_extras.Count > 0 || _pendingExtras.Count > 0) _ = StopExtrasAsync();
         _liveSince = null;
         LiveState = LiveState.Idle;
         MusicOnLive(false);
@@ -1115,6 +1158,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             DisposeRecording();
             _stream?.Dispose();
             _vStream?.Dispose();
+            foreach (var ex in _extras) ex.Stream.Dispose();
             DetachPreview();
             DetachVerticalPreview();
             DestroyVertical();

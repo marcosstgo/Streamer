@@ -94,6 +94,7 @@ public sealed partial class StudioViewModel
         ActiveCanvas = Format == OutputFormat.Vertical ? CanvasKind.Vertical : Format == OutputFormat.Horizontal ? CanvasKind.Horizontal : ActiveCanvas;
         Raise(nameof(Format)); Raise(nameof(ShowsHorizontal)); Raise(nameof(ShowsVertical)); Raise(nameof(ShowsBoth));
         Raise(nameof(VerticalCanvasExists));
+        RaiseMultiTexts();
         RaiseVerticalTexts();
         AppLog.Info($"Formato: {OutputFormats.ToId(Format)} (lienzo vertical {(_vCanvas != null ? "sí" : "no")}{(_vCanvas?.MixesAudio == true ? ", mezcla el audio" : "")}) en {sw.ElapsedMilliseconds} ms");
         RefreshSdrWhite(onlyIfCapturesChanged: true); // otro formato puede cambiar qué pantallas salen al aire

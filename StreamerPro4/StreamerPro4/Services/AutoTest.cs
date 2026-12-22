@@ -222,6 +222,9 @@ public sealed partial class AutoTest
         // Grabar en esta PC y clips: sin transmitir (sin clave), los dos en vivo grabando, y vertical solo grabado.
         await CheckRecording();
 
+        // Varias plataformas a la vez: la principal y un destino extra al canal de pruebas, un solo codificado.
+        await CheckMultiDestination();
+
         // «Enviar informe»: sin ningún secreto, sin trabar la interfaz, y con mensaje claro si no hay servidor.
         await CheckReport();
 
