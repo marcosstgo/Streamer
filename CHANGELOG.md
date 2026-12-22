@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sin publicar] (Streamer Pro 4)
+## [v4.0.0-beta.8] - 2026-12-21 (Streamer Pro 4, beta)
 
 ### Cambiado
 - **Corillo por RTMPS**: Streamer Pro 4 transmite a Corillo por `rtmps://media.corillo.live:1936/live` (conexión cifrada)
