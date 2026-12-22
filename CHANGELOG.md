@@ -5,6 +5,7 @@
 ### Arreglado
 - Vertical a Corillo con el puerto 1936 bloqueado: si se toca **Terminar** justo mientras se pasa a RTMP, el vertical ya
   no se queda transmitiendo solo (hallazgo de Codex en #15).
+- Aviso «Cambiar a Ventana»: también reconoce fuentes Juego cuyo nombre trae `'] ` (hallazgo de DeepSeek).
 
 ## [v4.0.0-beta.8] - 2026-12-21 (Streamer Pro 4, beta)
 

@@ -285,4 +285,13 @@ public class CaptureTests
         // s.monitor.metodo.<valor guardado> para cada método
         foreach (var m in Enum.GetValues<MonitorCaptureMethod>()) Assert.Contains("s.monitor.metodo." + MonitorCapture.ToSetting(m), es);
     }
+
+    [Fact]
+    public void Parse_handles_a_quote_bracket_inside_the_source_name()
+    {
+        var ev = GameHookWatch.Parse("[game-capture: 'Mi '] Juego [abc123]'] hook not loaded yet, retrying..");
+        Assert.NotNull(ev);
+        Assert.Equal("Mi '] Juego [abc123]", ev!.Value.Source);
+        Assert.Equal(GameHookWatch.Event.NotLoaded, ev.Value.What);
+    }
 }

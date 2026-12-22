@@ -120,7 +120,10 @@ public sealed class GameHookWatch
     public static (string Source, Event What, string? Exe)? Parse(string line)
     {
         if (line == null || !line.StartsWith(Prefix, StringComparison.Ordinal)) return null;
-        int end = line.IndexOf("'] ", Prefix.Length, StringComparison.Ordinal);
+        // El nombre interno siempre termina en «[id6]»: se busca «]'] » para que un «'] » dentro del nombre no corte mal
+        // (hallazgo de DeepSeek en la beta 8); si no aparece, el corte de siempre.
+        int end = line.IndexOf("]'] ", Prefix.Length, StringComparison.Ordinal);
+        end = end >= 0 ? end + 1 : line.IndexOf("'] ", Prefix.Length, StringComparison.Ordinal);
         if (end < 0) return null;
         string source = line[Prefix.Length..end];
         string msg = line[(end + 3)..];
@@ -151,8 +154,8 @@ public sealed class GameHookWatch
                     return false;
                 case Event.NotLoaded:
                 case Event.Attempt:
-                    // El reloj arranca con el primer «hook not loaded yet»; un intento nuevo (cada 2–4 s) sin haber
-                    // enganchado también cuenta para mirar la hora (la línea «not loaded» sale solo cada 3 intentos).
+                    // El reloj arranca SOLO con el primer «hook not loaded yet»; después, cada intento nuevo (cada 2–4 s) sin haber
+                    // enganchado sirve para volver a mirar la hora (la línea «not loaded» sale solo cada 3 intentos).
                     if (st.FirstNotLoaded == null) { if (what == Event.NotLoaded) st.FirstNotLoaded = now; return false; }
                     if (now - st.FirstNotLoaded.Value < Patience || _warned.Contains(source)) return false;
                     _warned.Add(source);
