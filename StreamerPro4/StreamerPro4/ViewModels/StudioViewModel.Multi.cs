@@ -172,6 +172,7 @@ public partial class StudioViewModel
         ex.Row.State = DestinationState.Connecting;
         ex.Row.Detail = null;
         ex.Busy = true;
+        ex.Stream.Events.Clear(); // avisos de la salida anterior (ya parada): no son de esta
         int session = _liveSession;
         _ = Task.Run(() => ex.Stream.StartShared(req, source)).ContinueWith(t =>
         {
@@ -179,9 +180,12 @@ public partial class StudioViewModel
             {
                 ex.Busy = false;
                 bool ok = t.Status == TaskStatus.RanToCompletion && t.Result;
-                if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping)
+                // Se terminó (o empezó otra) mientras conectaba: TERMINAR ya pudo haber soltado esta salida (Dispose), así
+                // que se suelta otra vez entera (Stop + el GCHandle que StartShared volvió a pedir). Nunca queda una
+                // salida suelta mandando video.
+                if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping || !_extras.Contains(ex))
                 {
-                    if (ok) _ = Task.Run(ex.Stream.Stop);
+                    _ = Task.Run(ex.Stream.Dispose);
                     return;
                 }
                 ex.Req = req;
@@ -202,7 +206,9 @@ public partial class StudioViewModel
         int total = 0;
         foreach (var ex in _extras.ToList())
         {
-            while (ex.Stream.Events.TryDequeue(out var ev)) HandleExtraEvent(ex, ev, now);
+            // Mientras arranca no se toca la cola: un «stop» que llegue antes de que termine StartShared (clave rechazada
+            // al instante) se procesa en el próximo segundo, no se pierde.
+            if (!ex.Busy) while (ex.Stream.Events.TryDequeue(out var ev)) HandleExtraEvent(ex, ev, now);
             if (LiveState is LiveState.Idle or LiveState.Stopping) return;
             if (ex.FailedEncoderId != null && !ex.Busy) TryReattach(ex, now);
             var s = await Task.Run(ex.Stream.GetStats);
@@ -236,7 +242,7 @@ public partial class StudioViewModel
                 ex.Row.State = DestinationState.Live;
                 AddActivity(L.F("s.multi.act.reconectado", ex.Row.Name), "ok");
                 break;
-            case StreamEventKind.Stopped when ex.Row.State != DestinationState.Off && !ex.Busy:
+            case StreamEventKind.Stopped when ex.Row.State != DestinationState.Off:
                 string? rtmp = ex.UsedRtmpFallback ? null : StreamTarget.CorilloRtmpFallback(ex.Req.Server);
                 switch (MultiDestinations.OnStopped(ev.Code, ex.EverLive, rtmp != null))
                 {
@@ -338,7 +344,7 @@ public partial class StudioViewModel
         {
             if (!_primaryDown || _stream == null || _primaryReq == null) return;
             var source = EncoderSource(_stream);
-            if (source == null) return;
+            if (source == null) { row.Detail = L.T("s.multi.sinfuente"); return; }
             var stream = _stream;
             var req = _primaryReq;
             row.State = DestinationState.Connecting;
