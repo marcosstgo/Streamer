@@ -65,6 +65,16 @@ public partial class MainWindow : Window
             WindowStyling.ApplyDark(this);
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndHook);
         };
+        // Al pasar a otro monitor (uno puede estar en HDR y el otro no), la vista previa vuelve a mirar el color.
+        // Solo cuando cambia el monitor, no en cada píxel que se mueve la ventana.
+        LocationChanged += (_, _) =>
+        {
+            IntPtr mon = MonitorFromWindow(new WindowInteropHelper(this).Handle, MONITOR_DEFAULTTONEAREST);
+            if (mon == _lastMonitor) return;
+            bool first = _lastMonitor == IntPtr.Zero;
+            _lastMonitor = mon;
+            if (!first) _vm.RefreshPreviewColorSpace();
+        };
         Loaded += async (_, _) =>
         {
             UpdateLiveVisuals();
@@ -410,7 +420,9 @@ public partial class MainWindow : Window
 
     IntPtr WndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A;
+        const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A, WM_DISPLAYCHANGE = 0x007E;
+        // Windows cambió las pantallas (resolución, HDR prendido o apagado): como OBS Studio, recalcular el color.
+        if (msg == WM_DISPLAYCHANGE) _vm.RefreshPreviewColorSpace();
         if (msg == WM_MOUSEWHEEL)
         {
             // La rueda llega a la ventana con el foco: si el ratón está sobre una vista previa, es para ella (acercar).
@@ -427,6 +439,10 @@ public partial class MainWindow : Window
         }
         return IntPtr.Zero;
     }
+
+    IntPtr _lastMonitor;
+    const uint MONITOR_DEFAULTTONEAREST = 2;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct POINT { public int X, Y; }

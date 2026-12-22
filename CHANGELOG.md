@@ -7,6 +7,11 @@
   no le ponía a libobs el nivel de blanco SDR y quedaba en 0, y en HDR la vista previa se dibuja multiplicando por él.
   Ahora pone los mismos valores que OBS Studio (300 y 1000 nits). En monitores SDR no cambia nada. La prueba automática
   lo comprueba.
+- Vista previa con dos monitores, uno en HDR y otro no: al pasar la ventana de uno a otro, o al prender o apagar el HDR
+  en Windows, la vista previa vuelve a escoger el color correcto (como OBS Studio). Solo ocurre al cambiar de monitor,
+  no gasta nada mientras se transmite.
+- La vista previa dibuja el lienzo igual que OBS Studio: lo que está vacío en el lienzo se ve negro, como sale al aire,
+  en vez del color de fondo de la ventana.
 - Vertical a Corillo con el puerto 1936 bloqueado: si se toca **Terminar** justo mientras se pasa a RTMP, el vertical ya
   no se queda transmitiendo solo (hallazgo de Codex en #15).
 - Aviso «Cambiar a Ventana»: también reconoce fuentes Juego cuyo nombre trae `'] ` (hallazgo de DeepSeek).

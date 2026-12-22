@@ -61,6 +61,17 @@ public sealed unsafe class ObsDisplay : IDisposable
         if (_engine.IsStarted) obs_display_resize(d, (uint)width, (uint)height);
     }
 
+    /// <summary>
+    /// La ventana pasó a otro monitor o Windows cambió las pantallas (prender/apagar HDR): que libobs vuelva a escoger
+    /// SDR o HDR para esta vista previa. Solo levanta una bandera; el trabajo lo hace libobs una vez en el próximo cuadro.
+    /// Lo mismo que hace OBS Studio en OBSQTDisplay::OnMove / OnDisplayChange.
+    /// </summary>
+    public void UpdateColorSpace()
+    {
+        var d = _display;
+        if (d != IntPtr.Zero && _engine.IsStarted) obs_display_update_color_space(d);
+    }
+
     public void SetEnabled(bool enabled)
     {
         var d = _display;
@@ -94,8 +105,9 @@ public sealed unsafe class ObsDisplay : IDisposable
                 gs_projection_push();
                 gs_ortho(0, bw, 0, bh, -100.0f, 100.0f);
                 gs_set_viewport(x, y, w, h);
-                if (t.IsMain) obs_render_main_texture();
-                else obs_render_canvas_texture(canvas);
+                // Igual que OBS Studio (RenderMain): el lienzo reemplaza el fondo, no se mezcla con él.
+                if (t.IsMain) obs_render_main_texture_src_color_only();
+                else obs_render_canvas_texture_src_color_only(canvas);
                 gs_projection_pop();
                 gs_viewport_pop();
                 if (t.Overlay is { } ov) PreviewOverlay.Draw(ov, (int)cx, (int)cy, x, y, w, h, bw, bh);

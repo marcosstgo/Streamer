@@ -269,6 +269,11 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_display_add_draw_callback(IntPtr display, delegate* unmanaged[Cdecl]<IntPtr, uint, uint, void> draw, IntPtr param);
     [DllImport(Lib)] public static extern void obs_display_remove_draw_callback(IntPtr display, delegate* unmanaged[Cdecl]<IntPtr, uint, uint, void> draw, IntPtr param);
     [DllImport(Lib)] public static extern void obs_render_main_texture();
+    /// <summary>Como OBS Studio en su vista previa: reemplaza el color del fondo en vez de mezclarlo con el alfa del lienzo.</summary>
+    [DllImport(Lib)] public static extern void obs_render_main_texture_src_color_only();
+    [DllImport(Lib)] public static extern void obs_render_canvas_texture_src_color_only(IntPtr canvas);
+    /// <summary>Pide que la cadena de intercambio vuelva a mirar el espacio de color del monitor (SDR/HDR) en el próximo cuadro.</summary>
+    [DllImport(Lib)] public static extern void obs_display_update_color_space(IntPtr display);
     [DllImport(Lib)] public static extern void gs_viewport_push();
     [DllImport(Lib)] public static extern void gs_viewport_pop();
     [DllImport(Lib)] public static extern void gs_projection_push();

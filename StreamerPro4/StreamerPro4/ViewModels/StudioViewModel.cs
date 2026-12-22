@@ -719,6 +719,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     public void ResizePreview(int width, int height) => _display?.Resize(width, height);
 
+    /// <summary>Monitor distinto o pantallas cambiadas (HDR): las dos vistas previas vuelven a mirar el espacio de color.</summary>
+    public void RefreshPreviewColorSpace()
+    {
+        _display?.UpdateColorSpace();
+        _vDisplay?.UpdateColorSpace();
+    }
+
     public void DetachPreview()
     {
         _display?.Dispose();
