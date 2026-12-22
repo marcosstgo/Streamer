@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sin publicar] (Streamer Pro 4)
+## [v4.0.0-beta.9] - 2026-12-22 (Streamer Pro 4, beta)
 
 ### Arreglado
 - **Pantalla negra con el monitor en HDR** (todo negro, hasta una imagen; visto en una AMD RX 7900 GRE con HDR): la app
