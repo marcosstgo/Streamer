@@ -87,6 +87,7 @@ public partial class SettingsWindow : Window
         InitRecording();
         InitAudio();
         InitRemoteControl();
+        InitDestinations();
 
         if (!vm.CanEditVideo)
         {
@@ -133,6 +134,7 @@ public partial class SettingsWindow : Window
         Grid.SetColumnSpan(PanelClave, p.UsesChannel ? 1 : 3);
 
         ConsejoBitrate.Text = p.MaxKbps > 0 ? L.F("s.aj.bitrate.consejo", p.Name, p.MaxKbps) : "";
+        RefreshDestinations();
         ConsejoBitrate.Visibility = p.MaxKbps > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (before == null || before.Id != p.Id)
         {
@@ -328,7 +330,10 @@ public partial class SettingsWindow : Window
         // El token se guarda cifrado con DPAPI (como las claves); si nunca se prendió, queda vacío.
         updated.ProtectedRemoteToken = _controlToken != null ? SecretProtector.Protect(_controlToken) : _vm.Settings.ProtectedRemoteToken;
         string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
-        _vm.ApplySettings(updated, newKey, newVKey);
+        // Varias plataformas: la lista y las claves nuevas de cada destino (se cifran en ApplySettings).
+        updated.ExtraDestinations = _extras.Select(d => d.Clone()).ToList();
+        _vm.ApplySettings(updated, newKey, newVKey, _extraKeys);
+        _extraKeys.Clear();
         Clave.Clear();
         VClave.Clear();
         Finish(true);

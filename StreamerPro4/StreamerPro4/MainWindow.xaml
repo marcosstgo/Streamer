@@ -1091,6 +1091,49 @@
                                     </StackPanel>
                                     <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE70F;" Click="Ajustes_Click" ToolTip="{DynamicResource s.menu.ajustes}"/>
                                 </Grid>
+                                <!-- Varias plataformas: una fila por destino del horizontal (solo si hay destinos extra) -->
+                                <StackPanel x:Name="DestinosVarios" Margin="0,9,0,0">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasExtraDestinations}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <ItemsControl ItemsSource="{Binding DestinationRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#141925" CornerRadius="8" Padding="10,6" Margin="0,0,0,5">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Ellipse x:Name="Punto" Width="7" Height="7" Fill="{StaticResource B.Texto3}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <TextBlock Grid.Column="2" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}">
+                                                            <Run x:Name="Estado" Text="{Binding StatusText, Mode=OneWay}" Foreground="{StaticResource B.Texto2}"/>
+                                                            <Run Text="  "/><Run Text="{Binding KbpsText, Mode=OneWay}" Foreground="{StaticResource B.Texto3}"/>
+                                                        </TextBlock>
+                                                        <Button Grid.Column="3" Style="{StaticResource BotonSecundario}" Padding="9,3" FontSize="11.5" Click="ReintentarDestino_Click"
+                                                                Content="{DynamicResource s.multi.reintentar}" Visibility="{Binding CanRetry, Converter={StaticResource BoolVis}}"/>
+                                                    </Grid>
+                                                </Border>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="live"><Setter TargetName="Punto" Property="Fill" Value="{StaticResource B.Vivo}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="warn"><Setter TargetName="Punto" Property="Fill" Value="{StaticResource B.Aviso}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="error"><Setter TargetName="Punto" Property="Fill" Value="{StaticResource B.Vivo}"/><Setter TargetName="Estado" Property="Foreground" Value="{StaticResource B.Vivo}"/></DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding UploadText}" Style="{StaticResource T.Tenue}" FontSize="11.5" Margin="2,1,0,0"/>
+                                </StackPanel>
                                 <Border x:Name="SeparadorDestino" Height="1" Background="{StaticResource B.BordeSuave}" Margin="0,9,0,9"
                                         Visibility="{Binding ShowsBoth, Converter={StaticResource BoolVis}}"/>
                                 <Grid x:Name="DestinoV" Visibility="{Binding ShowsVertical, Converter={StaticResource BoolVis}}">

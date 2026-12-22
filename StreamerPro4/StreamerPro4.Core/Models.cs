@@ -27,6 +27,11 @@ public sealed class AppSettings
     public string ProtectedKey { get; set; } = "";
     /// <summary>Una clave por plataforma (id de <see cref="Platforms"/> → clave cifrada con DPAPI en base64). Falta = ninguna.</summary>
     public Dictionary<string, string> ProtectedKeys { get; set; } = new();
+    /// <summary>
+    /// «Varias plataformas a la vez»: hasta 2 destinos más para el mismo horizontal (<see cref="MultiDestinations"/>). Cada uno
+    /// usa la clave de su plataforma en <see cref="ProtectedKeys"/>. Falta en ajustes viejos = ninguno (sale como siempre).
+    /// </summary>
+    public List<ExtraDestination> ExtraDestinations { get; set; } = new();
     public int Width { get; set; } = 1920;
     public int Height { get; set; } = 1080;
     public int Fps { get; set; } = 30;
@@ -144,7 +149,7 @@ public sealed class AppSettings
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
         nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
-        nameof(MarkerHotkey), nameof(ActionHotkeys),
+        nameof(MarkerHotkey), nameof(ActionHotkeys), nameof(ExtraDestinations),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>
@@ -212,6 +217,7 @@ public sealed class AppSettings
         // Con la lista ya armada, ProtectedKey es solo una copia y nunca se pasa a otra plataforma.
         if (!string.IsNullOrEmpty(ProtectedKey) && ProtectedKeys.Count == 0) ProtectedKeys[Platform] = ProtectedKey;
         ProtectedKey = GetProtectedKey(Platform);
+        ExtraDestinations = MultiDestinations.Normalize(ExtraDestinations, Platform);
         return this;
     }
 

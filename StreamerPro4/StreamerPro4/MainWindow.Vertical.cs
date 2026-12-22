@@ -247,6 +247,12 @@ public partial class MainWindow
 
     async void ReintentarVertical_Click(object sender, RoutedEventArgs e) => await _vm.RetryVerticalAsync();
 
+    /// <summary>«Reintentar» de un destino caído (varias plataformas a la vez).</summary>
+    void ReintentarDestino_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ViewModels.DestinationRow row) _vm.RetryDestination(row);
+    }
+
     /// <summary>En el vertical: si la fuente escogida sale o no (logos y capas grandes empiezan escondidos).</summary>
     void SyncInVerticalButton(SourceVM? s)
     {
