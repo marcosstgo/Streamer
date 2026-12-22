@@ -19,7 +19,9 @@ public sealed partial class AutoTest
         var r = new Dictionary<string, object?>();
         _result["varios_destinos"] = r;
         if (key.Length == 0) { _failures.Add("varios destinos: falta CORILLO_PRUEBAS_KEY"); return; }
-        if (_vm.Format != OutputFormat.Horizontal) _window.SelectFormat(OutputFormat.Horizontal);
+        // Se vuelve al formato de antes al final (la prueba de reabrir espera el que dejaron las anteriores).
+        var formatBefore = _vm.Format;
+        if (formatBefore != OutputFormat.Horizontal) _window.SelectFormat(OutputFormat.Horizontal);
         var before = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(_vm.Settings))!;
         try
         {
@@ -88,6 +90,7 @@ public sealed partial class AutoTest
             before.ExtraDestinations = new();
             _vm.ApplySettings(before, null);
             if (_vm.DestinationRows.Count != 0) _failures.Add("varios destinos: al quitarlos siguen las filas");
+            if (_vm.Format != formatBefore) _window.SelectFormat(formatBefore);
         }
     }
 }
