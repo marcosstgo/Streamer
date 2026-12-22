@@ -1,5 +1,6 @@
 using StreamerPro4.Core;
 using StreamerPro4.Obs;
+using StreamerPro4.Services;
 using StreamerPro4.ViewModels;
 
 namespace StreamerPro4.Controls;
@@ -31,6 +32,7 @@ public sealed class PreviewEditor
     bool _panOnDrag;
     double _downX, _downY;     // donde se apretó (lienzo)
     int _downPx, _downPy;       // donde se apretó (pantalla)
+    int _lastPx, _lastPy;       // dónde estaba el ratón la última vez (pantalla)
     int _corner = -1;
     bool _stretch;
     bool _hover;
@@ -58,6 +60,7 @@ public sealed class PreviewEditor
         host.PointerMove += OnMove;
         host.PointerUp += OnUp;
         host.PointerLeave += () => { _hover = false; _hot = -1; Refresh(); };
+        host.CaptureLost += OnCaptureLost;
         host.Wheel += OnWheel;
         vm.PropertyChanged += (_, e) =>
         {
@@ -130,7 +133,7 @@ public sealed class PreviewEditor
         _frameOnDrag = _corner < 0 && _host.AltDown;
         if (_frameOnDrag) _startFrame = _vm.GetZoomFrame(target, _ed.Kind);
         _panOnDrag = _corner < 0 && !_frameOnDrag && _ed.PansCrop(target) && !_host.CtrlDown;
-        _downX = x; _downY = y; _downPx = px; _downPy = py;
+        _downX = x; _downY = y; _downPx = _lastPx = px; _downPy = _lastPy = py;
         _mode = _corner >= 0 ? Mode.Resize : Mode.Pending;
         Refresh();
     }
@@ -138,6 +141,7 @@ public sealed class PreviewEditor
     void OnMove(int px, int py, bool shift)
     {
         _hover = true;
+        _lastPx = px; _lastPy = py;
         if (_mode == Mode.None || _drag == null)
         {
             int hot = HotAt(px, py);
@@ -216,6 +220,21 @@ public sealed class PreviewEditor
     }
 
     /// <summary>
+    /// Windows le quitó el ratón a la vista previa a mitad de arrastre (Alt+Tab, la tecla Windows, una ventana que sale).
+    /// El arrastre termina donde se ve ahora y se guarda, igual que al soltar; si no, la fuente seguiría al ratón sin
+    /// apretar nada y el cambio no se guardaría.
+    /// </summary>
+    void OnCaptureLost()
+    {
+        if (_mode == Mode.None) return;
+        if (_drag != null && _mode != Mode.Pending) AppLog.Info($"Vista previa: se perdió el ratón a mitad de arrastre; «{_drag.Config.Name}» se queda donde se ve");
+        OnUp(_lastPx, _lastPy, false);
+        _hover = false;
+        _hot = -1;
+        Refresh();
+    }
+
+    /// <summary>
     /// Rueda sobre la fuente escogida (en el lienzo activo): acercar o alejar alrededor del ratón. Fuera de ella, nada
     /// (la vista previa no se desplaza).
     /// </summary>
@@ -249,14 +268,16 @@ public sealed class PreviewEditor
     }
 
     /// <summary>Para el autotest: arrastra como lo haría el ratón (pantalla), sin mover el ratón de verdad.</summary>
-    public void SimulateDrag(int fromX, int fromY, int toX, int toY, bool shift, int steps = 12, bool ctrl = false, bool alt = false)
+    /// <param name="captureLost">En vez de soltar, Windows le quita el ratón a la vista previa (Alt+Tab).</param>
+    public void SimulateDrag(int fromX, int fromY, int toX, int toY, bool shift, int steps = 12, bool ctrl = false, bool alt = false, bool captureLost = false)
     {
         _host.CtrlDown = ctrl;
         _host.AltDown = alt;
         OnDown(fromX, fromY, shift);
         for (int i = 1; i <= steps; i++)
             OnMove(fromX + (toX - fromX) * i / steps, fromY + (toY - fromY) * i / steps, shift);
-        OnUp(toX, toY, shift);
+        if (captureLost) OnCaptureLost();
+        else OnUp(toX, toY, shift);
         _host.CtrlDown = false;
         _host.AltDown = false;
     }
@@ -266,6 +287,12 @@ public sealed class PreviewEditor
 
     /// <summary>Para el autotest: un clic (escoge el lienzo y la fuente de ese punto).</summary>
     public void SimulateClick(int x, int y) { _host.AltDown = false; OnDown(x, y, false); OnUp(x, y, false); }
+
+    /// <summary>Para el autotest: el ratón pasa por un punto sin apretar nada.</summary>
+    public void SimulateHover(int x, int y) => OnMove(x, y, false);
+
+    /// <summary>Hay un arrastre en curso (para el autotest).</summary>
+    public bool Dragging => _mode != Mode.None;
 
     /// <summary>Dónde se ve un punto del lienzo en la vista previa (para el autotest).</summary>
     public (int X, int Y) CanvasToScreen(double x, double y)
