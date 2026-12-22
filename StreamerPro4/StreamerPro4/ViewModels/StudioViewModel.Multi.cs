@@ -314,7 +314,9 @@ public partial class StudioViewModel
     /// </summary>
     bool KeepLiveOnExtras(StreamEvent ev, ObsStream stream)
     {
-        if (!_extras.Any(e => e.Row.State is DestinationState.Live or DestinationState.Reconnecting)) return false;
+        // También los que todavía conectan (recién arrancados o en Reintentar): si al final no conectan, EndIfNothingLive
+        // termina la sesión.
+        if (!_extras.Any(e => e.Busy || e.FailedEncoderId != null || e.Row.State is DestinationState.Live or DestinationState.Reconnecting or DestinationState.Connecting)) return false;
         string why = StreamEvent.DescribeStopCode(ev.Code);
         _primaryDown = true;
         if (_mainRow != null) { _mainRow.State = DestinationState.Failed; _mainRow.Detail = why; }
@@ -353,12 +355,20 @@ public partial class StudioViewModel
             row.Detail = null;
             AppLog.Info($"Reintentar la principal ({PlatformText}) con el codificador compartido");
             int session = _liveSession;
-            _ = Task.Run(() => stream.StartShared(req, source)).ContinueWith(t =>
+            long liveSession = LiveSession; // cambia también si la sesión terminó sola (sin TERMINAR)
+            // El objeto de salida de la principal se reutiliza en la próxima sesión: si esta terminó antes de que el
+            // reintento arranque, no se arranca (StartShared pararía la salida de la sesión nueva).
+            _ = Task.Run(() => session == _liveSession && liveSession == LiveSession && stream.StartShared(req, source)).ContinueWith(t =>
             {
                 void After()
                 {
                     bool ok = t.Status == TaskStatus.RanToCompletion && t.Result;
-                    if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping) { if (ok) _ = Task.Run(stream.Stop); return; }
+                    if (session != _liveSession || liveSession != LiveSession || LiveState is LiveState.Idle or LiveState.Stopping)
+                    {
+                        // Solo si no empezó otra transmisión: si empezó, la salida es de ella y no se toca.
+                        if (ok && LiveState is LiveState.Idle or LiveState.Stopping) _ = Task.Run(stream.Stop);
+                        return;
+                    }
                     if (ok) return; // «En vivo» llega con la señal start (ahí deja de estar caída)
                     row.State = DestinationState.Failed;
                     row.Detail = stream.LastError;
