@@ -725,7 +725,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public void RefreshSdrWhite()
     {
         if (Engine == null || EngineState != EngineState.Ready) return;
-        if (Services.SdrWhite.Read() is float nits) Engine.SetSdrWhiteLevel(nits);
+        var captured = Scenes.SelectMany(s => s.Sources).Select(x => x.Config)
+            .Where(c => c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
+            .Select(c => c.Settings["monitor_id"]).Distinct().ToList();
+        if (Services.SdrWhite.Read(captured) is float nits) Engine.SetSdrWhiteLevel(nits);
     }
 
     public void RefreshPreviewColorSpace()

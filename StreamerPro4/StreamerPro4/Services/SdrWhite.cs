@@ -14,7 +14,7 @@ namespace StreamerPro4.Services;
 public static class SdrWhite
 {
     const int QDC_ONLY_ACTIVE_PATHS = 2, PathSize = 72, ModeSize = 64;
-    const int GET_ADVANCED_COLOR_INFO = 9, GET_SDR_WHITE_LEVEL = 11;
+    const int GET_SOURCE_NAME = 1, GET_ADVANCED_COLOR_INFO = 9, GET_SDR_WHITE_LEVEL = 11;
 
     [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPaths, out uint numModes);
     [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint numPaths, byte[] paths, ref uint numModes, byte[] modes, IntPtr topology);
@@ -24,10 +24,10 @@ public static class SdrWhite
     public const float Default = 300f;
 
     /// <summary>
-    /// Nivel de blanco SDR de las pantallas que tienen el HDR prendido (si hay varias, el mayor, para no sobreexponer).
+    /// Nivel de blanco SDR para la mezcla: el de la pantalla con HDR que se captura como Monitor (ver SdrLevels.Choose).
     /// null si ninguna está en HDR o Windows no respondió: entonces da igual (sin HDR libobs no lo usa).
     /// </summary>
-    public static float? Read()
+    public static float? Read(IReadOnlyCollection<string> capturedMonitorIds)
     {
         if (!OperatingSystem.IsWindows()) return null;
         try
@@ -36,7 +36,7 @@ public static class SdrWhite
             var paths = new byte[np * PathSize];
             var modes = new byte[nm * ModeSize];
             if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref np, paths, ref nm, modes, IntPtr.Zero) != 0) return null;
-            var levels = new List<float>();
+            var levels = new List<(bool, float)>();
             for (int i = 0; i < np; i++)
             {
                 // DISPLAYCONFIG_PATH_INFO: sourceInfo (20 bytes), luego targetInfo: adapterId (LUID, 8) e id (4).
@@ -48,9 +48,14 @@ public static class SdrWhite
                 if (!hdr) continue;
                 var white = Packet(GET_SDR_WHITE_LEVEL, 24, luid, id);
                 if (DisplayConfigGetDeviceInfo(white) != 0) continue;
-                levels.Add(BitConverter.ToUInt32(white, 20) * 80f / 1000f);
+                float nits = BitConverter.ToUInt32(white, 20) * 80f / 1000f;
+                // Nombre GDI («\\.\DISPLAY1») del origen de esta ruta, para saber si es una pantalla que se captura.
+                var name = Packet(GET_SOURCE_NAME, 84, BitConverter.ToInt64(paths, i * PathSize), BitConverter.ToUInt32(paths, i * PathSize + 8));
+                string gdi = DisplayConfigGetDeviceInfo(name) == 0 ? System.Text.Encoding.Unicode.GetString(name, 20, 64).TrimEnd('\0') : "";
+                bool captured = gdi != "" && capturedMonitorIds.Any(m => DisplayProbe.SameDisplay(gdi, m));
+                levels.Add((captured, nits));
             }
-            return SdrLevels.Pick(levels);
+            return SdrLevels.Choose(levels);
         }
         catch (Exception ex) { AppLog.Warn($"No se pudo leer el brillo SDR de Windows ({ex.GetType().Name}: {ex.Message})"); return null; }
     }
