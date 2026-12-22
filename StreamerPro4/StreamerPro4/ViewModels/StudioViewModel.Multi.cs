@@ -330,6 +330,8 @@ public partial class StudioViewModel
     void EndIfNothingLive()
     {
         if (!_primaryDown || _stream == null) return;
+        // «Reintentar» de la principal en curso (o ya conectó y su «start» aún no se procesó): la sesión sigue.
+        if (_mainRow?.State is DestinationState.Connecting or DestinationState.Live or DestinationState.Reconnecting) return;
         if (_extras.Any(e => e.Busy || e.FailedEncoderId != null || e.Row.State is DestinationState.Live or DestinationState.Reconnecting or DestinationState.Connecting)) return;
         AppLog.Warn("No queda ningún destino en vivo: termino la transmisión");
         _primaryDown = false;
@@ -360,6 +362,7 @@ public partial class StudioViewModel
                     if (ok) return; // «En vivo» llega con la señal start (ahí deja de estar caída)
                     row.State = DestinationState.Failed;
                     row.Detail = stream.LastError;
+                    EndIfNothingLive();
                 }
                 if (System.Windows.Application.Current?.Dispatcher is { } d) d.BeginInvoke(After); else After();
             });
