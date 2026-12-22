@@ -10,6 +10,14 @@
 - Rendimiento: la misma transmisión 1080p60 a 8 Mbps medida contra Corillo gastó 1.0–1.25 % de un núcleo por RTMP y
   1.1–1.7 % por RTMPS (cliente FFmpeg/OpenSSL; libobs usa mbedTLS); en el servidor, sin diferencia medible.
 
+### Arreglado
+- **Pantalla negra con HDR**: la fuente Pantalla usa WGC cuando la pantalla está en HDR (antes, DXGI podía dejar la
+  vista negra sin avisar). En el ⚙ de la fuente se puede escoger **Método de captura: Automático / DXGI / WGC**; las
+  escenas guardadas quedan en Automático. El registro dice qué método se usó y por qué.
+- **Juegos con anti-trampas** (p. ej. Roblox): si la fuente Juego no engancha en ~10 s, sale un aviso arriba (no roba el
+  foco del juego) con **Cambiar a Ventana**, que pone una fuente Ventana del mismo juego en el mismo lugar y tamaño.
+  Antes la vista quedaba negra en silencio.
+
 ## [v4.0.0-beta.7] - 2026-12-21 (Streamer Pro 4, beta)
 
 Beta 7 de **Streamer Pro 4**. Todo lo nuevo es opcional y viene apagado de fábrica.

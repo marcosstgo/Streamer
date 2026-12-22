@@ -218,6 +218,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         }
 
         var engine = Engine;
+        StartHookWatch(); // antes de crear las fuentes: la fuente Juego empieza a intentar enseguida
         ApplyMonitoringDevice(); // «Escuchar por» antes de crear las fuentes
         var loaded = Options.AutoTest ? null : Store.LoadScenes();
         if (loaded == null)
@@ -329,7 +330,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             {
                 src.Config.Settings["monitor_id"] = primary.Id;
                 src.Config.Settings["label"] = primary.FriendlyName;
-                src.Obs.Update(new ObsSettings { ["monitor_id"] = primary.Id });
+                src.Obs.Update(SourceFactory.SettingsFor(src.Config)); // con el monitor ya escogido: decide el método (HDR → WGC)
             }
         }
     }
@@ -498,6 +499,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     void DisposeSource(SourceVM s)
     {
+        if (ReferenceEquals(_hookNoticeSource, s)) CloseGameHookNotice();
         DisposeVertical(s);
         _vLaidOutSize.Remove(s.Config.Id);
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
@@ -1072,6 +1074,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        StopHookWatch();
         try
         {
             DisposeMarkers();

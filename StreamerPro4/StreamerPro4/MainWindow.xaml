@@ -506,6 +506,26 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+
+                    <!-- Fuente Juego que no engancha (anti-trampas): aviso con «Cambiar a Ventana». No es ventana: no roba el foco del juego. -->
+                    <Border x:Name="AvisoJuego" CornerRadius="12" Background="{StaticResource B.AvisoSuave}" BorderBrush="#55F7B23B" BorderThickness="1"
+                            Padding="14,10" Margin="0,0,0,12" Visibility="{Binding GameHookNoticeVisible, Converter={StaticResource BoolVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE7FC;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Aviso}" Margin="0,0,10,0"/>
+                            <TextBlock Grid.Column="1" Text="{Binding GameHookNoticeText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BotonCambiarAVentana" Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="8,0,4,0"
+                                        Content="{DynamicResource s.juego.aviso.boton}" Click="CambiarAVentana_Click"
+                                        Visibility="{Binding GameHookCanReplace, Converter={StaticResource BoolVis}}"/>
+                                <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAvisoJuego_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                     </StackPanel>
 
                     <!-- Escenario: la vista previa de libobs -->

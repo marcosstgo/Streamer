@@ -153,6 +153,21 @@ para comentar un recap en vivo; corillo.live tiene retraso).
   runner puede venir vacía); «Escuchar por» se guarda y libobs lo usa; y al reabrir el video vuelve con 🎧.
   Capturas `12-escuchar-mezclador.png` y `13-ajustes-escuchar-por.png`.
 
+## Pantalla y juego: método de captura (sin publicar)
+
+- **Pantalla (Monitor)**: el ⚙ de la fuente tiene **Método de captura: Automático / DXGI / WGC** (`method` en
+  `escenas.json`: `dxgi` o `wgc`; sin la clave = Automático, así cargan las escenas viejas). **Automático** pregunta a
+  DXGI (`IDXGIOutput6::GetDesc1`) si esa pantalla está en HDR (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`): en HDR usa
+  WGC (`method = 2` de `monitor_capture`, OBS 33: 0 automático, 1 DXGI, 2 WGC), con cualquier tarjeta, porque DXGI con
+  HDR puede dar la vista negra sin error; en SDR deja el automático de OBS (casi siempre DXGI), como antes. Solo se
+  pregunta al crear la fuente o cambiarle el método. `sp4.log` dice cuál quedó y por qué:
+  `Monitor «Pantalla»: captura WGC (method=2; automático: la pantalla está en HDR (10 bits, tarjeta AMD)…)`.
+- **Juego**: si un juego no deja que lo enganchen (anti-trampas; libobs repite «hook not loaded yet, retrying..»), a
+  los ~10 s del primer «hook not loaded yet» sin enganchar sale arriba, una vez por fuente y sesión, «Este juego no deja
+  que se capture como Juego… Usa una fuente Ventana.» con **Cambiar a Ventana**: pone una fuente Ventana de la misma
+  ventana (o del mismo .exe) con WGC, en el mismo lugar de la lista y con la misma posición, tamaño, estilo y color
+  (también en el vertical). No hay temporizador ni sondeo: se entera por las líneas de registro que libobs ya manda.
+
 ## Imagen
 
 «Agregar fuente → Imagen» (PNG, JPG, GIF, BMP o WebP; `image_source` de OBS, con transparencia). Un PNG transparente de
