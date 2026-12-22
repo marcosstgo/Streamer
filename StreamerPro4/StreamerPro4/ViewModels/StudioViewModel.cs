@@ -244,6 +244,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         ApplyDucking();
 
         EngineState = EngineState.Ready;
+        RefreshSdrWhite();
         UpdateActionKeys();
         Raise(nameof(StatusText));
         Raise(nameof(EngineText));
@@ -719,6 +720,35 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     public void ResizePreview(int width, int height) => _display?.Resize(width, height);
 
+    /// <summary>Monitor distinto o pantallas cambiadas (HDR): las dos vistas previas vuelven a mirar el espacio de color.</summary>
+    /// <summary>Vuelve a leer el «Brillo del contenido SDR» de Windows (solo importa con una pantalla en HDR).</summary>
+    /// <param name="onlyIfCapturesChanged">true = solo si cambiaron las pantallas que salen al aire (lo llama Save en
+    /// cada cambio; así no se le pregunta a Windows por mover un deslizador).</param>
+    public void RefreshSdrWhite(bool onlyIfCapturesChanged = false)
+    {
+        if (Engine == null || EngineState != EngineState.Ready) return;
+        // Solo las capturas de Monitor que salen al aire: la escena en programa y visibles (hallazgo de Codex en #18:
+        // una escena guardada o una fuente oculta no debe cambiar el brillo).
+        // Cada lienzo con su visibilidad: en «Vertical» solo cuenta lo visible en el vertical, y al revés.
+        bool h = Format.HasHorizontal(), v = Format.HasVertical();
+        var captured = Scenes.Where(s => s.IsProgram).SelectMany(s => s.Sources)
+            .Where(x => x.Config.Visible && (h || (v && (x.VConfig?.Visible ?? true))))
+            .Select(x => x.Config)
+            .Where(c => c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
+            .Select(c => c.Settings["monitor_id"]).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        string key = string.Join("|", captured);
+        if (onlyIfCapturesChanged && key == _sdrCapturesKey) return;
+        _sdrCapturesKey = key;
+        if (Services.SdrWhite.Read(captured) is float nits) Engine.SetSdrWhiteLevel(nits);
+    }
+    string? _sdrCapturesKey;
+
+    public void RefreshPreviewColorSpace()
+    {
+        _display?.UpdateColorSpace();
+        _vDisplay?.UpdateColorSpace();
+    }
+
     public void DetachPreview()
     {
         _display?.Dispose();
@@ -794,6 +824,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         try { Store?.SaveScenes(Collection); }
         catch (Exception ex) { AppLog.Error("No se pudieron guardar las escenas", ex); }
+        // Cambió la escena o sus fuentes: si cambiaron las pantallas que salen al aire, el brillo SDR se vuelve a escoger.
+        RefreshSdrWhite(onlyIfCapturesChanged: true);
     }
 
     // ================================================================ transmisión

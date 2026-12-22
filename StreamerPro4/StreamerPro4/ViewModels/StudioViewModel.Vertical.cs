@@ -96,6 +96,7 @@ public sealed partial class StudioViewModel
         Raise(nameof(VerticalCanvasExists));
         RaiseVerticalTexts();
         AppLog.Info($"Formato: {OutputFormats.ToId(Format)} (lienzo vertical {(_vCanvas != null ? "sí" : "no")}{(_vCanvas?.MixesAudio == true ? ", mezcla el audio" : "")}) en {sw.ElapsedMilliseconds} ms");
+        RefreshSdrWhite(onlyIfCapturesChanged: true); // otro formato puede cambiar qué pantallas salen al aire
         return ok;
     }
 

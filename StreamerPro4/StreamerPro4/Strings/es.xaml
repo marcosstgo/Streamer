@@ -228,9 +228,10 @@
     <sys:String x:Key="s.cred.equipo">EQUIPO</sys:String>
     <sys:String x:Key="s.cred.marcos">Idea, dirección, diseño y pruebas en vivo</sys:String>
     <sys:String x:Key="s.cred.claude">Código, arquitectura y pruebas automáticas con Claude Code</sys:String>
+    <sys:String x:Key="s.cred.probadores">Probadores: cada beta en sus PCs (NVIDIA, AMD y HDR)</sys:String>
     <sys:String x:Key="s.cred.corillo">La comunidad y la plataforma de streaming de Puerto Rico · corillo.live</sys:String>
     <sys:String x:Key="s.cred.tecnologia">TECNOLOGÍA</sys:String>
-    <sys:String x:Key="s.cred.obs">Captura, composición, codificación y RTMP. Se usa el paquete oficial sin modificar. Streamer Pro no está afiliado con el proyecto OBS.</sys:String>
+    <sys:String x:Key="s.cred.obs">Captura, composición, codificación, RTMP y RTMPS, y la conversión de pantallas con HDR. Se usa el paquete oficial sin modificar. Streamer Pro no está afiliado con el proyecto OBS.</sys:String>
     <sys:String x:Key="s.cred.ffmpeg">Decodificación de video y audio AAC (incluidos en OBS)</sys:String>
     <sys:String x:Key="s.cred.mediamtx">Servidor de medios de Corillo y de las pruebas automáticas</sys:String>
     <sys:String x:Key="s.cred.dotnet">La interfaz de la app</sys:String>

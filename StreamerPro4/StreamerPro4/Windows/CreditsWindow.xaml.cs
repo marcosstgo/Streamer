@@ -6,9 +6,12 @@ namespace StreamerPro4.Windows;
 
 public partial class CreditsWindow : Window
 {
-    public CreditsWindow()
+    /// <param name="obsVersion">La versión del motor que está corriendo (ObsEngine.Version): así «Tecnología» se
+    /// actualiza sola cuando se cambia de OBS.</param>
+    public CreditsWindow(string? obsVersion = null)
     {
         InitializeComponent();
+        if (!string.IsNullOrWhiteSpace(obsVersion)) ObsTitulo.Text = $"OBS Studio · libobs {obsVersion}";
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         Version.Text = L.F("s.cred.version", Updater.CurrentVersion);
         if (Updater.TestBuildLabel is { } prueba)

@@ -107,6 +107,11 @@ public sealed partial class AutoTest
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
         Shot("01-estudio.png");
 
+        // Sin nivel de blanco, en un monitor HDR la vista previa sale toda negra (PC de Adrián, beta 8).
+        float blanco = _vm.Engine!.SdrWhiteLevel();
+        _result["blanco_sdr_nits"] = blanco;
+        if (blanco < 80) _failures.Add($"nivel de blanco SDR en {blanco:0} nits: con un monitor en HDR la vista previa saldría negra");
+
         // RTMPS (Kick y Facebook): la salida rtmp_output de este OBS lo tiene que hablar.
         bool rtmps = _vm.Engine!.SupportsProtocol("RTMPS");
         _result["rtmps"] = rtmps;

@@ -65,6 +65,19 @@ public partial class MainWindow : Window
             WindowStyling.ApplyDark(this);
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndHook);
         };
+        // Al volver a la app (por ejemplo, de mover el «Brillo del contenido SDR» en Configuración de Windows).
+        Activated += (_, _) => _vm.RefreshSdrWhite();
+        // Al pasar a otro monitor (uno puede estar en HDR y el otro no), la vista previa vuelve a mirar el color.
+        // Solo cuando cambia el monitor, no en cada píxel que se mueve la ventana.
+        // Se mira el monitor de cada vista previa (su ventana hija), no el de la ventana principal: con horizontal + vertical
+        // cada una puede cruzar en un momento distinto (D3D11 de OBS escoge el color por la ventana de la cadena).
+        LocationChanged += (_, _) =>
+        {
+            IntPtr h = Mon(Vista.Handle), v = Mon(VistaVertical.Handle);
+            if (h == _lastMonitorH && v == _lastMonitorV) return;
+            _lastMonitorH = h; _lastMonitorV = v;
+            _vm.RefreshPreviewColorSpace();
+        };
         Loaded += async (_, _) =>
         {
             UpdateLiveVisuals();
@@ -216,7 +229,7 @@ public partial class MainWindow : Window
         return w;
     }
 
-    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow { Owner = this }.ShowDialog();
+    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow(_vm.Engine?.Version) { Owner = this }.ShowDialog();
 
     void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
 
@@ -410,7 +423,9 @@ public partial class MainWindow : Window
 
     IntPtr WndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A;
+        const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A, WM_DISPLAYCHANGE = 0x007E;
+        // Windows cambió las pantallas (resolución, HDR prendido o apagado): como OBS Studio, recalcular el color.
+        if (msg == WM_DISPLAYCHANGE) { _vm.RefreshPreviewColorSpace(); _vm.RefreshSdrWhite(); }
         if (msg == WM_MOUSEWHEEL)
         {
             // La rueda llega a la ventana con el foco: si el ratón está sobre una vista previa, es para ella (acercar).
@@ -427,6 +442,11 @@ public partial class MainWindow : Window
         }
         return IntPtr.Zero;
     }
+
+    IntPtr _lastMonitorH, _lastMonitorV;
+    const uint MONITOR_DEFAULTTONEAREST = 2;
+    static IntPtr Mon(IntPtr hwnd) => hwnd == IntPtr.Zero ? IntPtr.Zero : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct POINT { public int X, Y; }

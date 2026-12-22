@@ -74,6 +74,12 @@
                 </Border>
                 <Border Style="{StaticResource Credito}">
                     <StackPanel>
+                        <TextBlock Text="Marco Antonio, Adrián Yaziel y Loann Javier" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource s.cred.probadores}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Credito}">
+                    <StackPanel>
                         <TextBlock Text="Corillo" FontWeight="SemiBold" FontSize="14"/>
                         <TextBlock Text="{DynamicResource s.cred.corillo}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -83,7 +89,7 @@
                 <Border Style="{StaticResource Credito}">
                     <StackPanel>
                         <Grid>
-                            <TextBlock Text="OBS Studio · libobs" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock x:Name="ObsTitulo" Text="OBS Studio · libobs" FontWeight="SemiBold" FontSize="14"/>
                             <TextBlock Text="GPL-2.0-or-later" Style="{StaticResource T.Tenue}" HorizontalAlignment="Right"/>
                         </Grid>
                         <TextBlock Text="{DynamicResource s.cred.obs}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0" TextWrapping="Wrap"/>

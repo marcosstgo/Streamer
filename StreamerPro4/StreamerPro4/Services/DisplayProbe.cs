@@ -86,7 +86,7 @@ public static unsafe class DisplayProbe
     /// Como find_monitor de duplicator-monitor-capture.c: el id es el nombre de interfaz que da
     /// EnumDisplayDevices(szDevice, 0, EDD_GET_DEVICE_INTERFACE_NAME); si no, el nombre GDI.
     /// </summary>
-    static bool SameDisplay(string gdiName, string monitorId)
+    internal static bool SameDisplay(string gdiName, string monitorId)
     {
         if (string.Equals(gdiName, monitorId, StringComparison.OrdinalIgnoreCase)) return true;
         var dd = new DISPLAY_DEVICEW { cb = Marshal.SizeOf<DISPLAY_DEVICEW>() };

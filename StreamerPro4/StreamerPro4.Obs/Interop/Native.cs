@@ -92,6 +92,9 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_initialized();
     [DllImport(Lib)] public static extern void obs_add_data_path([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
     [DllImport(Lib)] public static extern int obs_reset_video(ref obs_video_info ovi);
+    /// <summary>Nivel de blanco SDR y pico nominal HDR en nits. Sin llamarla quedan en 0 (libobs no les pone valor).</summary>
+    [DllImport(Lib)] public static extern void obs_set_video_levels(float sdrWhiteLevel, float hdrNominalPeakLevel);
+    [DllImport(Lib)] public static extern float obs_get_video_sdr_white_level();
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool obs_get_video_info(out obs_video_info ovi);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
@@ -266,6 +269,11 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_display_add_draw_callback(IntPtr display, delegate* unmanaged[Cdecl]<IntPtr, uint, uint, void> draw, IntPtr param);
     [DllImport(Lib)] public static extern void obs_display_remove_draw_callback(IntPtr display, delegate* unmanaged[Cdecl]<IntPtr, uint, uint, void> draw, IntPtr param);
     [DllImport(Lib)] public static extern void obs_render_main_texture();
+    /// <summary>Como OBS Studio en su vista previa: reemplaza el color del fondo en vez de mezclarlo con el alfa del lienzo.</summary>
+    [DllImport(Lib)] public static extern void obs_render_main_texture_src_color_only();
+    [DllImport(Lib)] public static extern void obs_render_canvas_texture_src_color_only(IntPtr canvas);
+    /// <summary>Pide que la cadena de intercambio vuelva a mirar el espacio de color del monitor (SDR/HDR) en el próximo cuadro.</summary>
+    [DllImport(Lib)] public static extern void obs_display_update_color_space(IntPtr display);
     [DllImport(Lib)] public static extern void gs_viewport_push();
     [DllImport(Lib)] public static extern void gs_viewport_pop();
     [DllImport(Lib)] public static extern void gs_projection_push();

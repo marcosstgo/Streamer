@@ -3,6 +3,22 @@
 ## [Sin publicar] (Streamer Pro 4)
 
 ### Arreglado
+- **Pantalla negra con el monitor en HDR** (todo negro, hasta una imagen; visto en una AMD RX 7900 GRE con HDR): la app
+  no le ponía a libobs el nivel de blanco SDR y quedaba en 0, y en HDR la vista previa se dibuja multiplicando por él.
+  Ahora pone los mismos valores que OBS Studio (300 y 1000 nits). En monitores SDR no cambia nada. La prueba automática
+  lo comprueba.
+- **Pantalla con HDR sin sobreexponer**: la app lee el «Brillo del contenido SDR» que tiene Windows en la pantalla con
+  HDR y lo usa para pasar la captura a la transmisión. Así el blanco de Windows es el blanco de la transmisión: ni
+  quemado ni oscuro (el problema que se ve al compartir pantalla con HDR en Discord). Se vuelve a leer al cambiar las
+  pantallas o al volver a la app. Sin HDR no cambia nada.
+- Créditos: «Tecnología» muestra la versión del motor de OBS que está corriendo (se actualiza sola al cambiar de OBS) y
+  menciona RTMPS y la conversión de pantallas con HDR.
+- Créditos: los probadores en el Equipo (Marco Antonio, Adrián Yaziel y Loann Javier).
+- Vista previa con dos monitores, uno en HDR y otro no: al pasar la ventana de uno a otro, o al prender o apagar el HDR
+  en Windows, la vista previa vuelve a escoger el color correcto (como OBS Studio). Solo ocurre al cambiar de monitor,
+  no gasta nada mientras se transmite.
+- La vista previa dibuja el lienzo igual que OBS Studio: lo que está vacío en el lienzo se ve negro, como sale al aire,
+  en vez del color de fondo de la ventana.
 - Vertical a Corillo con el puerto 1936 bloqueado: si se toca **Terminar** justo mientras se pasa a RTMP, el vertical ya
   no se queda transmitiendo solo (hallazgo de Codex en #15).
 - Aviso «Cambiar a Ventana»: también reconoce fuentes Juego cuyo nombre trae `'] ` (hallazgo de DeepSeek).

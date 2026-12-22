@@ -207,6 +207,9 @@ public sealed unsafe class ObsEngine : IDisposable
     }
 
     /// <summary>Cambia lienzo y fps. Falla (false) si hay una transmisión activa.</summary>
+    /// <summary>Nivel de blanco SDR que tiene libobs ahora (nits). 0 = vista previa negra en monitores HDR.</summary>
+    public float SdrWhiteLevel() => Invoke(() => obs_get_video_sdr_white_level());
+
     public bool ResetVideo(VideoSettings video) => Invoke(() => ResetVideoCore(video) == OBS_VIDEO_SUCCESS);
 
     /// <summary>Los ajustes de video de libobs (NV12, Rec. 709, rango parcial, conversión en la tarjeta): los mismos para cada lienzo.</summary>
@@ -219,6 +222,22 @@ public sealed unsafe class ObsEngine : IDisposable
         output_format = 2, adapter = 0, gpu_conversion = true, colorspace = 2, range = 1, scale_type = 2,
     };
 
+    /// <summary>Valores de fábrica de OBS Studio (Ajustes → Avanzado → Video: «Nivel de blanco SDR» y «Pico nominal HDR»).</summary>
+    public const float SdrWhiteNits = 300f, HdrPeakNits = 1000f;
+    float _sdrWhite = SdrWhiteNits;
+
+    /// <summary>
+    /// El blanco SDR que usa Windows en la pantalla con HDR (Services/SdrWhite): así la captura HDR no sale ni oscura ni
+    /// sobreexpuesta en la transmisión. Solo guarda un número; no cuesta nada por cuadro.
+    /// </summary>
+    public void SetSdrWhiteLevel(float nits) => Invoke(() =>
+    {
+        if (nits < 80f || nits > 480f || Math.Abs(nits - _sdrWhite) < 0.5f) return;
+        _sdrWhite = nits;
+        if (IsStarted) obs_set_video_levels(_sdrWhite, HdrPeakNits);
+        Emit(ObsLogLevel.Info, $"[motor] blanco SDR de Windows: {nits:0} nits");
+    });
+
     int ResetVideoCore(VideoSettings v)
     {
         var ovi = VideoInfo(v.Width, v.Height, v.OutputWidth, v.OutputHeight, v.Fps);
@@ -227,6 +246,11 @@ public sealed unsafe class ObsEngine : IDisposable
         Emit(ObsLogLevel.Info, $"[motor] video {v.Width}x{v.Height} → {v.OutputWidth}x{v.OutputHeight} @ {v.Fps} fps: {(rv == 0 ? "ok" : rv.ToString())} ({sw.ElapsedMilliseconds} ms)");
         if (rv == OBS_VIDEO_SUCCESS)
         {
+            // Lo mismo que hace OBS Studio después de obs_reset_video (OBSBasic::ResetVideo, valores de fábrica 300 y 1000).
+            // Sin esto el nivel de blanco queda en 0: en un monitor en HDR la vista previa se dibuja en scRGB multiplicando
+            // por blanco/80 = 0 y TODO sale negro (PC de Adrián, AMD + HDR, beta 8). En SDR no cambia nada; costo cero.
+            obs_set_video_levels(_sdrWhite, HdrPeakNits);
+            Emit(ObsLogLevel.Info, $"[motor] niveles de video: blanco SDR {obs_get_video_sdr_white_level():0} nits, pico HDR {HdrPeakNits:0} nits");
             Video = v;
             CanvasWidth = v.Width;
             CanvasHeight = v.Height;
