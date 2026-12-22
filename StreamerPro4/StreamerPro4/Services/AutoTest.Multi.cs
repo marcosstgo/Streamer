@@ -41,7 +41,7 @@ public sealed partial class AutoTest
             var w = _window.OpenSettings(modal: false);
             await Task.Delay(800);
             w.Show();
-            await Screenshot.SaveSettledAsync(w, Path.Combine(_o.OutDir, "71-ajustes-mas-destinos.png"));
+            await Screenshot.SaveSettledAsync(w, Path.Combine(_o.OutDir, "varios-02-ajustes.png"));
             w.Close();
 
             var t0 = DateTime.Now;
@@ -58,7 +58,7 @@ public sealed partial class AutoTest
             r["extras"] = snap.Select(x => new { nombre = x.Name, estado = x.State.ToString(), bytes = x.Bytes, codificador = x.Encoder }).ToList();
             r["subida"] = _vm.UploadText;
             AppLog.Info($"Autotest varios destinos: {JsonSerializer.Serialize(r)}");
-            await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "70-varios-destinos.png"));
+            await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "varios-01-en-vivo.png"));
 
             if (snap.Count != 1) _failures.Add($"varios destinos: {snap.Count} destinos extra en vivo (tenía que ser 1)");
             foreach (var x in snap)

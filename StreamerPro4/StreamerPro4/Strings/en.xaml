@@ -383,7 +383,7 @@
     <sys:String x:Key="s.multi.act.caido">{0} dropped ({1}); the others are still live</sys:String>
     <sys:String x:Key="s.multi.principal.caida">{0} dropped ({1}). The other destinations are still live: press Retry.</sys:String>
     <sys:String x:Key="s.multi.sinfuente">no other destination is live</sys:String>
-    <sys:String x:Key="s.aj.multi">More destinations</sys:String>
+    <sys:String x:Key="s.aj.multi">MORE DESTINATIONS</sys:String>
     <sys:String x:Key="s.aj.multi.sub">The same video goes to all of them at once and is encoded only once: your graphics card does no extra work, only your upload adds up. Up to 3 destinations in total.</sys:String>
     <sys:String x:Key="s.aj.multi.agregar">+ Add destination</sys:String>
     <sys:String x:Key="s.aj.multi.max">You already have 3 destinations, the maximum.</sys:String>

@@ -383,7 +383,7 @@
     <sys:String x:Key="s.multi.act.caido">{0} se cayó ({1}); los demás siguen en vivo</sys:String>
     <sys:String x:Key="s.multi.principal.caida">{0} se cayó ({1}). Los otros destinos siguen en vivo: dale a Reintentar.</sys:String>
     <sys:String x:Key="s.multi.sinfuente">no hay otro destino en vivo</sys:String>
-    <sys:String x:Key="s.aj.multi">Más destinos</sys:String>
+    <sys:String x:Key="s.aj.multi">MÁS DESTINOS</sys:String>
     <sys:String x:Key="s.aj.multi.sub">El mismo video sale a todos a la vez y se codifica una sola vez: la tarjeta no trabaja más, solo se suma tu subida. Hasta 3 destinos en total.</sys:String>
     <sys:String x:Key="s.aj.multi.agregar">+ Agregar destino</sys:String>
     <sys:String x:Key="s.aj.multi.max">Ya tienes 3 destinos, el máximo.</sys:String>
