@@ -13,6 +13,7 @@
   pantallas o al volver a la app. Sin HDR no cambia nada.
 - Créditos: «Tecnología» muestra la versión del motor de OBS que está corriendo (se actualiza sola al cambiar de OBS) y
   menciona RTMPS y la conversión de pantallas con HDR.
+- Créditos: los probadores en el Equipo (Marco Antonio, Adrián Yaziel y Loann Javier).
 - Vista previa con dos monitores, uno en HDR y otro no: al pasar la ventana de uno a otro, o al prender o apagar el HDR
   en Windows, la vista previa vuelve a escoger el color correcto (como OBS Studio). Solo ocurre al cambiar de monitor,
   no gasta nada mientras se transmite.
