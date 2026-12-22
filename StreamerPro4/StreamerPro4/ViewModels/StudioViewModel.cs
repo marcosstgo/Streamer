@@ -729,8 +729,12 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Engine == null || EngineState != EngineState.Ready) return;
         // Solo las capturas de Monitor que salen al aire: la escena en programa y visibles (hallazgo de Codex en #18:
         // una escena guardada o una fuente oculta no debe cambiar el brillo).
-        var captured = Scenes.Where(s => s.IsProgram).SelectMany(s => s.Sources).Select(x => x.Config)
-            .Where(c => c.Visible && c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
+        // Cada lienzo con su visibilidad: en «Vertical» solo cuenta lo visible en el vertical, y al revés.
+        bool h = Format.HasHorizontal(), v = Format.HasVertical();
+        var captured = Scenes.Where(s => s.IsProgram).SelectMany(s => s.Sources)
+            .Where(x => x.Config.Visible && (h || (v && (x.VConfig?.Visible ?? true))))
+            .Select(x => x.Config)
+            .Where(c => c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
             .Select(c => c.Settings["monitor_id"]).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
         string key = string.Join("|", captured);
         if (onlyIfCapturesChanged && key == _sdrCapturesKey) return;
