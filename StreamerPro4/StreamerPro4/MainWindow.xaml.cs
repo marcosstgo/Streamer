@@ -67,13 +67,14 @@ public partial class MainWindow : Window
         };
         // Al pasar a otro monitor (uno puede estar en HDR y el otro no), la vista previa vuelve a mirar el color.
         // Solo cuando cambia el monitor, no en cada píxel que se mueve la ventana.
+        // Se mira el monitor de cada vista previa (su ventana hija), no el de la ventana principal: con horizontal + vertical
+        // cada una puede cruzar en un momento distinto (D3D11 de OBS escoge el color por la ventana de la cadena).
         LocationChanged += (_, _) =>
         {
-            IntPtr mon = MonitorFromWindow(new WindowInteropHelper(this).Handle, MONITOR_DEFAULTTONEAREST);
-            if (mon == _lastMonitor) return;
-            bool first = _lastMonitor == IntPtr.Zero;
-            _lastMonitor = mon;
-            if (!first) _vm.RefreshPreviewColorSpace();
+            IntPtr h = Mon(Vista.Handle), v = Mon(VistaVertical.Handle);
+            if (h == _lastMonitorH && v == _lastMonitorV) return;
+            _lastMonitorH = h; _lastMonitorV = v;
+            _vm.RefreshPreviewColorSpace();
         };
         Loaded += async (_, _) =>
         {
@@ -440,8 +441,9 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    IntPtr _lastMonitor;
+    IntPtr _lastMonitorH, _lastMonitorV;
     const uint MONITOR_DEFAULTTONEAREST = 2;
+    static IntPtr Mon(IntPtr hwnd) => hwnd == IntPtr.Zero ? IntPtr.Zero : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
