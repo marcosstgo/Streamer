@@ -206,7 +206,7 @@ public class CaptureTests
         var g = Game();
         var w = GameHookWatch.WindowReplacement(g, "RobloxPlayerBeta.exe")!;
         Assert.Equal(SourceKind.Window, w.Kind);
-        Assert.NotEqual(g.Id, w.Id);
+        Assert.Equal(g.Id, w.Id); // el Stream Deck («Fuente») y el vertical apuntan por Id
         Assert.Equal("Roblox", w.Name);
         Assert.False(w.Visible);
         Assert.Same(g.Transform, w.Transform);
@@ -246,9 +246,10 @@ public class CaptureTests
         Assert.Equal(1, r.Index);
         Assert.Equal(new[] { top, r.New, bottom }, scene.Sources);
         Assert.DoesNotContain(scene.Sources, s => s.Kind == SourceKind.Game);
+        Assert.Equal(g.Id, r.New.Id);
         var v = scene.Vertical!.Get(r.New.Id)!;
         Assert.False(v.Fill);
-        Assert.Null(scene.Vertical.Get(g.Id));
+        Assert.Equal(2, scene.Vertical.Items.Count);
         Assert.NotNull(scene.Vertical.Get(top.Id));
         Assert.Null(GameHookWatch.ReplaceInScene(scene, "no-existe", null));
     }

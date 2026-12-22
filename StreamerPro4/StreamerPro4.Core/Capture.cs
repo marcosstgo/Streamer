@@ -184,7 +184,7 @@ public sealed class GameHookWatch
 
     /// <summary>
     /// La fuente Ventana que reemplaza a la Juego: la misma ventana (o .exe), con WGC (BitBlt da negro en juegos DirectX),
-    /// mismo nombre, ojo, posición, tamaño, estilo y color. Sin cursor, como la Juego. null si no se sabe qué ventana.
+    /// mismo Id, nombre, ojo, posición, tamaño, estilo y color. Sin cursor, como la Juego. null si no se sabe qué ventana.
     /// </summary>
     public static SourceConfig? WindowReplacement(SourceConfig game, string? exe)
     {
@@ -194,6 +194,8 @@ public sealed class GameHookWatch
         bool onlyExe = !(game.Settings.TryGetValue("window", out var w) && !string.IsNullOrWhiteSpace(w));
         var c = new SourceConfig
         {
+            // El mismo Id: lo que apunta a la fuente por Id (acción «Fuente» del Stream Deck, acomodo vertical) sigue sirviendo.
+            Id = game.Id,
             Kind = SourceKind.Window,
             Name = game.Name,
             Visible = game.Visible,
@@ -225,8 +227,7 @@ public sealed class GameHookWatch
         if (i < 0) return null;
         var repl = WindowReplacement(scene.Sources[i], exe);
         if (repl == null) return null;
-        scene.Sources[i] = repl;
-        if (scene.Vertical?.Get(gameId) is { } v) v.SourceId = repl.Id;
+        scene.Sources[i] = repl; // mismo Id: el acomodo vertical (VerticalItem.SourceId) sigue apuntando a ella
         return (repl, i);
     }
 }
