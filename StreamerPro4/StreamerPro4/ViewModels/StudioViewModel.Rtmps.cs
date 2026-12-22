@@ -74,8 +74,18 @@ public partial class StudioViewModel
         if (rtmp == null) return false;
         var req = _verticalReq with { Server = rtmp };
         NoteRtmpFallback(L.T("s.cod.salida.v"), _verticalReq.Server, rtmp, stream.ReadLastError());
+        int session = _liveSession;
         await Task.Run(stream.Stop);
+        // Si se pidió TERMINAR mientras se paraba la salida RTMPS, no se arranca el respaldo (hallazgo de Codex en #15).
+        if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping)
+        {
+            AppLog.Info("Respaldo RTMP del vertical: se terminó la transmisión antes de reintentar; no lo arranco");
+            return true;
+        }
         await StartVerticalAlongsideAsync(req);
+        // Y si se terminó mientras arrancaba, el vertical nuevo no se queda prendido solo (igual que TryRescueVerticalAsync).
+        if (LiveState is LiveState.Idle or LiveState.Stopping) await StopVerticalAsync();
+        else if (session != _liveSession) AppLog.Info("Respaldo RTMP del vertical: empezó otra transmisión mientras reconectaba; el vertical queda con ella");
         return true;
     }
 
