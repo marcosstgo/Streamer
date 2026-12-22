@@ -167,14 +167,18 @@ public partial class StudioViewModel
         _pendingExtras.Clear();
     }
 
-    void StartExtra(ExtraOutput ex, ObsStream source, StreamRequest req)
+    void StartExtra(ExtraOutput ex, ObsStream source, StreamRequest req) =>
+        RunExtraStart(ex, req, () => ex.Stream.StartShared(req, source));
+
+    /// <summary>Arranca un extra en segundo plano (compartiendo, o con codificador propio si rescata al grupo).</summary>
+    void RunExtraStart(ExtraOutput ex, StreamRequest req, Func<bool> start)
     {
         ex.Row.State = DestinationState.Connecting;
         ex.Row.Detail = null;
         ex.Busy = true;
         ex.Stream.Events.Clear(); // avisos de la salida anterior (ya parada): no son de esta
         int session = _liveSession;
-        _ = Task.Run(() => ex.Stream.StartShared(req, source)).ContinueWith(t =>
+        _ = Task.Run(start).ContinueWith(t =>
         {
             void After()
             {
@@ -293,6 +297,32 @@ public partial class StudioViewModel
 
     void TryReattach(ExtraOutput ex, double now)
     {
+        // La principal ya está caída: nadie más va a crear el codificador nuevo. El primer extra que lo note arranca con
+        // x264 propio (como haría la principal) y los demás se enganchan a él.
+        if (_primaryDown && EncoderChoice.IsHardware(ex.FailedEncoderId ?? "") && !_extras.Any(e => e != ex && e.Busy))
+        {
+            var other = _extras.FirstOrDefault(e => e != ex && e.Row.State == DestinationState.Live && e.Stream.IsActive && e.Stream.EncoderId != ex.FailedEncoderId);
+            if (other != null)
+            {
+                AppLog.Info($"Destino extra {ex.Dest.Platform}: me engancho al codificador nuevo de {other.Dest.Platform} ({other.Stream.EncoderId})");
+                ex.FailedEncoderId = null;
+                StartExtra(ex, other.Stream, ex.Req);
+                return;
+            }
+            if (!_extras.Any(e => e != ex && e.FailedEncoderId == null && e.Row.State is DestinationState.Connecting))
+            {
+                string failed = ex.FailedEncoderId!;
+                var xreq = ex.Req with { EncoderPreference = EncoderChoice.PrefX264, ForceEncoderId = null };
+                string msg = L.F("s.cod.respaldo.vivo", ex.Row.Name, EncoderChoice.Vendor(failed));
+                EncoderFallbacks.Add($"{ex.Row.Name}: {failed} falló en vivo → obs_x264");
+                NoteEncoderFallback($"{ex.Row.Name}: {failed} falló en vivo con la principal caída; reconecto con obs_x264", live: true);
+                AddActivity(msg, "warn");
+                Banner = msg;
+                ex.FailedEncoderId = null;
+                RunExtraStart(ex, xreq, () => ex.Stream.Start(xreq));
+                return;
+            }
+        }
         // La principal ya va con otro codificador (x264 de respaldo): se engancha a ese.
         if (!_primaryDown && !_primaryRescueBusy && _stream is { IsActive: true } p && p.EncoderId != ex.FailedEncoderId)
         {
