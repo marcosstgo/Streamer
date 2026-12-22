@@ -428,9 +428,10 @@ public partial class StudioViewModel
         _pendingExtras.Clear();
         _primaryDown = false;
         _statsStream = null;
-        if (all.Count > 0) await Task.WhenAll(all.Select(e => Task.Run(() => { e.Stream.Stop(); e.Stream.Dispose(); })));
+        // Las filas se rehacen ANTES de esperar: si mientras se sueltan empieza otra transmisión, sus filas no se tocan.
         UploadText = "";
         BuildIdleRows();
+        if (all.Count > 0) await Task.WhenAll(all.Select(e => Task.Run(() => { e.Stream.Stop(); e.Stream.Dispose(); })));
     }
 
     void OnMainLive()
