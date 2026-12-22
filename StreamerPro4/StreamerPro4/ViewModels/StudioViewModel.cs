@@ -244,6 +244,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         ApplyDucking();
 
         EngineState = EngineState.Ready;
+        RefreshSdrWhite();
         UpdateActionKeys();
         Raise(nameof(StatusText));
         Raise(nameof(EngineText));
@@ -720,6 +721,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public void ResizePreview(int width, int height) => _display?.Resize(width, height);
 
     /// <summary>Monitor distinto o pantallas cambiadas (HDR): las dos vistas previas vuelven a mirar el espacio de color.</summary>
+    /// <summary>Vuelve a leer el «Brillo del contenido SDR» de Windows (solo importa con una pantalla en HDR).</summary>
+    public void RefreshSdrWhite()
+    {
+        if (Engine == null || EngineState != EngineState.Ready) return;
+        if (Services.SdrWhite.Read() is float nits) Engine.SetSdrWhiteLevel(nits);
+    }
+
     public void RefreshPreviewColorSpace()
     {
         _display?.UpdateColorSpace();

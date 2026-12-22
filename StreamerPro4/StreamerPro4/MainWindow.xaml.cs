@@ -65,6 +65,8 @@ public partial class MainWindow : Window
             WindowStyling.ApplyDark(this);
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndHook);
         };
+        // Al volver a la app (por ejemplo, de mover el «Brillo del contenido SDR» en Configuración de Windows).
+        Activated += (_, _) => _vm.RefreshSdrWhite();
         // Al pasar a otro monitor (uno puede estar en HDR y el otro no), la vista previa vuelve a mirar el color.
         // Solo cuando cambia el monitor, no en cada píxel que se mueve la ventana.
         // Se mira el monitor de cada vista previa (su ventana hija), no el de la ventana principal: con horizontal + vertical
@@ -423,7 +425,7 @@ public partial class MainWindow : Window
     {
         const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A, WM_DISPLAYCHANGE = 0x007E;
         // Windows cambió las pantallas (resolución, HDR prendido o apagado): como OBS Studio, recalcular el color.
-        if (msg == WM_DISPLAYCHANGE) _vm.RefreshPreviewColorSpace();
+        if (msg == WM_DISPLAYCHANGE) { _vm.RefreshPreviewColorSpace(); _vm.RefreshSdrWhite(); }
         if (msg == WM_MOUSEWHEEL)
         {
             // La rueda llega a la ventana con el foco: si el ratón está sobre una vista previa, es para ella (acercar).
