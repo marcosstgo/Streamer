@@ -13,7 +13,7 @@ namespace StreamerPro4.Services;
 /// </summary>
 public static class SdrWhite
 {
-    const int QDC_ONLY_ACTIVE_PATHS = 2, PathSize = 72, ModeSize = 64;
+    const int ERROR_INSUFFICIENT_BUFFER = 122, QDC_ONLY_ACTIVE_PATHS = 2, PathSize = 72, ModeSize = 64;
     const int GET_SOURCE_NAME = 1, GET_ADVANCED_COLOR_INFO = 9, GET_SDR_WHITE_LEVEL = 11;
 
     [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPaths, out uint numModes);
@@ -32,10 +32,19 @@ public static class SdrWhite
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
-            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out uint np, out uint nm) != 0 || np == 0) return null;
-            var paths = new byte[np * PathSize];
-            var modes = new byte[nm * ModeSize];
-            if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref np, paths, ref nm, modes, IntPtr.Zero) != 0) return null;
+            // Si una pantalla se conecta entre las dos llamadas, Windows contesta ERROR_INSUFFICIENT_BUFFER: se vuelve a pedir
+            // el tamaño (como recomienda la documentación de QueryDisplayConfig), hasta 3 veces.
+            uint np = 0, nm = 0;
+            byte[] paths = Array.Empty<byte>(), modes = Array.Empty<byte>();
+            int rc = ERROR_INSUFFICIENT_BUFFER;
+            for (int intento = 0; intento < 3 && rc == ERROR_INSUFFICIENT_BUFFER; intento++)
+            {
+                if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out np, out nm) != 0 || np == 0) return null;
+                paths = new byte[np * PathSize];
+                modes = new byte[nm * ModeSize];
+                rc = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref np, paths, ref nm, modes, IntPtr.Zero);
+            }
+            if (rc != 0) return null;
             var levels = new List<(bool, float)>();
             for (int i = 0; i < np; i++)
             {
