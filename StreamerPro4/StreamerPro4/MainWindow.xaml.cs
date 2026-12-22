@@ -229,7 +229,7 @@ public partial class MainWindow : Window
         return w;
     }
 
-    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow { Owner = this }.ShowDialog();
+    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow(_vm.Engine?.Version) { Owner = this }.ShowDialog();
 
     void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
 

@@ -11,6 +11,8 @@
   HDR y lo usa para pasar la captura a la transmisión. Así el blanco de Windows es el blanco de la transmisión: ni
   quemado ni oscuro (el problema que se ve al compartir pantalla con HDR en Discord). Se vuelve a leer al cambiar las
   pantallas o al volver a la app. Sin HDR no cambia nada.
+- Créditos: «Tecnología» muestra la versión del motor de OBS que está corriendo (se actualiza sola al cambiar de OBS) y
+  menciona RTMPS y la conversión de pantallas con HDR.
 - Vista previa con dos monitores, uno en HDR y otro no: al pasar la ventana de uno a otro, o al prender o apagar el HDR
   en Windows, la vista previa vuelve a escoger el color correcto (como OBS Studio). Solo ocurre al cambiar de monitor,
   no gasta nada mientras se transmite.

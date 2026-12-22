@@ -230,7 +230,7 @@
     <sys:String x:Key="s.cred.claude">Code, architecture and automated tests with Claude Code</sys:String>
     <sys:String x:Key="s.cred.corillo">Puerto Rico's streaming community and platform · corillo.live</sys:String>
     <sys:String x:Key="s.cred.tecnologia">TECHNOLOGY</sys:String>
-    <sys:String x:Key="s.cred.obs">Capture, compositing, encoding and RTMP. The official package is used unmodified. Streamer Pro is not affiliated with the OBS project.</sys:String>
+    <sys:String x:Key="s.cred.obs">Capture, compositing, encoding, RTMP and RTMPS, and HDR display conversion. The official package is used unmodified. Streamer Pro is not affiliated with the OBS project.</sys:String>
     <sys:String x:Key="s.cred.ffmpeg">Video decoding and AAC audio (bundled with OBS)</sys:String>
     <sys:String x:Key="s.cred.mediamtx">Corillo's media server and automated tests</sys:String>
     <sys:String x:Key="s.cred.dotnet">The app's interface</sys:String>
