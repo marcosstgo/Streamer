@@ -285,6 +285,7 @@ public partial class StudioViewModel
         {
             ex.Row.State = DestinationState.Failed;
             ex.Row.Detail = L.T("s.multi.sinfuente");
+            EndIfNothingLive(); // si era el último destino (la principal caída), se termina la sesión
             return;
         }
         StartExtra(ex, source, req);

@@ -125,6 +125,7 @@ public partial class SettingsWindow
     void NuevoPlataforma_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (NewPlatform is not { } p) return;
+        NuevaClave.Clear(); // la clave escrita era de la otra plataforma: nunca se guarda en esta
         PanelNuevoServidor.Visibility = p.ServerEditable ? Visibility.Visible : Visibility.Collapsed;
         NuevoServidor.Text = p.Id == Platforms.Kick ? p.Server : "";
         PanelNuevoCanal.Visibility = p.UsesChannel ? Visibility.Visible : Visibility.Collapsed;
