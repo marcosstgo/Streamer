@@ -3,6 +3,10 @@
 ## [Sin publicar] (Streamer Pro 4)
 
 ### Arreglado
+- **Pantalla negra con el monitor en HDR** (todo negro, hasta una imagen; visto en una AMD RX 7900 GRE con HDR): la app
+  no le ponía a libobs el nivel de blanco SDR y quedaba en 0, y en HDR la vista previa se dibuja multiplicando por él.
+  Ahora pone los mismos valores que OBS Studio (300 y 1000 nits). En monitores SDR no cambia nada. La prueba automática
+  lo comprueba.
 - Vertical a Corillo con el puerto 1936 bloqueado: si se toca **Terminar** justo mientras se pasa a RTMP, el vertical ya
   no se queda transmitiendo solo (hallazgo de Codex en #15).
 - Aviso «Cambiar a Ventana»: también reconoce fuentes Juego cuyo nombre trae `'] ` (hallazgo de DeepSeek).

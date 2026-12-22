@@ -92,6 +92,9 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_initialized();
     [DllImport(Lib)] public static extern void obs_add_data_path([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
     [DllImport(Lib)] public static extern int obs_reset_video(ref obs_video_info ovi);
+    /// <summary>Nivel de blanco SDR y pico nominal HDR en nits. Sin llamarla quedan en 0 (libobs no les pone valor).</summary>
+    [DllImport(Lib)] public static extern void obs_set_video_levels(float sdrWhiteLevel, float hdrNominalPeakLevel);
+    [DllImport(Lib)] public static extern float obs_get_video_sdr_white_level();
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool obs_get_video_info(out obs_video_info ovi);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
