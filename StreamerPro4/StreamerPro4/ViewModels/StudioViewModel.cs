@@ -722,14 +722,22 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     /// <summary>Monitor distinto o pantallas cambiadas (HDR): las dos vistas previas vuelven a mirar el espacio de color.</summary>
     /// <summary>Vuelve a leer el «Brillo del contenido SDR» de Windows (solo importa con una pantalla en HDR).</summary>
-    public void RefreshSdrWhite()
+    /// <param name="onlyIfCapturesChanged">true = solo si cambiaron las pantallas que salen al aire (lo llama Save en
+    /// cada cambio; así no se le pregunta a Windows por mover un deslizador).</param>
+    public void RefreshSdrWhite(bool onlyIfCapturesChanged = false)
     {
         if (Engine == null || EngineState != EngineState.Ready) return;
-        var captured = Scenes.SelectMany(s => s.Sources).Select(x => x.Config)
-            .Where(c => c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
-            .Select(c => c.Settings["monitor_id"]).Distinct().ToList();
+        // Solo las capturas de Monitor que salen al aire: la escena en programa y visibles (hallazgo de Codex en #18:
+        // una escena guardada o una fuente oculta no debe cambiar el brillo).
+        var captured = Scenes.Where(s => s.IsProgram).SelectMany(s => s.Sources).Select(x => x.Config)
+            .Where(c => c.Visible && c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
+            .Select(c => c.Settings["monitor_id"]).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        string key = string.Join("|", captured);
+        if (onlyIfCapturesChanged && key == _sdrCapturesKey) return;
+        _sdrCapturesKey = key;
         if (Services.SdrWhite.Read(captured) is float nits) Engine.SetSdrWhiteLevel(nits);
     }
+    string? _sdrCapturesKey;
 
     public void RefreshPreviewColorSpace()
     {
@@ -812,6 +820,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         try { Store?.SaveScenes(Collection); }
         catch (Exception ex) { AppLog.Error("No se pudieron guardar las escenas", ex); }
+        // Cambió la escena o sus fuentes: si cambiaron las pantallas que salen al aire, el brillo SDR se vuelve a escoger.
+        RefreshSdrWhite(onlyIfCapturesChanged: true);
     }
 
     // ================================================================ transmisión
