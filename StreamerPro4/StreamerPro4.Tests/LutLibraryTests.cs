@@ -136,4 +136,20 @@ public class LutLibraryTests
         Assert.Equal(2, ok.Size);
         Assert.Equal(1f, ok.Data[3]);
     }
+
+    [Fact]
+    public void Cubo_binario_no_echa_sus_bytes_al_mensaje()
+    {
+        // Un archivo binario con nombre .cube (como trae alguna cámara): se dice que es binario, sin copiar los \0.
+        var bin = Assert.Throws<FormatException>(() => CubeLut.Parse(new StringReader("  \0\0\0\0\u0001\0\u0010?QL^9w\u0011\uFFFD:\n0 0 0\n")));
+        Assert.Contains("binario", bin.Message);
+        Assert.False(bin.Message.Contains('\0'));
+
+        // Un número roto muy largo: el mensaje lo corta y sin caracteres de control.
+        string basura = "9" + new string('\u0007', 10) + new string('a', 5000);   // empieza con número: no es palabra clave
+        var largo = Assert.Throws<FormatException>(() => CubeLut.Parse(new StringReader("LUT_3D_SIZE 2\n" + basura + " 0 0\n")));
+        Assert.True(largo.Message.Length < 120, $"mensaje de {largo.Message.Length} caracteres");
+        Assert.False(largo.Message.Any(char.IsControl));
+        Assert.Contains("«9??????????" + new string('a', 13) + "…»", largo.Message);
+    }
 }

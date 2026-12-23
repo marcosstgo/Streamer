@@ -188,6 +188,8 @@ public sealed class CubeLut
         while ((line = reader.ReadLine()) != null)
         {
             var t = line.Trim();
+            // Un archivo binario con nombre .cube: se para aquí, sin echar sus bytes (con \0) al registro.
+            if (t.Contains('\0')) throw new FormatException("el archivo no es un .cube de texto (parece binario)");
             if (t.Length == 0 || t[0] == '#') continue;
             if (char.IsLetter(t[0]))
             {
@@ -212,7 +214,7 @@ public sealed class CubeLut
                 int end = rest.IndexOfAny(' ', '\t');
                 var num = end < 0 ? rest : rest[..end];
                 if (!float.TryParse(num, NumberStyles.Float, CultureInfo.InvariantCulture, out float v))
-                    throw new FormatException($"el .cube tiene un número que no se entiende: «{num.ToString()}»");
+                    throw new FormatException($"el .cube tiene un número que no se entiende: «{Muestra(num)}»");
                 values.Add(v);
                 got++;
                 rest = end < 0 ? ReadOnlySpan<char>.Empty : rest[end..];
@@ -228,6 +230,16 @@ public sealed class CubeLut
         var lut = new CubeLut(size, values.ToArray(), is1D) { Title = title };
         for (int k = 0; k < 3; k++) { lut.DomainMin[k] = dmin[k]; lut.DomainMax[k] = dmax[k]; }
         return lut;
+    }
+
+    /// <summary>Un trozo corto del texto para el mensaje de error, sin caracteres de control (que no ensucie el registro).</summary>
+    static string Muestra(ReadOnlySpan<char> s)
+    {
+        const int Max = 24;
+        var sb = new StringBuilder(Max + 1);
+        foreach (char c in s.Length > Max ? s[..Max] : s) sb.Append(char.IsControl(c) || c == '\uFFFD' ? '?' : c);
+        if (s.Length > Max) sb.Append('…');
+        return sb.ToString();
     }
 
     public static CubeLut Load(string path)
