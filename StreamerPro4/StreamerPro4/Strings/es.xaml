@@ -119,6 +119,7 @@
     <sys:String x:Key="s.act.listo">Motor listo (libobs {0})</sys:String>
     <sys:String x:Key="s.act.escenanueva">Escena «{0}» creada</sys:String>
     <sys:String x:Key="s.act.fuentenueva">Fuente «{0}» agregada</sys:String>
+    <sys:String x:Key="s.act.vescondida">«{0}» no sale en el vertical para no tapar lo que ya estaba · toca el ojo en el vertical para ponerla</sys:String>
     <sys:String x:Key="s.act.audionuevo">Audio «{0}» agregado al mezclador</sys:String>
     <sys:String x:Key="s.act.bajar.on">Bajar el audio cuando hablo: prendido ({0} dB)</sys:String>
     <sys:String x:Key="s.act.bajar.off">Bajar el audio cuando hablo: apagado</sys:String>

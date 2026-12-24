@@ -482,6 +482,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         RefreshDetails();
         Save();
         AddActivity(L.F("s.act.fuentenueva", cfg.Name), "info");
+        // Lo grande que entra con el sitio del juego ya ocupado empieza escondido en el vertical (no tapa lo que había):
+        // decirlo, porque si no parece que el video no abrió en el vertical.
+        if (_vCanvas != null && vm.VConfig is { Visible: false }) AddActivity(L.F("s.act.vescondida", cfg.Name), "warn");
         MaybeShowMonitorHint(cfg);
     }
 

@@ -119,6 +119,7 @@
     <sys:String x:Key="s.act.listo">Engine ready (libobs {0})</sys:String>
     <sys:String x:Key="s.act.escenanueva">Scene “{0}” created</sys:String>
     <sys:String x:Key="s.act.fuentenueva">Source “{0}” added</sys:String>
+    <sys:String x:Key="s.act.vescondida">“{0}” is hidden in vertical so it doesn’t cover what was there · tap the eye in vertical to show it</sys:String>
     <sys:String x:Key="s.act.audionuevo">Audio “{0}” added to the mixer</sys:String>
     <sys:String x:Key="s.act.bajar.on">Lower audio when I talk: on ({0} dB)</sys:String>
     <sys:String x:Key="s.act.bajar.off">Lower audio when I talk: off</sys:String>
