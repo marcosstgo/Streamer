@@ -383,11 +383,26 @@ public sealed partial class AutoTest
         var after = _vm.VisibleRect(cam);
         if (Math.Abs(after.X - snapped.X) > 0.01) _failures.Add("tiradores: un clic sin arrastrar movió la fuente");
 
+        // Windows le quita el ratón a mitad de arrastre (Alt+Tab, una ventana que sale): el arrastre termina donde se ve,
+        // y pasar el ratón después ya no mueve la fuente (antes se quedaba pegada al ratón sin apretar nada).
+        var (lx0, ly0) = ed.CanvasToScreen(after.CenterX, after.CenterY);
+        var (lx1, ly1) = ed.CanvasToScreen(after.CenterX - 200, after.CenterY + 100);
+        ed.SimulateDrag(lx0, ly0, lx1, ly1, shift: false, captureLost: true);
+        await Task.Delay(300);
+        var lost = _vm.VisibleRect(cam);
+        var (hx, hy) = ed.CanvasToScreen(lost.CenterX + 150, lost.CenterY - 80);
+        ed.SimulateHover(hx, hy);
+        var hovered = _vm.VisibleRect(cam);
+        bool stuck = Math.Abs(hovered.X - lost.X) > 0.01 || Math.Abs(hovered.Y - lost.Y) > 0.01;
+        h["raton_perdido"] = $"{lost.X - after.X:0.0},{lost.Y - after.Y:0.0} (esperado ≈ -200,100), arrastrando después {ed.Dragging}, se pegó al ratón {stuck}";
+        if (lost.X - after.X > -150 || lost.Y - after.Y < 50) _failures.Add($"tiradores: al perder el ratón no quedó donde se veía ({h["raton_perdido"]})");
+        if (ed.Dragging || stuck) _failures.Add($"tiradores: al perder el ratón el arrastre siguió ({h["raton_perdido"]})");
+
         _vm.ApplyTemplate(cam, LayoutTemplate.BottomRight);
         ed.ForceShow = false;
         ed.Refresh();
         await Task.Delay(300);
-        AppLog.Info($"Autotest tiradores: mover {h["mover"]}; agrandar {h["agrandar"]}; libre {h["libre"]}; centro {h["pegar_centro"]}");
+        AppLog.Info($"Autotest tiradores: mover {h["mover"]}; agrandar {h["agrandar"]}; libre {h["libre"]}; centro {h["pegar_centro"]}; ratón perdido {h["raton_perdido"]}");
     }
 
     /// <summary>
