@@ -472,6 +472,16 @@ public sealed partial class AutoTest
         double without = await Level(noise, 2.0);
         noise.NoiseSuppression = true;
         double noiseCut = Math.Round(without - withFilter, 1);
+        // En la máquina de GitHub, a veces el filtro recién prendido todavía no hace efecto en la ventana medida
+        // (2 de 17 corridas: quitó 2 y 5.4 dB; lo normal son ~60). Se mide otra vez, con más espera, antes de fallar.
+        if (noiseCut < 6)
+        {
+            mix["ruido_primera_medida_db"] = noiseCut;
+            await Task.Delay(1500);
+            withFilter = await Level(noise, 2.0);
+            noiseCut = Math.Round(without - withFilter, 1);
+            AppLog.Info($"Autotest mezcla: la primera medida del filtro de ruido dio {mix["ruido_primera_medida_db"]} dB; otra vez: {noiseCut} dB");
+        }
         mix["ruido_sin_filtro_db"] = without;
         mix["ruido_con_filtro_db"] = withFilter;
         mix["ruido_quitado_db"] = noiseCut;
