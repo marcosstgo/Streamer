@@ -130,7 +130,37 @@ public sealed unsafe class ObsStream : IDisposable
         if (video == IntPtr.Zero) { LastError = "el lienzo no tiene video"; return false; }
         obs_encoder_set_video(_venc, video);
         obs_encoder_set_audio(_aenc, obs_get_audio());
+        return StartOutput(req, shared: false);
+    }
 
+    /// <summary>
+    /// «Varias plataformas a la vez»: sale con los codificadores de <paramref name="source"/> (otra salida ya arrancada del
+    /// mismo lienzo), sin codificar otra vez. Toma sus propias referencias (obs_encoder_get_ref) y las suelta al parar, así
+    /// que si la otra salida para, esta sigue. No hay respaldo a x264 aquí: el codificador es del grupo y lo cambia la
+    /// principal; si falla en vivo, esta salida se para con −8 y se vuelve a enganchar al nuevo.
+    /// </summary>
+    public bool StartShared(StreamRequest req, ObsStream source) => _engine.Invoke(() =>
+    {
+        StopCore();
+        FellBack = false;
+        FallbackReason = null;
+        LastError = null;
+        if (ReferenceEquals(source, this) || !source.TryShareEncoders(out var v, out var a))
+        {
+            LastError = "no hay una transmisión con codificador para compartir";
+            return false;
+        }
+        _venc = v; _aenc = a;
+        EncoderId = RequestedEncoderId = source.EncoderId;
+        if (StartOutput(req, shared: true)) return true;
+        ReleaseAll();
+        return false;
+    });
+
+    bool StartOutput(StreamRequest req, bool shared)
+    {
+        string tag = req.Tag ?? "";
+        string encoderId = EncoderId;
         IntPtr sd = new ObsSettings { ["server"] = req.Server, ["key"] = req.StreamKey }.ToData();
         _service = obs_service_create("rtmp_custom", "sp4-servicio" + tag, sd, IntPtr.Zero);
         obs_data_release(sd);
@@ -152,7 +182,7 @@ public sealed unsafe class ObsStream : IDisposable
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
         ConnectSignals();
 
-        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}{(req.DynamicBitrate ? ", bitrate dinámico" : "")}");
+        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId}{(shared ? " (compartido: sin otro codificado)" : "")} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}{(req.DynamicBitrate ? ", bitrate dinámico" : "")}");
         if (!obs_output_start(_output))
         {
             LastError = Str(obs_output_get_last_error(_output)) ?? "obs_output_start falló";

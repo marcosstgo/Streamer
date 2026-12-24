@@ -37,6 +37,12 @@ public sealed class PreviewHost : HwndHost
     public event Action<int, int, bool>? PointerMove;
     public event Action<int, int, bool>? PointerUp;
     public event Action? PointerLeave;
+    /// <summary>
+    /// Windows le quitó el ratón a la vista previa con el botón todavía apretado (Alt+Tab, la tecla Windows, una ventana
+    /// que sale): el botón se suelta en otro lado y aquí nunca llega el «soltar».
+    /// </summary>
+    public event Action? CaptureLost;
+    bool _captured;
     /// <summary>Rueda del ratón (píxeles de la ventana, delta: 120 por paso, positivo = hacia adelante).</summary>
     public event Action<int, int, int>? Wheel;
     /// <summary>Clic derecho (para el menú de la fuente).</summary>
@@ -85,6 +91,7 @@ public sealed class PreviewHost : HwndHost
             {
                 var (x, y) = Point(lParam);
                 SetCapture(hwnd);
+                _captured = true;
                 CtrlDown = (wParam.ToInt64() & MK_CONTROL) != 0;
                 AltDown = GetKeyState(0x12) < 0; // VK_MENU
                 PointerDown?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
@@ -106,6 +113,7 @@ public sealed class PreviewHost : HwndHost
             case WM_LBUTTONUP:
             {
                 var (x, y) = Point(lParam);
+                _captured = false; // antes de soltar: ReleaseCapture manda WM_CAPTURECHANGED aquí mismo
                 ReleaseCapture();
                 PointerUp?.Invoke(x, y, (wParam.ToInt64() & MK_SHIFT) != 0);
                 handled = true;
@@ -127,6 +135,15 @@ public sealed class PreviewHost : HwndHost
                 handled = true;
                 return IntPtr.Zero;
             }
+            case WM_CAPTURECHANGED:
+                // lParam = la ventana que se queda con el ratón. Si no somos nosotros y el botón seguía apretado, el
+                // arrastre se acaba aquí (si no, la fuente se quedaría pegada al ratón sin apretar nada).
+                if (_captured && lParam != hwnd)
+                {
+                    _captured = false;
+                    CaptureLost?.Invoke();
+                }
+                break;
             case WM_MOUSELEAVE:
                 _tracking = false;
                 PointerLeave?.Invoke();
