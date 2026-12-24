@@ -1,7 +1,7 @@
 # Streamer Pro 4
 
 El streamer de Corillo con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva en WPF.
-En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.9** (22-dic-2026: se acabó la vista previa negra con el monitor en HDR, brillo de Windows para la transmisión con HDR, créditos con los probadores). Se actualiza sola.
+En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.10** (24-dic-2026: varias plataformas a la vez, aviso cuando un video entra escondido en el vertical, la fuente ya no se pega al ratón). Se actualiza sola.
 
 ## Probarlo en la PC
 
@@ -24,7 +24,7 @@ no ve los prerelease). Compara con semver completo (`4.0.0-beta.10` > `beta.9`; 
 También está **Buscar actualizaciones** en Créditos.
 
 **Copias de PRUEBA.** Todo build que no sale de una etiqueta `v4*` (el CI de las ramas, `workflow_dispatch`, uno local)
-lleva la versión `4.0.0-beta.9.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
+lleva la versión `4.0.0-beta.10.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
 commit» (también en el título de la ventana). En el comparador va después de la beta publicada y antes de la siguiente:
 al salir `beta.8` se le ofrece la actualización (`UpdateTests.Test_builds_sit_between_the_published_beta_and_the_next`).
 No se usa `beta.8-prueba`: en semver «8-prueba» es texto y quedaría por encima de `beta.8`. Las etiquetas no cambian.

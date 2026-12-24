@@ -1,5 +1,25 @@
 # Changelog
 
+## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Varias plataformas a la vez**: en Ajustes → Más destinos se agregan hasta 2 destinos más (p. ej. Twitch y YouTube además
+  de Corillo). Se codifica una sola vez y se manda a todos: no gasta más tarjeta, solo más subida (se suma). Cada destino
+  enseña su estado y su velocidad; si uno se cae, los demás siguen, y tiene su propio «Reintentar». Solo el horizontal
+  (el vertical sigue con su destino). Con más de un destino se apaga el bitrate dinámico (un destino lento bajaría a
+  todos). Probado en vivo a Corillo y Twitch a la vez.
+
+### Arreglado
+- **Video que no salía en el vertical**: al agregar un video grande con el sitio del juego del vertical ya ocupado, entra
+  escondido en el vertical para no tapar lo que había, pero no se decía y parecía que no abría. Ahora sale un aviso en
+  Actividad con cómo ponerlo (el ojo del vertical).
+- **La fuente ya no se queda pegada al ratón** si Windows le quita el ratón a la vista previa a mitad de arrastre
+  (Alt+Tab, la tecla Windows, una ventana que sale): el arrastre termina donde se ve y se guarda.
+- Un archivo `.cube` que en realidad es binario ya no echa sus bytes al registro: dice que no es un .cube de texto.
+- Ajustes: si un destino extra con clave nueva pasa a ser la plataforma principal, su clave ya no se pierde al guardar
+  (hallazgo de Codex).
+- Prueba automática del filtro de ruido: mide otra vez antes de dar un falso fallo en la máquina de GitHub.
+
 ## [v4.0.0-beta.9] - 2026-12-22 (Streamer Pro 4, beta)
 
 ### Arreglado
