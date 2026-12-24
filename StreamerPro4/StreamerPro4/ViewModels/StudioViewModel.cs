@@ -790,9 +790,12 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             }
         }
         // Claves de los destinos extra (varias plataformas): cada una en su plataforma, nunca en la principal.
+        // Si la plataforma de un extra pasó a ser la principal, su clave escrita se guarda igual (es el mismo sitio),
+        // salvo que en la principal se haya escrito otra o se haya tocado «Borrar»: eso manda (hallazgo de Codex en #22).
         foreach (var (pid, k) in newExtraKeys ?? new Dictionary<string, string>())
         {
-            if (string.IsNullOrEmpty(k) || pid == platformId || !OperatingSystem.IsWindows()) continue;
+            if (string.IsNullOrEmpty(k) || !OperatingSystem.IsWindows()) continue;
+            if (pid == platformId && newKey != null) continue;
             updated.ProtectedKeys[pid] = SecretProtector.Protect(k);
             AppLog.Redactor.AddSecret(k);
         }
