@@ -220,17 +220,34 @@ public partial class MainWindow
             if (_styleSave == null)
             {
                 _styleSave = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-                _styleSave.Tick += (_, _) =>
-                {
-                    _styleSave.Stop();
-                    if (_styleTarget is { } t && _vm.ActiveStyle(t) is { } cur) _vm.SetActiveStyle(t, cur, final: true);
-                    _styleTarget = null;
-                };
+                _styleSave.Tick += (_, _) => FlushStyleSave();
             }
             _styleSave.Stop();
             _styleSave.Start();
         }
         SyncStylePanel();
+    }
+
+    void FlushStyleSave()
+    {
+        _styleSave?.Stop();
+        if (_styleTarget is { } t && _vm.ActiveStyle(t) is { } cur) _vm.SetActiveStyle(t, cur, final: true);
+        _styleTarget = null;
+    }
+
+    /// <summary>
+    /// Al cerrar la app: lo que esperaba su medio segundo para guardarse (estilo, color, acercar) se guarda ya, con el
+    /// motor todavía vivo. Si no, el último ajuste de un deslizador o de la rueda se perdía al reabrir.
+    /// </summary>
+    void FlushPendingSaves()
+    {
+        try
+        {
+            FlushStyleSave();
+            ContenidoColor.FlushSave();
+            _vm.FlushZoomSave();
+        }
+        catch (Exception ex) { AppLog.Error("Al cerrar: no se pudo guardar el último ajuste", ex); }
     }
 
     void EstiloPreset_Click(object sender, RoutedEventArgs e)

@@ -410,6 +410,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         IsEnabled = false;
         SaveBounds();
+        FlushPendingSaves();
         CompositionTarget.Rendering -= OnFrame;
         await DisposeRemoteAsync(); // el control local primero: que nadie mande comandos mientras se cierra
         if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
