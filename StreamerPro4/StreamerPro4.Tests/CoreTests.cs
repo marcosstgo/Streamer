@@ -26,7 +26,7 @@ public class SettingsTests
     public void Defaults_are_Marcos_decisions()
     {
         var s = new AppSettings();
-        Assert.Equal("rtmp://media.corillo.live/live", s.ServerUrl);
+        Assert.Equal("rtmps://media.corillo.live:1936/live", s.ServerUrl);
         Assert.Equal(1920, s.Width);
         Assert.Equal(1080, s.Height);
         Assert.Equal(30, s.Fps);
@@ -230,7 +230,8 @@ public class PlatformTests
         // Ajustes viejos (sin «Platform»): sale igual que antes.
         var s = new AppSettings { ServerUrl = server, Platform = null }.Normalize();
         Assert.Equal(expected, s.Platform);
-        if (server != "") Assert.Equal(StreamTarget.NormalizeServer(server), Platforms.Resolve(s).Server);
+        // El RTMP de siempre de Corillo («live») pasa al RTMPS; lo demás sale igual que antes.
+        if (server != "") Assert.Equal(StreamTarget.UpgradeCorillo(StreamTarget.NormalizeServer(server)), Platforms.Resolve(s).Server);
     }
 
     [Fact]
@@ -240,7 +241,8 @@ public class PlatformTests
         File.WriteAllText(Path.Combine(dir.Path, ConfigStore.SettingsFile), """{ "ServerUrl": "rtmp://media.corillo.live/live", "Channel": "katatonia" }""");
         var s = new ConfigStore(dir.Path).LoadSettings();
         Assert.Equal(Platforms.Corillo, s.Platform);
-        Assert.Equal(("rtmp://media.corillo.live/live", "katatonia"), Platforms.Resolve(s));
+        Assert.Equal(("rtmps://media.corillo.live:1936/live", "katatonia"), Platforms.Resolve(s));
+        Assert.Equal("rtmps://media.corillo.live:1936/live", s.ServerUrl);
         Assert.Equal("katatonia", Platforms.ShortText(s));
     }
 

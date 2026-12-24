@@ -1,0 +1,14 @@
+{
+	// Solo el cliente (sin el SDK de Stream Deck), compilado a build/ para la prueba de punta a punta del CI
+	// (tools/prueba-control.mjs): la prueba usa el mismo código que el plugin.
+	"extends": "@tsconfig/node24/tsconfig.json",
+	"compilerOptions": {
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"outDir": "build",
+		"rootDir": "src",
+		"strict": true,
+		"declaration": false
+	},
+	"files": ["src/cliente.ts"]
+}

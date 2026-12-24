@@ -32,7 +32,7 @@ public sealed partial class StudioViewModel
         return LayoutMath.Visible(box, aspect, s.Config.Transform?.Stretch == true && !circle);
     }
 
-    /// <summary>Acomoda la fuente en libobs según lo guardado (caja y filtro de estilo).</summary>
+    /// <summary>Acomoda la fuente en libobs según lo guardado (caja, recorte del zoom de «Limpia» y filtro de estilo).</summary>
     void ApplyLayout(SourceVM s)
     {
         if (Engine == null || s.Obs == null || s.Item == null || !IsVisual(s.Config)) return;
@@ -40,9 +40,12 @@ public sealed partial class StudioViewModel
         var size = SourceSize(s);
         _laidOutSize[s.Config.Id] = size;
         var style = s.Config.Style is { IsActive: true } st ? st : null;
+        // «Limpia» acercada: el recorte del elemento (gratis, sin filtro). Con forma, el zoom va en el filtro: sin recorte.
+        var crop = CleanZoomCrop(s.Config.Style, style, size);
         if (s.Config.Transform == null && style == null)
         {
             RemoveStyle(s.Config.Id);
+            SetCropIfNeeded(s, crop);
             s.Item.FitToCanvas(); // como siempre
             return;
         }
@@ -51,14 +54,39 @@ public sealed partial class StudioViewModel
         var box = LayoutMath.BoundsFor(visible, style == null ? 0 : LayoutMath.StylePadCanvas(style, visible, size.W, size.H));
         if (style != null) ApplyStyle(s, style, box, cw, ch);
         else RemoveStyle(s.Config.Id);
+        SetCropIfNeeded(s, crop);
         s.Item.SetBox(box.X, box.Y, box.W, box.H, stretch);
+    }
+
+    /// <summary>El recorte del zoom de «Limpia» (sin estilo y acercada); si no, nada.</summary>
+    static (int L, int T, int R, int B) CleanZoomCrop(SourceStyle? st, SourceStyle? active, (int W, int H) size) =>
+        active == null && st is { IsZoomed: true } && size.W > 0 && size.H > 0
+            ? ZoomMath.Crop(size.W, size.H, st.Zoom, st.FocusX, st.FocusY) : (0, 0, 0, 0);
+
+    /// <summary>Recortes puestos por el zoom (para no llamar al motor si nunca hubo recorte).</summary>
+    readonly HashSet<string> _cropped = new();
+
+    void SetCropIfNeeded(SourceVM s, (int L, int T, int R, int B) crop, bool live = false)
+    {
+        bool any = crop.L + crop.T + crop.R + crop.B > 0;
+        if (!any && !_cropped.Contains(s.Config.Id)) return; // nunca se recortó: nada que quitar (ni una llamada de más)
+        if (any) _cropped.Add(s.Config.Id); else _cropped.Remove(s.Config.Id);
+        if (live) _ = s.Item!.SetCropAsync(crop.L, crop.T, crop.R, crop.B);
+        else s.Item!.SetCrop(crop.L, crop.T, crop.R, crop.B);
+    }
+
+    /// <summary>Lo que dibuja el filtro: forma, sombra, borde (grosor ya en píxeles del lienzo), caja y zoom.</summary>
+    static StyleLook MakeLook(SourceStyle st, LayoutRect box, double borderPx)
+    {
+        SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
+        return new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, borderPx, r, g, b, box.W, box.H, st.PadFraction,
+            st.Zoom, st.FocusX, st.FocusY);
     }
 
     void ApplyStyle(SourceVM s, SourceStyle st, LayoutRect box, int canvasW, int canvasH)
     {
-        SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
         // El grosor se guarda pensando en un lienzo de 1080 de alto: en 720p sale proporcional.
-        var look = new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, st.BorderWidth * canvasH / 1080.0, r, g, b, box.W, box.H, st.PadFraction);
+        var look = MakeLook(st, box, st.BorderWidth * canvasH / 1080.0);
         if (_style.TryGetValue(s.Config.Id, out var f) && f.IsAlive) { ObsStyleFilter.Set(f, look); return; }
         f = ObsStyleFilter.Add(Engine!, s.Obs!, look);
         if (f == null)
@@ -81,7 +109,7 @@ public sealed partial class StudioViewModel
         foreach (var sc in Scenes)
             foreach (var s in sc.Sources)
             {
-                if (s.Config.Transform == null && s.Config.Style?.IsActive != true) continue;
+                if (s.Config.Transform == null && s.Config.Style?.IsActive != true && s.Config.Style?.IsZoomed != true) continue;
                 if (s.Obs == null || s.Item == null) continue;
                 var size = SourceSize(s);
                 if (!_laidOutSize.TryGetValue(s.Config.Id, out var last) || last != size) ApplyLayout(s);
@@ -142,11 +170,7 @@ public sealed partial class StudioViewModel
                 var (sw, sh) = SourceSize(p);
                 var box = LayoutMath.BoundsFor(visible, style == null ? 0 : LayoutMath.StylePadCanvas(style, visible, sw, sh));
                 if (style != null && _style.TryGetValue(p.Config.Id, out var f))
-                {
-                    SourceStyle.TryParseColor(style.BorderColor, out byte r, out byte g, out byte b);
-                    ObsStyleFilter.Set(f, new StyleLook(style.IsCircle, style.Radius, style.Shadow, style.Softness, style.Border,
-                        style.BorderWidth * ch / 1080.0, r, g, b, box.W, box.H, style.PadFraction));
-                }
+                    ObsStyleFilter.Set(f, MakeLook(style, box, style.BorderWidth * ch / 1080.0));
                 await p.Item.SetBoxAsync(box.X, box.Y, box.W, box.H, p.Config.Transform?.Stretch == true && style?.IsCircle != true);
             }
         }
@@ -243,6 +267,7 @@ public sealed partial class StudioViewModel
 
     void ReleaseStyles()
     {
+        _cropped.Clear();
         foreach (var f in _style.Values) f.Dispose();
         _style.Clear();
     }

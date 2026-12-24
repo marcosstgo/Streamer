@@ -13,7 +13,7 @@
     <RootNamespace>StreamerPro4</RootNamespace>
     <Product>Streamer Pro 4</Product>
     <Version>4.0.0</Version>
-    <InformationalVersion>4.0.0-beta.4</InformationalVersion>
+    <InformationalVersion>4.0.0-beta.10</InformationalVersion>
     <Company>Corillo</Company>
     <Copyright>© 2026 Marcos Santiago · GPL-3.0-or-later</Copyright>
     <ApplicationIcon>Assets\streamer.ico</ApplicationIcon>
@@ -24,11 +24,32 @@
     <PublishSingleFile>false</PublishSingleFile>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
+  <!--
+    Copias de PRUEBA: todo build que no sale de una etiqueta v4* (CI de ramas, a mano, local) lleva «.prueba.<corrida>»
+    detrás de la beta: 4.0.0-beta.10.prueba.123 es MAYOR que 4.0.0-beta.10 y MENOR que 4.0.0-beta.11 en el comparador del
+    actualizador (UpdateTests lo revisa), así que al salir la siguiente beta se le ofrece. El SDK le pega «+commit».
+    La rama va en el ensamblado (AssemblyMetadata «SP4Prueba») y la app la enseña en naranja. Un -p:InformationalVersion
+    de la línea de comandos (la prueba de actualización del CI) manda sobre esto.
+  -->
+  <PropertyGroup Condition="'$(SP4Oficial)' != 'true' and !$(GITHUB_REF.StartsWith('refs/tags/v4'))">
+    <SP4Prueba>true</SP4Prueba>
+    <SP4Corrida>$(GITHUB_RUN_NUMBER)</SP4Corrida>
+    <SP4Corrida Condition="'$(SP4Corrida)' == ''">0</SP4Corrida>
+    <InformationalVersion>$(InformationalVersion).prueba.$(SP4Corrida)</InformationalVersion>
+    <SP4Rama>$(GITHUB_HEAD_REF)</SP4Rama>
+    <SP4Rama Condition="'$(SP4Rama)' == ''">$(GITHUB_REF_NAME)</SP4Rama>
+    <SP4Rama Condition="'$(SP4Rama)' == ''">local</SP4Rama>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SP4Prueba)' == 'true'">
+    <AssemblyMetadata Include="SP4Prueba" Value="$(SP4Rama)" />
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\streamerpro.png" />
     <Resource Include="Assets\streamer.ico" />
     <None Include="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\Outfit-OFL.txt" />
+    <!-- LUTs incluidos (generados por StreamerPro4.Core/LogCurves.cs; la prueba ColorTests revisa que sean idénticos). -->
+    <None Include="luts\*.cube" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\StreamerPro4.Core\StreamerPro4.Core.csproj" />

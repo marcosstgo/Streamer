@@ -26,16 +26,25 @@ public sealed class AppOptions
     public bool AutoTest { get; private set; }
     /// <summary>--autotest-reopen: abre con los datos que dejó --autotest (sin borrarlos) y revisa que la posición y el estilo se guardaron.</summary>
     public bool AutoTestReopen { get; private set; }
+    /// <summary>--red (con --autotest): en vez del autotest de siempre, la prueba de red (conexión y bitrate dinámico; ver AutoTestRed).</summary>
+    public bool Red { get; private set; }
+    /// <summary>--control (con --autotest): la prueba del control local de Stream Deck (ver AutoTestControl).</summary>
+    public bool Control { get; private set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
-    public string Server { get; private set; } = "rtmp://media.corillo.live/pruebas";
+    /// <summary>Canal de pruebas de Corillo por RTMPS (como sale la app de fábrica); «rtmp://media.corillo.live/pruebas» también sirve.</summary>
+    public string Server { get; private set; } = "rtmps://media.corillo.live:1936/pruebas";
     public string StreamName { get; private set; } = "sp4-prueba";
     public int Seconds { get; private set; } = 45;
     public string? VideoPath { get; private set; }
     /// <summary>Solo para pruebas: carpeta con canciones para una fuente «Música».</summary>
     public string? MusicDir { get; private set; }
+    /// <summary>--video-list CARPETA: tres videos cortos para probar la lista de videos.</summary>
+    public string? VideoListDir { get; private set; }
     /// <summary>--camera-video: video que hace de cámara en el autotest (si falta, se usa --video).</summary>
     public string? CameraVideoPath { get; private set; }
+    /// <summary>--color-video: video de prueba grabado «en S-Log3» (barras y grises) para probar los LUT en el lienzo real.</summary>
+    public string? ColorVideoPath { get; private set; }
     /// <summary>Solo para pruebas: carpeta con juego.wav, voz.wav y ruido.wav (bajar al hablar y filtro de ruido).</summary>
     public string? AudioTestDir { get; private set; }
     /// <summary>Solo para pruebas: preset de x264 (p. ej. superfast en el runner sin GPU).</summary>
@@ -43,6 +52,8 @@ public sealed class AppOptions
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
 
     public string? UpdateFeed { get; private set; }
+    /// <summary>--report-url URL: adónde mandar los informes en vez de ajustes.json (pruebas: un receptor en la misma PC).</summary>
+    public string? ReportUrl { get; private set; }
     public bool AutoTestUpdate { get; private set; }
     public bool AutoTestUpdateDone { get; private set; }
     public bool ApplyUpdate { get; private set; }
@@ -71,16 +82,21 @@ public sealed class AppOptions
                 case "--obs": o.ObsRoot = Next(ref i); break;
                 case "--autotest": o.AutoTest = true; break;
                 case "--autotest-reopen": o.AutoTestReopen = true; break;
+                case "--red": o.Red = true; break;
+                case "--control": o.Control = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
                 case "--video": o.VideoPath = Next(ref i); break;
                 case "--music": o.MusicDir = Next(ref i); break;
+                case "--video-list": o.VideoListDir = Next(ref i); break;
                 case "--camera-video": o.CameraVideoPath = Next(ref i); break;
+                case "--color-video": o.ColorVideoPath = Next(ref i); break;
                 case "--audio": o.AudioTestDir = Next(ref i); break;
                 case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
                 case "--update-feed": o.UpdateFeed = Next(ref i); break;
+                case "--report-url": o.ReportUrl = Next(ref i); break;
                 case "--autotest-update": o.AutoTestUpdate = true; break;
                 case "--autotest-update-done": o.AutoTestUpdateDone = true; break;
                 case "--apply-update": o.ApplyUpdate = true; break;

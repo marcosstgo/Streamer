@@ -1,0 +1,306 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "live.corillo.streamerpro",
+	"Name": "Streamer Pro",
+	"Version": "0.2.0.1",
+	"Author": "Corillo",
+	"Description": "Controla Streamer Pro 4: salir en vivo, grabar y pausar, clips, marcadores, capturas, escenas, fuentes, LUT, micrófono y volúmenes, con el estado en cada tecla.",
+	"URL": "https://github.com/marcosstgo/Streamer",
+	"Category": "Streamer Pro",
+	"CategoryIcon": "imgs/plugin/categoria",
+	"Icon": "imgs/plugin/icono",
+	"CodePath": "bin/plugin.js",
+	"PropertyInspectorPath": "ui/ajustes.html",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "24",
+		"Debug": "disabled"
+	},
+	"Actions": [
+		{
+			"Name": "En vivo",
+			"UUID": "live.corillo.streamerpro.vivo",
+			"Icon": "imgs/acciones/vivo/icono",
+			"Tooltip": "SALIR EN VIVO o TERMINAR (para terminar, toca dos veces en 5 segundos). En rojo mientras transmites.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Name": "Sin transmitir",
+					"Image": "imgs/acciones/vivo/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "En vivo",
+					"Image": "imgs/acciones/vivo/tecla-envivo",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Grabar",
+			"UUID": "live.corillo.streamerpro.grabar",
+			"Icon": "imgs/acciones/grabar/icono",
+			"Tooltip": "GRABAR en esta PC (lo mismo que el botón de Streamer Pro).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Sin grabar",
+					"Image": "imgs/acciones/grabar/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Grabando",
+					"Image": "imgs/acciones/grabar/tecla-grabando",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Clip",
+			"UUID": "live.corillo.streamerpro.clip",
+			"Icon": "imgs/acciones/clip/icono",
+			"Tooltip": "Guarda los últimos segundos en un clip (los clips se prenden en Ajustes → Grabar en esta PC).",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/acciones/clip/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Marcador",
+			"UUID": "live.corillo.streamerpro.marcador",
+			"Icon": "imgs/acciones/marcador/icono",
+			"Tooltip": "Marca un momento chévere: la hora queda en la grabación y la transmisión (como Ctrl+Alt+M). Dice cuántos van.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Nada que marcar",
+					"Image": "imgs/acciones/marcador/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "En vivo o grabando",
+					"Image": "imgs/acciones/marcador/tecla-lista",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Pausar grabación",
+			"UUID": "live.corillo.streamerpro.pausa",
+			"Icon": "imgs/acciones/pausa/icono",
+			"Tooltip": "Pausa y reanuda la grabación (si tiene su propio codificador).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Grabando",
+					"Image": "imgs/acciones/pausa/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "En pausa",
+					"Image": "imgs/acciones/pausa/tecla-pausado",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Clips sí / no",
+			"UUID": "live.corillo.streamerpro.clips",
+			"Icon": "imgs/acciones/clips/icono",
+			"Tooltip": "Prende o apaga los clips (el búfer de los últimos segundos) sin cortar la grabación.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Apagados",
+					"Image": "imgs/acciones/clips/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Prendidos",
+					"Image": "imgs/acciones/clips/tecla-prendidos",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Captura",
+			"UUID": "live.corillo.streamerpro.captura",
+			"Icon": "imgs/acciones/captura/icono",
+			"Tooltip": "Foto del lienzo (horizontal y vertical si hay) en PNG, en la carpeta de grabaciones.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/acciones/captura/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Escena",
+			"UUID": "live.corillo.streamerpro.escena",
+			"Icon": "imgs/acciones/escena/icono",
+			"Tooltip": "Cambia a la escena que escojas. Se pinta de naranja cuando es la que sale.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Otra escena",
+					"Image": "imgs/acciones/escena/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Escena activa",
+					"Image": "imgs/acciones/escena/tecla-activa",
+					"TitleAlignment": "bottom",
+					"FontSize": 12,
+					"TitleColor": "#06143f"
+				}
+			]
+		},
+		{
+			"Name": "Micrófono / canal",
+			"UUID": "live.corillo.streamerpro.mic",
+			"Icon": "imgs/acciones/mic/icono",
+			"Tooltip": "Silencia o activa el micrófono o cualquier canal del mezclador (se escoge en los ajustes de la tecla).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Activo",
+					"Image": "imgs/acciones/mic/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Silenciado",
+					"Image": "imgs/acciones/mic/tecla-silenciado",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Volumen",
+			"UUID": "live.corillo.streamerpro.volumen",
+			"Icon": "imgs/acciones/volumen/icono",
+			"Tooltip": "Sube o baja un canal del mezclador. En Stream Deck +, la perilla gira el volumen y al apretarla silencia.",
+			"Controllers": [
+				"Keypad",
+				"Encoder"
+			],
+			"States": [
+				{
+					"Image": "imgs/acciones/volumen/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"Encoder": {
+				"layout": "$B1",
+				"Icon": "imgs/acciones/volumen/perilla",
+				"TriggerDescription": {
+					"Rotate": "Volumen",
+					"Push": "Silenciar / activar",
+					"Touch": "Silenciar / activar"
+				}
+			}
+		},
+		{
+			"Name": "Fuente",
+			"UUID": "live.corillo.streamerpro.fuente",
+			"Icon": "imgs/acciones/fuente/icono",
+			"Tooltip": "Muestra u oculta una fuente (escoge la escena y la fuente).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Oculta",
+					"Image": "imgs/acciones/fuente/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Visible",
+					"Image": "imgs/acciones/fuente/tecla-visible",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "LUT",
+			"UUID": "live.corillo.streamerpro.lut",
+			"Icon": "imgs/acciones/lut/icono",
+			"Tooltip": "Pone o quita un LUT en una fuente (los incluidos y tus favoritos).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Sin ese LUT",
+					"Image": "imgs/acciones/lut/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Puesto",
+					"Image": "imgs/acciones/lut/tecla-puesto",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		}
+	]
+}

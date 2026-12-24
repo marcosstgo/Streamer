@@ -60,7 +60,7 @@ public sealed partial class AutoTest
         try
         {
             // Vigilante: si algo se cuelga, salir con error igual.
-            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 180)).ContinueWith(_ =>
+            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 600)).ContinueWith(_ =>
             {
                 AppLog.Error("Autotest: se acabó el tiempo");
                 Environment.Exit(21);
@@ -96,6 +96,7 @@ public sealed partial class AutoTest
         _result["libobs"] = _vm.Engine?.Version ?? "";
         _result["codificadores"] = _vm.Engine?.EncoderTypes ?? (IReadOnlyList<string>)Array.Empty<string>();
         if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }
+        CheckEncoderDetection();
         var monitors = await Task.Run(() => Obs.ObsCatalog.Monitors(_vm.Engine!));
         _result["monitores"] = monitors.Select(m => m.Label).ToList();
         _result["escenas"] = _vm.Scenes.Select(s => new { s.Name, fuentes = s.Sources.Select(x => $"{x.Config.Kind}:{x.Name}:{x.Obs?.Width}x{x.Obs?.Height}").ToList() }).ToList();
@@ -105,6 +106,11 @@ public sealed partial class AutoTest
         _result["vista_previa"] = _vm.PreviewCreated;
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
         Shot("01-estudio.png");
+
+        // Sin nivel de blanco, en un monitor HDR la vista previa sale toda negra (PC de Adrián, beta 8).
+        float blanco = _vm.Engine!.SdrWhiteLevel();
+        _result["blanco_sdr_nits"] = blanco;
+        if (blanco < 80) _failures.Add($"nivel de blanco SDR en {blanco:0} nits: con un monitor en HDR la vista previa saldría negra");
 
         // RTMPS (Kick y Facebook): la salida rtmp_output de este OBS lo tiene que hablar.
         bool rtmps = _vm.Engine!.SupportsProtocol("RTMPS");
@@ -142,6 +148,12 @@ public sealed partial class AutoTest
         if (!_vm.IsLive) { _failures.Add("no llegó a EN VIVO: " + (_vm.Banner ?? "?")); return 3; }
         AppLog.Info($"Autotest: EN VIVO en {(DateTime.Now - start).TotalSeconds:0.0} s");
         _result["segundos_hasta_envivo"] = Math.Round((DateTime.Now - start).TotalSeconds, 1);
+        // Corillo por RTMPS: tiene que salir por el 1936 (cifrado), no por el respaldo RTMP.
+        _result["servidor_usado"] = _vm.PrimaryServer ?? "";
+        _result["respaldo_rtmp"] = _vm.CorilloRtmpFallbacks.ToList();
+        AppLog.Info($"Autotest: salió por {_vm.PrimaryServer} (respaldos RTMP: {_vm.CorilloRtmpFallbacks.Count})");
+        if (StreamTarget.CorilloRtmpFallback(_o.Server) != null && _vm.CorilloRtmpFallbacks.Count > 0)
+            _failures.Add("RTMPS: no conectó por el 1936 y salió por el respaldo RTMP");
         if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
         {
             await Task.Delay(500);
@@ -154,6 +166,8 @@ public sealed partial class AutoTest
 
         // Mezcla en vivo (mientras transmite): filtro de ruido y «bajar el juego cuando hablo».
         if (!string.IsNullOrEmpty(_o.AudioTestDir)) await CheckAudioMix();
+        // Escuchar 🎧: se prende y se apaga en libobs y lo que sale al stream no cambia.
+        await CheckMonitoring();
         bool shotTaken = false;
         while ((DateTime.Now - liveStart).TotalSeconds < _o.Seconds)
         {
@@ -163,6 +177,7 @@ public sealed partial class AutoTest
             if (!shotTaken && (DateTime.Now - liveStart).TotalSeconds >= 15)
             {
                 Shot("02-en-vivo.png"); shotTaken = true;
+                await CheckHorizontalHasNoVertical("en_vivo");
                 await CheckPreviewOff();
                 await CheckCamera();
             }
@@ -184,6 +199,7 @@ public sealed partial class AutoTest
         _result["segundos"] = Math.Round(t?.Duration.TotalSeconds ?? 0, 1);
         _result["kbps_promedio"] = t == null || t.Duration.TotalSeconds <= 0 ? 0 : Math.Round(t.Bytes * 8 / 1000.0 / t.Duration.TotalSeconds);
         _result["codificador"] = t?.Encoder ?? "";
+        CheckAutoEncoderResult(t?.Encoder);
         _result["errores_registro"] = AppLog.ErrorCount;
         if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
         {
@@ -196,6 +212,21 @@ public sealed partial class AutoTest
         if (t != null && t.Dropped != 0) _failures.Add($"{t.Dropped} cuadros perdidos");
 
         await CheckLogDebounce();
+
+        // Color con LUT (video en S-Log3, píxeles en el lienzo, galería, costo) y capturadoras.
+        await CheckColor();
+
+        // Salida vertical (9:16): formatos, plantillas, recorte, los dos en vivo, cortar solo el vertical, solo vertical.
+        await CheckVertical();
+
+        // Grabar en esta PC y clips: sin transmitir (sin clave), los dos en vivo grabando, y vertical solo grabado.
+        await CheckRecording();
+
+        // Varias plataformas a la vez: la principal y un destino extra al canal de pruebas, un solo codificado.
+        await CheckMultiDestination();
+
+        // «Enviar informe»: sin ningún secreto, sin trabar la interfaz, y con mensaje claro si no hay servidor.
+        await CheckReport();
 
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
@@ -237,6 +268,9 @@ public sealed partial class AutoTest
         await Task.Delay(1000);
         _result["mezclador_1600"] = MixerLayout();
 
+        // Monitor de lado: 1080×1920 y 720×1280 (150 %), apilada; y de vuelta a ancha, igualita.
+        await CheckAdaptiveLayout();
+
         var add = _window.AddSourceOfKind(SourceKind.Game, modal: false);
         if (add != null)
         {
@@ -276,6 +310,12 @@ public sealed partial class AutoTest
         }
         if (_vm.SelectedScene != null && _vm.Scenes.Count > 1) _vm.RemoveScene(_vm.SelectedScene);
         _result["escenas_despues"] = _vm.Scenes.Count;
+
+        // Lista de videos (en una escena aparte, sin transmitir).
+        await CheckVideoPlaylist();
+
+        // Lo último: color en la cámara de prueba, para ver que vuelve al reabrir.
+        await LeaveColorForReopen();
 
         return _failures.Count == 0 ? 0 : 10;
     }
@@ -432,6 +472,16 @@ public sealed partial class AutoTest
         double without = await Level(noise, 2.0);
         noise.NoiseSuppression = true;
         double noiseCut = Math.Round(without - withFilter, 1);
+        // En la máquina de GitHub, a veces el filtro recién prendido todavía no hace efecto en la ventana medida
+        // (2 de 17 corridas: quitó 2 y 5.4 dB; lo normal son ~60). Se mide otra vez, con más espera, antes de fallar.
+        if (noiseCut < 6)
+        {
+            mix["ruido_primera_medida_db"] = noiseCut;
+            await Task.Delay(1500);
+            withFilter = await Level(noise, 2.0);
+            noiseCut = Math.Round(without - withFilter, 1);
+            AppLog.Info($"Autotest mezcla: la primera medida del filtro de ruido dio {mix["ruido_primera_medida_db"]} dB; otra vez: {noiseCut} dB");
+        }
         mix["ruido_sin_filtro_db"] = without;
         mix["ruido_con_filtro_db"] = withFilter;
         mix["ruido_quitado_db"] = noiseCut;

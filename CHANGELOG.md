@@ -1,5 +1,87 @@
 # Changelog
 
+## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Varias plataformas a la vez**: en Ajustes → Más destinos se agregan hasta 2 destinos más (p. ej. Twitch y YouTube además
+  de Corillo). Se codifica una sola vez y se manda a todos: no gasta más tarjeta, solo más subida (se suma). Cada destino
+  enseña su estado y su velocidad; si uno se cae, los demás siguen, y tiene su propio «Reintentar». Solo el horizontal
+  (el vertical sigue con su destino). Con más de un destino se apaga el bitrate dinámico (un destino lento bajaría a
+  todos). Probado en vivo a Corillo y Twitch a la vez.
+
+### Arreglado
+- **Video que no salía en el vertical**: al agregar un video grande con el sitio del juego del vertical ya ocupado, entra
+  escondido en el vertical para no tapar lo que había, pero no se decía y parecía que no abría. Ahora sale un aviso en
+  Actividad con cómo ponerlo (el ojo del vertical).
+- **La fuente ya no se queda pegada al ratón** si Windows le quita el ratón a la vista previa a mitad de arrastre
+  (Alt+Tab, la tecla Windows, una ventana que sale): el arrastre termina donde se ve y se guarda.
+- Un archivo `.cube` que en realidad es binario ya no echa sus bytes al registro: dice que no es un .cube de texto.
+- Ajustes: si un destino extra con clave nueva pasa a ser la plataforma principal, su clave ya no se pierde al guardar
+  (hallazgo de Codex).
+- Prueba automática del filtro de ruido: mide otra vez antes de dar un falso fallo en la máquina de GitHub.
+
+## [v4.0.0-beta.9] - 2026-12-22 (Streamer Pro 4, beta)
+
+### Arreglado
+- **Pantalla negra con el monitor en HDR** (todo negro, hasta una imagen; visto en una AMD RX 7900 GRE con HDR): la app
+  no le ponía a libobs el nivel de blanco SDR y quedaba en 0, y en HDR la vista previa se dibuja multiplicando por él.
+  Ahora pone los mismos valores que OBS Studio (300 y 1000 nits). En monitores SDR no cambia nada. La prueba automática
+  lo comprueba.
+- **Pantalla con HDR sin sobreexponer**: la app lee el «Brillo del contenido SDR» que tiene Windows en la pantalla con
+  HDR y lo usa para pasar la captura a la transmisión. Así el blanco de Windows es el blanco de la transmisión: ni
+  quemado ni oscuro (el problema que se ve al compartir pantalla con HDR en Discord). Se vuelve a leer al cambiar las
+  pantallas o al volver a la app. Sin HDR no cambia nada.
+- Créditos: «Tecnología» muestra la versión del motor de OBS que está corriendo (se actualiza sola al cambiar de OBS) y
+  menciona RTMPS y la conversión de pantallas con HDR.
+- Créditos: los probadores en el Equipo (Marco Antonio, Adrián Yaziel y Loann Javier).
+- Vista previa con dos monitores, uno en HDR y otro no: al pasar la ventana de uno a otro, o al prender o apagar el HDR
+  en Windows, la vista previa vuelve a escoger el color correcto (como OBS Studio). Solo ocurre al cambiar de monitor,
+  no gasta nada mientras se transmite.
+- La vista previa dibuja el lienzo igual que OBS Studio: lo que está vacío en el lienzo se ve negro, como sale al aire,
+  en vez del color de fondo de la ventana.
+- Vertical a Corillo con el puerto 1936 bloqueado: si se toca **Terminar** justo mientras se pasa a RTMP, el vertical ya
+  no se queda transmitiendo solo (hallazgo de Codex en #15).
+- Aviso «Cambiar a Ventana»: también reconoce fuentes Juego cuyo nombre trae `'] ` (hallazgo de DeepSeek).
+
+## [v4.0.0-beta.8] - 2026-12-21 (Streamer Pro 4, beta)
+
+### Cambiado
+- **Corillo por RTMPS**: Streamer Pro 4 transmite a Corillo por `rtmps://media.corillo.live:1936/live` (conexión cifrada)
+  con la misma clave; la clave ya no viaja en claro. Los ajustes guardados con el RTMP de siempre pasan solos al RTMPS.
+  Twitch, YouTube, Kick, Facebook y Personalizado no cambian.
+- Si tu red bloquea el puerto 1936, Streamer Pro lo intenta **una vez** por RTMP normal (1935) y te avisa arriba.
+- Rendimiento: la misma transmisión 1080p60 a 8 Mbps medida contra Corillo gastó 1.0–1.25 % de un núcleo por RTMP y
+  1.1–1.7 % por RTMPS (cliente FFmpeg/OpenSSL; libobs usa mbedTLS); en el servidor, sin diferencia medible.
+
+### Arreglado
+- **Pantalla negra con HDR**: la fuente Pantalla usa WGC cuando la pantalla está en HDR (antes, DXGI podía dejar la
+  vista negra sin avisar). En el ⚙ de la fuente se puede escoger **Método de captura: Automático / DXGI / WGC**; las
+  escenas guardadas quedan en Automático. El registro dice qué método se usó y por qué.
+- **Juegos con anti-trampas** (p. ej. Roblox): si la fuente Juego no engancha en ~10 s, sale un aviso arriba (no roba el
+  foco del juego) con **Cambiar a Ventana**, que pone una fuente Ventana del mismo juego en el mismo lugar y tamaño.
+  Antes la vista quedaba negra en silencio.
+
+## [v4.0.0-beta.7] - 2026-12-21 (Streamer Pro 4, beta)
+
+Beta 7 de **Streamer Pro 4**. Todo lo nuevo es opcional y viene apagado de fábrica.
+
+### Nuevo
+- **Stream Deck**: plugin oficial con 12 acciones (En vivo, Grabar, Clip, Marcador, Pausar grabación, Clips sí / no,
+  Captura, Escena, Micrófono / canal, Volumen, Fuente, LUT). Se prende en Ajustes → Stream Deck y botoneras; solo
+  escucha en tu PC y pide token. El `.streamDeckPlugin` va en el release.
+- **Marcador**: Ctrl+Alt+M (o el botón del Stream Deck) marca el momento chévere mientras transmites o grabas; queda como
+  capítulo dentro del MP4 y en un `.txt` al lado.
+- Teclas globales opcionales para pausar la grabación, prender/apagar clips, silenciar el micrófono y sacar captura.
+- **AMD e Intel**: Ajustes → Video → Codificador («Automático» de fábrica) usa la tarjeta AMD o Intel si la tienes, en
+  vez del procesador. Si la tarjeta falla, sigue con el procesador y avisa.
+- **Enviar informe**: si algo falla, un botón manda un informe (sin claves, usuario, correos ni IP) y te da un código
+  corto para decirlo en el Discord de Corillo. Nada se envía sin que le des a Enviar.
+- **Clips apagados**: pedir un clip con los clips apagados ya no hace nada en silencio: sale un aviso con
+  **Prender clips** (no roba el foco del juego).
+
+### Arreglado
+- 🎧 Escuchar ya no llena el registro con avisos de libobs cada vez que se toca.
+
 ## [v3.1.0] - 2026-12-17
 
 Versión de estabilidad y el nuevo tema Corillo. Cada arreglo lleva su prueba: 221 unitarias, 8 de integración con un

@@ -13,13 +13,21 @@ public partial class AddSourceWindow : Window
 
     readonly ObsEngine _engine;
     readonly SourceKind _kind;
+    readonly bool _console;
+    readonly int _canvasFps;
     public SourceConfig? Result { get; private set; }
 
-    public AddSourceWindow(ObsEngine engine, SourceKind kind)
+    /// <summary>
+    /// <paramref name="console"/>: «Consola / capturadora» (una cámara que va a pantalla completa con su audio, mantener
+    /// activa ya puesto; las capturadoras salen primero).
+    /// </summary>
+    public AddSourceWindow(ObsEngine engine, SourceKind kind, bool console = false, int canvasFps = 30)
     {
         InitializeComponent();
         _engine = engine;
         _kind = kind;
+        _console = console && kind == SourceKind.Camera;
+        _canvasFps = canvasFps;
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         string k = kind.ToString().ToLowerInvariant();
         Icono.Text = Glyphs.For(kind);
@@ -30,10 +38,16 @@ public partial class AddSourceWindow : Window
         Loaded += async (_, _) => await LoadAsync();
         if (kind == SourceKind.Camera)
         {
-            FilaCamara.Visibility = Visibility.Visible;
-            Cuadros.ItemsSource = new[] { new Option("30", "30 fps", "", ""), new Option("60", "60 fps", "", "") };
-            Cuadros.SelectedIndex = 0;
-            Cuadros.IsEnabled = false;
+            ScrollCamara.Visibility = Visibility.Visible;
+            Height = 800;
+            if (_console)
+            {
+                Icono.Text = Glyphs.Game;
+                Titulo.Text = L.T("s.consola.titulo");
+                Subtitulo.Text = L.T("s.consola.sub");
+                Nombre.Text = L.T("s.consola.nombre");
+                EtiquetaLista.Text = L.T("s.consola.lista");
+            }
         }
     }
 
@@ -45,11 +59,13 @@ public partial class AddSourceWindow : Window
         var engine = _engine;
         var kind = _kind;
         var list = await Task.Run(() => Build(engine, kind));
+        // Consola: las capturadoras primero.
+        if (_console) list = list.OrderByDescending(o => CaptureDevices.LooksLikeCaptureCard(o.Title)).ToList();
         Opciones.ItemsSource = list;
         if (list.Count > 0) Opciones.SelectedIndex = 0;
         Vacio.Text = L.T(_kind == SourceKind.Camera ? "s.agregar.vacio.camera" : "s.agregar.vacio");
         Vacio.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        BotonAgregar.IsEnabled = list.Count > 0;
+        BotonAgregar.IsEnabled = list.Count > 0 && Opciones.SelectedItem is Option sel && ReadyToAdd(sel);
     }
 
     static List<Option> Build(ObsEngine engine, SourceKind kind)
@@ -72,7 +88,10 @@ public partial class AddSourceWindow : Window
                 break;
             case SourceKind.Camera:
                 foreach (var c in ObsCatalog.Cameras(engine))
-                    list.Add(new Option(c.Value, c.Name, "", Glyphs.Camera));
+                {
+                    bool card = CaptureDevices.LooksLikeCaptureCard(c.Name);
+                    list.Add(new Option(c.Value, c.Name, card ? L.T("s.camara.capturadora") : "", Glyphs.Camera));
+                }
                 break;
             case SourceKind.AudioOutput:
             case SourceKind.AudioInput:
@@ -83,20 +102,21 @@ public partial class AddSourceWindow : Window
         return list;
     }
 
-    /// <summary>Cámara escogida: sus resoluciones (se leen sin abrir la cámara).</summary>
+    /// <summary>Cámara escogida: sus resoluciones y cuadros por segundo reales (se leen sin abrir la cámara).</summary>
     async void Opciones_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (_kind != SourceKind.Camera || Opciones.SelectedItem is not Option o) return;
-        var engine = _engine;
-        var res = await Task.Run(() => ObsCatalog.CameraResolutions(engine, o.Value));
-        var items = new List<Option> { new("", L.T("s.camara.auto"), "", "") };
-        foreach (var r in res.Distinct()) items.Add(new Option(r, r.Replace("x", " × "), "", ""));
-        Resolucion.ItemsSource = items;
-        Resolucion.SelectedIndex = 0;
+        if (_kind != SourceKind.Camera) return;
+        if (Opciones.SelectedItem is not Option o) { PanelCamara.CancelLoad(); BotonAgregar.IsEnabled = false; return; }
+        // Agregar espera a que el panel sea de este aparato (y, en consola, con su audio y «Mantener activa» puestos).
+        // Si se escoge otro mientras se lee, la lectura vieja se descarta y no toca el panel.
+        BotonAgregar.IsEnabled = false;
+        if (!await PanelCamara.LoadAsync(_engine, o.Value, o.Title, null, _canvasFps)) return;
+        if (_console) PanelCamara.PresetConsole();
+        BotonAgregar.IsEnabled = Opciones.SelectedItem is Option cur && cur.Value == o.Value;
     }
 
-    void Resolucion_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
-        Cuadros.IsEnabled = Resolucion.SelectedItem is Option { Value.Length: > 0 };
+    /// <summary>¿Lo escogido está listo para agregarse? (una cámara: su panel ya terminó de leer el aparato)</summary>
+    bool ReadyToAdd(Option o) => _kind != SourceKind.Camera || PanelCamara.IsLoadedFor(o.Value);
 
     async void Recargar_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
@@ -115,6 +135,8 @@ public partial class AddSourceWindow : Window
     void Agregar_Click(object sender, RoutedEventArgs e)
     {
         if (Opciones.SelectedItem is not Option o) return;
+        // También el doble clic de la lista: una cámara no se agrega antes de que su panel termine de leerla.
+        if (!ReadyToAdd(o)) return;
         var cfg = new SourceConfig { Kind = _kind, Name = string.IsNullOrWhiteSpace(Nombre.Text) ? o.Title : Nombre.Text.Trim() };
         string key = _kind switch
         {
@@ -125,14 +147,19 @@ public partial class AddSourceWindow : Window
         if (_kind == SourceKind.Camera)
         {
             key = "video_device_id";
-            if (Resolucion.SelectedItem is Option { Value.Length: > 0 } r)
+            foreach (var (k, v) in PanelCamara.Collect()) cfg.Settings[k] = v;
+            if (_console)
             {
-                cfg.Settings["resolution"] = r.Value;
-                cfg.Settings["fps"] = (Cuadros.SelectedItem as Option)?.Value ?? "30";
+                // Consola: a pantalla completa (sin caja ni estilo), como un juego.
+                cfg.Settings[CameraKeys.ConsoleMode] = "true";
             }
-            // Cámara nueva: abajo a la derecha, redondeada y con sombra (todo se cambia con un clic).
-            var (cw, ch) = ObsEngine.Canvas;
-            CameraDefaults.Apply(cfg, cw, ch);
+            else
+            {
+                // Cámara nueva: abajo a la derecha, redondeada y con sombra (todo se cambia con un clic).
+                var (cw, ch) = ObsEngine.Canvas;
+                CameraDefaults.Apply(cfg, cw, ch);
+            }
+            AppLog.Info($"Cámara nueva «{cfg.Name}» ({o.Title}): {StudioViewModel.CameraSummary(cfg)}{(_console ? ", modo consola" : "")}");
         }
         if (o.Value.Length > 0) cfg.Settings[key] = o.Value;
         cfg.Settings["label"] = o.Title;

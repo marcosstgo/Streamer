@@ -9,10 +9,19 @@ public sealed class ObsScene : IDisposable
     IntPtr _scene;
     public string Name { get; }
 
-    ObsScene(ObsEngine engine, IntPtr scene, string name) { _engine = engine; _scene = scene; Name = name; }
+    readonly int _w, _h;
 
+    ObsScene(ObsEngine engine, IntPtr scene, string name, int w, int h) { _engine = engine; _scene = scene; Name = name; _w = w; _h = h; }
+
+    /// <summary>Una escena del lienzo principal.</summary>
     public static ObsScene Create(ObsEngine engine, string name) =>
-        engine.Invoke(() => new ObsScene(engine, obs_scene_create(name), name));
+        engine.Invoke(() => new ObsScene(engine, obs_scene_create(name), name, 0, 0));
+
+    /// <summary>Una escena ya creada en otro lienzo (ObsCanvas.CreateScene), con el tamaño de ese lienzo.</summary>
+    internal static ObsScene Wrap(ObsEngine engine, IntPtr scene, string name, int w, int h) => new(engine, scene, name, w, h);
+
+    /// <summary>Tamaño del lienzo de esta escena (el principal cambia con los ajustes; los otros son fijos).</summary>
+    public (int W, int H) CanvasSize => _w > 0 ? (_w, _h) : (ObsEngine.CanvasWidth, ObsEngine.CanvasHeight);
 
     internal IntPtr SourceHandle => _scene == IntPtr.Zero ? IntPtr.Zero : obs_scene_get_source(_scene);
 
@@ -24,7 +33,7 @@ public sealed class ObsScene : IDisposable
         if (item == IntPtr.Zero) return null;
         obs_sceneitem_addref(item);
         var si = new ObsSceneItem(_engine, item);
-        if (fit) si.FitToCanvasCore(ObsEngine.CanvasWidth, ObsEngine.CanvasHeight);
+        if (fit) { var (cw, ch) = CanvasSize; si.FitToCanvasCore(cw, ch); }
         return si;
     });
 
@@ -99,6 +108,32 @@ public sealed class ObsSceneItem : IDisposable
         obs_sceneitem_set_bounds(_item, bounds);
         obs_sceneitem_defer_update_end(_item);
     }
+
+    /// <summary>
+    /// Recorte en píxeles de la fuente (izquierda, arriba, derecha, abajo). Con recorte libobs dibuja el elemento en una
+    /// textura aparte (un poco más de trabajo para la tarjeta); todo en cero = sin recorte, sin costo.
+    /// </summary>
+    public void SetCrop(int left, int top, int right, int bottom) => _engine.Invoke(() => SetCropCore(left, top, right, bottom));
+
+    public Task SetCropAsync(int left, int top, int right, int bottom) => _engine.InvokeAsync(() => SetCropCore(left, top, right, bottom));
+
+    unsafe void SetCropCore(int left, int top, int right, int bottom)
+    {
+        if (_item == IntPtr.Zero) return;
+        int* c = stackalloc int[4] { Math.Max(0, left), Math.Max(0, top), Math.Max(0, right), Math.Max(0, bottom) };
+        int* now = stackalloc int[4];
+        obs_sceneitem_get_crop(_item, now);
+        if (now[0] == c[0] && now[1] == c[1] && now[2] == c[2] && now[3] == c[3]) return;
+        obs_sceneitem_set_crop(_item, c);
+    }
+
+    public unsafe (int L, int T, int R, int B) GetCrop() => _engine.Invoke(() =>
+    {
+        if (_item == IntPtr.Zero) return (0, 0, 0, 0);
+        int* c = stackalloc int[4];
+        obs_sceneitem_get_crop(_item, c);
+        return (c[0], c[1], c[2], c[3]);
+    });
 
     /// <summary>La caja que tiene ahora en libobs (para las pruebas): x, y, ancho, alto y tipo de caja.</summary>
     public unsafe (double X, double Y, double W, double H, int BoundsType) GetBox() => _engine.Invoke(() =>

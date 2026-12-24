@@ -167,6 +167,84 @@
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
     </Style>
 
+    <!-- Sección plegable (Ajustes rápidos, Avanzado): título con una flecha que gira; cerrada no ocupa nada -->
+    <Style x:Key="Plegable" TargetType="Expander">
+        <Setter Property="Foreground" Value="{StaticResource B.Texto}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <DockPanel>
+                        <ToggleButton DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      Cursor="Hand" FocusVisualStyle="{x:Null}" Foreground="{TemplateBinding Foreground}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="2,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="Flecha" Text="&#xE76C;" FontFamily="{StaticResource FuenteIconos}" FontSize="10" Foreground="{StaticResource B.Texto2}"
+                                                       VerticalAlignment="Center" Margin="0,0,9,0" RenderTransformOrigin="0.5,0.5">
+                                                <TextBlock.RenderTransform><RotateTransform x:Name="Giro" Angle="0"/></TextBlock.RenderTransform>
+                                            </TextBlock>
+                                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Flecha" Property="RenderTransform">
+                                                <Setter.Value><RotateTransform Angle="90"/></Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"/>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="Contenido" Visibility="Collapsed"/>
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Contenido" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Botón de icono que repite al dejarlo apretado (− / + del retraso del audio) -->
+    <Style x:Key="BotonIconoRepetir" TargetType="RepeatButton">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+        <Setter Property="FontFamily" Value="{StaticResource FuenteIconos}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Pressed}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Botones de la barra de título (minimizar, maximizar, cerrar) -->
     <Style x:Key="BotonVentana" TargetType="Button">
         <Setter Property="Width" Value="46"/>
@@ -235,6 +313,12 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- El mismo botón de ícono, más chico (⏱ y 🎧 junto al nivel en las tarjetas del mezclador) -->
+    <Style x:Key="IconoCompacto" TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
 
     <!-- ============ Posición y estilo de una fuente ============ -->
     <!-- Miniatura de plantilla: un lienzo chiquito con la fuente en su esquina. Tag="True" = la escogida. -->
@@ -250,6 +334,36 @@
                     <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
                         <Border x:Name="Lienzo" Width="24" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}" Background="#0E121A">
                             <ContentPresenter Margin="2"/>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                            <Setter TargetName="Lienzo" Property="BorderBrush" Value="#5A6788"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.AcentoSuave}"/>
+                            <Setter TargetName="Lienzo" Property="BorderBrush" Value="{StaticResource B.Acento}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Plantilla del vertical: una miniatura 9:16. Tag="True" = la que tiene la escena. -->
+    <Style x:Key="BotonPlantillaV" TargetType="Button">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="#3A4560"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="7">
+                        <Border x:Name="Lienzo" Width="14" Height="24" CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}" Background="#0E121A">
+                            <ContentPresenter Margin="1.5"/>
                         </Border>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -321,6 +435,33 @@
     </Style>
 
     <!-- Muestra de color del borde. Tag="True" = la escogida. -->
+    <!-- «+» de los colores: color propio. Con un color propio puesto, se llena con él. -->
+    <Style x:Key="MuestraColorMas" TargetType="Button">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Anillo" Stroke="Transparent" StrokeThickness="2"/>
+                        <Ellipse Margin="4" Fill="{TemplateBinding Background}" Stroke="{StaticResource B.Texto2}" StrokeThickness="1" StrokeDashArray="2,1.5"/>
+                        <TextBlock Text="+" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource B.Texto}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Anillo" Property="Stroke" Value="#55FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="True">
+                            <Setter TargetName="Anillo" Property="Stroke" Value="{StaticResource B.Texto}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="MuestraColor" TargetType="Button">
         <Setter Property="Width" Value="24"/>
         <Setter Property="Height" Value="24"/>

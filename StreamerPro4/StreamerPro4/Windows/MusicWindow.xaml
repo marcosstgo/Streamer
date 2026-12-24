@@ -13,11 +13,11 @@
         <Grid Height="76" Margin="24,0,10,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource B.AcentoSuave}">
-                    <TextBlock Text="&#xE8D6;" Style="{StaticResource T.Icono}" FontSize="18" Foreground="{StaticResource B.AcentoClaro}"/>
+                    <TextBlock x:Name="Icono" Text="&#xE8D6;" Style="{StaticResource T.Icono}" FontSize="18" Foreground="{StaticResource B.AcentoClaro}"/>
                 </Border>
                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource s.agregar.titulo.music}" FontSize="19" FontWeight="SemiBold"/>
-                    <TextBlock Text="{DynamicResource s.agregar.sub.music}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="Titulo" Text="{DynamicResource s.agregar.titulo.music}" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="Subtitulo" Text="{DynamicResource s.agregar.sub.music}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
                 </StackPanel>
             </StackPanel>
             <Button Style="{StaticResource BotonCerrar}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Click="Cancelar_Click"/>
@@ -27,18 +27,18 @@
             <TextBlock Text="{DynamicResource s.agregar.nombre}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
             <TextBox x:Name="Nombre"/>
 
-            <TextBlock Text="{DynamicResource s.musica.origen}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,16,0,6"/>
+            <TextBlock x:Name="OrigenTitulo" Text="{DynamicResource s.musica.origen}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,16,0,6"/>
             <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource BotonSecundario}" Click="Carpeta_Click" MinWidth="150">
+                <Button x:Name="BotonCarpeta" Style="{StaticResource BotonSecundario}" Click="Carpeta_Click" MinWidth="150">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8B7;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,8,0"/>
-                        <TextBlock Text="{DynamicResource s.musica.carpeta}"/>
+                        <TextBlock x:Name="TextoCarpeta" Text="{DynamicResource s.musica.carpeta}"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource BotonSecundario}" Click="Archivos_Click" MinWidth="150" Margin="10,0,0,0">
+                <Button x:Name="BotonArchivos" Style="{StaticResource BotonSecundario}" Click="Archivos_Click" MinWidth="150" Margin="10,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8E5;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,8,0"/>
-                        <TextBlock Text="{DynamicResource s.musica.archivos}"/>
+                        <TextBlock x:Name="TextoArchivos" Text="{DynamicResource s.musica.archivos}"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -49,8 +49,16 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Tarjeta}" Padding="18,14" Margin="0,12,0,0">
+            <Border x:Name="PanelOpciones" Style="{StaticResource Tarjeta}" Padding="18,14" Margin="0,12,0,0">
                 <StackPanel>
+                    <!-- Lista de videos: orden y pausa entre videos -->
+                    <StackPanel x:Name="PanelOrden" Visibility="Collapsed" Margin="0,0,0,12">
+                        <TextBlock Text="{DynamicResource s.video.orden}" FontWeight="Medium" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="PorNombre" Style="{StaticResource Pastilla}" GroupName="orden" Content="{DynamicResource s.video.pornombre}" IsChecked="True"/>
+                            <RadioButton x:Name="AlAzar" Style="{StaticResource Pastilla}" GroupName="orden" Content="{DynamicResource s.video.alazar}"/>
+                        </StackPanel>
+                    </StackPanel>
                     <CheckBox x:Name="Subcarpetas" Style="{StaticResource Interruptor}" Checked="Opcion_Changed" Unchecked="Opcion_Changed">
                         <TextBlock Text="{DynamicResource s.musica.subcarpetas}" FontWeight="Medium"/>
                     </CheckBox>
@@ -63,9 +71,17 @@
                     <CheckBox x:Name="Repetir" Style="{StaticResource Interruptor}" Margin="0,12,0,0" IsChecked="True">
                         <TextBlock Text="{DynamicResource s.musica.repetir}" FontWeight="Medium"/>
                     </CheckBox>
+                    <StackPanel x:Name="PanelPausa" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock Text="{DynamicResource s.video.entre}" FontWeight="Medium" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SinPausa" Style="{StaticResource Pastilla}" GroupName="pausa" Content="{DynamicResource s.video.sinpausa}" IsChecked="True"/>
+                            <RadioButton x:Name="PausaNegro" Style="{StaticResource Pastilla}" GroupName="pausa" Content="{DynamicResource s.video.pausanegro}"/>
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource s.video.sinpausa.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
-            <TextBlock Text="{DynamicResource s.musica.licencia}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="2,12,2,0"/>
+            <TextBlock x:Name="Licencia" Text="{DynamicResource s.musica.licencia}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="2,12,2,0"/>
         </StackPanel>
 
         <Border Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14" Margin="0,16,0,0">

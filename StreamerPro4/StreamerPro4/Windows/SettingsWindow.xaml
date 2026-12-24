@@ -42,7 +42,8 @@
             <Button Style="{StaticResource BotonCerrar}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Click="Cancelar_Click"/>
         </Grid>
 
-        <StackPanel Grid.Row="1" Margin="24,0,24,8">
+        <ScrollViewer x:Name="Desplazar" Grid.Row="1" MaxHeight="660" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24,0,24,8">
             <!-- Destino -->
             <Border Style="{StaticResource Tarjeta}" Padding="18,16">
                 <StackPanel>
@@ -90,6 +91,56 @@
                 </StackPanel>
             </Border>
 
+            <!-- Varias plataformas a la vez: el mismo horizontal a otros destinos (hasta 3 en total) -->
+            <Border x:Name="SeccionDestinos" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="{DynamicResource s.aj.multi}" Style="{StaticResource T.Seccion}"/>
+                        <TextBlock x:Name="AvisoDestinosVivo" Text="{DynamicResource s.aj.multi.envivo}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" HorizontalAlignment="Right" Visibility="Collapsed"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.multi.sub}" Style="{StaticResource Ayuda}" Margin="0,0,0,10"/>
+                    <StackPanel x:Name="ListaDestinos"/>
+                    <Button x:Name="AgregarDestino" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.aj.multi.agregar}" Padding="14,6" HorizontalAlignment="Left" Margin="0,4,0,0" Click="AgregarDestino_Click"/>
+                    <TextBlock x:Name="MaxDestinos" Text="{DynamicResource s.aj.multi.max}" Style="{StaticResource Ayuda}" Visibility="Collapsed"/>
+                    <Border x:Name="PanelNuevoDestino" Visibility="Collapsed" Background="#0F131C" CornerRadius="10" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="14,12" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.multi.plataforma}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="NuevoPlataforma" SelectionChanged="NuevoPlataforma_Changed"/>
+                            <StackPanel x:Name="PanelNuevoServidor" Margin="0,10,0,0">
+                                <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
+                                <TextBox x:Name="NuevoServidor"/>
+                            </StackPanel>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel x:Name="PanelNuevoCanal">
+                                    <TextBlock Text="{DynamicResource s.aj.canal}" Style="{StaticResource Etiqueta}"/>
+                                    <TextBox x:Name="NuevoCanal"/>
+                                </StackPanel>
+                                <StackPanel x:Name="PanelNuevaClave" Grid.Column="2">
+                                    <TextBlock Text="{DynamicResource s.aj.clave}" Style="{StaticResource Etiqueta}"/>
+                                    <Grid>
+                                        <PasswordBox x:Name="NuevaClave"/>
+                                        <TextBlock x:Name="NuevaMarcaClave" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                   Text="{DynamicResource s.aj.clave.marca}" Style="{StaticResource T.Tenue}" Visibility="Collapsed"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="NuevoError" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Vivo}" Visibility="Collapsed"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.multi.cancelar}" Padding="14,6" Click="CancelarDestino_Click"/>
+                                <Button x:Name="ConfirmarDestino" Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.aj.multi.boton}" Padding="16,6" Margin="10,0,0,0" Click="ConfirmarDestino_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="AvisoSubida" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Aviso}" Visibility="Collapsed"/>
+                    <TextBlock x:Name="AvisoBitrateMulti" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
             <!-- Video -->
             <Border x:Name="SeccionVideo" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
                 <StackPanel>
@@ -123,14 +174,222 @@
                     </Grid>
                     <TextBlock Text="{DynamicResource s.aj.video.ayuda}" Style="{StaticResource Ayuda}"/>
                     <TextBlock x:Name="ConsejoBitrate" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="ProbarConexion" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.red.boton}" Padding="14,6" Click="ProbarConexion_Click"/>
+                        <TextBlock Text="{DynamicResource s.red.boton.ayuda}" Style="{StaticResource Ayuda}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
 
                     <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}"/>
-                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="NVENC"/>
-                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="x264"/>
+                    <!-- Solo se ven las marcas que hay en esta PC (y la guardada, si ya no está). -->
+                    <WrapPanel Orientation="Horizontal">
+                        <RadioButton x:Name="CodAuto" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.auto}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodNvenc" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.nvidia}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodAmf" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.amd}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodQsv" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.intel}" Checked="Cod_Checked"/>
+                        <RadioButton x:Name="CodX264" Style="{StaticResource Pastilla}" GroupName="cod" Content="{DynamicResource s.aj.cod.cpu}" Checked="Cod_Checked"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Vertical (9:16): su propio destino, uno a la vez -->
+            <Border x:Name="SeccionVertical" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="9" Height="15" CornerRadius="2" BorderThickness="1.5" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                            <TextBlock Text="{DynamicResource s.aj.v.titulo}" Style="{StaticResource T.Seccion}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="VFormatoActual" Style="{StaticResource T.Tenue}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.v.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="150"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.v.destino}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="VPlataforma" SelectionChanged="VPlataforma_Changed">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource s.aj.v.bitrate}" Style="{StaticResource Etiqueta}"/>
+                            <TextBox x:Name="VBitrate"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="VServidorFijo" Style="{StaticResource Ayuda}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <StackPanel x:Name="VPanelServidor" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.servidor}" Style="{StaticResource Etiqueta}"/>
+                        <TextBox x:Name="VServidor"/>
                     </StackPanel>
-                    <TextBlock x:Name="Detectado" Style="{StaticResource Ayuda}"/>
+                    <StackPanel x:Name="VPanelClave" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.v.clave}" Style="{StaticResource Etiqueta}"/>
+                        <Grid>
+                            <PasswordBox x:Name="VClave" PasswordChanged="VClave_PasswordChanged"/>
+                            <TextBlock x:Name="VMarcaClave" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
+                                       Text="••••••••••••" Foreground="{StaticResource B.Texto3}" Visibility="Collapsed"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock x:Name="VEstadoClave" Style="{StaticResource T.Tenue}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="VBorrarClave" Margin="10,0,0,0" Visibility="Collapsed" Cursor="Hand" Foreground="{StaticResource B.AcentoClaro}"
+                                       Text="{DynamicResource s.aj.clave.borrar}" MouseLeftButtonUp="VBorrarClave_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- TikTok: el servidor y la clave cambian en cada transmisión -->
+                    <Border x:Name="VNota" Background="{StaticResource B.AcentoSuave}" CornerRadius="9" Padding="12,9" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE946;" Style="{StaticResource T.Icono}" FontSize="13" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Top" Margin="0,2,9,0"/>
+                            <TextBlock x:Name="VNotaTexto" Grid.Column="1" TextWrapping="Wrap" FontSize="12"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Grabar en esta PC: con o sin transmitir, y clips con tecla (todo apagado de fábrica) -->
+            <Border x:Name="SeccionGrabar" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse Width="10" Height="10" Fill="{StaticResource B.Vivo}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.rec.titulo}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.rec.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <TextBlock Text="{DynamicResource s.aj.rec.que}" Style="{StaticResource Etiqueta}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="GrabarH" Style="{StaticResource Pastilla}" GroupName="grabar" Content="{DynamicResource s.aj.rec.que.h}"/>
+                        <RadioButton x:Name="GrabarV" Style="{StaticResource Pastilla}" GroupName="grabar" Content="{DynamicResource s.aj.rec.que.v}"/>
+                        <RadioButton x:Name="GrabarAmbos" Style="{StaticResource Pastilla}" GroupName="grabar" Content="{DynamicResource s.aj.rec.que.ambos}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.rec.que.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <CheckBox x:Name="GrabarEnVivo" Style="{StaticResource Interruptor}" Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.aj.rec.envivo}" FontWeight="Medium"/>
+                    </CheckBox>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="170"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.rec.clips}" Style="{StaticResource Etiqueta}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ClipsNo" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.clips.no}"/>
+                                <RadioButton x:Name="ClipsH" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.h}"/>
+                                <RadioButton x:Name="ClipsV" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.v}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource s.aj.rec.segundos}" Style="{StaticResource Etiqueta}"/>
+                            <ComboBox x:Name="ClipSegundos"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="ClipsAyuda" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{DynamicResource s.aj.rec.carpeta}" Style="{StaticResource Etiqueta}" Margin="0,14,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="CarpetaGrabar" IsReadOnly="True"/>
+                        <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.rec.cambiar}" Margin="8,0,0,0" Padding="12,6" Click="CambiarCarpeta_Click"/>
+                        <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.rec.abrir}" Margin="8,0,0,0" Padding="12,6" Click="AbrirCarpeta_Click"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Stream Deck y botoneras: control local en 127.0.0.1 con token (apagado de fábrica; docs/stream-deck.md) -->
+            <Border x:Name="SeccionBotoneras" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="&#xE765;" Style="{StaticResource T.Icono}" FontSize="14" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.sd.titulo}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.sd.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <CheckBox x:Name="ControlRemoto" Style="{StaticResource Interruptor}" Checked="ControlRemoto_Changed" Unchecked="ControlRemoto_Changed">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.aj.sd.permitir}" FontWeight="Medium"/>
+                            <TextBlock Text="{DynamicResource s.aj.sd.permitir.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </CheckBox>
+                    <StackPanel x:Name="ControlDetalles" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource s.aj.sd.puerto}" Style="{StaticResource Etiqueta}"/>
+                                <TextBox x:Name="ControlPuerto" MaxLength="5"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource s.aj.sd.token}" Style="{StaticResource Etiqueta}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ControlToken" IsReadOnly="True" FontFamily="Consolas"/>
+                                    <Button Grid.Column="1" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.copiar}" Margin="8,0,0,0" Padding="12,6" Click="CopiarToken_Click"/>
+                                    <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.regenerar}" Margin="8,0,0,0" Padding="12,6" Click="RegenerarToken_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="ControlAyuda" Text="{DynamicResource s.aj.sd.token.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ControlEstado" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <!-- Marcadores: la tecla global (funciona aunque el control local esté apagado) -->
+                    <TextBlock Text="{DynamicResource s.aj.mk.tecla}" Style="{StaticResource Etiqueta}" Margin="0,16,0,0"/>
+                    <TextBox x:Name="MarcadorTecla" Width="200" HorizontalAlignment="Left" MaxLength="24"/>
+                    <TextBlock Text="{DynamicResource s.aj.mk.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <!-- Otras acciones con tecla global (ninguna de fábrica) -->
+                    <TextBlock Text="{DynamicResource s.aj.ac.titulo}" Style="{StaticResource Etiqueta}" Margin="0,16,0,4"/>
+                    <Grid x:Name="TeclasAcciones">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="{DynamicResource s.aj.ac.pausa}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="TeclaPausa" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="1" Text="{DynamicResource s.aj.ac.clips}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TeclaClips" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="2" Text="{DynamicResource s.aj.ac.mic}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="TeclaMic" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="3" Text="{DynamicResource s.aj.ac.captura}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="TeclaCaptura" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource s.aj.ac.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Audio: «Escuchar por» (el aparato donde suena 🎧 de cada fuente; no cambia lo que sale al stream) -->
+            <Border x:Name="SeccionAudio" Style="{StaticResource Tarjeta}" Padding="18,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="&#xE7F6;" Style="{StaticResource T.Icono}" FontSize="14" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Text="{DynamicResource s.aj.audio}" Style="{StaticResource T.Seccion}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource s.aj.escuchar}" Style="{StaticResource Etiqueta}"/>
+                    <ComboBox x:Name="EscucharPor">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource s.aj.escuchar.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="EscucharSinAparatos" Text="{DynamicResource s.aj.escuchar.ninguno}" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Aviso}" TextWrapping="Wrap" Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
 
@@ -144,6 +403,21 @@
                             <TextBlock Text="{DynamicResource s.aj.reconectar.ayuda}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
                         </StackPanel>
                     </CheckBox>
+                    <!-- Diagnóstico del codificador: un solo archivo en el Escritorio para mandar (fuera de «Video»: se puede prender en vivo). -->
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{DynamicResource s.diag.titulo}" FontWeight="Medium"/>
+                            <TextBlock x:Name="DiagEstado" Text="{DynamicResource s.diag.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="DiagBoton" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.diag.empezar}" Padding="14,6" Click="Diag_Click"/>
+                            <Button x:Name="DiagAbrir" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.diag.abrir}" Padding="12,6" Margin="8,0,0,0" Click="DiagAbrir_Click" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Grid>
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -162,6 +436,7 @@
 
             <TextBlock x:Name="Error" Foreground="{StaticResource B.Vivo}" Margin="2,10,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
         </StackPanel>
+        </ScrollViewer>
 
         <!-- Pie -->
         <Border Grid.Row="2" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14" Margin="0,8,0,0">

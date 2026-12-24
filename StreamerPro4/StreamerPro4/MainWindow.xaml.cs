@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using StreamerPro4.Core;
+using StreamerPro4.Core.Diagnostics;
 using StreamerPro4.Services;
 using StreamerPro4.ViewModels;
 using StreamerPro4.Windows;
@@ -30,6 +31,15 @@ public partial class MainWindow : Window
         _vm = vm;
         DataContext = vm;
 
+        // Copia de prueba: marca naranja arriba y en el título de la ventana (la barra de tareas), con la versión exacta.
+        if (Updater.TestBuildLabel is { } prueba)
+        {
+            TextoPrueba.Text = prueba;
+            MarcaPrueba.ToolTip = $"{prueba} — {Updater.CurrentVersion}";
+            MarcaPrueba.Visibility = Visibility.Visible;
+            Title = $"Streamer Pro 4 — {prueba} — {Updater.CurrentVersion}";
+        }
+
         Vista.Ready += (hwnd, w, h) =>
         {
             _previewHwnd = hwnd; _previewW = w; _previewH = h;
@@ -44,11 +54,29 @@ public partial class MainWindow : Window
         _vm.BitrateSample += kbps => Grafica.Push(kbps);
         _vm.Scenes.CollectionChanged += (_, _) => UpdateEmptyHint();
         InitLayoutTools();
+        InitVertical();
+        InitAdaptive();
+        InitPlacement();
+        InitRecording();
+        InitRemote();
 
         SourceInitialized += (_, _) =>
         {
             WindowStyling.ApplyDark(this);
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndHook);
+        };
+        // Al volver a la app (por ejemplo, de mover el «Brillo del contenido SDR» en Configuración de Windows).
+        Activated += (_, _) => _vm.RefreshSdrWhite();
+        // Al pasar a otro monitor (uno puede estar en HDR y el otro no), la vista previa vuelve a mirar el color.
+        // Solo cuando cambia el monitor, no en cada píxel que se mueve la ventana.
+        // Se mira el monitor de cada vista previa (su ventana hija), no el de la ventana principal: con horizontal + vertical
+        // cada una puede cruzar en un momento distinto (D3D11 de OBS escoge el color por la ventana de la cadena).
+        LocationChanged += (_, _) =>
+        {
+            IntPtr h = Mon(Vista.Handle), v = Mon(VistaVertical.Handle);
+            if (h == _lastMonitorH && v == _lastMonitorV) return;
+            _lastMonitorH = h; _lastMonitorV = v;
+            _vm.RefreshPreviewColorSpace();
         };
         Loaded += async (_, _) =>
         {
@@ -58,8 +86,12 @@ public partial class MainWindow : Window
             UpdatePreviewPlaceholder();
             Grafica.Reference = _vm.Settings.BitrateKbps;
             TryAttachPreview();
+            SyncFormatRadios();
+            SyncVerticalPreview();
+            LayoutStage();
             UpdateEmptyHint();
             UpdateLiveVisuals();
+            await ApplyRemoteAsync();
             _ = _updates.OnStartedAsync();
         };
         StateChanged += (_, _) =>
@@ -197,9 +229,38 @@ public partial class MainWindow : Window
         return w;
     }
 
-    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow { Owner = this }.ShowDialog();
+    public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow(_vm.Engine?.Version) { Owner = this }.ShowDialog();
 
     void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
+
+    // ================================================================ informes de diagnóstico
+
+    void EnviarInforme_Click(object s, RoutedEventArgs e) => OpenReport(_vm.ReportSuggested || _vm.Banner != null ? ReportReasons.Error : ReportReasons.Manual);
+
+    /// <summary>«Enviar informe» (Créditos, el aviso de error, Actividad). Nada se envía hasta que la persona le da a Enviar.</summary>
+    public ReportWindow OpenReport(string reason, SessionInfo? crash = null, bool modal = true)
+    {
+        var w = new ReportWindow(_vm, _vm.Settings, reason, crash) { Owner = this };
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
+
+    /// <summary>Un error en la interfaz que no tumbó la app: aviso discreto (sin ventana encima del juego).</summary>
+    public void OfferReport(string text)
+    {
+        _vm.ReportSuggested = true;
+        _vm.AddActivity(text, "error");
+        _vm.Banner ??= text;
+    }
+
+    /// <summary>La vez anterior se cerró sola: «¿Nos envías el informe?» Sí abre la ventana del informe (todavía sin enviar).</summary>
+    public void AskCrashReport(SessionInfo unclean)
+    {
+        var ask = new PromptWindow(L.F("s.informe.preguntar", unclean.Version, ReportService.When(unclean)), null,
+            L.T("s.informe.preguntar.si"), L.T("s.informe.preguntar.no")) { Owner = this };
+        if (ask.ShowDialog() == true) OpenReport(ReportReasons.Crash, unclean);
+        else AppLog.Info("Cierre inesperado: la persona no quiso enviar el informe");
+    }
 
     // ================================================================ actualización
 
@@ -246,9 +307,16 @@ public partial class MainWindow : Window
         if (sender is MenuItem { Tag: string tag } && Enum.TryParse<SourceKind>(tag, out var kind)) AddSourceOfKind(kind);
     }
 
-    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true)
+    public AddSourceWindow? AddSourceOfKind(SourceKind kind, bool modal = true, bool console = false)
     {
         if (_vm.Engine == null) return null;
+        if (kind == SourceKind.Media)
+        {
+            // «Un archivo» (como siempre) o «Una carpeta (lista)».
+            var v = new MusicWindow(video: true) { Owner = this };
+            if (v.ShowDialog() == true && v.Result != null) _vm.AddSource(v.Result);
+            return null;
+        }
         if (kind is SourceKind.Media or SourceKind.Image)
         {
             bool image = kind == SourceKind.Image;
@@ -267,7 +335,7 @@ public partial class MainWindow : Window
             if (m.ShowDialog() == true && m.Result != null) _vm.AddSource(m.Result);
             return null;
         }
-        var w = new AddSourceWindow(_vm.Engine, kind) { Owner = this };
+        var w = new AddSourceWindow(_vm.Engine, kind, console, _vm.Settings.Fps) { Owner = this };
         if (!modal) { w.Show(); return w; }
         if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result);
         return null;
@@ -288,6 +356,12 @@ public partial class MainWindow : Window
     void FuenteQuitar_Click(object s, RoutedEventArgs e)
     {
         if (_vm.SelectedSource is { } src && Confirm(L.F("s.confirmar.quitarfuente", src.Name))) _vm.RemoveSource(src);
+    }
+
+    /// <summary>El consejo «¿Quieres escucharlo? Toca 🎧»: un clic lo cierra (no prende nada).</summary>
+    void ConsejoEscuchar_Click(object s, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((s as FrameworkElement)?.DataContext is AudioChannelVM ch) ch.ShowMonitorHint = false;
     }
 
     void AudioQuitar_Click(object s, RoutedEventArgs e)
@@ -323,6 +397,7 @@ public partial class MainWindow : Window
     async void Vivo_Click(object s, RoutedEventArgs e)
     {
         if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.terminar"))) return;
+        if (_vm.LiveState == ViewModels.LiveState.Idle) { await StartLiveCheckedAsync(); return; }
         await _vm.ToggleLiveAsync();
     }
 
@@ -334,7 +409,9 @@ public partial class MainWindow : Window
         if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.cerrarenvivo"))) { e.Cancel = true; return; }
         e.Cancel = true;
         IsEnabled = false;
+        SaveBounds();
         CompositionTarget.Rendering -= OnFrame;
+        await DisposeRemoteAsync(); // el control local primero: que nadie mande comandos mientras se cierra
         if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
         _vm.Dispose();
         _closingDone = true;
@@ -346,7 +423,16 @@ public partial class MainWindow : Window
 
     IntPtr WndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int WM_GETMINMAXINFO = 0x0024;
+        const int WM_GETMINMAXINFO = 0x0024, WM_MOUSEWHEEL = 0x020A, WM_DISPLAYCHANGE = 0x007E;
+        // Windows cambió las pantallas (resolución, HDR prendido o apagado): como OBS Studio, recalcular el color.
+        if (msg == WM_DISPLAYCHANGE) { _vm.RefreshPreviewColorSpace(); _vm.RefreshSdrWhite(); }
+        if (msg == WM_MOUSEWHEEL)
+        {
+            // La rueda llega a la ventana con el foco: si el ratón está sobre una vista previa, es para ella (acercar).
+            long lp = lParam.ToInt64();
+            int sx = (short)(lp & 0xFFFF), sy = (short)((lp >> 16) & 0xFFFF), delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+            if (Vista.ForwardWheel(sx, sy, delta) || VistaVertical.ForwardWheel(sx, sy, delta)) { handled = true; return IntPtr.Zero; }
+        }
         if (msg == WM_GETMINMAXINFO && _vm.Options.StudioAutoTest)
         {
             // En el runner la pantalla es pequeña: dejar que la ventana sea más grande que la pantalla para la captura.
@@ -356,6 +442,11 @@ public partial class MainWindow : Window
         }
         return IntPtr.Zero;
     }
+
+    IntPtr _lastMonitorH, _lastMonitorV;
+    const uint MONITOR_DEFAULTTONEAREST = 2;
+    static IntPtr Mon(IntPtr hwnd) => hwnd == IntPtr.Zero ? IntPtr.Zero : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct POINT { public int X, Y; }

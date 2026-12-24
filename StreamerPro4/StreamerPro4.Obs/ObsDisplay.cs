@@ -18,15 +18,21 @@ public sealed unsafe class ObsDisplay : IDisposable
 {
     readonly ObsEngine _engine;
     IntPtr _display;
+    readonly PreviewTarget _target;
+    GCHandle _handle;
 
-    ObsDisplay(ObsEngine engine, IntPtr display) { _engine = engine; _display = display; }
+    ObsDisplay(ObsEngine engine, IntPtr display, PreviewTarget target, GCHandle handle) { _engine = engine; _display = display; _target = target; _handle = handle; }
+
+    public PreviewTarget Target => _target;
 
     /// <param name="hwnd">Ventana hija donde se dibuja.</param>
     /// <param name="width">Ancho en píxeles físicos.</param>
     /// <param name="height">Alto en píxeles físicos.</param>
     /// <param name="background">Color del fondo en 0xRRGGBB.</param>
-    public static ObsDisplay? Create(ObsEngine engine, IntPtr hwnd, int width, int height, uint background)
+    /// <param name="target">Qué lienzo dibuja (null = el principal).</param>
+    public static ObsDisplay? Create(ObsEngine engine, IntPtr hwnd, int width, int height, uint background, PreviewTarget? target = null)
     {
+        target ??= PreviewTarget.Main;
         if (!engine.IsStarted) return null;
         var init = new gs_init_data
         {
@@ -42,9 +48,10 @@ public sealed unsafe class ObsDisplay : IDisposable
         uint r = (background >> 16) & 0xFF, g = (background >> 8) & 0xFF, b = background & 0xFF;
         IntPtr d = obs_display_create(ref init, 0xFF000000 | (b << 16) | (g << 8) | r);
         if (d == IntPtr.Zero) { ObsEngine.Emit(ObsLogLevel.Error, "[vista previa] obs_display_create falló"); return null; }
-        obs_display_add_draw_callback(d, &Draw, IntPtr.Zero);
-        ObsEngine.Emit(ObsLogLevel.Info, $"[vista previa] creada {width}x{height}");
-        return new ObsDisplay(engine, d);
+        var h = GCHandle.Alloc(target);
+        obs_display_add_draw_callback(d, &Draw, GCHandle.ToIntPtr(h));
+        ObsEngine.Emit(ObsLogLevel.Info, $"[vista previa{(target.IsMain ? "" : " " + target.Name)}] creada {width}x{height}");
+        return new ObsDisplay(engine, d, target, h);
     }
 
     public void Resize(int width, int height)
@@ -52,6 +59,17 @@ public sealed unsafe class ObsDisplay : IDisposable
         var d = _display;
         if (d == IntPtr.Zero || width <= 0 || height <= 0) return;
         if (_engine.IsStarted) obs_display_resize(d, (uint)width, (uint)height);
+    }
+
+    /// <summary>
+    /// La ventana pasó a otro monitor o Windows cambió las pantallas (prender/apagar HDR): que libobs vuelva a escoger
+    /// SDR o HDR para esta vista previa. Solo levanta una bandera; el trabajo lo hace libobs una vez en el próximo cuadro.
+    /// Lo mismo que hace OBS Studio en OBSQTDisplay::OnMove / OnDisplayChange.
+    /// </summary>
+    public void UpdateColorSpace()
+    {
+        var d = _display;
+        if (d != IntPtr.Zero && _engine.IsStarted) obs_display_update_color_space(d);
     }
 
     public void SetEnabled(bool enabled)
@@ -72,17 +90,30 @@ public sealed unsafe class ObsDisplay : IDisposable
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     static void Draw(IntPtr param, uint cx, uint cy)
     {
-        int bw = ObsEngine.CanvasWidth, bh = ObsEngine.CanvasHeight;
-        var (x, y, w, h) = Letterbox(bw, bh, (int)cx, (int)cy);
-        if (w <= 0 || h <= 0) return;
-        gs_viewport_push();
-        gs_projection_push();
-        gs_ortho(0, bw, 0, bh, -100.0f, 100.0f);
-        gs_set_viewport(x, y, w, h);
-        obs_render_main_texture();
-        gs_projection_pop();
-        gs_viewport_pop();
-        if (PreviewOverlay.State is { } ov) PreviewOverlay.Draw(ov, (int)cx, (int)cy, x, y, w, h, bw, bh);
+        try
+        {
+            if (param == IntPtr.Zero || GCHandle.FromIntPtr(param).Target is not PreviewTarget t) return;
+            // El candado solo lo toma también quien suelta el lienzo (por un instante): así nunca se dibuja un lienzo destruido.
+            lock (t.Gate)
+            {
+                IntPtr canvas = t.CanvasHandle;
+                if (!t.IsMain && canvas == IntPtr.Zero) return;
+                int bw = t.IsMain ? ObsEngine.CanvasWidth : t.Width, bh = t.IsMain ? ObsEngine.CanvasHeight : t.Height;
+                var (x, y, w, h) = Letterbox(bw, bh, (int)cx, (int)cy);
+                if (w <= 0 || h <= 0) return;
+                gs_viewport_push();
+                gs_projection_push();
+                gs_ortho(0, bw, 0, bh, -100.0f, 100.0f);
+                gs_set_viewport(x, y, w, h);
+                // Igual que OBS Studio (RenderMain): el lienzo reemplaza el fondo, no se mezcla con él.
+                if (t.IsMain) obs_render_main_texture_src_color_only();
+                else obs_render_canvas_texture_src_color_only(canvas);
+                gs_projection_pop();
+                gs_viewport_pop();
+                if (t.Overlay is { } ov) PreviewOverlay.Draw(ov, (int)cx, (int)cy, x, y, w, h, bw, bh);
+            }
+        }
+        catch { /* nunca lanzar hacia libobs */ }
     }
 
     public void Dispose()
@@ -91,8 +122,52 @@ public sealed unsafe class ObsDisplay : IDisposable
         _display = IntPtr.Zero;
         if (d == IntPtr.Zero) return;
         if (!_engine.IsStarted) return; // libobs ya se apagó
-        obs_display_remove_draw_callback(d, &Draw, IntPtr.Zero);
+        obs_display_remove_draw_callback(d, &Draw, GCHandle.ToIntPtr(_handle));
         obs_display_destroy(d);
+        if (_handle.IsAllocated) _handle.Free();
+    }
+}
+
+/// <summary>
+/// Qué dibuja una vista previa: el lienzo principal o otro (el vertical), y lo que va encima (tiradores). Lo cambia la
+/// interfaz y lo lee el hilo de gráficos.
+/// </summary>
+public sealed class PreviewTarget
+{
+    /// <summary>La vista previa del lienzo principal (la de siempre).</summary>
+    public static readonly PreviewTarget Main = new("horizontal", true);
+
+    internal readonly object Gate = new();
+    volatile IntPtr _canvas;
+    volatile OverlayState? _overlay;
+
+    public string Name { get; }
+    public bool IsMain { get; }
+    public int Width { get; private set; } = 1080;
+    public int Height { get; private set; } = 1920;
+
+    public PreviewTarget(string name, bool isMain = false) { Name = name; IsMain = isMain; }
+
+    internal IntPtr CanvasHandle => _canvas;
+    /// <summary>Tamaño del lienzo que dibuja.</summary>
+    public (int W, int H) CanvasSize => IsMain ? (ObsEngine.CanvasWidth, ObsEngine.CanvasHeight) : (Width, Height);
+    public bool HasCanvas => IsMain || _canvas != IntPtr.Zero;
+
+    /// <summary>Lo que se dibuja encima (null = nada: costo cero).</summary>
+    public OverlayState? Overlay { get => _overlay; set => _overlay = value; }
+
+    /// <summary>
+    /// Cambia el lienzo que dibuja (null = nada). Antes de destruir un lienzo hay que quitarlo de aquí: el candado garantiza
+    /// que al volver ningún dibujo lo está usando.
+    /// </summary>
+    public void SetCanvas(ObsCanvas? canvas)
+    {
+        if (IsMain) return;
+        lock (Gate)
+        {
+            _canvas = canvas?.Handle ?? IntPtr.Zero;
+            if (canvas != null) { Width = canvas.Width; Height = canvas.Height; }
+        }
     }
 }
 
@@ -106,8 +181,8 @@ public sealed record OverlayState(double X, double Y, double W, double H, int Ho
 
 public static unsafe class PreviewOverlay
 {
-    /// <summary>Lo que se dibuja ahora (lo cambia la interfaz; lo lee el hilo de gráficos).</summary>
-    public static volatile OverlayState? State;
+    /// <summary>Lo que se dibuja ahora en la vista previa principal (lo cambia la interfaz; lo lee el hilo de gráficos).</summary>
+    public static OverlayState? State { get => PreviewTarget.Main.Overlay; set => PreviewTarget.Main.Overlay = value; }
 
     /// <summary>Naranja de Corillo (sRGB 0..1).</summary>
     static readonly float[] Accent = { 1.0f, 0x5A / 255f, 0x1F / 255f };

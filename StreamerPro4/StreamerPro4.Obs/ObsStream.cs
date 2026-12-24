@@ -14,14 +14,30 @@ public sealed record StreamRequest
     public required string StreamKey { get; init; }
     public int VideoBitrateKbps { get; init; } = 6000;
     public int AudioBitrateKbps { get; init; } = 160;
-    /// <summary>auto (NVENC si hay, si no x264), nvenc o x264.</summary>
+    /// <summary>auto (NVIDIA, AMD o Intel si hay, si no x264), nvenc, amf, qsv o x264 (ver <see cref="EncoderChoice"/>).</summary>
     public string EncoderPreference { get; init; } = "auto";
+    /// <summary>Solo pruebas: un id de codificador fijo aunque libobs no lo tenga (para probar el respaldo a x264 sin tarjeta).</summary>
+    public string? ForceEncoderId { get; init; }
     /// <summary>Preset de x264 (CPU). veryfast por defecto; la prueba en CI usa uno más liviano porque el runner no tiene GPU.</summary>
     public string X264Preset { get; init; } = "veryfast";
     public bool Reconnect { get; init; } = true;
     public int ReconnectRetries { get; init; } = 20;
     public int ReconnectDelaySec { get; init; } = 3;
+    /// <summary>Lienzo que se transmite: null = el principal (horizontal); si no, p. ej. el vertical.</summary>
+    public ObsCanvas? Canvas { get; init; }
+    /// <summary>Sufijo de los nombres de los objetos de libobs («-v» para el vertical): así se distinguen en el registro.</summary>
+    public string Tag { get; init; } = "";
+    /// <summary>
+    /// Bitrate dinámico de libobs (dyn_bitrate de rtmp_output). Apagado de fábrica. Con él libobs baja el bitrate cuando la
+    /// cola pasa de 200 ms y NO bota cuadros (ver StreamerPro4/docs/bitrate-dinamico.md).
+    /// </summary>
+    public bool DynamicBitrate { get; init; }
+    /// <summary>Umbral de botar cuadros (ms). 2000 en vivo; null = el de siempre.</summary>
+    public int? DropThresholdMs { get; init; }
 }
+
+/// <summary>Red de la salida: la cola (en ms, aproximada) y el bitrate que tiene el codificador ahora.</summary>
+public readonly record struct StreamNetStats(double CongestionRatio, double QueueMs, int VideoKbps);
 
 /// <summary>Estado de la salida en un momento.</summary>
 public readonly record struct StreamStats(bool Active, bool Reconnecting, ulong TotalBytes, int TotalFrames, int DroppedFrames, int ConnectTimeMs);
@@ -46,55 +62,47 @@ public readonly record struct StreamEvent(StreamEventKind Kind, int Code, DateTi
     };
 }
 
-/// <summary>Escoge el codificador de video según lo que libobs registró en esta máquina.</summary>
-public static class EncoderChoice
-{
-    /// <summary>NVENC de OBS 31+ (por textura), luego el NVENC viejo, luego x264.</summary>
-    public static readonly string[] NvencIds = { "obs_nvenc_h264_tex", "jim_nvenc", "obs_nvenc_h264_soft" };
-    public const string X264 = "obs_x264";
-
-    public static string Pick(IEnumerable<string> available, string preference)
-    {
-        var set = new HashSet<string>(available, StringComparer.OrdinalIgnoreCase);
-        if (!string.Equals(preference, "x264", StringComparison.OrdinalIgnoreCase))
-            foreach (var id in NvencIds)
-                if (set.Contains(id)) return id;
-        return X264;
-    }
-
-    public static bool IsNvenc(string id) => NvencIds.Contains(id, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Nombre corto para la interfaz.</summary>
-    public static string Friendly(string id) => IsNvenc(id) ? "NVENC H.264" : id == X264 ? "x264" : id;
-}
-
-/// <summary>Transmisión RTMP: codificador de video (NVENC o x264) + AAC, servicio rtmp_custom y salida rtmp_output.</summary>
+/// <summary>Transmisión RTMP: codificador de video (NVENC, AMF, QSV o x264) + AAC, servicio rtmp_custom y salida rtmp_output.</summary>
 public sealed unsafe class ObsStream : IDisposable
 {
     readonly ObsEngine _engine;
     IntPtr _output, _service, _venc, _aenc, _signals;
+    int _dropMs = 2000;
     GCHandle _self;
 
     /// <summary>Avisos de libobs (llegan desde sus hilos); la interfaz los saca con TryDequeue.</summary>
     public ConcurrentQueue<StreamEvent> Events { get; } = new();
     public string EncoderId { get; private set; } = "";
+    /// <summary>El que se escogió primero (si <see cref="FellBack"/>, el que falló).</summary>
+    public string RequestedEncoderId { get; private set; } = "";
+    /// <summary>El de la tarjeta no arrancó y esta salida va con x264.</summary>
+    public bool FellBack { get; private set; }
+    /// <summary>Por qué no arrancó el de la tarjeta (si <see cref="FellBack"/>).</summary>
+    public string? FallbackReason { get; private set; }
     public string? LastError { get; private set; }
 
     public ObsStream(ObsEngine engine) { _engine = engine; }
 
     public bool IsActive => _output != IntPtr.Zero && obs_output_active(_output);
 
-    /// <summary>Arranca la transmisión. Si NVENC no arranca, prueba una vez con x264.</summary>
+    /// <summary>
+    /// Arranca la transmisión. Si el codificador de la tarjeta (NVIDIA, AMD o Intel) no arranca, prueba una vez con x264,
+    /// solo para esta salida (<see cref="FellBack"/> y <see cref="FallbackReason"/> dicen qué pasó).
+    /// </summary>
     public bool Start(StreamRequest req) => _engine.Invoke(() =>
     {
         StopCore();
-        string id = EncoderChoice.Pick(_engine.EncoderTypes, req.EncoderPreference);
-        if (StartCore(req, id)) return true;
-        if (EncoderChoice.IsNvenc(id))
+        FellBack = false;
+        FallbackReason = null;
+        var chain = EncoderChoice.Chain(_engine.EncoderTypes, req.EncoderPreference, req.ForceEncoderId);
+        RequestedEncoderId = chain[0];
+        for (int i = 0; i < chain.Count; i++)
         {
-            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida] {id} no arrancó ({LastError}); pruebo con x264");
+            if (StartCore(req, chain[i])) { FellBack = i > 0; return true; }
+            if (i + 1 >= chain.Count) break;
+            FallbackReason = LastError;
+            ObsEngine.Emit(ObsLogLevel.Warning, $"[salida{req.Tag}] {chain[i]} ({EncoderChoice.Vendor(chain[i])}) no arrancó ({LastError}); pruebo con {chain[i + 1]}");
             ReleaseAll();
-            return StartCore(req, EncoderChoice.X264);
         }
         return false;
     });
@@ -104,52 +112,68 @@ public sealed unsafe class ObsStream : IDisposable
         EncoderId = encoderId;
         LastError = null;
 
-        var vs = new ObsSettings
-        {
-            ["rate_control"] = "CBR",
-            ["bitrate"] = req.VideoBitrateKbps,
-            ["keyint_sec"] = 2,
-        };
-        if (EncoderChoice.IsNvenc(encoderId))
-        {
-            vs["preset"] = "p5";        // calidad alta sin pasarse de carga
-            vs["tune"] = "hq";
-            vs["multipass"] = "qres";
-            vs["profile"] = "high";
-            // Sin cuadros B: el HLS de MediaMTX se cae con «too many reordered frames» cuando OBS bota cuadros
-            // por la red, y WebRTC en el navegador no los acepta. Streamer Pro 3 tampoco los usa (zerolatency).
-            vs["bf"] = 0;
-        }
-        else
-        {
-            vs["preset"] = string.IsNullOrWhiteSpace(req.X264Preset) ? "veryfast" : req.X264Preset;
-            vs["profile"] = "main";
-            vs["x264opts"] = "bframes=0";
-        }
+        var vs = EncoderChoice.StreamSettings(encoderId, req.VideoBitrateKbps, req.X264Preset);
         IntPtr vd = vs.ToData();
-        _venc = obs_video_encoder_create(encoderId, "sp4-video", vd, IntPtr.Zero);
+        string tag = req.Tag ?? "";
+        _venc = obs_video_encoder_create(encoderId, "sp4-video" + tag, vd, IntPtr.Zero);
         obs_data_release(vd);
 
         IntPtr ad = new ObsSettings { ["bitrate"] = req.AudioBitrateKbps }.ToData();
-        _aenc = obs_audio_encoder_create("ffmpeg_aac", "sp4-audio", ad, 0, IntPtr.Zero);
+        _aenc = obs_audio_encoder_create("ffmpeg_aac", "sp4-audio" + tag, ad, 0, IntPtr.Zero);
         obs_data_release(ad);
         if (_venc == IntPtr.Zero || _aenc == IntPtr.Zero)
         {
             LastError = $"no se pudo crear el codificador ({(_venc == IntPtr.Zero ? encoderId : "AAC")})";
             return false;
         }
-        obs_encoder_set_video(_venc, obs_get_video());
+        IntPtr video = req.Canvas == null ? obs_get_video() : req.Canvas.Video;
+        if (video == IntPtr.Zero) { LastError = "el lienzo no tiene video"; return false; }
+        obs_encoder_set_video(_venc, video);
         obs_encoder_set_audio(_aenc, obs_get_audio());
+        return StartOutput(req, shared: false);
+    }
 
+    /// <summary>
+    /// «Varias plataformas a la vez»: sale con los codificadores de <paramref name="source"/> (otra salida ya arrancada del
+    /// mismo lienzo), sin codificar otra vez. Toma sus propias referencias (obs_encoder_get_ref) y las suelta al parar, así
+    /// que si la otra salida para, esta sigue. No hay respaldo a x264 aquí: el codificador es del grupo y lo cambia la
+    /// principal; si falla en vivo, esta salida se para con −8 y se vuelve a enganchar al nuevo.
+    /// </summary>
+    public bool StartShared(StreamRequest req, ObsStream source) => _engine.Invoke(() =>
+    {
+        StopCore();
+        FellBack = false;
+        FallbackReason = null;
+        LastError = null;
+        if (ReferenceEquals(source, this) || !source.TryShareEncoders(out var v, out var a))
+        {
+            LastError = "no hay una transmisión con codificador para compartir";
+            return false;
+        }
+        _venc = v; _aenc = a;
+        EncoderId = RequestedEncoderId = source.EncoderId;
+        if (StartOutput(req, shared: true)) return true;
+        ReleaseAll();
+        return false;
+    });
+
+    bool StartOutput(StreamRequest req, bool shared)
+    {
+        string tag = req.Tag ?? "";
+        string encoderId = EncoderId;
         IntPtr sd = new ObsSettings { ["server"] = req.Server, ["key"] = req.StreamKey }.ToData();
-        _service = obs_service_create("rtmp_custom", "sp4-servicio", sd, IntPtr.Zero);
+        _service = obs_service_create("rtmp_custom", "sp4-servicio" + tag, sd, IntPtr.Zero);
         obs_data_release(sd);
 
         // OBS bota cuadros cuando el búfer de envío pasa de 700 ms (900 los P). En conexiones de casa un tropiezo de
         // 1–2 s es normal: con 2 s / 2.5 s de margen se aguanta y se pone al día después, como hacía Streamer Pro 3
         // (FFmpeg nunca botaba cuadros).
-        IntPtr od = new ObsSettings { ["drop_threshold_ms"] = 2000, ["pframe_drop_threshold_ms"] = 2500 }.ToData();
-        _output = obs_output_create("rtmp_output", "sp4-salida", od, IntPtr.Zero);
+        int dropMs = req.DropThresholdMs ?? 2000;
+        _dropMs = dropMs;
+        var os = new ObsSettings { ["drop_threshold_ms"] = dropMs, ["pframe_drop_threshold_ms"] = dropMs + 500 };
+        if (req.DynamicBitrate) os["dyn_bitrate"] = true; // apagado: ni se escribe (igual que antes)
+        IntPtr od = os.ToData();
+        _output = obs_output_create("rtmp_output", "sp4-salida" + tag, od, IntPtr.Zero);
         obs_data_release(od);
         if (_service == IntPtr.Zero || _output == IntPtr.Zero) { LastError = "no se pudo crear la salida RTMP"; return false; }
         obs_output_set_video_encoder(_output, _venc);
@@ -158,7 +182,7 @@ public sealed unsafe class ObsStream : IDisposable
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
         ConnectSignals();
 
-        ObsEngine.Emit(ObsLogLevel.Info, $"[salida] conectando con {encoderId} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
+        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId}{(shared ? " (compartido: sin otro codificado)" : "")} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}{(req.DynamicBitrate ? ", bitrate dinámico" : "")}");
         if (!obs_output_start(_output))
         {
             LastError = Str(obs_output_get_last_error(_output)) ?? "obs_output_start falló";
@@ -174,6 +198,45 @@ public sealed unsafe class ObsStream : IDisposable
         return _engine.Invoke(() => _output == IntPtr.Zero ? default : new StreamStats(
             obs_output_active(o), obs_output_reconnecting(o), obs_output_get_total_bytes(o),
             obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o)));
+    }
+
+    /// <summary>
+    /// Referencias propias a los codificadores de esta transmisión (la grabación del mismo lienzo los reusa: un solo
+    /// codificado). Quien las recibe las suelta con obs_encoder_release; si la transmisión para, siguen vivos para él.
+    /// </summary>
+    internal bool TryShareEncoders(out IntPtr video, out IntPtr audio)
+    {
+        video = audio = IntPtr.Zero;
+        // También mientras conecta: el codificador ya existe y la grabación lo arranca si hace falta.
+        if (_output == IntPtr.Zero || _venc == IntPtr.Zero || _aenc == IntPtr.Zero) return false;
+        video = obs_encoder_get_ref(_venc);
+        audio = obs_encoder_get_ref(_aenc);
+        if (video != IntPtr.Zero && audio != IntPtr.Zero) return true;
+        if (video != IntPtr.Zero) obs_encoder_release(video);
+        if (audio != IntPtr.Zero) obs_encoder_release(audio);
+        video = audio = IntPtr.Zero;
+        return false;
+    }
+
+    /// <summary>
+    /// Cola de envío y bitrate actual del codificador (el bitrate dinámico de libobs lo cambia sin avisar por señal).
+    /// La cola en ms es congestión × umbral de botar cuadros (rtmp-stream.c:1786).
+    /// </summary>
+    public StreamNetStats GetNetStats()
+    {
+        if (_output == IntPtr.Zero) return default;
+        return _engine.Invoke(() =>
+        {
+            if (_output == IntPtr.Zero) return default(StreamNetStats);
+            float c = obs_output_get_congestion(_output);
+            int kbps = 0;
+            if (_venc != IntPtr.Zero)
+            {
+                IntPtr d = obs_encoder_get_settings(_venc);
+                if (d != IntPtr.Zero) { kbps = (int)obs_data_get_int(d, "bitrate"); obs_data_release(d); }
+            }
+            return new StreamNetStats(c, c * _dropMs, kbps);
+        });
     }
 
     /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>

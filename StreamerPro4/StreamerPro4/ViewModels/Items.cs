@@ -31,6 +31,8 @@ public sealed class SceneVM : ObservableObject
 {
     public SceneConfig Config { get; }
     public ObsScene? Obs { get; set; }
+    /// <summary>La misma escena en el lienzo vertical (solo existe con el formato «Horizontal + Vertical» o «Vertical»).</summary>
+    public ObsScene? VObs { get; set; }
     public ObservableCollection<SourceVM> Sources { get; } = new();
 
     public SceneVM(SceneConfig config) { Config = config; }
@@ -54,6 +56,13 @@ public sealed class SourceVM : ObservableObject
     public SourceConfig Config { get; }
     public ObsSource? Obs { get; set; }
     public ObsSceneItem? Item { get; set; }
+    // En el vertical: un espejo de la fuente (la captura es una sola), su elemento de escena, su estilo y lo guardado.
+    public ObsSource? VMirror { get; set; }
+    public ObsSceneItem? VItem { get; set; }
+    public ObsFilter? VStyle { get; set; }
+    public VerticalItem? VConfig { get; set; }
+    /// <summary>Lista de videos (una carpeta): el reproductor vive con la fuente, no con la tarjeta del mezclador.</summary>
+    public MusicPlayer? Player { get; set; }
     readonly Action _changed;
 
     public SourceVM(SourceConfig config, Action changed) { Config = config; _changed = changed; }
@@ -75,6 +84,7 @@ public sealed class SourceVM : ObservableObject
             if (Config.Visible == value) return;
             Config.Visible = value;
             Item?.SetVisible(value);
+            VItem?.SetVisible(value && (VConfig?.Visible ?? true));
             Raise(); Raise(nameof(VisibleGlyph));
             _changed();
         }
@@ -117,6 +127,10 @@ public sealed class AudioChannelVM : ObservableObject
     /// <summary>Solo en las fuentes «Música»: la lista y los botones anterior / pausa / siguiente.</summary>
     public MusicPlayer? Music { get; set; }
     public bool IsMusic => Config.Kind == SourceKind.Music;
+    /// <summary>Música o lista de videos: lleva anterior / pausa / siguiente y «Empezar al salir en vivo».</summary>
+    public bool HasPlayer => Music != null;
+    /// <summary>Texto de «Empezar … al salir en vivo» (música: «a tocar»; videos: «la lista»).</summary>
+    public string PlayOnLiveText => L.T(IsMusic ? "s.musica.envivo" : "s.video.envivo");
     /// <summary>Micrófono: lleva el interruptor del filtro de ruido.</summary>
     public bool IsMic => Config.Kind == SourceKind.AudioInput;
     /// <summary>Lo llama el estudio para prender o apagar el filtro en libobs.</summary>
@@ -151,6 +165,7 @@ public sealed class AudioChannelVM : ObservableObject
         {
             if (HwDecode == value) return;
             Config.Settings["hw_decode"] = value ? "true" : "false";
+            Config.Settings[VideoKeys.HwManual] = "true"; // escogido a mano: una lista de videos ya no lo decide sola
             HwDecodeChanged?.Invoke(this);
             Raise();
             _changed();
@@ -165,11 +180,72 @@ public sealed class AudioChannelVM : ObservableObject
         {
             if (PlayOnLive == value) return;
             Config.Settings[MusicKeys.PlayOnLive] = value ? "true" : "false";
-            AppLog.Info($"Música «{Name}»: empezar a tocar al salir en vivo {(value ? "sí" : "no")}");
+            AppLog.Info($"{(IsMusic ? "Música" : "Video")} «{Name}»: empezar al salir en vivo {(value ? "sí" : "no")}");
             Raise();
             _changed();
         }
     }
+
+    /// <summary>Lo llama el estudio para prender o apagar «Escuchar» en libobs.</summary>
+    public Action<AudioChannelVM>? MonitorChanged { get; set; }
+
+    /// <summary>
+    /// «Escuchar» 🎧: se oye en tus audífonos (monitoreo de OBS «escuchar y transmitir»); lo que sale al stream no cambia.
+    /// Falta = apagado (nunca se prende solo, para que no haga eco). Se guarda en la fuente (<c>Monitor</c>).
+    /// </summary>
+    public bool Monitor
+    {
+        get => Config.Monitor;
+        set
+        {
+            if (Config.Monitor == value) return;
+            Config.Monitor = value;
+            if (value) ShowMonitorHint = false;
+            MonitorChanged?.Invoke(this);
+            Raise(); Raise(nameof(MonitorWarning)); Raise(nameof(HasMonitorWarning));
+            _changed();
+        }
+    }
+
+    bool _monitorHint;
+    /// <summary>Consejo de una sola vez en videos y música: «¿Quieres escucharlo? Toca 🎧» (no lo prende).</summary>
+    public bool ShowMonitorHint { get => _monitorHint; set => Set(ref _monitorHint, value); }
+
+    /// <summary>Audio del escritorio con «Escuchar» prendido: puede hacer eco (se permite igual).</summary>
+    public bool HasMonitorWarning => Config.Monitor && AudioMonitoring.EchoRisk(Config.Kind);
+    public string? MonitorWarning => HasMonitorWarning ? L.T("s.mezcla.escuchar.eco") : null;
+
+    /// <summary>Lo llama el estudio para poner el retraso en libobs (sync_offset).</summary>
+    public Action<AudioChannelVM>? DelayChanged { get; set; }
+
+    /// <summary>
+    /// Retraso del audio en milisegundos (−2000..2000; positivo = el audio sale más tarde, para cuadrarlo con una
+    /// cámara o capturadora que llega atrasada). 0 = como siempre, no se guarda nada.
+    /// </summary>
+    public int DelayMs
+    {
+        get => CameraKeys.AudioDelay(Config);
+        set
+        {
+            value = Math.Clamp(value, -2000, 2000);
+            if (DelayMs == value) return;
+            if (value == 0) Config.Settings.Remove(CameraKeys.AudioDelayMs);
+            else Config.Settings[CameraKeys.AudioDelayMs] = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            DelayChanged?.Invoke(this);
+            Raise(); Raise(nameof(DelayText)); Raise(nameof(HasDelay));
+            _changed();
+        }
+    }
+
+    public string DelayText => DelayMs == 0 ? "0 ms" : $"{DelayMs:+0;−0} ms";
+    public bool HasDelay => DelayMs != 0;
+
+    bool _delayOpen;
+    /// <summary>La fila del retraso se ve si se abrió con el reloj o si ya tiene un retraso puesto.</summary>
+    public bool DelayOpen { get => _delayOpen || HasDelay; set { _delayOpen = value; Raise(); } }
+
+    /// <summary>Música no lleva retraso (no hay imagen con la que cuadrarla).</summary>
+    public bool CanDelay => !IsMusic;
 
     /// <summary>Avisa a la interfaz que hw_decode cambió desde el estudio (detección automática).</summary>
     public void RaiseHwDecode() => Raise(nameof(HwDecode));

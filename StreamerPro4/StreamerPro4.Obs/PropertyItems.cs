@@ -3,6 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace StreamerPro4.Obs;
 
+/// <summary>Un modo de una cámara o capturadora: tamaño, cuadros por segundo que acepta y formatos (VideoFormat de dshow).</summary>
+public sealed record DeviceMode(int Width, int Height, IReadOnlyList<double> Fps, IReadOnlyList<long> Formats);
+
 /// <summary>Un elemento de una propiedad de lista de libobs: lo que se ve (Name) y lo que se guarda (Value).</summary>
 public sealed record PropertyItem(string Name, string Value);
 

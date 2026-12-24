@@ -92,6 +92,9 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_initialized();
     [DllImport(Lib)] public static extern void obs_add_data_path([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
     [DllImport(Lib)] public static extern int obs_reset_video(ref obs_video_info ovi);
+    /// <summary>Nivel de blanco SDR y pico nominal HDR en nits. Sin llamarla quedan en 0 (libobs no les pone valor).</summary>
+    [DllImport(Lib)] public static extern void obs_set_video_levels(float sdrWhiteLevel, float hdrNominalPeakLevel);
+    [DllImport(Lib)] public static extern float obs_get_video_sdr_white_level();
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool obs_get_video_info(out obs_video_info ovi);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
@@ -122,6 +125,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_data_set_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, long val);
     [DllImport(Lib)] public static extern void obs_data_set_double(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double val);
     [DllImport(Lib)] public static extern void obs_data_set_bool(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.U1)] bool val);
+    [DllImport(Lib)] public static extern long obs_data_get_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     // --- Fuentes ---
     [DllImport(Lib)] public static extern IntPtr obs_source_create([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr settings, IntPtr hotkeyData);
@@ -144,6 +148,22 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern nuint obs_source_filter_count(IntPtr source);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_enabled(IntPtr source);
     [DllImport(Lib)] public static extern void obs_source_set_enabled(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool enabled);
+    // Retraso del audio de una fuente (nanosegundos; positivo = el audio sale más tarde).
+    [DllImport(Lib)] public static extern void obs_source_set_sync_offset(IntPtr source, long offset);
+    [DllImport(Lib)] public static extern long obs_source_get_sync_offset(IntPtr source);
+
+    // --- Escuchar (monitoreo de audio, obs.h de 33.0.3). Las de «monitoring_type» están marcadas OBS_DEPRECATED y escriben
+    // «… is deprecated» en el registro en cada llamada; las de «monitoring_enabled» están exportadas en el obs.dll 33.0.3
+    // (revisado en la tabla de exportaciones) y hacen lo mismo que MONITOR_AND_OUTPUT / NONE.
+    public const int OBS_MONITORING_TYPE_NONE = 0;
+    public const int OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT = 2;
+    [DllImport(Lib)] public static extern void obs_source_set_monitoring_enabled(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool enabled);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_get_monitoring_enabled(IntPtr source);
+    /// <summary>typedef bool (*obs_enum_audio_device_cb)(void *data, const char *name, const char *id);</summary>
+    [DllImport(Lib)] public static extern void obs_enum_audio_monitoring_devices(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, byte> cb, IntPtr data);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool obs_set_audio_monitoring_device([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+    [DllImport(Lib)] public static extern void obs_get_audio_monitoring_device(out IntPtr name, out IntPtr id);
 
     // --- Control de medios (obs.h 33.0.3, «Media controls») y señales de la fuente ---
     // enum obs_media_state (obs-source.h): NONE, PLAYING, OPENING, BUFFERING, PAUSED, STOPPED, ENDED, ERROR.
@@ -164,6 +184,8 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern nuint obs_property_list_item_count(IntPtr p);
     [DllImport(Lib)] public static extern IntPtr obs_property_list_item_name(IntPtr p, nuint idx);
     [DllImport(Lib)] public static extern IntPtr obs_property_list_item_string(IntPtr p, nuint idx);
+    [DllImport(Lib)] public static extern long obs_property_list_item_int(IntPtr p, nuint idx);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_property_list_item_disabled(IntPtr p, nuint idx);
 
     // --- Escenas ---
     [DllImport(Lib)] public static extern IntPtr obs_scene_create([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
@@ -196,7 +218,7 @@ internal static unsafe class Native
     public const uint OBS_SOURCE_SRGB = 1 << 15;
     public const int GS_RGBA = 3, GS_BGRX = 4;
     public const int OBS_NO_DIRECT_RENDERING = 0;
-    public const int GS_BLEND_ONE = 1, GS_BLEND_INVSRCALPHA = 5;
+    public const int GS_BLEND_ZERO = 0, GS_BLEND_ONE = 1, GS_BLEND_INVSRCALPHA = 5;
     [DllImport(Lib)] public static extern void obs_register_source_s(obs_source_info* info, nuint size);
     [DllImport(Lib)] public static extern IntPtr obs_filter_get_target(IntPtr filter);
     [DllImport(Lib)] public static extern IntPtr obs_filter_get_parent(IntPtr filter);
@@ -247,6 +269,11 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_display_add_draw_callback(IntPtr display, delegate* unmanaged[Cdecl]<IntPtr, uint, uint, void> draw, IntPtr param);
     [DllImport(Lib)] public static extern void obs_display_remove_draw_callback(IntPtr display, delegate* unmanaged[Cdecl]<IntPtr, uint, uint, void> draw, IntPtr param);
     [DllImport(Lib)] public static extern void obs_render_main_texture();
+    /// <summary>Como OBS Studio en su vista previa: reemplaza el color del fondo en vez de mezclarlo con el alfa del lienzo.</summary>
+    [DllImport(Lib)] public static extern void obs_render_main_texture_src_color_only();
+    [DllImport(Lib)] public static extern void obs_render_canvas_texture_src_color_only(IntPtr canvas);
+    /// <summary>Pide que la cadena de intercambio vuelva a mirar el espacio de color del monitor (SDR/HDR) en el próximo cuadro.</summary>
+    [DllImport(Lib)] public static extern void obs_display_update_color_space(IntPtr display);
     [DllImport(Lib)] public static extern void gs_viewport_push();
     [DllImport(Lib)] public static extern void gs_viewport_pop();
     [DllImport(Lib)] public static extern void gs_projection_push();
@@ -268,6 +295,8 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_encoder_set_video(IntPtr encoder, IntPtr video);
     [DllImport(Lib)] public static extern void obs_encoder_set_audio(IntPtr encoder, IntPtr audio);
     [DllImport(Lib)] public static extern void obs_encoder_release(IntPtr encoder);
+    /// <summary>Otra referencia al mismo codificador (la grabación usa el de la transmisión sin codificar dos veces).</summary>
+    [DllImport(Lib)] public static extern IntPtr obs_encoder_get_ref(IntPtr encoder);
 
     [DllImport(Lib)] public static extern IntPtr obs_service_create([MarshalAs(UnmanagedType.LPUTF8Str)] string id, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr settings, IntPtr hotkeyData);
     [DllImport(Lib)] public static extern void obs_service_release(IntPtr service);
@@ -281,12 +310,20 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_output_stop(IntPtr output);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_active(IntPtr output);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_reconnecting(IntPtr output);
+    /// <summary>Pausa o reanuda una salida que lo permite (OBS_OUTPUT_CAN_PAUSE). Pausa sus codificadores.</summary>
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_pause(IntPtr output, [MarshalAs(UnmanagedType.U1)] bool pause);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_paused(IntPtr output);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_output_can_pause(IntPtr output);
     [DllImport(Lib)] public static extern IntPtr obs_output_get_last_error(IntPtr output);
     [DllImport(Lib)] public static extern ulong obs_output_get_total_bytes(IntPtr output);
     [DllImport(Lib)] public static extern int obs_output_get_total_frames(IntPtr output);
     [DllImport(Lib)] public static extern int obs_output_get_frames_dropped(IntPtr output);
     [DllImport(Lib)] public static extern int obs_output_get_connect_time_ms(IntPtr output);
     [DllImport(Lib)] public static extern void obs_output_release(IntPtr output);
+    /// <summary>Cola de envío / umbral de botar cuadros (0 = vacía; 1 = en el umbral). rtmp-stream.c:1786.</summary>
+    [DllImport(Lib)] public static extern float obs_output_get_congestion(IntPtr output);
+    /// <summary>Ajustes vivos del codificador (con referencia: soltar con obs_data_release).</summary>
+    [DllImport(Lib)] public static extern IntPtr obs_encoder_get_settings(IntPtr encoder);
 
     // --- Señales de la salida (start, stop, reconnect...) ---
     [DllImport(Lib)] public static extern IntPtr obs_output_get_signal_handler(IntPtr output);
@@ -294,6 +331,67 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void signal_handler_disconnect(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string signal, delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> callback, IntPtr data);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool calldata_get_data(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* output, nuint size);
+
+    // --- Llamar procedimientos de una salida (replay_buffer: «save» y «get_last_replay») ---
+    // struct calldata { uint8_t *stack; size_t size; size_t capacity; bool fixed; }: se pasa en ceros y se libera con bfree.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct calldata_t { public IntPtr stack; public nuint size; public nuint capacity; [MarshalAs(UnmanagedType.U1)] public bool @fixed; }
+    [DllImport(Lib)] public static extern IntPtr obs_output_get_proc_handler(IntPtr output);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool proc_handler_call(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref calldata_t data);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool calldata_get_string(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, out IntPtr str);
+    /// <summary>calldata_set_string es inline en calldata.h: llama a esta con el texto y su \0.</summary>
+    [DllImport(Lib)] public static extern void calldata_set_data(ref calldata_t data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, void* input, nuint size);
+
+    // --- Lienzos (canvas, OBS 31+; obs.h 33.0.3 «Canvases»): el vertical es un lienzo aparte con su propia mezcla de video ---
+    public const uint CANVAS_ACTIVATE = 1 << 1, CANVAS_MIX_AUDIO = 1 << 2;
+    [DllImport(Lib)] public static extern IntPtr obs_canvas_create_private([MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref obs_video_info ovi, uint flags);
+    [DllImport(Lib)] public static extern void obs_canvas_remove(IntPtr canvas);
+    [DllImport(Lib)] public static extern void obs_canvas_release(IntPtr canvas);
+    [DllImport(Lib)] public static extern void obs_canvas_set_channel(IntPtr canvas, uint channel, IntPtr source);
+    [DllImport(Lib)] public static extern IntPtr obs_canvas_scene_create(IntPtr canvas, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Lib)] public static extern void obs_canvas_scene_remove(IntPtr scene);
+    [DllImport(Lib)] public static extern IntPtr obs_canvas_get_video(IntPtr canvas);
+    [DllImport(Lib)] public static extern void obs_render_canvas_texture(IntPtr canvas);
+    [DllImport(Lib)] public static extern IntPtr obs_get_output_source(uint channel);
+
+    // --- Codificadores vivos (para comprobar que lo que no se usa no existe) ---
+    [DllImport(Lib)] public static extern void obs_enum_encoders(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, byte> proc, IntPtr param);
+    [DllImport(Lib)] public static extern IntPtr obs_encoder_get_name(IntPtr encoder);
+
+    // --- Recorte de un elemento de escena (struct obs_sceneitem_crop { int left, top, right, bottom; }) ---
+    [DllImport(Lib)] public static extern void obs_sceneitem_set_crop(IntPtr item, int* crop);
+    [DllImport(Lib)] public static extern void obs_sceneitem_get_crop(IntPtr item, int* crop);
+
+    // --- Una fuente que dibuja otra (el «espejo» del vertical) ---
+    public const int OBS_SOURCE_TYPE_INPUT = 0;
+    public const uint OBS_SOURCE_CUSTOM_DRAW = 1 << 3;
+    [DllImport(Lib)] public static extern void obs_source_video_render(IntPtr source);
+    [DllImport(Lib)] public static extern IntPtr obs_source_get_ref(IntPtr source);
+
+    // --- El audio de una fuente compuesta (el espejo con audio, como hace una escena: obs-scene.c scene_audio_render) ---
+    /// <summary>Fuente que compone otras y mezcla su audio con audio_render (obs-source.h OBS_SOURCE_COMPOSITE).</summary>
+    public const uint OBS_SOURCE_COMPOSITE = 1 << 6;
+    public const int MAX_AUDIO_MIXES = 6;
+    public const int AUDIO_OUTPUT_FRAMES = 1024;
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_source_audio_pending(IntPtr source);
+    [DllImport(Lib)] public static extern ulong obs_source_get_audio_timestamp(IntPtr source);
+    /// <summary>struct obs_source_audio_mix = float* [MAX_AUDIO_MIXES][MAX_AUDIO_CHANNELS] (punteros a los búferes de la fuente).</summary>
+    [DllImport(Lib)] public static extern void obs_source_get_audio_mix(IntPtr source, IntPtr* mix);
+
+    // --- La mezcla final (lo mismo que recibe el codificador de audio): solo para medir en las pruebas ---
+    [DllImport(Lib)] public static extern void obs_add_raw_audio_callback(nuint mixIdx, IntPtr conversion, delegate* unmanaged[Cdecl]<IntPtr, nuint, IntPtr, void> callback, IntPtr param);
+    [DllImport(Lib)] public static extern void obs_remove_raw_audio_callback(nuint mixIdx, delegate* unmanaged[Cdecl]<IntPtr, nuint, IntPtr, void> callback, IntPtr param);
+
+    // --- Leer un lienzo que no es el principal (pruebas) ---
+    public const uint GS_CLEAR_COLOR = 1;
+    [DllImport(Lib)] public static extern IntPtr gs_texrender_create(int format, int zsformat);
+    [DllImport(Lib)] public static extern void gs_texrender_destroy(IntPtr texrender);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_texrender_begin(IntPtr texrender, uint cx, uint cy);
+    [DllImport(Lib)] public static extern void gs_texrender_end(IntPtr texrender);
+    [DllImport(Lib)] public static extern IntPtr gs_texrender_get_texture(IntPtr texrender);
+    [DllImport(Lib)] public static extern void gs_clear(uint flags, float* color, float depth, byte stencil);
 
     // --- Registro: base_set_log_handler(handler, param). El mensaje llega como printf + va_list. ---
     [DllImport(Lib)] public static extern void base_set_log_handler(delegate* unmanaged[Cdecl]<int, byte*, IntPtr, IntPtr, void> handler, IntPtr param);
