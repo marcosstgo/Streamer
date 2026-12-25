@@ -95,10 +95,30 @@ public class CliTests
     }
 
     [Fact]
-    public void Terminar_solo_con_seguro()
+    public void Terminar_es_el_comando_de_terminar_y_no_acepta_seguro()
     {
-        Assert.Contains("--seguro", Bad("terminar"));
-        Assert.Equal("vivo.terminar", Req("terminar", "--seguro")["comando"]!.ToString());
+        Assert.Equal("vivo.terminar", Req("terminar")["comando"]!.ToString());
+        Assert.Contains("No conozco", Bad("terminar", "--seguro"));
+    }
+
+    [Fact]
+    public void El_código_del_primer_toque_vale_una_vez_y_hasta_que_vence()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "sp4-stop-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var g = new StopConfirmFile(4466, dir);
+            var t0 = DateTimeOffset.UtcNow;
+            Assert.Null(g.Take(t0));
+            g.Save("abc", t0.AddSeconds(5));
+            Assert.Equal("abc", g.Take(t0.AddSeconds(2)));
+            Assert.Null(g.Take(t0.AddSeconds(3)));            // de un solo uso
+            g.Save("def", t0.AddSeconds(5));
+            Assert.Null(g.Take(t0.AddSeconds(6)));            // vencido
+            Assert.Null(new StopConfirmFile(5000, dir).Take(t0)); // otro puerto, otro archivo
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]
@@ -145,12 +165,16 @@ public class CliTests
     sealed class Handler : IControlHandler
     {
         public string AppVersion => "4.0.0-prueba";
+        public bool Stopped;
         public Task<ControlReply> HandleAsync(ControlRequest r, CancellationToken ct) => Task.FromResult(r.Command switch
         {
+            "vivo.terminar" when r.GetString("confirmacion") == "c0d1g0" => Stop(r),
+            "vivo.terminar" => ControlReply.Fail(r.Id, ControlProtocol.Errors.Confirm, "¿Terminar?", new JsonObject { ["confirmacion"] = "c0d1g0", ["segundos"] = 5 }),
             "escena" when r.GetString("escena") == "Juego" => ControlReply.Success(r.Id, new JsonObject { ["escena"] = "Juego" }),
             "escena" => ControlReply.Fail(r.Id, ControlProtocol.Errors.NotFound, "No hay esa escena."),
             _ => ControlReply.Success(r.Id),
         });
+        ControlReply Stop(ControlRequest r) { Stopped = true; return ControlReply.Success(r.Id); }
     }
 
     [Fact]
@@ -170,6 +194,19 @@ public class CliTests
 
         var badToken = await ControlClient.SendAsync(s.Port, "malo", Req("clip"), TimeSpan.FromSeconds(10));
         Assert.Equal(ControlClient.Outcome.BadToken, badToken.Outcome);
+
+        // TERMINAR: el primer envío no termina (SP4 da el código); el segundo con el código sí.
+        var h = new Handler();
+        await using (var s2 = new ControlServer(0, token, h))
+        {
+            s2.Start();
+            var first = await ControlClient.SendAsync(s2.Port, token, Req("terminar"), TimeSpan.FromSeconds(10));
+            Assert.Equal(ControlProtocol.Errors.Confirm, first.Reply!["error"]!.ToString());
+            Assert.False(h.Stopped);
+            var second = Req("terminar"); second["confirmacion"] = first.Reply["confirmacion"]!.ToString();
+            Assert.Equal(ControlClient.Outcome.Ok, (await ControlClient.SendAsync(s2.Port, token, second, TimeSpan.FromSeconds(10))).Outcome);
+            Assert.True(h.Stopped);
+        }
 
         int closed = s.Port;
         await s.StopAsync();

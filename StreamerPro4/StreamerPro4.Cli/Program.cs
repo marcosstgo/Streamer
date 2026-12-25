@@ -20,13 +20,17 @@ if (string.IsNullOrEmpty(token))
 }
 int port = o.Port ?? saved?.Port ?? ControlProtocol.DefaultPort;
 
-var res = await ControlClient.SendAsync(port, token, parsed.Request!, TimeSpan.FromSeconds(15));
-// TERMINAR pide dos toques (lo exige SP4). «--seguro» es el segundo: se manda otra vez con el código que dio.
-if (parsed.Request!["comando"]?.ToString() == ControlProtocol.Commands.LiveStop && res.Outcome == ControlClient.Outcome.Refused
-    && res.Reply?["error"]?.ToString() == ControlProtocol.Errors.Confirm && res.Reply["confirmacion"] is { } code)
+bool stop = parsed.Request!["comando"]?.ToString() == ControlProtocol.Commands.LiveStop;
+var gate = new StopConfirmFile(port);
+// TERMINAR: el segundo «sp4 terminar» lleva el código que SP4 le dio al primero (si no venció).
+if (stop && gate.Take(DateTimeOffset.UtcNow) is { } pending) parsed.Request["confirmacion"] = pending;
+var res = await ControlClient.SendAsync(port, token, parsed.Request, TimeSpan.FromSeconds(15));
+if (stop && res.Outcome == ControlClient.Outcome.Refused && res.Reply?["error"]?.ToString() == ControlProtocol.Errors.Confirm
+    && res.Reply["confirmacion"]?.ToString() is { Length: > 0 } code)
 {
-    var again = new System.Text.Json.Nodes.JsonObject { ["comando"] = ControlProtocol.Commands.LiveStop, ["confirmacion"] = code.ToString() };
-    res = await ControlClient.SendAsync(port, token, again, TimeSpan.FromSeconds(15));
+    int secs = res.Reply["segundos"] is System.Text.Json.Nodes.JsonValue sv && sv.TryGetValue(out int n) && n > 0 ? n : 5;
+    gate.Save(code, DateTimeOffset.UtcNow.AddSeconds(secs));
+    if (!o.Quiet && !o.Json) { Console.Error.WriteLine($"¿Terminar la transmisión? Para terminar, corre «sp4 terminar» otra vez antes de {secs} s."); return 1; }
 }
 if (o.Json && res.Reply != null) Console.WriteLine(res.Reply.ToJsonString());
 else if (!o.Quiet)

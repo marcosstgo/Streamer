@@ -121,14 +121,15 @@ sirve tal cual. El comando `sp4` es un ejemplo completo: [`StreamerPro4.Core/Con
 
 ## Reglas para un buen complemento
 
-1. **Nunca publiques ni guardes el token en texto a la vista** (ni en capturas, ni en el registro). Guárdalo donde
-   guarda sus ajustes el programa anfitrión (Stream Deck, Companion…).
-2. **Reconecta solo**: si Streamer Pro está cerrado, prueba otra vez a los 1, 2, 4… hasta 10 segundos. Con 401 o 403,
+1. **Nunca publiques ni guardes el token en texto a la vista** (ni en capturas, ni en el registro, ni en la línea de
+   comandos). Guárdalo donde guarda sus ajustes el programa anfitrión (Stream Deck, Companion…) o cifrado.
+2. **Nunca armes comandos con texto de otra persona** (el chat, un formulario): usa acciones fijas.
+3. **Reconecta solo**: si Streamer Pro está cerrado, prueba otra vez a los 1, 2, 4… hasta 10 segundos. Con 401 o 403,
    espera más (15 s): el token está mal y no se va a arreglar solo.
-3. **No pidas el estado en un ciclo**: llega solo cuando algo cambia.
-4. **Dile a la persona lo que pasó**: el `mensaje` de un error, «sin conexión» si no hay Streamer Pro.
-5. **Nada que termine o salga en vivo sin querer**: respeta los dos toques de TERMINAR.
-6. **No abras Streamer Pro a la red.** Si tu complemento necesita el teléfono (como Companion), que el teléfono hable
+4. **No pidas el estado en un ciclo**: llega solo cuando algo cambia.
+5. **Dile a la persona lo que pasó**: el `mensaje` de un error, «sin conexión» si no hay Streamer Pro.
+6. **Nada que termine o salga en vivo sin querer**: respeta los dos toques de TERMINAR.
+7. **No abras Streamer Pro a la red.** Si tu complemento necesita el teléfono (como Companion), que el teléfono hable
    con tu programa en la PC, y tu programa con Streamer Pro por `127.0.0.1`. Dile a la persona que proteja esa página.
 
 ## Hazlo con IA

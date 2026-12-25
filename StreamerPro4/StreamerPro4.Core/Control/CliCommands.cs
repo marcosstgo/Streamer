@@ -12,7 +12,7 @@ public static class CliCommands
     /// <summary>Lo que se va a hacer: un comando para SP4, la ayuda, o un error de uso (con el texto para la persona).</summary>
     public sealed record Parsed(JsonObject? Request, CliOptions Options, string? Help = null, string? UsageError = null);
 
-    public sealed record CliOptions(int? Port, string? Token, bool Json, bool Quiet, bool Sure);
+    public sealed record CliOptions(int? Port, string? Token, bool Json, bool Quiet);
 
     public const string HelpText =
 """
@@ -32,18 +32,19 @@ Necesita Streamer Pro 4 abierto con Ajustes → Stream Deck y botoneras → «Co
   sp4 lut <fuente> <lut>          pone un LUT de la lista del estado ("" lo quita)
   sp4 captura                     PNG del lienzo en la carpeta de grabaciones
   sp4 vivo                        SALIR EN VIVO (con las mismas revisiones del botón)
-  sp4 terminar --seguro           TERMINAR la transmisión (sin --seguro no termina)
+  sp4 terminar                    TERMINAR, con dos toques como el botón: la primera vez pregunta y solo
+                                  otro «sp4 terminar» en los 5 s siguientes termina
   sp4 enviar '<json>'             un comando del protocolo tal cual, p. ej.  sp4 enviar '{"comando":"estado"}'
 
 Opciones: --puerto <n> (si no, el de Ajustes), --token <t> o la variable SP4_TOKEN (si no, lo lee de Ajustes en esta
-PC), --json (la respuesta completa), --silencio (sin texto; solo el código de salida).
+PC; casi nunca hace falta, y con --token cualquier programa de la PC lo ve en la lista de procesos), --json (la respuesta completa), --silencio (sin texto; solo el código de salida).
 Código de salida: 0 bien · 1 Streamer Pro dijo que no · 2 se escribió mal · 3 no conecta · 4 token malo.
 Guía para hacer tus propios controles: https://github.com/marcosstgo/Streamer/blob/streamer-pro-4/StreamerPro4/docs/hacer-controles.md
 """;
 
     public static Parsed Parse(IReadOnlyList<string> args)
     {
-        int? port = null; string? token = null; bool json = false, quiet = false, sure = false;
+        int? port = null; string? token = null; bool json = false, quiet = false;
         string? channel = null, scene = null;
         var words = new List<string>();
         for (int i = 0; i < args.Count; i++)
@@ -59,24 +60,23 @@ Guía para hacer tus propios controles: https://github.com/marcosstgo/Streamer/b
                 case "--token": token = Next(); if (string.IsNullOrEmpty(token)) return Bad("--token lleva el token."); break;
                 case "--json": json = true; break;
                 case "--silencio" or "--quiet": quiet = true; break;
-                case "--seguro" or "--sure": sure = true; break;
                 case "--canal": channel = Next(); if (string.IsNullOrEmpty(channel)) return Bad("--canal lleva el nombre del canal."); break;
                 case "--escena": scene = Next(); if (string.IsNullOrEmpty(scene)) return Bad("--escena lleva el nombre de la escena."); break;
                 case "-h" or "--help" or "--ayuda" or "ayuda" or "help" or "/?":
-                    return new Parsed(null, new CliOptions(port, token, json, quiet, sure), HelpText);
+                    return new Parsed(null, new CliOptions(port, token, json, quiet), HelpText);
                 default:
                     if (a.StartsWith("--", StringComparison.Ordinal)) return Bad($"No conozco la opción {a}. Mira: sp4 ayuda");
                     words.Add(a); break;
             }
         }
-        var opts = new CliOptions(port, token, json, quiet, sure);
+        var opts = new CliOptions(port, token, json, quiet);
         if (words.Count == 0) return new Parsed(null, opts, HelpText);
 
         string verb = words[0].ToLowerInvariant();
         string? Arg(int n) => n < words.Count ? words[n] : null;
         JsonObject Cmd(string c) => new() { ["comando"] = c };
         Parsed Ok(JsonObject r) => new(r, opts);
-        Parsed Bad(string msg) => new(null, new CliOptions(port, token, json, quiet, sure), UsageError: msg);
+        Parsed Bad(string msg) => new(null, new CliOptions(port, token, json, quiet), UsageError: msg);
         // Lo que sobra al final (p. ej. «sp4 clip ahora») es un error: mejor decirlo que hacer otra cosa.
         Parsed? Extra(int expected) => words.Count > expected ? Bad($"Sobra «{words[expected]}». Mira: sp4 ayuda") : null;
 
@@ -88,10 +88,8 @@ Guía para hacer tus propios controles: https://github.com/marcosstgo/Streamer/b
             case "captura" or "screenshot": return Extra(1) ?? Ok(Cmd("captura"));
             case "pausa" or "pausar": return Extra(1) ?? Ok(Cmd("grabar.pausa"));
             case "vivo" or "live": return Extra(1) ?? Ok(Cmd(ControlProtocol.Commands.LiveStart));
-            case "terminar" or "stop":
-                if (Extra(1) is { } e1) return e1;
-                return sure ? Ok(Cmd(ControlProtocol.Commands.LiveStop))
-                            : Bad("Para que no se termine sin querer, escribe:  sp4 terminar --seguro");
+            // Dos toques (los exige SP4): el programa guarda el código del primero (StopConfirmFile).
+            case "terminar" or "stop": return Extra(1) ?? Ok(Cmd(ControlProtocol.Commands.LiveStop));
             case "escena" or "scene":
                 if (Arg(1) is not { Length: > 0 } sc) return Bad("Falta el nombre de la escena:  sp4 escena Juego");
                 // Un nombre con espacios puede venir sin comillas: «sp4 escena Solo cámara».

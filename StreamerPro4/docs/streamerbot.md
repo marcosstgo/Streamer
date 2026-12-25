@@ -53,8 +53,12 @@ Igual que la de clip, con **Arguments**: `marcador --silencio`. El marcador qued
 | Que un raid entrante guarde clip | `clip --silencio` con el trigger **Twitch → Raid** |
 | Captura de pantalla con un comando de moderador | `captura --silencio` |
 
-**No pongas en el chat** `vivo` ni `terminar`: eso solo desde la app o tus botones. (`sp4 terminar` además pide
-`--seguro`.)
+**No pongas en el chat** `vivo` ni `terminar`: eso solo desde la app o tus botones.
+
+**Nunca metas texto del chat en Arguments** (variables como `%rawInput%`, `%input0%` o el nombre del usuario). Escribe
+los argumentos fijos, como en esta guía. Si pones lo que escribe alguien, esa persona podría añadir otras órdenes
+(cambiar de escena, apagar el micrófono…). Si quieres que el chat escoja entre varias cosas, haz una acción fija por
+cada opción.
 
 ## Si no funciona
 

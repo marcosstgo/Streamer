@@ -12,7 +12,9 @@ por su **control local**. Sigue estas reglas al pie de la letra; si algo no est�
 - WebSocket en `ws://127.0.0.1:<puerto>/` (puerto de fábrica `4466`). Mensajes de texto JSON UTF-8, máximo 16 KB.
 - Cabecera obligatoria: `Authorization: Bearer <token>`. El token lo copia la persona de Streamer Pro → Ajustes →
   Stream Deck y botoneras («Control local» tiene que estar prendido). Pídeselo como un ajuste; nunca lo escribas en el
-  código, en el registro ni en mensajes.
+  código, en el registro ni en mensajes. Guárdalo donde el programa anfitrión guarda sus ajustes (Stream Deck,
+  Companion, Touch Portal…); si tienes que guardarlo tú en disco, cifrado (en Windows, DPAPI del usuario), nunca en
+  texto plano en un archivo propio. No lo pases por la línea de comandos (otros programas la ven).
 - **No mandes la cabecera `Origin`**: Streamer Pro rechaza (403) cualquier conexión que la traiga. Por eso el
   complemento tiene que ser un **programa** (Node.js con la librería `ws`, Python con `websockets`, C# con
   `ClientWebSocket`…), **no una página web en el navegador** (el navegador siempre manda `Origin`).
@@ -71,9 +73,10 @@ seguidos por tu cuenta sin que la persona los dé.
 ## Atajo: el comando sp4
 
 Si el anfitrión puede abrir un programa (AutoHotkey, Streamer.bot «Run a Program», botones del ratón, el Programador
-de tareas), no hace falta WebSocket: `sp4.exe` está en la carpeta de Streamer Pro y lee el token solo.
+de tareas), no hace falta WebSocket. Nunca construyas los argumentos con texto que escribe otra persona (el chat): `sp4.exe` está en la carpeta de Streamer Pro y lee el token solo.
 `sp4 clip`, `sp4 marcador`, `sp4 escena <nombre>`, `sp4 mic [silenciar|activar]`, `sp4 volumen <canal> <dB>`,
-`sp4 grabar [iniciar|parar]`, `sp4 estado --json`, `sp4 ayuda`. Código de salida: 0 bien, 1 Streamer Pro dijo que no,
+`sp4 grabar [iniciar|parar]`, `sp4 estado --json`, `sp4 ayuda`. `sp4 terminar` también pide dos toques: la primera vez
+pregunta, y solo otro `sp4 terminar` antes de 5 s termina. Código de salida: 0 bien, 1 Streamer Pro dijo que no,
 2 mal escrito, 3 no conecta, 4 token malo.
 
 ## Cómo entregarlo

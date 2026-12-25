@@ -12,6 +12,8 @@ public static class ControlClient
 {
     public enum Outcome { Ok, Refused, NoConnection, BadToken }
 
+    const int MaxIncomingBytes = 1024 * 1024;
+
     public sealed record Result(Outcome Outcome, JsonObject? Reply, string? Error);
 
     public static async Task<Result> SendAsync(int port, string token, JsonObject request, TimeSpan timeout, CancellationToken ct = default)
@@ -53,8 +55,14 @@ public static class ControlClient
                     if (r.MessageType == WebSocketMessageType.Close)
                         return new(Outcome.NoConnection, null, "Streamer Pro cerró la conexión antes de responder.");
                     ms.Write(buf, 0, r.Count);
+                    // El estado de SP4 cabe de sobra en 1 MB; más que eso no es SP4 (hallazgo de DeepSeek en #25).
+                    if (ms.Length > MaxIncomingBytes)
+                        return new(Outcome.NoConnection, null, "Llegó un mensaje demasiado grande: eso no parece Streamer Pro.");
                 } while (!r.EndOfMessage);
-                if (JsonNode.Parse(ms.ToArray()) is not JsonObject msg) continue;
+                JsonObject? msg;
+                try { msg = JsonNode.Parse(ms.ToArray()) as JsonObject; }
+                catch (System.Text.Json.JsonException) { continue; }   // un mensaje roto no tumba el comando
+                if (msg == null) continue;
                 if (msg["tipo"]?.ToString() != "respuesta" || msg["id"]?.ToString() != id) continue;
                 try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None); } catch (WebSocketException) { }
                 return new(msg["ok"]?.GetValue<bool>() == true ? Outcome.Ok : Outcome.Refused, msg, null);
