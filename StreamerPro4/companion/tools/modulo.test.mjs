@@ -35,6 +35,8 @@ function falso(estado = ESTADO) {
 			},
 		},
 		terminar: { codigo: null, hasta: 0, timer: null },
+		config: { permitir_vivo: true },
+		permiteVivo() { return this.config.permitir_vivo === true; },
 		log() {},
 		checkFeedbacks() {},
 		async enviar(c, a) { return this.sp4.enviar(c, a); },
@@ -133,6 +135,19 @@ test("TERMINAR: el primer toque no termina; el segundo, con el código, sí; pas
 	await a.terminar.callback({ options: {} });
 	assert.deepEqual(enviados.at(-1), { comando: "vivo.terminar" }, "vencido: pide otra vez, no termina");
 	clearTimeout(self.terminar.timer);
+});
+
+test("SALIR EN VIVO y TERMINAR no mandan nada si no se permitieron en la conexión", async () => {
+	const { self, enviados } = falso();
+	self.config.permitir_vivo = false;
+	const a = acciones(self);
+	await a.vivo.callback({ options: {} });
+	await a.terminar.callback({ options: {} });
+	await a.terminar.callback({ options: {} });
+	assert.deepEqual(enviados, []);
+	self.config.permitir_vivo = true;
+	await a.vivo.callback({ options: {} });
+	assert.deepEqual(enviados, [{ comando: "vivo.iniciar" }]);
 });
 
 test("el cliente es el mismo del plugin de Stream Deck", () => {

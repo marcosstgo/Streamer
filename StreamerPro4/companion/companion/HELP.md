@@ -13,15 +13,31 @@ maneje (Stream Deck de cualquier modelo, X-keys, controles MIDI…) y los **boto
 Companion tiene que correr en **la misma PC** que Streamer Pro: el control local solo escucha en esa PC y nunca en la
 red. El teléfono habla con Companion, no con Streamer Pro.
 
-**Ojo con el teléfono:** cualquiera que abra la página de botones de Companion en tu red puede tocarlos. Ponle
-contraseña a Companion (Ajustes → Admin password) y úsalo solo en la red de tu casa.
+### Seguridad: quién más puede tocar tus botones
+
+**SALIR EN VIVO y TERMINAR vienen apagados** en la conexión: aunque alguien llegue a tus botones, no te pone en vivo ni
+te saca del aire. Si los quieres (por ejemplo en una botonera en tu escritorio), prende «Permitir SALIR EN VIVO y
+TERMINAR desde Companion» en la conexión, después de proteger Companion como dice aquí.
+
+Streamer Pro sigue escuchando solo en tu PC, pero **Companion sí escucha en tu red**, y cualquier botón de Companion
+lo puede apretar quien llegue a Companion. La contraseña de administración de Companion («Admin UI Password») solo
+protege la configuración: **no protege los botones**. Por eso:
+
+1. En Companion, **Settings → Protocols**: apaga **«HTTP API»** (viene prendida y deja apretar botones desde la red sin
+   contraseña) y cualquier otro protocolo que no uses (TCP, UDP, OSC, «Enable Button Subscriptions API» de Satellite).
+2. Si no usas el teléfono, en la configuración de Companion pon la dirección de administración en `127.0.0.1` (solo
+   esta PC).
+3. Si usas el teléfono: haz una **página aparte** solo con lo que quieres ahí (clip, marcador, micrófono, escenas),
+   **sin SALIR EN VIVO ni TERMINAR**, y en **Surfaces** limita esa superficie a esa página («Page Permissions»).
+   Prende el **PIN** («Enable PIN Lockout») para que pida un número.
+4. Úsalo solo en la red de tu casa. Nunca abras el puerto de Companion a internet.
 
 ### Acciones
 
 | Acción | Qué hace |
 |---|---|
-| SALIR EN VIVO | Igual que el botón de la app, con sus revisiones |
-| TERMINAR | Dos toques: el primero pide confirmación por 5 s, el segundo termina |
+| SALIR EN VIVO | Igual que el botón de la app, con sus revisiones. **Apagado de fábrica** (ver abajo) |
+| TERMINAR | Dos toques: el primero pide confirmación por 5 s, el segundo termina. **Apagado de fábrica** |
 | GRABAR | Alternar, empezar o parar |
 | Pausa | Pausa o sigue la grabación (si la grabación usa su propio codificador) |
 | Clip | Guarda los últimos segundos (con «Clips con tecla» prendido) |

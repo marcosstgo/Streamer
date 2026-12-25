@@ -26,15 +26,16 @@ export function acciones(self) {
 	return {
 		vivo: {
 			name: "SALIR EN VIVO",
-			description: "Las mismas revisiones del botón de la app (clave, servidor, prueba de conexión…).",
+			description: "Las mismas revisiones del botón de la app. Apagado de fábrica: se prende en la conexión («Permitir SALIR EN VIVO y TERMINAR»).",
 			options: [],
-			callback: () => self.enviar("vivo.iniciar"),
+			callback: () => (self.permiteVivo() ? self.enviar("vivo.iniciar") : undefined),
 		},
 		terminar: {
 			name: "TERMINAR la transmisión (toca dos veces)",
-			description: "El primer toque no termina: pide confirmación por 5 s. El segundo toque, dentro de esos 5 s, termina.",
+			description: "El primer toque no termina: pide confirmación por 5 s; el segundo, dentro de esos 5 s, termina. Apagado de fábrica: se prende en la conexión.",
 			options: [],
 			callback: async () => {
+				if (!self.permiteVivo()) return;
 				const t = self.terminar;
 				if (t.codigo && Date.now() < t.hasta) {
 					const codigo = t.codigo;

@@ -50,6 +50,16 @@ class StreamerPro4 extends InstanceBase {
 			},
 			{ type: "textinput", id: "token", label: "Token (de Ajustes en Streamer Pro)", width: 8, default: "" },
 			{ type: "number", id: "puerto", label: "Puerto", width: 4, default: PUERTO_DE_FABRICA, min: 1024, max: 65535 },
+			{
+				type: "checkbox",
+				id: "permitir_vivo",
+				label: "Permitir SALIR EN VIVO y TERMINAR desde Companion",
+				width: 12,
+				default: false,
+				tooltip:
+					"Apagado de fábrica: cualquiera que llegue a tus botones de Companion (por ejemplo desde la red) no te puede " +
+					"poner en vivo ni sacarte del aire. Préndelo solo si tus botones de Companion están protegidos.",
+			},
 		];
 	}
 
@@ -88,6 +98,13 @@ class StreamerPro4 extends InstanceBase {
 		this.setFeedbackDefinitions(feedbacks(this));
 		this.setVariableDefinitions(variables());
 		this.setPresetDefinitions(presets(this));
+	}
+
+	/** SALIR EN VIVO y TERMINAR solo si la persona lo prendió en la conexión (apagado de fábrica). */
+	permiteVivo() {
+		if (this.config?.permitir_vivo === true) return true;
+		this.log("warn", "SALIR EN VIVO y TERMINAR están apagados en esta conexión: prende «Permitir SALIR EN VIVO y TERMINAR desde Companion».");
+		return false;
 	}
 
 	/** Manda un comando; si SP4 dice que no, se anota en el registro de Companion (con el mensaje de SP4). */

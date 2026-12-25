@@ -130,7 +130,9 @@ sirve tal cual. El comando `sp4` es un ejemplo completo: [`StreamerPro4.Core/Con
 5. **Dile a la persona lo que pasó**: el `mensaje` de un error, «sin conexión» si no hay Streamer Pro.
 6. **Nada que termine o salga en vivo sin querer**: respeta los dos toques de TERMINAR.
 7. **No abras Streamer Pro a la red.** Si tu complemento necesita el teléfono (como Companion), que el teléfono hable
-   con tu programa en la PC, y tu programa con Streamer Pro por `127.0.0.1`. Dile a la persona que proteja esa página.
+   con tu programa en la PC, y tu programa con Streamer Pro por `127.0.0.1`. Pero ojo: entonces **tu programa** es la
+   puerta. Que pida contraseña o PIN para los botones (no solo para su configuración), que no ponga SALIR EN VIVO ni
+   TERMINAR en el teléfono, y que no tenga APIs abiertas a la red sin clave.
 
 ## Hazlo con IA
 

@@ -19,6 +19,9 @@ por su **control local**. Sigue estas reglas al pie de la letra; si algo no est�
   complemento tiene que ser un **programa** (Node.js con la librería `ws`, Python con `websockets`, C# con
   `ClientWebSocket`…), **no una página web en el navegador** (el navegador siempre manda `Origin`).
 - `Host` tiene que ser `127.0.0.1:<puerto>` o `localhost:<puerto>`. El complemento corre en la misma PC que Streamer Pro.
+- Si el complemento abre algo a la red (una página para el teléfono, una API), **eso** queda expuesto en vez de Streamer
+  Pro: exige contraseña o PIN para cada botón (no solo para la configuración), no pongas `vivo.iniciar` ni
+  `vivo.terminar` en lo que se ve desde la red, y no abras nada a internet.
 - Respuestas HTTP al conectar: 401 = token malo; 403 = trae `Origin` u otro `Host`; 503 = ya hay 8 conectados.
 - Máximo 20 comandos por segundo (los demás reciben el error `limite`).
 - Reconecta solo: 1, 2, 4… hasta 10 s si no conecta; 15 s si fue 401/403.
