@@ -114,6 +114,10 @@ jobs:
           dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
           $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
           foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force }
+          # El comando sp4 va en el mismo paquete (como en streamer-pro-4.yml); la prueba del cliente lo usa también.
+          dotnet publish StreamerPro4/StreamerPro4.Cli/StreamerPro4.Cli.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          if (-not (Test-Path "$env:PKG\sp4.exe")) { Write-Host "FALTA sp4.exe"; exit 1 }
+          "SP4_CLI=$env:PKG\sp4.exe" >> $env:GITHUB_ENV
 
       - name: Cliente de prueba (el mismo cliente del plugin, compilado)
         shell: pwsh
@@ -220,3 +224,31 @@ jobs:
           name: sp4-control
           path: C:\sp4-control
           if-no-files-found: ignore
+
+  # Con una etiqueta v4*: el plugin va en la descarga de la beta, al lado del zip. La beta la crea otro flujo
+  # (streamer-pro-4.yml) que tarda más; se espera hasta que exista. Las betas 9 y 10 salieron sin plugin por no tener esto.
+  a-la-beta:
+    if: startsWith(github.ref, 'refs/tags/v4')
+    needs: plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: streamer-pro-streamdeck-plugin
+          path: plugin
+      - name: Esperar la beta y subirle el plugin
+        run: |
+          for i in $(seq 1 110); do
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            [ "$i" = 110 ] && { echo "La beta $TAG no apareció en 110 minutos"; exit 1; }
+            sleep 60
+          done
+          gh release upload "$TAG" plugin/*.streamDeckPlugin -R "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -q '\.streamDeckPlugin$'
+          echo "- Plugin subido a la beta $TAG" >> $GITHUB_STEP_SUMMARY

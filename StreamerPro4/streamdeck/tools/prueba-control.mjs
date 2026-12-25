@@ -5,6 +5,7 @@
 // Uso: node tools/prueba-control.mjs <carpeta-out> [--sin-vivo]
 // Escribe cliente.json (cada revisión con bien/mal) y cliente-listo.json; luego se queda conectado hasta que SP4
 // termine de medir (fin-medida.txt) contando los mensajes que llegan. Sale con 0 si todo salió bien.
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import WebSocket from "ws";
@@ -118,6 +119,30 @@ if (otra) {
 	await sp4.enviar("escena", { escena: e0.escena });
 	revisar("vuelve a la primera escena", (await hasta(() => sp4.estado?.escena === e0.escena, 3000)) >= 0);
 } else revisar("hay dos escenas para cambiar", false);
+
+// El comando sp4 (StreamerPro4.Cli) contra la app de verdad: los códigos de salida y que la escena cambie.
+if (process.env.SP4_CLI) {
+	const sp4cmd = (...a) => {
+		const r = spawnSync(process.env.SP4_CLI, ["--puerto", String(puerto), "--token", token, ...a], { encoding: "utf8", timeout: 20_000 });
+		return { codigo: r.status, salida: (r.stdout + r.stderr).trim() };
+	};
+	const est = sp4cmd("estado", "--json");
+	let estOk = false;
+	try { estOk = est.codigo === 0 && JSON.parse(est.salida).estado?.listo === true; } catch {}
+	revisar("sp4 estado --json → 0 y el estado", estOk, est.salida.slice(0, 120));
+	if (otra) {
+		const r = sp4cmd("escena", otra);
+		revisar(`sp4 escena «${otra}» → 0 y cambia`, r.codigo === 0 && (await hasta(() => sp4.estado?.escena === otra, 3000)) >= 0, r.salida);
+		sp4cmd("escena", e0.escena);
+		await hasta(() => sp4.estado?.escena === e0.escena, 3000);
+	}
+	const no = sp4cmd("escena", "No existe");
+	revisar("sp4 escena que no existe → 1", no.codigo === 1, no.salida);
+	const nada = sp4cmd("marcador");
+	revisar("sp4 marcador sin nada → 1", nada.codigo === 1, nada.salida);
+	const malo = spawnSync(process.env.SP4_CLI, ["--puerto", String(puerto), "--token", "x".repeat(32), "clip"], { encoding: "utf8", timeout: 20_000 });
+	revisar("sp4 con token malo → 4", malo.status === 4, (malo.stdout + malo.stderr).trim());
+} else console.log("(sin SP4_CLI: no se prueba el comando sp4)");
 
 // Micrófono
 const mic = e0.canales.find((c) => c.mic);
