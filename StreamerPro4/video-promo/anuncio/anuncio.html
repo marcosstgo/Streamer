@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Outfit;font-weight:400;src:url(assets/fonts/Outfit-Regular.ttf)}
+@font-face{font-family:Outfit;font-weight:500;src:url(assets/fonts/Outfit-Medium.ttf)}
+@font-face{font-family:Outfit;font-weight:600;src:url(assets/fonts/Outfit-SemiBold.ttf)}
+@font-face{font-family:Outfit;font-weight:700;src:url(assets/fonts/Outfit-Bold.ttf)}
+:root{--n:#ff6a3d;--n2:#ff8a4c;--f:#0b0e14;--t:#f3f5fa;--t2:#a9b2c5}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;overflow:hidden}
+#root{position:relative;overflow:hidden;background:var(--f);font-family:Outfit,sans-serif;color:var(--t)}
+.esc{position:absolute;inset:0;opacity:0;overflow:hidden}
+.abs{position:absolute}
+.app{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.app .shot{position:absolute;inset:0;width:1920px;height:1080px}
+.hueco{position:absolute;overflow:hidden;background:#000}
+.hueco img{width:100%;height:100%;object-fit:cover;display:block}
+.cam{position:absolute;overflow:hidden}
+.cam img{width:100%;height:100%;object-fit:cover;display:block}
+.marcador{width:100%;height:100%;background:radial-gradient(120% 90% at 50% 20%,#24315a 0%,#141b33 55%,#0c1020 100%);display:flex;align-items:flex-end;justify-content:center}
+.marcador svg{width:62%;height:auto;opacity:.55}
+.titulo{font-weight:700;letter-spacing:-.02em;line-height:.95;text-shadow:0 8px 40px rgba(0,0,0,.6)}
+.chip{display:inline-flex;align-items:center;gap:.4em;padding:.35em .8em;border-radius:999px;font-weight:700;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.tecla{display:inline-flex;align-items:center;justify-content:center;min-width:2.2em;height:2.2em;padding:0 .55em;border-radius:.35em;background:linear-gradient(#2a3142,#1a1f2b);border:2px solid #3a4359;box-shadow:0 .28em 0 #0d1118,0 1em 2em rgba(0,0,0,.5);font-weight:700}
+.vig{position:absolute;inset:0;background:radial-gradient(130% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.55) 100%);pointer-events:none}
+.deck{position:absolute;border-radius:46px;background:linear-gradient(160deg,#20242e,#0f1117);box-shadow:0 40px 120px rgba(0,0,0,.7),inset 0 2px 0 rgba(255,255,255,.06);padding:44px}
+.deck .grid{display:grid;grid-template-columns:repeat(5,150px);grid-template-rows:repeat(3,150px);gap:26px}
+.key{border-radius:22px;background:linear-gradient(160deg,#1b2233,#121828);border:2px solid #2b3550;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:22px;color:#dfe5f2;box-shadow:inset 0 -6px 0 rgba(0,0,0,.35)}
+.key i{display:block;width:44px;height:44px;border-radius:50%;}
+.puntero{position:absolute;width:70px;height:70px;border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 6px rgba(255,106,61,.5),0 10px 30px rgba(0,0,0,.5)}
+.onda{position:absolute;border-radius:50%;border:6px solid var(--n)}
+.glow{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,106,61,.55),rgba(255,106,61,0) 65%)}
+</style></head>
+<body><div id="root"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') === '1';
+const W = V ? 1080 : 1920, H = V ? 1920 : 1080;
+const root = document.getElementById('root'); root.style.width = W + 'px'; root.style.height = H + 'px';
+let HUECOS = {}, CAM_N = 0, JUEGO = {};
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const P = (t, a, b) => clamp((t - a) / (b - a));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const el = (tag, cls, parent, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; (parent || root).appendChild(e); return e; };
+const css = (e, o) => { for (const k in o) e.style[k] = typeof o[k] === 'number' && !/opacity|zIndex/.test(k) ? o[k] + 'px' : o[k]; return e; };
+
+// Tiempos (segundos). Voz: L1..L7 (ver mezclar.py, mismos números).
+const T = { L1: .80, L2: 3.75, L3: 6.80, L4: 11.75, L5: 15.05, L6: 18.45, L7: 21.45, FIN: 31.0 };
+const ESC = [[0, 3.65], [3.65, 6.65], [6.65, 11.6], [11.6, 14.9], [14.9, 18.3], [18.3, 21.3], [21.3, 31.0]];
+const SIL = '<svg viewBox="0 0 100 80"><circle cx="50" cy="30" r="17" fill="#8fa3d6"/><path d="M14 80c2-20 18-31 36-31s34 11 36 31z" fill="#8fa3d6"/></svg>';
+
+const imgs = [];   // imágenes que hay que esperar en cada cuadro
+function camEl(parent) {
+  const c = el('div', 'cam', parent);
+  if (CAM_N > 0) { const i = el('img', null, c); c._img = i; } else el('div', 'marcador', c, SIL);
+  return c;
+}
+function camFrame(c, t) {
+  if (!c._img) return;
+  const n = 1 + Math.floor(t * 30) % CAM_N;
+  const src = `assets/camara/${String(n).padStart(4, '0')}.jpg`;
+  if (!c._img.src.endsWith(src)) { c._img.src = src; imgs.push(c._img); }
+}
+function gameFrame(img, seq, t, freezeAt) {
+  const n = JUEGO[seq]; let k = Math.floor((freezeAt != null ? Math.min(t, freezeAt) : t) * 30);
+  k = 1 + ((k % n) + n) % n;
+  const src = `assets/juego/${seq}/${String(k).padStart(4, '0')}.jpg`;
+  if (!img.src.endsWith(src)) { img.src = src; imgs.push(img); }
+}
+// La app real (captura con huecos) con el juego y la cámara debajo.
+function appStage(parent, shot, seq) {
+  const a = el('div', 'app', parent), juegos = [], cams = [];
+  for (const z of HUECOS[shot] || []) {
+    if (z.tipo === 'juego') { const h = css(el('div', 'hueco', a), { left: z.x, top: z.y, width: z.w, height: z.h }); juegos.push(el('img', null, h)); }
+  }
+  for (const z of HUECOS[shot] || []) {
+    if (z.tipo === 'camara') cams.push(css(camEl(a), { left: z.x - 2, top: z.y - 2, width: z.w + 4, height: z.h + 4 }));
+  }
+  const s = el('img', 'shot', a); s.src = 'assets/app/' + shot; imgs.push(s);
+  return { a, update(t, view) { juegos.forEach(j => gameFrame(j, seq, t)); cams.forEach(c => camFrame(c, t)); a.style.transform = view; } };
+}
+// Vista: en horizontal, zoom z alrededor de (fx,fy); en vertical, el rectángulo r ocupa el ancho.
+function vista(z, fx, fy, r, vy) {
+  if (!V) { const tx = fx - fx * z, ty = fy - fy * z; return `translate(${tx}px,${ty}px) scale(${z})`; }
+  const s = (W * .96 / r.w) * z, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  return `translate(${W / 2 - cx * s}px,${(vy || H / 2) - cy * s}px) scale(${s})`;
+}
+
+const S = [];   // escenas: {e, f(t)}
+function build() {
+  // ---------- 1. «¿Otra vez se te trabó el stream…?»
+  { const e = el('div', 'esc'); const g = el('img', null, e); css(g, { position: 'absolute', left: 0, top: 0, width: W, height: H, objectFit: 'cover' });
+    const big = CAM_N > 0; let camBig = null, bubble = null;
+    if (big) { camBig = css(camEl(e), { left: 0, top: 0, width: W, height: H }); css(g, V ? { left: 60, top: 120, width: 960, height: 540, borderRadius: '24px', border: '6px solid #ff3b3b' } : { left: 1140, top: 70, width: 700, height: 394, borderRadius: '22px', border: '6px solid #ff3b3b' }); g.style.zIndex = 2; }
+    else bubble = css(camEl(e), V ? { left: 650, top: 1180, width: 380, height: 214, borderRadius: '28px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' } : { left: 1440, top: 760, width: 400, height: 225, borderRadius: '28px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' });
+    const spin = el('div', 'abs', e, '<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,.18)" stroke-width="10" fill="none"/><path d="M50 10a40 40 0 0 1 40 40" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/></svg>');
+    const txt = el('div', 'abs titulo', e, '¿SE TE<br><span style="color:#ff4d4d">TRABÓ?</span>');
+    css(txt, big ? (V ? { left: 0, width: W, top: 1380, fontSize: 150, textAlign: 'center' } : { left: 960, width: 880, top: 600, fontSize: 150, textAlign: 'right' }) : (V ? { left: 0, width: W, top: 760, fontSize: 150, textAlign: 'center' } : { left: 110, top: 300, fontSize: 170 }));
+    const vig = el('div', 'vig', e); spin.style.zIndex = 3; txt.style.zIndex = 4;
+    S.push({ e, a: ESC[0][0], b: ESC[0][1], f(t) {
+      const frz = 1.55; gameFrame(g, 's1', t, frz);
+      const lag = t > frz;
+      g.style.filter = lag ? `grayscale(${P(t, frz, frz + .6) * .7}) brightness(${1 - P(t, frz, frz + .6) * .35})` : 'none';
+      const gw = big ? null : 0;
+      if (camBig) camFrame(camBig, t); if (bubble) camFrame(bubble, t);
+      const sz = V ? 200 : 180, sx = big ? (V ? 540 : 1490) : W / 2, sy = big ? (V ? 390 : 267) : (V ? 620 : H / 2 - 60);
+      css(spin, { left: sx - sz / 2, top: sy - sz / 2, width: sz, height: sz, opacity: lag ? 1 : 0, transform: `rotate(${t * 400}deg)` });
+      const k = P(t, frz + .25, frz + .7); const sh = lag ? Math.sin(t * 90) * 6 * (1 - P(t, frz + .7, frz + 1.2)) : 0;
+      txt.style.opacity = k; txt.style.transform = `translateX(${sh}px) scale(${lerp(1.25, 1, eo(k))})`;
+      e.style.transform = `scale(${1 + t * .012})`;
+    } });
+  }
+  // ---------- 2. «Tranquilo, que llegó Streamer Pro 4» (golpe de la música)
+  { const e = el('div', 'esc'); e.style.background = 'radial-gradient(90% 90% at 50% 45%,#1a2650 0%,#0b0e14 70%)';
+    const glow = el('div', 'glow', e); const ondas = [0, 1, 2].map(() => el('div', 'onda', e));
+    const logo = el('img', 'abs', e); logo.src = 'assets/logo.png'; imgs.push(logo);
+    const t1 = el('div', 'abs titulo', e, 'STREAMER'); const t2 = el('div', 'abs titulo', e, 'PRO <span style="color:var(--n)">4</span>');
+    const flash = css(el('div', 'abs', e), { left: 0, top: 0, width: W, height: H, background: '#fff' });
+    S.push({ e, a: ESC[1][0], b: ESC[1][1], f(t) {
+      const lt = t - T.L2; const cx = W / 2, cy = V ? 760 : 400;
+      flash.style.opacity = .8 * (1 - P(lt, 0, .3));
+      const ls = (V ? 380 : 330) * back(P(lt, .05, .55));
+      css(logo, { left: cx - ls / 2, top: cy - ls / 2, width: ls, height: ls, transform: `rotate(${(1 - eo(P(lt, .05, .6))) * -25}deg)` });
+      css(glow, { left: cx - 500, top: cy - 500, width: 1000, height: 1000, opacity: .9 * P(lt, 0, .4) });
+      ondas.forEach((o, i) => { const k = P(lt, .1 + i * .18, 1.1 + i * .18); const r = 160 + k * (V ? 520 : 600); css(o, { left: cx - r, top: cy - r, width: r * 2, height: r * 2, opacity: (1 - k) * .8 }); });
+      const fs = V ? 150 : 140;
+      const k1 = eo(P(lt, .35, .75)), k2 = eo(P(lt, .5, .9));
+      css(t1, { left: 0, width: W, textAlign: 'center', top: cy + (V ? 260 : 210), fontSize: fs, opacity: k1, transform: `translateY(${(1 - k1) * 60}px)`, letterSpacing: `${lerp(.3, -.02, k1)}em` });
+      css(t2, { left: 0, width: W, textAlign: 'center', top: cy + (V ? 410 : 345), fontSize: fs, opacity: k2, transform: `translateY(${(1 - k2) * 60}px)` });
+      e.style.transform = `scale(${1 + P(t, 3.65, 6.65) * .04})`;
+    } });
+  }
+  // ---------- 3. Twitch, YouTube y TikTok… todo a la vez
+  { const e = el('div', 'esc'); const st = appStage(e, '02-horizontal-y-vertical.png', 's3');
+    const chips = [['TWITCH', '#9146ff', T.L3 + .36], ['YOUTUBE', '#ff0033', T.L3 + 1.0], ['TIKTOK', '#111', T.L3 + 1.44]].map(([n, c, at]) => { const d = el('div', 'abs chip', e, n); css(d, { background: c, fontSize: V ? 64 : 58, color: '#fff', border: n === 'TIKTOK' ? '3px solid #25f4ee' : 'none' }); d._at = at; return d; });
+    const banda = el('div', 'abs titulo', e, 'TODO A LA <span style="color:var(--n)">VEZ</span>');
+    const vig = el('div', 'vig', e);
+    S.push({ e, a: ESC[2][0], b: ESC[2][1], f(t) {
+      const lt = t - ESC[2][0], z = lerp(1.0, 1.16, eio(P(lt, 0, 4.9)));
+      st.update(lt, vista(z, 950, 480, { x: 320, y: 200, w: 1260, h: 560 }, 1060));
+      const cw = chips.map(d => d.offsetWidth), cg = V ? 18 : 26; let cx0 = (W - cw.reduce((a, b) => a + b) - cg * 2) / 2;
+      chips.forEach((d, i) => { const k = P(t, d._at, d._at + .35); css(d, { left: cx0, top: V ? 380 : 70, opacity: k, transform: `scale(${back(k)})` }); cx0 += cw[i] + cg; });
+      const kb = P(t, T.L3 + 2.3, T.L3 + 2.7);
+      css(banda, V ? { left: 0, width: W, textAlign: 'center', top: 1500, fontSize: 120 } : { left: 0, width: W, textAlign: 'center', top: 880, fontSize: 120 });
+      banda.style.opacity = kb; banda.style.transform = `translateY(${(1 - eo(kb)) * 50}px)`;
+    } });
+  }
+  // ---------- 4. ¿Tu cámara? Con estilo, en dos clics.
+  { const e = el('div', 'esc'); const st = appStage(e, '03b-estudio-estilo.png', 's4');
+    const panel = el('div', 'abs', e); css(panel, { width: 380, height: 749, borderRadius: '18px', overflow: 'hidden', boxShadow: '0 30px 90px rgba(0,0,0,.7)', border: '2px solid rgba(255,106,61,.6)' });
+    const pi = el('img', null, panel); pi.src = 'assets/app/panel-estilo-orig.png'; imgs.push(pi); css(pi, { position: 'absolute', left: -6, top: -6 });
+    const sombra = el('div', 'abs', e); css(sombra, V ? { left: 0, top: 0, width: W, height: 560, background: 'linear-gradient(rgba(11,14,20,.92),rgba(11,14,20,0))' } : { left: 0, top: 640, width: 1100, height: 440, background: 'linear-gradient(90deg,rgba(11,14,20,.85),rgba(11,14,20,0))' });
+    const txt = el('div', 'abs titulo', e, 'CON ESTILO<br><span style="color:var(--n)">EN 2 CLICS</span>');
+    const clicks = [0, 1].map(() => el('div', 'onda', e));
+    S.push({ e, a: ESC[3][0], b: ESC[3][1], f(t) {
+      const lt = t - ESC[3][0];
+      const z = lerp(1.05, 1.6, eio(P(lt, 0, 3.2)));
+      st.update(lt, V ? vista(lerp(1, 1.5, eio(P(lt, 0, 3.2))), 0, 0, { x: 1150, y: 560, w: 380, h: 240 }, 760) : vista(z, 1340, 682, null));
+      const kp = eo(P(lt, .5, 1.0));
+      const ps = V ? .95 : 1; panel.style.transformOrigin = '0 0';
+      css(panel, V ? { left: lerp(W + 40, W - 380 * ps - 40, kp), top: 1040, transform: `scale(${ps})` } : { left: lerp(W + 40, W - 470, kp), top: 150 });
+      // clics en «Con borde» (2 toques)
+      clicks.forEach((c, i) => { const at = 1.35 + i * .45, k = P(lt, at, at + .45); const px = (V ? lerp(W + 40, W - 380 * ps - 40, kp) : lerp(W + 40, W - 470, kp)) + 324 * ps, py = (V ? 1040 : 150) + 125 * ps; const r = 20 + k * 60; css(c, { left: px - r, top: py - r, width: r * 2, height: r * 2, opacity: (1 - k) * (lt > at ? 1 : 0) }); });
+      const kt = P(lt, .25, .7);
+      css(txt, V ? { left: 60, top: 200, fontSize: 120 } : { left: 90, top: 760, fontSize: 104 });
+      txt.style.opacity = kt; sombra.style.opacity = kt; txt.style.transform = `translateX(${(1 - eo(kt)) * -80}px)`;
+    } });
+  }
+  // ---------- 5. ¿Hiciste la jugada? Un botón y el clip queda guardao.
+  { const e = el('div', 'esc'); const st = appStage(e, '00-en-vivo.png', 's5');
+    const keys = el('div', 'abs', e, '<span class="tecla">Ctrl</span><b style="margin:0 .25em;color:var(--t2)">+</b><span class="tecla">Alt</span><b style="margin:0 .25em;color:var(--t2)">+</b><span class="tecla" style="background:linear-gradient(var(--n2),var(--n));border-color:#ffb08a">C</span>');
+    css(keys, { fontSize: V ? 70 : 64, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' });
+    const toast = el('div', 'abs chip', e, '<span style="display:inline-block;width:1.1em;height:1.1em;border-radius:50%;background:#2fd37a;color:#08130c;text-align:center;line-height:1.1em;font-size:.9em">✓</span> Clip guardado');
+    css(toast, { background: 'rgba(17,22,33,.95)', border: '2px solid rgba(47,211,122,.6)', fontSize: V ? 54 : 46, color: '#fff' });
+    const vig = el('div', 'vig', e);
+    S.push({ e, a: ESC[4][0], b: ESC[4][1], f(t) {
+      const lt = t - ESC[4][0];
+      st.update(lt, vista(lerp(1.0, 1.1, eio(P(lt, 0, 3.4))), 790, 480, { x: 320, y: 200, w: 940, h: 560 }, 900));
+      const ka = eo(P(t, T.L5 + .3, T.L5 + .7)); const press = T.L5 + 1.15; const dn = t > press && t < press + .22;
+      const kw = keys.offsetWidth;
+      css(keys, { left: (W - kw) / 2, top: V ? 1450 : 820, opacity: ka, transform: `translateY(${(1 - ka) * 40 + (dn ? 10 : 0)}px) scale(${dn ? .96 : 1})` });
+      const kt = back(P(t, T.L5 + 1.85, T.L5 + 2.25)); const tw = toast.offsetWidth;
+      css(toast, V ? { left: (W - tw) / 2, top: 300, opacity: P(t, T.L5 + 1.85, T.L5 + 2.0), transform: `scale(${kt})` } : { left: W - tw - 80, top: 90, opacity: P(t, T.L5 + 1.85, T.L5 + 2.0), transform: `scale(${kt})` });
+    } });
+  }
+  // ---------- 6. Y si tienes Stream Deck, lo controlas todo desde ahí.
+  { const e = el('div', 'esc'); e.style.background = 'radial-gradient(80% 80% at 50% 50%,#1a2346 0%,#0b0e14 75%)';
+    const deck = el('div', 'deck', e); const grid = el('div', 'grid', deck);
+    const K = [['EN VIVO', '#3a4359', 'live'], ['CLIP', '#ff6a3d'], ['MARCAR', '#ffd23d'], ['ESCENA 1', '#4c8dff'], ['ESCENA 2', '#4c8dff'], ['MIC', '#2fd37a'], ['CÁMARA', '#b06bff'], ['GRABAR', '#ff4d4d'], ['PAUSA', '#a9b2c5'], ['CAPTURA', '#25c6f4'], ['VOL +', '#2fd37a'], ['VOL −', '#2fd37a'], ['COLOR', '#ff8a4c'], ['VERTICAL', '#ff6a3d'], ['TERMINAR', '#3a4359']];
+    const ks = K.map(([n, c, id]) => { const k = el('div', 'key', grid, `<i style="background:${c}"></i>${n}`); k._id = id; return k; });
+    const live = ks[0];
+    const pill = el('div', 'abs chip', e, '<span style="width:.7em;height:.7em;border-radius:50%;background:#fff;display:inline-block"></span> EN VIVO <span style="font-weight:500;opacity:.85">00:00:0<span id="seg">1</span></span>');
+    css(pill, { background: '#e8333a', fontSize: V ? 60 : 54, color: '#fff' });
+    const ptr = el('div', 'puntero', e), onda = el('div', 'onda', e);
+    const txt = el('div', 'abs titulo', e, 'STREAM <span style="color:var(--n)">DECK</span>');
+    S.push({ e, a: ESC[5][0], b: ESC[5][1], f(t) {
+      const lt = t - ESC[5][0];
+      const dw = 5 * 150 + 4 * 26 + 88, dh = 3 * 150 + 2 * 26 + 88, sc = V ? .98 : 1.02;
+      const dx = (W - dw * sc) / 2, dy = V ? 620 : 250; const kin = eo(P(lt, 0, .5));
+      deck.style.transformOrigin = '0 0';
+      css(deck, { left: dx, top: dy + (1 - kin) * 80, opacity: kin, transform: `scale(${sc}) perspective(1600px) rotateX(${lerp(18, 8, eio(P(lt, 0, 2.8)))}deg)` });
+      // la tecla EN VIVO: el dedo llega y aprieta
+      const press = T.L6 + .75, on = t >= press;
+      const kx = dx + (44 + 75) * sc, ky = dy + (44 + 75) * sc;
+      const kp = eio(P(t, T.L6 - .1, press - .05));
+      css(ptr, { left: lerp(W * .72, kx, kp) - 35, top: lerp(H * .9, ky + 10, kp) - 35, opacity: P(t, T.L6 - .2, T.L6) * (1 - P(t, press + .35, press + .7)), transform: `scale(${t > press && t < press + .2 ? .85 : 1})` });
+      const ko = P(t, press, press + .6); const r = 40 + ko * 130;
+      css(onda, { left: kx - r, top: ky - r, width: r * 2, height: r * 2, opacity: on ? (1 - ko) : 0 });
+      live.style.background = on ? 'linear-gradient(160deg,#ff4d4d,#c8102e)' : ''; live.style.borderColor = on ? '#ff8a8a' : '';
+      live.style.boxShadow = on ? '0 0 50px rgba(255,60,60,.8), inset 0 -6px 0 rgba(0,0,0,.25)' : '';
+      live.firstChild.style.background = on ? '#fff' : '#3a4359'; live.firstChild.style.width = live.firstChild.style.height = on ? '26px' : '44px';
+      live.style.transform = t > press && t < press + .2 ? 'scale(.92)' : '';
+      const kpill = back(P(t, press + .15, press + .5)); const pw = pill.offsetWidth;
+      css(pill, { left: (W - pw) / 2, top: V ? 400 : 110, opacity: P(t, press + .15, press + .3), transform: `scale(${kpill})` });
+      document.getElementById('seg').textContent = String(1 + Math.max(0, Math.floor(t - press)));
+      const kt = P(lt, .2, .6);
+      css(txt, V ? { left: 0, width: W, textAlign: 'center', top: 1320, fontSize: 130 } : { left: 0, width: W, textAlign: 'center', top: 880, fontSize: 110 });
+      txt.style.opacity = kt;
+    } });
+  }
+  // ---------- 7. Cierre: gratis, en español, hecho en PR · corillo.live
+  { const e = el('div', 'esc'); e.style.background = 'radial-gradient(90% 80% at 50% 38%,#1a2650 0%,#0b0e14 72%)';
+    const glow = el('div', 'glow', e); const logo = el('img', 'abs', e); logo.src = 'assets/logo.png'; imgs.push(logo);
+    const nom = el('div', 'abs titulo', e, 'STREAMER PRO <span style="color:var(--n)">4</span>');
+    const pal = [['GRATIS', T.L7 + 1.54], ['EN ESPAÑOL', T.L7 + 2.14], ['HECHO EN PR', T.L7 + 3.6]].map(([n, at]) => { const d = el('div', 'abs chip', e, n); css(d, { background: 'rgba(255,255,255,.06)', border: '2px solid rgba(255,255,255,.14)', fontSize: V ? 54 : 46 }); d._at = at; return d; });
+    const url = el('div', 'abs chip', e, 'corillo.live'); css(url, { background: 'linear-gradient(90deg,var(--n2),var(--n))', fontSize: V ? 88 : 80, color: '#fff', padding: '.3em 1em' });
+    const sub = el('div', 'abs', e, 'Descárgalo gratis · Windows 10 y 11'); css(sub, { color: 'var(--t2)', fontWeight: 500, fontSize: V ? 40 : 34, width: W, textAlign: 'center', left: 0 });
+    S.push({ e, a: ESC[6][0], b: ESC[6][1], f(t) {
+      const lt = t - T.L7; const cx = W / 2, cy = V ? 600 : 300;
+      const ls = (V ? 300 : 250) * back(P(lt, -.15, .35));
+      css(logo, { left: cx - ls / 2, top: cy - ls / 2, width: ls, height: ls });
+      css(glow, { left: cx - 450, top: cy - 450, width: 900, height: 900, opacity: .8 * P(lt, -.1, .4) });
+      const kn = eo(P(lt, .1, .5)); css(nom, { left: 0, width: W, textAlign: 'center', top: cy + (V ? 210 : 165), fontSize: V ? 104 : 104, opacity: kn, transform: `translateY(${(1 - kn) * 40}px)` });
+      const ws = pal.map(d => d.offsetWidth), gap = 28, tot = ws.reduce((a, b) => a + b) + gap * 2;
+      let x = (W - tot) / 2;
+      pal.forEach((d, i) => { const k = P(t, d._at, d._at + .3);
+        if (V) css(d, { left: (W - ws[i]) / 2, top: cy + 370 + i * 105, opacity: k, transform: `scale(${back(k)})` });
+        else { css(d, { left: x, top: cy + 300, opacity: k, transform: `scale(${back(k)})` }); x += ws[i] + gap; } });
+      const ku = back(P(t, T.L7 + 5.0, T.L7 + 5.45)); const uw = url.offsetWidth;
+      css(url, { left: (W - uw) / 2, top: V ? cy + 720 : cy + 430, opacity: P(t, T.L7 + 5.0, T.L7 + 5.15), transform: `scale(${ku})` });
+      const ks = P(t, T.L7 + 5.6, T.L7 + 6.0); css(sub, { top: V ? cy + 900 : cy + 590, opacity: ks });
+      e.style.opacity = 1 - P(t, T.FIN - .5, T.FIN);
+    } });
+  }
+}
+async function prep(huecos, camN, juego) { HUECOS = huecos; CAM_N = camN; JUEGO = juego; build(); }
+async function seek(t) {
+  imgs.length = 0;
+  for (let i = 0; i < S.length; i++) {
+    const s = S[i]; const fadeIn = i === 0 ? 0 : .18;
+    const vis = t >= s.a - fadeIn && t < s.b + (i === S.length - 1 ? 1 : 0);
+    s.e.style.display = vis ? 'block' : 'none';
+    if (!vis) continue;
+    s.e.style.opacity = i === S.length - 1 ? s.e.style.opacity : (i === 0 ? 1 : clamp((t - (s.a - fadeIn)) / fadeIn));
+    s.f(t);
+    if (i === S.length - 1) { /* f maneja su opacidad final */ if (t < s.a) s.e.style.opacity = clamp((t - (s.a - fadeIn)) / fadeIn); }
+  }
+  await Promise.all(imgs.map(i => i.decode().catch(() => 0)));
+}
+</script></body></html>
