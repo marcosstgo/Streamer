@@ -21,7 +21,7 @@ ESTILO = "[acento puertorriqueño, tono vacilón, rápido y con energía, como u
 VARIANTES = {"receta": ESTILO,
              "anuncio": "[acento puertorriqueño, tono vacilón, rápido y con energía, como un pana del barrio, como un anuncio de televisión]"}
 LINEAS = [
-    "¿Otra vez se te trabó el stream en la mejor jugada?",
+    "¿Quieres enseñarle al mundo cómo tú juegas?",
     "Tranquilo, que llegó Streamer Pro 4.",
     "Twitch, YouTube y TikTok… ¡todo a la vez, desde una sola pantalla!",
     "¿Tu cámara? Con estilo, en dos clics.",

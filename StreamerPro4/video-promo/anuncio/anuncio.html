@@ -90,25 +90,20 @@ function vista(z, fx, fy, r, vy) {
 
 const S = [];   // escenas: {e, f(t)}
 function build() {
-  // ---------- 1. «¿Otra vez se te trabó el stream…?»
+  // ---------- 1. «¿Quieres enseñarle al mundo cómo tú juegas?» (sin «se trabó»: no se rebaja a nadie)
   { const e = el('div', 'esc'); const g = el('img', null, e); css(g, { position: 'absolute', left: 0, top: 0, width: W, height: H, objectFit: 'cover' });
     const big = CAM_N > 0; let camBig = null, bubble = null;
-    if (big) { camBig = css(camEl(e), { left: 0, top: 0, width: W, height: H }); css(g, V ? { left: 60, top: 120, width: 960, height: 540, borderRadius: '24px', border: '6px solid #ff3b3b' } : { left: 1140, top: 70, width: 700, height: 394, borderRadius: '22px', border: '6px solid #ff3b3b' }); g.style.zIndex = 2; }
+    if (big) { camBig = css(camEl(e), { left: 0, top: 0, width: W, height: H }); css(g, V ? { left: 60, top: 120, width: 960, height: 540, borderRadius: '24px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' } : { left: 1140, top: 70, width: 700, height: 394, borderRadius: '22px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }); g.style.zIndex = 2; }
     else bubble = css(camEl(e), V ? { left: 650, top: 1180, width: 380, height: 214, borderRadius: '28px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' } : { left: 1440, top: 760, width: 400, height: 225, borderRadius: '28px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' });
-    const spin = el('div', 'abs', e, '<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,.18)" stroke-width="10" fill="none"/><path d="M50 10a40 40 0 0 1 40 40" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/></svg>');
-    const txt = el('div', 'abs titulo', e, '¿SE TE<br><span style="color:#ff4d4d">TRABÓ?</span>');
-    css(txt, big ? (V ? { left: 0, width: W, top: 1380, fontSize: 150, textAlign: 'center' } : { left: 960, width: 880, top: 600, fontSize: 150, textAlign: 'right' }) : (V ? { left: 0, width: W, top: 760, fontSize: 150, textAlign: 'center' } : { left: 110, top: 300, fontSize: 170 }));
-    const vig = el('div', 'vig', e); spin.style.zIndex = 3; txt.style.zIndex = 4;
+    const txt = el('div', 'abs titulo', e, '¿QUIERES QUE<br>EL MUNDO <span style="color:var(--n)">TE VEA<br>JUGAR?</span>');
+    css(txt, big ? (V ? { left: 0, width: W, top: 1300, fontSize: 120, textAlign: 'center' } : { left: 880, width: 960, top: 560, fontSize: 118, textAlign: 'right' }) : (V ? { left: 0, width: W, top: 760, fontSize: 130, textAlign: 'center' } : { left: 110, top: 300, fontSize: 150 }));
+    txt.style.textShadow = '0 6px 30px rgba(0,0,0,.75)';
+    const vig = el('div', 'vig', e); txt.style.zIndex = 4;
     S.push({ e, a: ESC[0][0], b: ESC[0][1], f(t) {
-      const frz = 1.55; gameFrame(g, 's1', t, frz);
-      const lag = t > frz;
-      g.style.filter = lag ? `grayscale(${P(t, frz, frz + .6) * .7}) brightness(${1 - P(t, frz, frz + .6) * .35})` : 'none';
-      const gw = big ? null : 0;
+      gameFrame(g, 's1', t);
       if (camBig) camFrame(camBig, t); if (bubble) camFrame(bubble, t);
-      const sz = V ? 200 : 180, sx = big ? (V ? 540 : 1490) : W / 2, sy = big ? (V ? 390 : 267) : (V ? 620 : H / 2 - 60);
-      css(spin, { left: sx - sz / 2, top: sy - sz / 2, width: sz, height: sz, opacity: lag ? 1 : 0, transform: `rotate(${t * 400}deg)` });
-      const k = P(t, frz + .25, frz + .7); const sh = lag ? Math.sin(t * 90) * 6 * (1 - P(t, frz + .7, frz + 1.2)) : 0;
-      txt.style.opacity = k; txt.style.transform = `translateX(${sh}px) scale(${lerp(1.25, 1, eo(k))})`;
+      const k = P(t, .7, 1.2);
+      txt.style.opacity = k; txt.style.transform = `translateY(${lerp(40, 0, eo(k))}px) scale(${lerp(1.08, 1, eo(k))})`;
       e.style.transform = `scale(${1 + t * .012})`;
     } });
   }
