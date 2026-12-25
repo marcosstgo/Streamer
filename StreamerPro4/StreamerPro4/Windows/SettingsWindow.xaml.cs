@@ -216,9 +216,16 @@ public partial class SettingsWindow : Window
         DiagAbrir.Visibility = d?.FilePath != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    void Diag_Click(object sender, RoutedEventArgs e)
+    async void Diag_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.Diagnostics?.IsRunning == true) _vm.StopDiagnostics();
+        if (_vm.Diagnostics?.IsRunning == true)
+        {
+            // Terminar justo después de empezar (o un doble clic): se esperan las pruebas de OBS sin trabar la app.
+            DiagBoton.IsEnabled = false;
+            try { await _vm.StopDiagnosticsAsync(); }
+            catch (Exception ex) { AppLog.Error("Diagnóstico: no se pudo terminar", ex); }
+            finally { DiagBoton.IsEnabled = true; }
+        }
         else _vm.StartDiagnostics();
         UpdateDiagUI();
     }
