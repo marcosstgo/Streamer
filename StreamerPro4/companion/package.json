@@ -1,0 +1,23 @@
+{
+	"name": "streamer-pro-4",
+	"version": "4.0.10",
+	"description": "Módulo de Bitfocus Companion para Streamer Pro 4 (control local)",
+	"main": "src/main.js",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"cliente": "node tools/copiar-cliente.mjs",
+		"probar": "node --test tools/*.test.mjs",
+		"package": "npm run cliente && companion-module-build"
+	},
+	"license": "MIT",
+	"repository": { "type": "git", "url": "git+https://github.com/marcosstgo/Streamer.git" },
+	"engines": { "node": ">=22" },
+	"dependencies": {
+		"@companion-module/base": "~1.15.1",
+		"ws": "^8.19.0"
+	},
+	"devDependencies": {
+		"@companion-module/tools": "^2.9.1"
+	}
+}
