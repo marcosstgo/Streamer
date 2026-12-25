@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 N=""; curl -s 127.0.0.1:9997/v3/paths/list | grep -q '"name":"[^p]' && N="nice -n 15"
 if [ $# -ge 1 ]; then
-  rm -rf assets/camara && mkdir -p assets/camara
+  rm -rf assets/camara assets/c1 assets/c5 && mkdir -p assets/camara
   # 4 s de la cámara, 30 fps, recorte 16:9 de la parte de arriba (la cara; abajo suele haber teclado o laptop)
   $N ffmpeg -hide_banner -loglevel error -y -ss "${2:-0}" -t 4 -i "$1" \
     -vf "crop=iw:ih*0.86:0:0,scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30" -q:v 3 assets/camara/%04d.jpg

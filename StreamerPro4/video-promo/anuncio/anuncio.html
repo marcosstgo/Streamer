@@ -36,7 +36,7 @@ html,body{background:#000;overflow:hidden}
 const V = new URLSearchParams(location.search).get('v') === '1';
 const W = V ? 1080 : 1920, H = V ? 1920 : 1080;
 const root = document.getElementById('root'); root.style.width = W + 'px'; root.style.height = H + 'px';
-let HUECOS = {}, CAM_N = 0, JUEGO = {};
+let HUECOS = {}, CAM_N = 0, CAMS = {}, JUEGO = {};
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const P = (t, a, b) => clamp((t - a) / (b - a));
 const eo = x => 1 - Math.pow(1 - x, 3);
@@ -57,10 +57,12 @@ function camEl(parent) {
   if (CAM_N > 0) { const i = el('img', null, c); c._img = i; } else el('div', 'marcador', c, SIL);
   return c;
 }
-function camFrame(c, t) {
+// Tomas de la cámara: «camara» (sonriendo, en las burbujas), «c1» (concentrado, en grande al principio), «c5» (celebra: brazos arriba en el clip).
+function camFrame(c, t, set) {
+  const d = set && CAMS[set] ? set : 'camara', N = CAMS[d] || CAM_N;
   if (!c._img) return;
-  const n = 1 + Math.floor(t * 30) % CAM_N;
-  const src = `assets/camara/${String(n).padStart(4, '0')}.jpg`;
+  const n = 1 + Math.min(Math.floor(Math.max(0, t) * 30), d === 'camara' ? Infinity : N - 1) % N;
+  const src = `assets/${d}/${String(n).padStart(4, '0')}.jpg`;
   if (!c._img.src.endsWith(src)) { c._img.src = src; imgs.push(c._img); }
 }
 function gameFrame(img, seq, t, freezeAt) {
@@ -70,7 +72,7 @@ function gameFrame(img, seq, t, freezeAt) {
   if (!img.src.endsWith(src)) { img.src = src; imgs.push(img); }
 }
 // La app real (captura con huecos) con el juego y la cámara debajo.
-function appStage(parent, shot, seq) {
+function appStage(parent, shot, seq, camSet) {
   const a = el('div', 'app', parent), juegos = [], cams = [];
   for (const z of HUECOS[shot] || []) {
     if (z.tipo === 'juego') { const h = css(el('div', 'hueco', a), { left: z.x, top: z.y, width: z.w, height: z.h }); juegos.push(el('img', null, h)); }
@@ -79,7 +81,7 @@ function appStage(parent, shot, seq) {
     if (z.tipo === 'camara') cams.push(css(camEl(a), { left: z.x - 2, top: z.y - 2, width: z.w + 4, height: z.h + 4 }));
   }
   const s = el('img', 'shot', a); s.src = 'assets/app/' + shot; imgs.push(s);
-  return { a, update(t, view) { juegos.forEach(j => gameFrame(j, seq, t)); cams.forEach(c => camFrame(c, t)); a.style.transform = view; } };
+  return { a, update(t, view) { juegos.forEach(j => gameFrame(j, seq, t)); cams.forEach(c => camFrame(c, t, camSet)); a.style.transform = view; } };
 }
 // Vista: en horizontal, zoom z alrededor de (fx,fy); en vertical, el rectángulo r ocupa el ancho.
 function vista(z, fx, fy, r, vy) {
@@ -89,19 +91,22 @@ function vista(z, fx, fy, r, vy) {
 }
 
 const S = [];   // escenas: {e, f(t)}
+// En vertical todo se centra en la zona segura (Reels+TikTok), no en el centro de la pantalla.
+const CXZ = () => V ? (ZONA.x0 + ZONA.x1) / 2 : W / 2, SWZ = () => V ? ZONA.x1 - ZONA.x0 : W, X0Z = () => V ? ZONA.x0 : 0;
 function build() {
   // ---------- 1. «¿Quieres enseñarle al mundo cómo tú juegas?» (sin «se trabó»: no se rebaja a nadie)
   { const e = el('div', 'esc'); const g = el('img', null, e); css(g, { position: 'absolute', left: 0, top: 0, width: W, height: H, objectFit: 'cover' });
     const big = CAM_N > 0; let camBig = null, bubble = null;
-    if (big) { camBig = css(camEl(e), { left: 0, top: 0, width: W, height: H }); css(g, V ? { left: 60, top: 120, width: 960, height: 540, borderRadius: '24px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' } : { left: 1140, top: 70, width: 700, height: 394, borderRadius: '22px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }); g.style.zIndex = 2; }
+    if (big) { camBig = css(camEl(e), V ? { left: 0, top: 0, width: W, height: 1120 } : { left: 0, top: 0, width: W, height: H }); if (V) { e.style.background = '#120a18'; css(el('div', 'abs', e), { left: 0, top: 820, width: W, height: 1100, background: 'linear-gradient(rgba(18,10,24,0), #120a18 30%)', zIndex: 1 }); } css(g, V ? { left: 500, top: 300, width: 420, height: 236, borderRadius: '24px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' } : { left: 1140, top: 70, width: 700, height: 394, borderRadius: '22px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }); g.style.zIndex = 2; }
     else bubble = css(camEl(e), V ? { left: 650, top: 1180, width: 380, height: 214, borderRadius: '28px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' } : { left: 1440, top: 760, width: 400, height: 225, borderRadius: '28px', border: '6px solid var(--n)', boxShadow: '0 20px 60px rgba(0,0,0,.6)' });
-    const txt = el('div', 'abs titulo', e, '¿QUIERES QUE<br>EL MUNDO <span style="color:var(--n)">TE VEA<br>JUGAR?</span>');
-    css(txt, big ? (V ? { left: 0, width: W, top: 1300, fontSize: 120, textAlign: 'center' } : { left: 880, width: 960, top: 560, fontSize: 118, textAlign: 'right' }) : (V ? { left: 0, width: W, top: 760, fontSize: 130, textAlign: 'center' } : { left: 110, top: 300, fontSize: 150 }));
+    const txt = el('div', 'abs titulo', e, V ? '¿QUIERES QUE<br>EL MUNDO<br><span style="color:var(--n)">TE VEA JUGAR?</span>' : '¿QUIERES QUE EL MUNDO<br><span style="color:var(--n)">TE VEA JUGAR?</span>');
+    txt.style.whiteSpace = 'nowrap';
+    css(txt, big ? (V ? { left: ZONA.x0, width: ZONA.x1 - ZONA.x0, top: 975, fontSize: 76, lineHeight: '1.05', textAlign: 'center' } : { left: 600, width: 1170, top: 740, fontSize: 92, lineHeight: '1.05', textAlign: 'right', transformOrigin: '100% 50%' }) : (V ? { left: 0, width: W, top: 760, fontSize: 130, textAlign: 'center' } : { left: 110, top: 300, fontSize: 150 }));
     txt.style.textShadow = '0 6px 30px rgba(0,0,0,.75)';
     const vig = el('div', 'vig', e); txt.style.zIndex = 4;
     S.push({ e, a: ESC[0][0], b: ESC[0][1], f(t) {
       gameFrame(g, 's1', t);
-      if (camBig) camFrame(camBig, t); if (bubble) camFrame(bubble, t);
+      if (camBig) camFrame(camBig, t, 'c1'); if (bubble) camFrame(bubble, t, 'c1');
       const k = P(t, .7, 1.2);
       txt.style.opacity = k; txt.style.transform = `translateY(${lerp(40, 0, eo(k))}px) scale(${lerp(1.08, 1, eo(k))})`;
       e.style.transform = `scale(${1 + t * .012})`;
@@ -110,35 +115,35 @@ function build() {
   // ---------- 2. «Tranquilo, que llegó Streamer Pro 4» (golpe de la música)
   { const e = el('div', 'esc'); e.style.background = 'radial-gradient(90% 90% at 50% 45%,#1a2650 0%,#0b0e14 70%)';
     const glow = el('div', 'glow', e); const ondas = [0, 1, 2].map(() => el('div', 'onda', e));
-    const logo = el('img', 'abs', e); logo.src = 'assets/logo.png'; imgs.push(logo);
+    const logo = el('img', 'abs', e); logo.dataset.safe = 'logo'; logo.src = 'assets/logo.png'; imgs.push(logo);
     const t1 = el('div', 'abs titulo', e, 'STREAMER'); const t2 = el('div', 'abs titulo', e, 'PRO <span style="color:var(--n)">4</span>');
     const flash = css(el('div', 'abs', e), { left: 0, top: 0, width: W, height: H, background: '#fff' });
     S.push({ e, a: ESC[1][0], b: ESC[1][1], f(t) {
-      const lt = t - T.L2; const cx = W / 2, cy = V ? 760 : 400;
+      const lt = t - T.L2; const cx = CXZ(), cy = V ? 620 : 400;
       flash.style.opacity = .8 * (1 - P(lt, 0, .3));
-      const ls = (V ? 380 : 330) * back(P(lt, .05, .55));
+      const ls = (V ? 300 : 330) * back(P(lt, .05, .55));
       css(logo, { left: cx - ls / 2, top: cy - ls / 2, width: ls, height: ls, transform: `rotate(${(1 - eo(P(lt, .05, .6))) * -25}deg)` });
       css(glow, { left: cx - 500, top: cy - 500, width: 1000, height: 1000, opacity: .9 * P(lt, 0, .4) });
       ondas.forEach((o, i) => { const k = P(lt, .1 + i * .18, 1.1 + i * .18); const r = 160 + k * (V ? 520 : 600); css(o, { left: cx - r, top: cy - r, width: r * 2, height: r * 2, opacity: (1 - k) * .8 }); });
-      const fs = V ? 150 : 140;
+      const fs = V ? 120 : 140;
       const k1 = eo(P(lt, .35, .75)), k2 = eo(P(lt, .5, .9));
-      css(t1, { left: 0, width: W, textAlign: 'center', top: cy + (V ? 260 : 210), fontSize: fs, opacity: k1, transform: `translateY(${(1 - k1) * 60}px)`, letterSpacing: `${lerp(.3, -.02, k1)}em` });
-      css(t2, { left: 0, width: W, textAlign: 'center', top: cy + (V ? 410 : 345), fontSize: fs, opacity: k2, transform: `translateY(${(1 - k2) * 60}px)` });
+      css(t1, { left: X0Z(), width: SWZ(), textAlign: 'center', top: cy + (V ? 200 : 210), fontSize: fs, opacity: k1, transform: `translateY(${(1 - k1) * 60}px)`, letterSpacing: `${lerp(.3, -.02, k1)}em` });
+      css(t2, { left: X0Z(), width: SWZ(), textAlign: 'center', top: cy + (V ? 325 : 345), fontSize: fs, opacity: k2, transform: `translateY(${(1 - k2) * 60}px)` });
       e.style.transform = `scale(${1 + P(t, 3.65, 6.65) * .04})`;
     } });
   }
   // ---------- 3. Twitch, YouTube y TikTok… todo a la vez
   { const e = el('div', 'esc'); const st = appStage(e, '02-horizontal-y-vertical.png', 's3');
-    const chips = [['TWITCH', '#9146ff', T.L3 + .36], ['YOUTUBE', '#ff0033', T.L3 + 1.0], ['TIKTOK', '#111', T.L3 + 1.44]].map(([n, c, at]) => { const d = el('div', 'abs chip', e, n); css(d, { background: c, fontSize: V ? 64 : 58, color: '#fff', border: n === 'TIKTOK' ? '3px solid #25f4ee' : 'none' }); d._at = at; return d; });
+    const chips = [['TWITCH', '#9146ff', T.L3 + .36], ['YOUTUBE', '#ff0033', T.L3 + 1.0], ['TIKTOK', '#111', T.L3 + 1.44]].map(([n, c, at]) => { const d = el('div', 'abs chip', e, n); css(d, { background: c, fontSize: V ? 40 : 58, color: '#fff', border: n === 'TIKTOK' ? '3px solid #25f4ee' : 'none' }); d._at = at; return d; });
     const banda = el('div', 'abs titulo', e, 'TODO A LA <span style="color:var(--n)">VEZ</span>');
     const vig = el('div', 'vig', e);
     S.push({ e, a: ESC[2][0], b: ESC[2][1], f(t) {
       const lt = t - ESC[2][0], z = lerp(1.0, 1.16, eio(P(lt, 0, 4.9)));
       st.update(lt, vista(z, 950, 480, { x: 320, y: 200, w: 1260, h: 560 }, 1060));
-      const cw = chips.map(d => d.offsetWidth), cg = V ? 18 : 26; let cx0 = (W - cw.reduce((a, b) => a + b) - cg * 2) / 2;
-      chips.forEach((d, i) => { const k = P(t, d._at, d._at + .35); css(d, { left: cx0, top: V ? 380 : 70, opacity: k, transform: `scale(${back(k)})` }); cx0 += cw[i] + cg; });
+      const cw = chips.map(d => d.offsetWidth), cg = V ? 18 : 26; let cx0 = CXZ() - (cw.reduce((a, b) => a + b) + cg * 2) / 2;
+      chips.forEach((d, i) => { const k = P(t, d._at, d._at + .35); css(d, { left: cx0, top: V ? 300 : 70, opacity: k, transform: `scale(${back(k)})` }); cx0 += cw[i] + cg; });
       const kb = P(t, T.L3 + 2.3, T.L3 + 2.7);
-      css(banda, V ? { left: 0, width: W, textAlign: 'center', top: 1500, fontSize: 120 } : { left: 0, width: W, textAlign: 'center', top: 880, fontSize: 120 });
+      css(banda, V ? { left: ZONA.x0, width: ZONA.x1 - ZONA.x0, textAlign: 'center', top: 1120, fontSize: 96 } : { left: 0, width: W, textAlign: 'center', top: 830, fontSize: 120 });
       banda.style.opacity = kb; banda.style.transform = `translateY(${(1 - eo(kb)) * 50}px)`;
     } });
   }
@@ -146,7 +151,7 @@ function build() {
   { const e = el('div', 'esc'); const st = appStage(e, '03b-estudio-estilo.png', 's4');
     const panel = el('div', 'abs', e); css(panel, { width: 380, height: 749, borderRadius: '18px', overflow: 'hidden', boxShadow: '0 30px 90px rgba(0,0,0,.7)', border: '2px solid rgba(255,106,61,.6)' });
     const pi = el('img', null, panel); pi.src = 'assets/app/panel-estilo-orig.png'; imgs.push(pi); css(pi, { position: 'absolute', left: -6, top: -6 });
-    const sombra = el('div', 'abs', e); css(sombra, V ? { left: 0, top: 0, width: W, height: 560, background: 'linear-gradient(rgba(11,14,20,.92),rgba(11,14,20,0))' } : { left: 0, top: 640, width: 1100, height: 440, background: 'linear-gradient(90deg,rgba(11,14,20,.85),rgba(11,14,20,0))' });
+    const sombra = el('div', 'abs', e); css(sombra, V ? { left: 0, top: 0, width: W, height: 820, background: 'linear-gradient(rgba(11,14,20,.95) 0%, rgba(11,14,20,.9) 62%, rgba(11,14,20,0))' } : { left: 0, top: 640, width: 1100, height: 440, background: 'linear-gradient(90deg,rgba(11,14,20,.85),rgba(11,14,20,0))' });
     const txt = el('div', 'abs titulo', e, 'CON ESTILO<br><span style="color:var(--n)">EN 2 CLICS</span>');
     const clicks = [0, 1].map(() => el('div', 'onda', e));
     S.push({ e, a: ESC[3][0], b: ESC[3][1], f(t) {
@@ -159,13 +164,14 @@ function build() {
       // clics en «Con borde» (2 toques)
       clicks.forEach((c, i) => { const at = 1.35 + i * .45, k = P(lt, at, at + .45); const px = (V ? lerp(W + 40, W - 380 * ps - 40, kp) : lerp(W + 40, W - 470, kp)) + 324 * ps, py = (V ? 1040 : 150) + 125 * ps; const r = 20 + k * 60; css(c, { left: px - r, top: py - r, width: r * 2, height: r * 2, opacity: (1 - k) * (lt > at ? 1 : 0) }); });
       const kt = P(lt, .25, .7);
-      css(txt, V ? { left: 60, top: 200, fontSize: 120 } : { left: 90, top: 760, fontSize: 104 });
+      css(txt, V ? { left: 100, top: 300, fontSize: 92 } : { left: 116, top: 740, fontSize: 104 });
       txt.style.opacity = kt; sombra.style.opacity = kt; txt.style.transform = `translateX(${(1 - eo(kt)) * -80}px)`;
     } });
   }
   // ---------- 5. ¿Hiciste la jugada? Un botón y el clip queda guardao.
-  { const e = el('div', 'esc'); const st = appStage(e, '00-en-vivo.png', 's5');
+  { const e = el('div', 'esc'); const st = appStage(e, '00-en-vivo.png', 's5', 'c5');
     const keys = el('div', 'abs', e, '<span class="tecla">Ctrl</span><b style="margin:0 .25em;color:var(--t2)">+</b><span class="tecla">Alt</span><b style="margin:0 .25em;color:var(--t2)">+</b><span class="tecla" style="background:linear-gradient(var(--n2),var(--n));border-color:#ffb08a">C</span>');
+    keys.dataset.safe = 'teclas';
     css(keys, { fontSize: V ? 70 : 64, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' });
     const toast = el('div', 'abs chip', e, '<span style="display:inline-block;width:1.1em;height:1.1em;border-radius:50%;background:#2fd37a;color:#08130c;text-align:center;line-height:1.1em;font-size:.9em">✓</span> Clip guardado');
     css(toast, { background: 'rgba(17,22,33,.95)', border: '2px solid rgba(47,211,122,.6)', fontSize: V ? 54 : 46, color: '#fff' });
@@ -175,9 +181,9 @@ function build() {
       st.update(lt, vista(lerp(1.0, 1.1, eio(P(lt, 0, 3.4))), 790, 480, { x: 320, y: 200, w: 940, h: 560 }, 900));
       const ka = eo(P(t, T.L5 + .3, T.L5 + .7)); const press = T.L5 + 1.15; const dn = t > press && t < press + .22;
       const kw = keys.offsetWidth;
-      css(keys, { left: (W - kw) / 2, top: V ? 1450 : 820, opacity: ka, transform: `translateY(${(1 - ka) * 40 + (dn ? 10 : 0)}px) scale(${dn ? .96 : 1})` });
+      css(keys, { left: CXZ() - kw / 2, top: V ? 1070 : 820, opacity: ka, transform: `translateY(${(1 - ka) * 40 + (dn ? 10 : 0)}px) scale(${dn ? .96 : 1})` });
       const kt = back(P(t, T.L5 + 1.85, T.L5 + 2.25)); const tw = toast.offsetWidth;
-      css(toast, V ? { left: (W - tw) / 2, top: 300, opacity: P(t, T.L5 + 1.85, T.L5 + 2.0), transform: `scale(${kt})` } : { left: W - tw - 80, top: 90, opacity: P(t, T.L5 + 1.85, T.L5 + 2.0), transform: `scale(${kt})` });
+      css(toast, V ? { left: CXZ() - tw / 2, top: 300, opacity: P(t, T.L5 + 1.85, T.L5 + 2.0), transform: `scale(${kt})` } : { left: W - tw - 120, top: 90, opacity: P(t, T.L5 + 1.85, T.L5 + 2.0), transform: `scale(${kt})` });
     } });
   }
   // ---------- 6. Y si tienes Stream Deck, lo controlas todo desde ahí.
@@ -192,8 +198,8 @@ function build() {
     const txt = el('div', 'abs titulo', e, 'STREAM <span style="color:var(--n)">DECK</span>');
     S.push({ e, a: ESC[5][0], b: ESC[5][1], f(t) {
       const lt = t - ESC[5][0];
-      const dw = 5 * 150 + 4 * 26 + 88, dh = 3 * 150 + 2 * 26 + 88, sc = V ? .98 : 1.02;
-      const dx = (W - dw * sc) / 2, dy = V ? 620 : 250; const kin = eo(P(lt, 0, .5));
+      const dw = 5 * 150 + 4 * 26 + 88, dh = 3 * 150 + 2 * 26 + 88, sc = V ? .72 : 1.02;
+      const dx = CXZ() - dw * sc / 2, dy = V ? 560 : 250; const kin = eo(P(lt, 0, .5));
       deck.style.transformOrigin = '0 0';
       css(deck, { left: dx, top: dy + (1 - kin) * 80, opacity: kin, transform: `scale(${sc}) perspective(1600px) rotateX(${lerp(18, 8, eio(P(lt, 0, 2.8)))}deg)` });
       // la tecla EN VIVO: el dedo llega y aprieta
@@ -208,39 +214,40 @@ function build() {
       live.firstChild.style.background = on ? '#fff' : '#3a4359'; live.firstChild.style.width = live.firstChild.style.height = on ? '26px' : '44px';
       live.style.transform = t > press && t < press + .2 ? 'scale(.92)' : '';
       const kpill = back(P(t, press + .15, press + .5)); const pw = pill.offsetWidth;
-      css(pill, { left: (W - pw) / 2, top: V ? 400 : 110, opacity: P(t, press + .15, press + .3), transform: `scale(${kpill})` });
+      css(pill, { left: CXZ() - pw / 2, top: V ? 330 : 110, opacity: P(t, press + .15, press + .3), transform: `scale(${kpill})` });
       document.getElementById('seg').textContent = String(1 + Math.max(0, Math.floor(t - press)));
       const kt = P(lt, .2, .6);
-      css(txt, V ? { left: 0, width: W, textAlign: 'center', top: 1320, fontSize: 130 } : { left: 0, width: W, textAlign: 'center', top: 880, fontSize: 110 });
+      css(txt, V ? { left: ZONA.x0, width: ZONA.x1 - ZONA.x0, textAlign: 'center', top: 1110, fontSize: 100 } : { left: 0, width: W, textAlign: 'center', top: 850, fontSize: 110 });
       txt.style.opacity = kt;
     } });
   }
   // ---------- 7. Cierre: gratis, en español, hecho en PR · corillo.live
   { const e = el('div', 'esc'); e.style.background = 'radial-gradient(90% 80% at 50% 38%,#1a2650 0%,#0b0e14 72%)';
-    const glow = el('div', 'glow', e); const logo = el('img', 'abs', e); logo.src = 'assets/logo.png'; imgs.push(logo);
+    const glow = el('div', 'glow', e); const logo = el('img', 'abs', e); logo.dataset.safe = 'logo'; logo.src = 'assets/logo.png'; imgs.push(logo);
     const nom = el('div', 'abs titulo', e, 'STREAMER PRO <span style="color:var(--n)">4</span>');
     const pal = [['GRATIS', T.L7 + 1.54], ['EN ESPAÑOL', T.L7 + 2.14], ['HECHO EN PR', T.L7 + 3.6]].map(([n, at]) => { const d = el('div', 'abs chip', e, n); css(d, { background: 'rgba(255,255,255,.06)', border: '2px solid rgba(255,255,255,.14)', fontSize: V ? 54 : 46 }); d._at = at; return d; });
-    const url = el('div', 'abs chip', e, 'corillo.live'); css(url, { background: 'linear-gradient(90deg,var(--n2),var(--n))', fontSize: V ? 88 : 80, color: '#fff', padding: '.3em 1em' });
-    const sub = el('div', 'abs', e, 'Descárgalo gratis · Windows 10 y 11'); css(sub, { color: 'var(--t2)', fontWeight: 500, fontSize: V ? 40 : 34, width: W, textAlign: 'center', left: 0 });
+    const url = el('div', 'abs chip', e, 'corillo.live'); css(url, { background: 'linear-gradient(90deg,var(--n2),var(--n))', fontSize: V ? 76 : 80, color: '#fff', padding: '.3em 1em' });
+    const sub = el('div', 'abs', e, 'Descárgalo gratis · Windows 10 y 11'); sub.dataset.safe = 'texto'; css(sub, { color: 'var(--t2)', fontWeight: 500, fontSize: V ? 40 : 34, width: W, textAlign: 'center', left: 0 });
     S.push({ e, a: ESC[6][0], b: ESC[6][1], f(t) {
-      const lt = t - T.L7; const cx = W / 2, cy = V ? 600 : 300;
+      const lt = t - T.L7; const cx = CXZ(), cy = V ? 470 : 300;
       const ls = (V ? 300 : 250) * back(P(lt, -.15, .35));
       css(logo, { left: cx - ls / 2, top: cy - ls / 2, width: ls, height: ls });
       css(glow, { left: cx - 450, top: cy - 450, width: 900, height: 900, opacity: .8 * P(lt, -.1, .4) });
-      const kn = eo(P(lt, .1, .5)); css(nom, { left: 0, width: W, textAlign: 'center', top: cy + (V ? 210 : 165), fontSize: V ? 104 : 104, opacity: kn, transform: `translateY(${(1 - kn) * 40}px)` });
+      const kn = eo(P(lt, .1, .5)); css(nom, { left: X0Z(), width: SWZ(), textAlign: 'center', top: cy + (V ? 190 : 165), fontSize: V ? 94 : 104, opacity: kn, transform: `translateY(${(1 - kn) * 40}px)` });
       const ws = pal.map(d => d.offsetWidth), gap = 28, tot = ws.reduce((a, b) => a + b) + gap * 2;
       let x = (W - tot) / 2;
       pal.forEach((d, i) => { const k = P(t, d._at, d._at + .3);
-        if (V) css(d, { left: (W - ws[i]) / 2, top: cy + 370 + i * 105, opacity: k, transform: `scale(${back(k)})` });
+        if (V) { const fila = i < 2 ? 0 : 1, enFila = i < 2 ? ws[0] + gap + ws[1] : ws[2], x0 = cx - enFila / 2 + (i === 1 ? ws[0] + gap : 0);
+          css(d, { left: x0, top: cy + 330 + fila * 95, opacity: k, transform: `scale(${back(k)})` }); }
         else { css(d, { left: x, top: cy + 300, opacity: k, transform: `scale(${back(k)})` }); x += ws[i] + gap; } });
       const ku = back(P(t, T.L7 + 5.0, T.L7 + 5.45)); const uw = url.offsetWidth;
-      css(url, { left: (W - uw) / 2, top: V ? cy + 720 : cy + 430, opacity: P(t, T.L7 + 5.0, T.L7 + 5.15), transform: `scale(${ku})` });
-      const ks = P(t, T.L7 + 5.6, T.L7 + 6.0); css(sub, { top: V ? cy + 900 : cy + 590, opacity: ks });
+      css(url, { left: cx - uw / 2, top: V ? cy + 540 : cy + 430, opacity: P(t, T.L7 + 5.0, T.L7 + 5.15), transform: `scale(${ku})` });
+      const ks = P(t, T.L7 + 5.6, T.L7 + 6.0); css(sub, V ? { left: ZONA.x0, width: ZONA.x1 - ZONA.x0, top: cy + 690, opacity: ks } : { top: cy + 590, opacity: ks });
       e.style.opacity = 1 - P(t, T.FIN - .5, T.FIN);
     } });
   }
 }
-async function prep(huecos, camN, juego) { HUECOS = huecos; CAM_N = camN; JUEGO = juego; build(); }
+async function prep(huecos, cams, juego) { HUECOS = huecos; CAMS = cams; CAM_N = cams.camara || 0; JUEGO = juego; build(); }
 async function seek(t) {
   imgs.length = 0;
   for (let i = 0; i < S.length; i++) {
@@ -253,5 +260,30 @@ async function seek(t) {
     if (i === S.length - 1) { /* f maneja su opacidad final */ if (t < s.a) s.e.style.opacity = clamp((t - (s.a - fadeIn)) / fadeIn); }
   }
   await Promise.all(imgs.map(i => i.decode().catch(() => 0)));
+}
+
+// Zonas seguras: Reels/TikTok/Shorts (vertical) y 5 % de TV + barra de YouTube (horizontal). Mide el texto (no la caja ancha).
+const ZONA = V ? { x0: 65, x1: 940, y0: 270, y1: 1250, nombre: 'Reels+TikTok' } : { x0: 96, x1: 1824, y0: 54, y1: 980, nombre: 'TV 5% + YouTube' };
+function visible(n) { let o = 1; for (let x = n; x && x !== document.body; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; }
+function caja(n) {
+  if (n.tagName === 'IMG' || n.classList.contains('chip') || n.classList.contains('deck')) return n.getBoundingClientRect();
+  const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect();
+}
+function revisarZonas() {
+  const malos = [];
+  for (const n of document.querySelectorAll('.titulo, .chip, .deck, [data-safe]')) {
+    if (visible(n) < 0.35) continue;
+    const b = caja(n); if (!b.width) continue;
+    const fuera = [b.left < ZONA.x0 - .5 && `izq ${Math.round(ZONA.x0 - b.left)}`, b.right > ZONA.x1 + .5 && `der ${Math.round(b.right - ZONA.x1)}`,
+                   b.top < ZONA.y0 - .5 && `arriba ${Math.round(ZONA.y0 - b.top)}`, b.bottom > ZONA.y1 + .5 && `abajo ${Math.round(b.bottom - ZONA.y1)}`].filter(Boolean);
+    if (fuera.length) malos.push({ que: (n.dataset.safe || n.className) + ': ' + n.textContent.replace(/\s+/g, ' ').trim().slice(0, 30), fuera: fuera.join(', ') });
+  }
+  return malos;
+}
+function guias(on) {
+  let g = document.getElementById('guias');
+  if (!g) { g = document.createElement('div'); g.id = 'guias'; document.body.appendChild(g);
+    Object.assign(g.style, { position: 'absolute', left: ZONA.x0 + 'px', top: ZONA.y0 + 'px', width: (ZONA.x1 - ZONA.x0) + 'px', height: (ZONA.y1 - ZONA.y0) + 'px', border: '3px dashed #00e5ff', zIndex: 9999, pointerEvents: 'none', boxShadow: '0 0 0 4000px rgba(0,229,255,.12)' }); }
+  g.style.display = on ? 'block' : 'none';
 }
 </script></body></html>
