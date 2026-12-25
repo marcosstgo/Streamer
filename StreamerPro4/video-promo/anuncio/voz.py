@@ -23,7 +23,7 @@ VARIANTES = {"receta": ESTILO,
 LINEAS = [
     "¿Quieres enseñarle al mundo cómo tú juegas?",
     "Tranquilo, que llegó Streamer Pro 4.",
-    "Twitch, YouTube y TikTok… ¡todo a la vez, desde una sola pantalla!",
+    "En horizontal y en vertical… Twitch, YouTube y TikTok, ¡todo a la vez!",
     "¿Tu cámara? Con estilo, en dos clics.",
     "¿Hiciste la jugada? Un botón y el clip queda guardao.",
     "Y si tienes Stream Deck, lo controlas todo desde ahí.",

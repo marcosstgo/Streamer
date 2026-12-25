@@ -6,7 +6,7 @@ import os, subprocess, sys, json, urllib.request
 
 D = os.path.dirname(os.path.abspath(__file__))
 mudo, salida = sys.argv[1], sys.argv[2]
-L = [.80, 3.75, 6.80, 11.75, 15.05, 18.45, 21.45]          # cada línea de la voz
+L = [.80, 3.75, 6.70, 11.75, 15.05, 18.45, 21.45]          # cada línea de la voz
 CORTES = [6.65, 11.6, 14.9, 18.3, 21.3]                    # whoosh en cada cambio de escena
 CLICS = [15.05 + 1.15, 18.45 + .75]                        # Ctrl+Alt+C y la tecla del Stream Deck
 MUSICA_DESDE = 14.0      # Envy: el golpe (seg. 17.75 de la canción) cae en la línea 2 (3.75 s)
