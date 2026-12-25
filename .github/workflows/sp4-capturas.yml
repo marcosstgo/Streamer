@@ -1,18 +1,18 @@
-name: Streamer Pro 4 — video de promoción (grabar la interfaz)
+name: Streamer Pro 4 — capturas para el README (recorrido --demo)
 
 # Graba la pantalla mientras la app real hace el recorrido del guion (--autotest --demo). El «juego» es verde liso:
 # el juego de verdad se pone después, al componer el video fuera de GitHub (los clips del juego no se suben aquí).
 on:
   workflow_dispatch: {}
   push:
-    branches: [sp4-video-demo]
-    paths: ['StreamerPro4/StreamerPro4/Services/AutoTestDemo.cs', '.github/workflows/sp4-video-demo.yml']
+    branches: [sp4-capturas]
+    paths: ['StreamerPro4/StreamerPro4/Services/AutoTestDemo.cs', '.github/workflows/sp4-capturas.yml']
 
 permissions:
   contents: read
 
 concurrency:
-  group: sp4-video-demo
+  group: sp4-capturas
   cancel-in-progress: true
 
 jobs:
@@ -59,9 +59,9 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
-          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=0x00FF00:s=1280x720:r=30:d=20" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 20 -c:v libx264 -pix_fmt yuv420p -crf 10 -c:a aac -shortest juego.mp4
-          $font = 'C\:/Windows/Fonts/segoeuib.ttf'
-          ffmpeg -hide_banner -loglevel error -f lavfi -i "gradients=s=1280x720:r=30:d=30:speed=0.015:c0=0x2b1a4a:c1=0x1b3a5a:c2=0x4a2a1a" -vf "drawtext=fontfile='$font':text='TU CÁMARA':fontcolor=white@0.85:fontsize=96:x=(w-tw)/2:y=(h-th)/2" -c:v libx264 -pix_fmt yuv420p camara.mp4
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=0x00FF00:s=1280x720:r=30:d=20" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 20 -c:v libx264 -pix_fmt yuv420p -crf 0 -c:a aac -shortest juego.mp4
+          # Cámara magenta lisa: al componer se reemplaza por una cámara de verdad (como el verde del juego).
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=0xFF00FF:s=1280x720:r=30:d=20" -t 20 -c:v libx264 -pix_fmt yuv420p -crf 0 camara.mp4
       - name: Grabar la pantalla mientras la app hace el recorrido
         shell: pwsh
         env:
@@ -86,8 +86,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sp4-demo
+          name: sp4-capturas
           path: |
+            C:\sp4-demo\capturas
             C:\sp4-demo\pantalla.mkv
             C:\sp4-demo\demo-marcas.json
             C:\sp4-demo\grabacion-inicio.txt
