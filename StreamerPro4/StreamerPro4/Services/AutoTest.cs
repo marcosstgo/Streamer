@@ -46,7 +46,7 @@ public sealed partial class AutoTest
             ServerUrl = o.Server,
             Channel = o.StreamName,
             // El runner no tiene GPU: 720p para que WARP + x264 vayan holgados (en la PC el defecto es 1080p).
-            Width = 1280, Height = 720, Fps = 30, BitrateKbps = 3000,
+            Width = o.Demo ? 1920 : 1280, Height = o.Demo ? 1080 : 720, Fps = 30, BitrateKbps = o.Demo ? 6000 : 3000,
             Encoder = "auto",
         };
         if (OperatingSystem.IsWindows() && key.Length > 0) s.ProtectedKey = SecretProtector.Protect(key);

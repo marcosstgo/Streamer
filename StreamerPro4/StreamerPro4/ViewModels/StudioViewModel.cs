@@ -1017,7 +1017,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             var render = await Task.Run(Engine.GetRenderStats);
             if (_stream == null || LiveState == LiveState.Idle) WatchSpikes(render, now, null);
             FpsText = $"{render.ActiveFps:0.0}";
-            LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
+            LagText = render.LaggedFrames > 0 && !Options.Demo ? L.F("s.stats.retraso", render.LaggedFrames) : "";
 
             if (Diagnostics?.Due(now) == true) await SampleDiagnosticsAsync(render);
             RefreshDetails();

@@ -46,7 +46,7 @@ jobs:
         run: |
           Expand-Archive obs.zip -DestinationPath $env:OBS_FULL
           pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs $env:OBS_FULL -Destino "$env:PKG\obs"
-          dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -p:SP4Oficial=true -o $env:PKG
           Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$' | ForEach-Object { Copy-Item $_.FullName "$env:PKG\" -Force }
       - name: Pantalla a 1920x1080
         shell: pwsh
