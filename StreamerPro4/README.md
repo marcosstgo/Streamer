@@ -575,6 +575,21 @@ grabación**, **Clips sí / no**, **Captura** (PNG del lienzo), Escena, **Micró
 además tecla global opcional (ninguna de fábrica). Usa los mismos métodos que los botones de la app; TERMINAR pide dos
 toques. Protocolo, seguridad, instalación y qué prueba el CI: [`docs/stream-deck.md`](docs/stream-deck.md).
 
+**Complementos** (rama `sp4-complementos`, 25-dic, pedido de Marcos: «que vaya creciendo esa parte»), todos sobre el
+mismo control local:
+
+- **Plugin de Stream Deck** (arriba). Desde ahora cada beta lo lleva solo (`streamdeck.yml`, job `a-la-beta`).
+- **Módulo de Bitfocus Companion** (`companion/`): botoneras de cualquier marca, X-keys, MIDI y botones en el teléfono o
+  la tablet (el teléfono habla con Companion; SP4 sigue escuchando solo en 127.0.0.1). Mismo cliente que el plugin,
+  probado en Companion 5.1.5. El `.tgz` va en cada beta.
+- **Comando `sp4`** (`StreamerPro4.Cli`, `sp4.exe` en el zip): `sp4 clip`, `sp4 marcador`, `sp4 escena Juego`… para
+  AutoHotkey, botones del ratón, Streamer.bot, scripts. Lee puerto y token de Ajustes (DPAPI, solo lectura). Probado
+  contra la app en el CI de Windows.
+- **Streamer.bot**: `!clip` y `!marca` del chat o puntos del canal con `sp4` ([`docs/streamerbot.md`](docs/streamerbot.md));
+  falta probarlo dentro de Streamer.bot.
+
+Para hacer los tuyos (o con IA): [`docs/hacer-controles.md`](docs/hacer-controles.md) y [`docs/para-ia.md`](docs/para-ia.md).
+
 ## Codificador: NVIDIA, AMD, Intel o el procesador
 
 En la beta 7 (rama `sp4-amd-intel`, 20-dic, aprobado por Marcos). Detalle técnico en

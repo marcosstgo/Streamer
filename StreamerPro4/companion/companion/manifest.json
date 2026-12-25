@@ -1,0 +1,22 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"id": "corillo-streamerpro",
+	"name": "corillo-streamerpro",
+	"shortname": "sp4",
+	"description": "Controla Streamer Pro 4: en vivo, grabar, clips, marcadores, escenas, micrófono, volumen, fuentes y LUT.",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/marcosstgo/Streamer.git",
+	"bugs": "https://github.com/marcosstgo/Streamer/issues",
+	"maintainers": [{ "name": "Corillo" }],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "Corillo",
+	"products": ["Streamer Pro 4"],
+	"keywords": ["streaming", "obs", "twitch", "corillo", "recording", "clips"]
+}

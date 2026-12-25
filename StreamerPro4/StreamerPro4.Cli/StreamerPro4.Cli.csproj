@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- El comando «sp4»: controla Streamer Pro 4 por el control local (docs/hacer-controles.md). Va dentro del zip. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>sp4</AssemblyName>
+    <RootNamespace>StreamerPro4.Cli</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StreamerPro4.Core\StreamerPro4.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -76,6 +76,12 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          # El comando sp4 (controlar SP4 desde scripts, AutoHotkey, Streamer.bot…): comparte el runtime de la carpeta.
+          dotnet publish StreamerPro4/StreamerPro4.Cli/StreamerPro4.Cli.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$env:PKG\sp4.exe")) { Write-Host "FALTA sp4.exe en el paquete"; exit 1 }
+          & "$env:PKG\sp4.exe" ayuda | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host "sp4 ayuda salió con $LASTEXITCODE"; exit 1 }
+          & "$env:PKG\sp4.exe" --token x --puerto 4999 clip 2>$null; if ($LASTEXITCODE -ne 3) { Write-Host "sp4 sin SP4 tenía que salir con 3 y salió con $LASTEXITCODE"; exit 1 }
+          $LASTEXITCODE = 0
           # Copias de PRUEBA (StreamerPro4.csproj): fuera de una etiqueta v4* la versión lleva «.prueba.<corrida>».
           $verPkg = (Get-Item "$env:PKG\StreamerPro4.dll").VersionInfo.ProductVersion
           $esTag = "${{ github.ref }}".StartsWith('refs/tags/v4')

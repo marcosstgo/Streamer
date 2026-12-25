@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] (Streamer Pro 4)
+
+### Nuevo
+- **Complementos**: módulo para **Bitfocus Companion** (botoneras de cualquier marca y botones en el teléfono), el
+  comando **`sp4`** (controla Streamer Pro desde AutoHotkey, Streamer.bot, scripts o botones del ratón) y la guía
+  **«Haz tus propios complementos»**, con instrucciones para hacerlos con IA.
+- El plugin de Stream Deck vuelve a venir en cada beta (en la 9 y la 10 faltó en la descarga; se agregó a la 10 el 25-dic).
+
 ## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
 
 ### Nuevo

@@ -68,6 +68,41 @@ jobs:
           path: StreamerPro4/streamdeck/dist/*.streamDeckPlugin
           if-no-files-found: error
 
+  # Módulo de Bitfocus Companion (StreamerPro4/companion): el MISMO cliente del plugin, sus pruebas y el paquete .tgz
+  # que se instala en Companion (Conexiones → Importar módulo). Probado a mano en Companion 5.1.5 de punta a punta.
+  companion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Compilar el cliente del plugin y copiarlo
+        run: |
+          cd StreamerPro4/streamdeck && npm ci && npx tsc -p tsconfig.cliente.json
+          cd ../companion && npm ci && npm run cliente
+          git diff --exit-code src/cliente.js || { echo "src/cliente.js no es el del plugin: corre npm run cliente y súbelo"; exit 1; }
+      - name: Pruebas del módulo
+        working-directory: StreamerPro4/companion
+        run: npm run probar
+      - name: Versión (la de SP4 con etiqueta; 4.0.<corrida> en ramas) y paquete
+        working-directory: StreamerPro4/companion
+        run: |
+          # v4.0.0-beta.10 → 4.0.10 (como el plugin de Stream Deck: cada beta, más alta que la anterior)
+          if [[ "$GITHUB_REF_NAME" =~ ^v4\.0\.0-beta\.([0-9]+)$ ]]; then v="4.0.${BASH_REMATCH[1]}"
+          elif [[ "$GITHUB_REF" == refs/tags/v4* ]]; then v="${GITHUB_REF_NAME#v}"; v="${v%%-*}"
+          else v="0.0.${GITHUB_RUN_NUMBER}"; fi
+          npm version --no-git-tag-version --allow-same-version "$v" >/dev/null
+          npx companion-module-build
+          ls -la *.tgz
+          echo "- Módulo de Companion: \`$(ls *.tgz)\`" >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streamer-pro-companion
+          path: StreamerPro4/companion/*.tgz
+          if-no-files-found: error
+
   punta-a-punta:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -114,6 +149,10 @@ jobs:
           dotnet publish StreamerPro4/StreamerPro4/StreamerPro4.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
           $ayudantes = Get-ChildItem "$env:PKG\obs\bin\64bit" -Filter 'obs-*.exe' | Where-Object Name -match '^obs-(nvenc-test|amf-test|qsv-test|ffmpeg-mux)\.exe$'
           foreach ($a in $ayudantes) { Copy-Item $a.FullName "$env:PKG\" -Force }
+          # El comando sp4 va en el mismo paquete (como en streamer-pro-4.yml); la prueba del cliente lo usa también.
+          dotnet publish StreamerPro4/StreamerPro4.Cli/StreamerPro4.Cli.csproj -c Release -r win-x64 --self-contained true -o $env:PKG
+          if (-not (Test-Path "$env:PKG\sp4.exe")) { Write-Host "FALTA sp4.exe"; exit 1 }
+          "SP4_CLI=$env:PKG\sp4.exe" >> $env:GITHUB_ENV
 
       - name: Cliente de prueba (el mismo cliente del plugin, compilado)
         shell: pwsh
@@ -220,3 +259,35 @@ jobs:
           name: sp4-control
           path: C:\sp4-control
           if-no-files-found: ignore
+
+  # Con una etiqueta v4*: el plugin va en la descarga de la beta, al lado del zip. La beta la crea otro flujo
+  # (streamer-pro-4.yml) que tarda más; se espera hasta que exista. Las betas 9 y 10 salieron sin plugin por no tener esto.
+  a-la-beta:
+    if: startsWith(github.ref, 'refs/tags/v4')
+    needs: [plugin, companion]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: streamer-pro-streamdeck-plugin
+          path: plugin
+      - uses: actions/download-artifact@v4
+        with:
+          name: streamer-pro-companion
+          path: plugin
+      - name: Esperar la beta y subirle el plugin
+        run: |
+          for i in $(seq 1 110); do
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            [ "$i" = 110 ] && { echo "La beta $TAG no apareció en 110 minutos"; exit 1; }
+            sleep 60
+          done
+          gh release upload "$TAG" plugin/*.streamDeckPlugin plugin/*.tgz -R "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -cE '\.(streamDeckPlugin|tgz)$' | grep -q '^2$'
+          echo "- Plugin de Stream Deck y módulo de Companion subidos a la beta $TAG" >> $GITHUB_STEP_SUMMARY
