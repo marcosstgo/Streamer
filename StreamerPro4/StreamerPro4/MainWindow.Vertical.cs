@@ -265,6 +265,56 @@ public partial class MainWindow
         BotonEnVertical.ToolTip = L.T(on ? "s.v.quitar" : "s.v.mostrar");
     }
 
+    /// <summary>La fila de botones del vertical: qué se mueve, llenar o entera, el marco de la cámara y el mapa.</summary>
+    void SyncVerticalActions(SourceVM? s)
+    {
+        AccionesV.Visibility = _vm.VerticalActive ? Visibility.Visible : Visibility.Collapsed;
+        if (!_vm.VerticalActive) return;
+        static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        BotonMoverV.Visibility = Show(s != null && _vm.VerticalPansCrop(s));
+        BotonMoverV.SetResourceReference(ContentProperty, _vm.VerticalDragsImage ? "s.v.mover.imagen" : "s.v.mover.cuadro");
+        BotonLlenarV.Visibility = Show(s != null && _vm.VerticalCanFill(s));
+        BotonLlenarV.SetResourceReference(ContentProperty, s?.VConfig?.Fill == true ? "s.v.entera" : "s.v.llenar");
+        bool glued = s?.VConfig?.FrameOf != null;
+        BotonMarcoV.Visibility = Show(s != null && (glued || _vm.FrameHost(s) != null));
+        BotonMarcoV.SetResourceReference(ContentProperty, glued ? "s.v.marco.soltar" : "s.v.marco.pegar");
+        BotonMapaV.SetResourceReference(ContentProperty, s != null && GameCrop.Is(s.Config) ? "s.recorte.cambiar" : "s.recorte.boton");
+    }
+
+    void MoverV_Click(object sender, RoutedEventArgs e) => _vm.VerticalDragsImage = !_vm.VerticalDragsImage;
+
+    void LlenarV_Click(object sender, RoutedEventArgs e)
+    {
+        if (VisualSelected is not { VConfig: { } vc } s) return;
+        _vm.SetVerticalFill(s, !vc.Fill);
+        RefreshSourceBar();
+    }
+
+    void MarcoV_Click(object sender, RoutedEventArgs e)
+    {
+        if (VisualSelected is { } s) _vm.ToggleVerticalFrame(s);
+    }
+
+    void MapaV_Click(object sender, RoutedEventArgs e) =>
+        OpenCropWindow(VisualSelected is { } s && GameCrop.Is(s.Config) ? s : null);
+
+    void MenuRecorte_Click(object sender, RoutedEventArgs e) => OpenCropWindow(null);
+
+    /// <summary>«Mapa del juego»: escoger el pedazo con un marco y ponerlo en el vertical (o cambiar uno que ya está).</summary>
+    public Windows.CropWindow? OpenCropWindow(SourceVM? crop, bool modal = true)
+    {
+        if (!_vm.VerticalCanvasExists) { _vm.Banner = L.T("s.recorte.sinvertical"); return null; }
+        var targets = _vm.CropTargets();
+        if (targets.Count == 0) { _vm.Banner = L.T("s.recorte.sinjuego"); return null; }
+        var w = new Windows.CropWindow(_vm, targets, crop == null ? _vm.DefaultCropTarget() : _vm.CropTargetOf(crop), crop) { Owner = this };
+        if (!modal) { w.Show(); return w; }
+        if (w.ShowDialog() != true || w.Target is not { } target) return null;
+        if (crop == null) _vm.AddGameCrop(target, w.Region, w.Shape, w.SourceAspect);
+        else _vm.UpdateGameCrop(crop, target, w.Region, w.Shape, w.SourceAspect);
+        RefreshSourceBar();
+        return null;
+    }
+
     void EnVertical_Click(object sender, RoutedEventArgs e)
     {
         if (VisualSelected is not { VConfig: { } vc } s) return;

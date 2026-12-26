@@ -24,6 +24,13 @@ public interface ICanvasEditor
     /// <summary>Mueve el recorte <paramref name="dx"/>, <paramref name="dy"/> (lienzo) desde <paramref name="startFocus"/>.</summary>
     void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final);
     (double X, double Y) Focus(SourceVM s);
+    /// <summary>¿Se puede estirar por los lados? (en el vertical, la que llena su región: cambia la forma sin deformar)</summary>
+    bool ResizesSides(SourceVM s);
+    /// <summary>Empieza a arrastrar un lado; devuelve hasta dónde puede llegar. Con <paramref name="link"/> las franjas pegadas a ese lado se mueven también.</summary>
+    (double Min, double Max) BeginSide(SourceVM s, int side, bool link);
+    void SetSideRect(SourceVM s, LayoutRect visible, bool final);
+    /// <summary>Proporción de la imagen entera (0 = no se sabe).</summary>
+    double ContentAspect(SourceVM s);
     /// <summary>¿Se ve en este lienzo? (para escogerla y dibujarle los tiradores)</summary>
     bool Shows(SourceVM s);
 }
@@ -43,5 +50,9 @@ sealed class HorizontalEditor : ICanvasEditor
     public bool PansCrop(SourceVM s) => false;
     public void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final) { }
     public (double X, double Y) Focus(SourceVM s) => (0.5, 0.5);
-    public bool Shows(SourceVM s) => s.Config.Visible && s.Obs != null && !s.Config.IsAudioOnly;
+    public bool ResizesSides(SourceVM s) => false;
+    public (double Min, double Max) BeginSide(SourceVM s, int side, bool link) => (double.NegativeInfinity, double.PositiveInfinity);
+    public void SetSideRect(SourceVM s, LayoutRect visible, bool final) { }
+    public double ContentAspect(SourceVM s) => 0;
+    public bool Shows(SourceVM s) => s.Config.Visible && s.Obs != null && !s.Config.IsAudioOnly && !GameCrop.Is(s.Config);
 }

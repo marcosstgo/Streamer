@@ -401,7 +401,7 @@
     <sys:String x:Key="s.aj.multi.error.servidor">The {0} server isn't valid.</sys:String>
     <sys:String x:Key="s.aj.multi.error.canal">Type the {0} channel.</sys:String>
     <sys:String x:Key="s.aj.multi.error.clave">Paste the {0} key.</sys:String>
-    <sys:String x:Key="s.v.pista">Vertical: drag to choose what shows · Ctrl + drag moves the region · corners resize</sys:String>
+    <sys:String x:Key="s.v.pista">Vertical: drag to move the frame · edges and corners stretch it · the wheel zooms</sys:String>
     <sys:String x:Key="s.v.pista.h">Click a preview to edit it: templates, style and handles act on the active canvas</sys:String>
     <sys:String x:Key="s.v.centrarrecorte">Center what shows</sys:String>
     <sys:String x:Key="s.vplant.camaraarriba">Camera on top (⅓) + game below (⅔)</sys:String>
@@ -676,4 +676,33 @@
     <sys:String x:Key="s.informe.preguntar.no">No</sys:String>
     <sys:String x:Key="s.informe.danado">A settings file was damaged and the defaults were used (a .danado copy was kept): {0}</sys:String>
     <sys:String x:Key="s.informe.modulos">Parts of OBS are missing from the app folder: {0}. Unzip Streamer Pro 4 again.</sys:String>
+    <!-- Vertical: el cuadro libre y el recorte del juego -->
+    <sys:String x:Key="s.tipo.crop">Cutout</sys:String>
+    <sys:String x:Key="s.vplant.tresfranjas">Camera on top + full game + free space below</sys:String>
+    <sys:String x:Key="s.v.mover.cuadro">Dragging moves: the frame</sys:String>
+    <sys:String x:Key="s.v.mover.imagen">Dragging moves: the picture</sys:String>
+    <sys:String x:Key="s.v.mover.ayuda">Choose whether dragging moves the whole frame or what shows inside it (Ctrl does the opposite)</sys:String>
+    <sys:String x:Key="s.v.entera">Show all of it</sys:String>
+    <sys:String x:Key="s.v.llenar">Fill the frame</sys:String>
+    <sys:String x:Key="s.v.llenar.ayuda">Fill crops the picture so there are no gaps; all of it shows it whole, uncropped</sys:String>
+    <sys:String x:Key="s.v.marco.pegar">Attach to the camera</sys:String>
+    <sys:String x:Key="s.v.marco.soltar">Detach from the camera</sys:String>
+    <sys:String x:Key="s.v.marco.ayuda">The frame sits over the camera and moves and resizes with it</sys:String>
+    <sys:String x:Key="s.recorte.menu">Game map (cutout)</sys:String>
+    <sys:String x:Key="s.recorte.menu.desc">A piece of the game, in the vertical</sys:String>
+    <sys:String x:Key="s.recorte.boton">+ Game map</sys:String>
+    <sys:String x:Key="s.recorte.cambiar">Change the piece</sys:String>
+    <sys:String x:Key="s.recorte.ayuda">Grab a piece of the game (map, health, ammo) and place it separately in the vertical. The game is not captured twice.</sys:String>
+    <sys:String x:Key="s.recorte.nombre">Game map</sys:String>
+    <sys:String x:Key="s.recorte.titulo">Choose the piece of the game</sys:String>
+    <sys:String x:Key="s.recorte.sub">Put the frame over the map: drag it to move it and use the corners to resize. Then place it anywhere in the vertical.</sys:String>
+    <sys:String x:Key="s.recorte.rectangulo">Rectangle</sys:String>
+    <sys:String x:Key="s.recorte.cuadrado">Square</sys:String>
+    <sys:String x:Key="s.recorte.vertical">Tall</sys:String>
+    <sys:String x:Key="s.recorte.circulo">Circle</sys:String>
+    <sys:String x:Key="s.recorte.poner">Add to the vertical</sys:String>
+    <sys:String x:Key="s.recorte.guardar">Use this piece</sys:String>
+    <sys:String x:Key="s.recorte.sinimagen">This source has no picture yet. Open the game and wait until it shows in the preview.</sys:String>
+    <sys:String x:Key="s.recorte.sinvertical">The map goes in the vertical: first choose «Horizontal + Vertical» or «Vertical» above the preview.</sys:String>
+    <sys:String x:Key="s.recorte.sinjuego">First add the game (or the screen) to the scene; the map is taken from it.</sys:String>
 </ResourceDictionary>

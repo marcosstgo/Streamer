@@ -9,7 +9,7 @@ namespace StreamerPro4.Controls;
 /// WPF no puede pintar encima de ella (problema de «airspace»): todo lo demás va alrededor.
 /// El tamaño se reporta en píxeles físicos (el proceso es Per-Monitor DPI Aware v2).
 /// </summary>
-public enum PreviewCursor { Arrow, Move, SizeNwse, SizeNesw, Hand }
+public enum PreviewCursor { Arrow, Move, SizeNwse, SizeNesw, Hand, SizeWe, SizeNs }
 
 public sealed class PreviewHost : HwndHost
 {
@@ -50,7 +50,7 @@ public sealed class PreviewHost : HwndHost
 
     /// <summary>Qué flecha del ratón se ve en la vista previa.</summary>
     public PreviewCursor PointerCursor { get; set; } = PreviewCursor.Arrow;
-    /// <summary>¿Se apretó con Ctrl? (el último clic; en el vertical, Ctrl + arrastrar mueve la región en vez del recorte).</summary>
+    /// <summary>¿Se apretó con Ctrl? (el último clic; en el vertical, Ctrl + arrastrar hace lo contrario de lo escogido: mover el cuadro o la imagen).</summary>
     public bool CtrlDown { get; set; }
     /// <summary>¿Se apretó con Alt? (el último clic; Alt + arrastrar mueve el encuadre dentro de la forma)</summary>
     public bool AltDown { get; set; }
@@ -157,6 +157,8 @@ public sealed class PreviewHost : HwndHost
                         PreviewCursor.SizeNwse => 32642, // IDC_SIZENWSE
                         PreviewCursor.SizeNesw => 32643, // IDC_SIZENESW
                         PreviewCursor.Hand => 32649,     // IDC_HAND
+                        PreviewCursor.SizeWe => 32644,   // IDC_SIZEWE
+                        PreviewCursor.SizeNs => 32645,   // IDC_SIZENS
                         _ => 32512,                      // IDC_ARROW
                     }));
                     handled = true;
@@ -208,7 +210,7 @@ public sealed class PreviewHost : HwndHost
         if (_hwnd == IntPtr.Zero) return;
         SetCursor(LoadCursorW(IntPtr.Zero, PointerCursor switch
         {
-            PreviewCursor.Move => 32646, PreviewCursor.SizeNwse => 32642, PreviewCursor.SizeNesw => 32643, PreviewCursor.Hand => 32649, _ => 32512,
+            PreviewCursor.Move => 32646, PreviewCursor.SizeNwse => 32642, PreviewCursor.SizeNesw => 32643, PreviewCursor.Hand => 32649, PreviewCursor.SizeWe => 32644, PreviewCursor.SizeNs => 32645, _ => 32512,
         }));
     }
 

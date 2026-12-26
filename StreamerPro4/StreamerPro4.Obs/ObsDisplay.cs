@@ -177,7 +177,7 @@ public sealed class PreviewTarget
 /// previa (no con WPF encima: una ventana Win32 con D3D no deja dibujar a WPF encima, el «airspace»), así va siempre a la
 /// par con la imagen. Solo en la vista previa: nunca sale en la transmisión. null = nada que dibujar (costo cero).
 /// </summary>
-public sealed record OverlayState(double X, double Y, double W, double H, int Hot, bool GuideX, bool GuideY, bool Dragging);
+public sealed record OverlayState(double X, double Y, double W, double H, int Hot, bool GuideX, bool GuideY, bool Dragging, bool Sides = false);
 
 public static unsafe class PreviewOverlay
 {
@@ -191,7 +191,7 @@ public static unsafe class PreviewOverlay
 
     static IntPtr _effect;
     static bool _failed;
-    static IntPtr _pRegion, _pSel, _pAccent, _pHot, _pGuides, _pCanvas;
+    static IntPtr _pRegion, _pSel, _pAccent, _pHot, _pGuides, _pCanvas, _pSides;
 
     /// <summary>
     /// Se dibujan solo tiras finas (el contorno y las guías) y cuadritos (los tiradores), no un cuadro del tamaño de la
@@ -217,6 +217,9 @@ public static unsafe class PreviewOverlay
         v[8] = ov.GuideX ? 1 : 0; v[9] = gxPos; v[10] = ov.GuideY ? 1 : 0; v[11] = gyPos; // guides
         v[12] = lx; v[13] = ly; v[14] = lw; v[15] = lh;                               // canvas
         v[16] = ov.Hot;
+        // Los tiradores de los lados, solo si caben entre las esquinas.
+        bool sidesX = ov.Sides && w >= 40, sidesY = ov.Sides && h >= 40;
+        v[17] = sidesX || sidesY ? 1 : 0;
         gs_blend_state_push();
         gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
         byte* edge = stackalloc byte[] { (byte)'E', (byte)'d', (byte)'g', (byte)'e', 0 };
@@ -236,6 +239,16 @@ public static unsafe class PreviewOverlay
         Region(handle, x + w - r, y - r, 2 * r, 2 * r, v);
         Region(handle, x - r, y + h - r, 2 * r, 2 * r, v);
         Region(handle, x + w - r, y + h - r, 2 * r, 2 * r, v);
+        if (sidesX)
+        {
+            Region(handle, x + w / 2 - r, y - r, 2 * r, 2 * r, v);
+            Region(handle, x + w / 2 - r, y + h - r, 2 * r, 2 * r, v);
+        }
+        if (sidesY)
+        {
+            Region(handle, x + w - r, y + h / 2 - r, 2 * r, 2 * r, v);
+            Region(handle, x - r, y + h / 2 - r, 2 * r, 2 * r, v);
+        }
         gs_blend_state_pop();
         gs_matrix_pop();
         gs_projection_pop();
@@ -250,6 +263,7 @@ public static unsafe class PreviewOverlay
         gs_effect_set_vec4(_pGuides, v + 8);
         gs_effect_set_vec4(_pCanvas, v + 12);
         gs_effect_set_float(_pHot, v[16]);
+        gs_effect_set_float(_pSides, v[17]);
         float* r = stackalloc float[4] { x, y, w, h };
         gs_effect_set_vec4(_pRegion, r);
         gs_matrix_push();
@@ -276,7 +290,7 @@ public static unsafe class PreviewOverlay
         }
         if (err != null) bfree(err);
         IntPtr P(string n) { byte[] b = System.Text.Encoding.UTF8.GetBytes(n + "\0"); fixed (byte* p = b) return gs_effect_get_param_by_name(e, p); }
-        _pRegion = P("region"); _pSel = P("sel"); _pAccent = P("accent"); _pHot = P("hot"); _pGuides = P("guides"); _pCanvas = P("canvas");
+        _pRegion = P("region"); _pSel = P("sel"); _pAccent = P("accent"); _pHot = P("hot"); _pGuides = P("guides"); _pCanvas = P("canvas"); _pSides = P("sides");
         _effect = e;
         return true;
     }
@@ -288,6 +302,7 @@ uniform float4 region;
 uniform float4 sel;
 uniform float4 accent;
 uniform float hot;
+uniform float sides;
 uniform float4 guides;
 uniform float4 canvas;
 
@@ -352,6 +367,13 @@ float4 PSHandle(VertData v_in) : TARGET
 	col = one_handle(p, sel.xy + float2(sel.z, 0.0), hot == 1.0 ? 1.0 : 0.0, col);
 	col = one_handle(p, sel.xy + float2(0.0, sel.w), hot == 2.0 ? 1.0 : 0.0, col);
 	col = one_handle(p, sel.xy + sel.zw, hot == 3.0 ? 1.0 : 0.0, col);
+	if (sides > 0.5)
+	{
+		col = one_handle(p, sel.xy + float2(sel.z * 0.5, 0.0), hot == 5.0 ? 0.0 : -1.0, col);
+		col = one_handle(p, sel.xy + float2(sel.z, sel.w * 0.5), hot == 6.0 ? 0.0 : -1.0, col);
+		col = one_handle(p, sel.xy + float2(sel.z * 0.5, sel.w), hot == 7.0 ? 0.0 : -1.0, col);
+		col = one_handle(p, sel.xy + float2(0.0, sel.w * 0.5), hot == 8.0 ? 0.0 : -1.0, col);
+	}
 	return col;
 }
 

@@ -44,6 +44,9 @@ public enum VerticalTemplate
     Floating,
     /// <summary>Solo el juego, lleno.</summary>
     GameOnly,
+    /// <summary>Cámara arriba (un tercio), el juego completo en el medio (16:9 a todo el ancho, sin cortar) y abajo un
+    /// espacio libre para un panel, una imagen o el chat del teléfono. La de fábrica en las escenas nuevas.</summary>
+    CameraGamePanel,
 }
 
 /// <summary>
@@ -67,10 +70,15 @@ public sealed class VerticalItem
     public double FocusY { get; set; } = 0.5;
     /// <summary>Forma, sombra y borde en el vertical (aparte del horizontal). Falta = sin estilo.</summary>
     public SourceStyle? Style { get; set; }
+    /// <summary>
+    /// Marco de otra fuente (el id de la cámara): ocupa siempre lo mismo que ella, estirado, y se mueve con ella.
+    /// null = una fuente normal.
+    /// </summary>
+    public string? FrameOf { get; set; }
 
     public VerticalItem Clone() => new()
     {
-        SourceId = SourceId, Visible = Visible, Transform = Transform?.Clone(), Fill = Fill, FocusX = FocusX, FocusY = FocusY, Style = Style?.Clone(),
+        FrameOf = FrameOf, SourceId = SourceId, Visible = Visible, Transform = Transform?.Clone(), Fill = Fill, FocusX = FocusX, FocusY = FocusY, Style = Style?.Clone(),
     };
 }
 
@@ -105,6 +113,11 @@ public sealed class VerticalLayout
 public static class VerticalMath
 {
     public const int Width = 1080, Height = 1920;
+    /// <summary>Alto de la franja del juego completo: 16:9 a todo el ancho (608 de 1920).</summary>
+    public const double GameBand = Width * 9.0 / 16.0 / Height;
+    /// <summary>Lo menos que puede medir una franja al arrastrar la línea entre dos (píxeles del lienzo).</summary>
+    public const double MinBand = 96;
+
     /// <summary>Burbuja de la cámara en «Juego completo + cámara flotante»: 42 % del ancho, arriba a la izquierda
     /// (lejos de los botones de TikTok, que van a la derecha, y del texto, que va abajo).</summary>
     public const double BubbleSize = 0.42, BubbleMarginX = 0.045, BubbleTop = 0.11;
@@ -139,6 +152,9 @@ public static class VerticalMath
     public static (LayoutRect? Camera, LayoutRect? Game) Regions(VerticalTemplate t, bool hasCamera)
     {
         const double third = 1.0 / 3.0;
+        // El juego se queda en su franja aunque todavía no haya cámara (así su sitio de arriba la espera).
+        if (t == VerticalTemplate.CameraGamePanel)
+            return (hasCamera ? new LayoutRect(0, 0, 1, third) : null, new LayoutRect(0, third, 1, GameBand));
         if (!hasCamera) return (null, new LayoutRect(0, 0, 1, 1));
         return t switch
         {
@@ -156,6 +172,44 @@ public static class VerticalMath
         double w = BubbleSize, h = BubbleSize * Width / Height;
         return new LayoutRect(BubbleMarginX, BubbleTop, w, h);
     }
+
+    /// <summary>
+    /// ¿Esta imagen es el marco de la cámara? En el horizontal ocupa casi lo mismo que ella (al menos 60 % en común).
+    /// </summary>
+    public static bool LooksLikeFrame(SourceConfig s, SourceConfig? camera)
+    {
+        if (s.Kind != SourceKind.Image || s.Transform is not { } a || camera?.Transform is not { } b) return false;
+        double w = Math.Min(a.X + a.W, b.X + b.W) - Math.Max(a.X, b.X), h = Math.Min(a.Y + a.H, b.Y + b.H) - Math.Max(a.Y, b.Y);
+        if (w <= 0 || h <= 0) return false;
+        double common = w * h, all = a.W * a.H + b.W * b.H - common;
+        return all > 0 && common / all >= 0.6;
+    }
+
+    /// <summary>Dónde entra un recorte del juego nuevo: en el panel de abajo si la plantilla lo tiene; si no, donde menos tapa.</summary>
+    public static SourceTransform CropSpot(VerticalTemplate t, double aspect)
+    {
+        var box = t switch
+        {
+            VerticalTemplate.CameraGamePanel => new LayoutRect(0.04 * Width, (1.0 / 3.0 + GameBand + 0.02) * Height, 0.92 * Width, 0.27 * Height),
+            VerticalTemplate.CameraTop => new LayoutRect(0.04 * Width, (1.0 / 3.0 + 0.015) * Height, 0.4 * Width, 0.2 * Height),
+            VerticalTemplate.Floating => new LayoutRect(0.55 * Width, BubbleTop * Height, 0.4 * Width, 0.2 * Height),
+            _ => new LayoutRect(0.04 * Width, 0.08 * Height, 0.4 * Width, 0.2 * Height),
+        };
+        return SourceTransform.FromCanvas(LayoutMath.Fit(box, aspect), Width, Height);
+    }
+
+    /// <summary>El recuadro con otra proporción: mismo centro y más o menos el mismo tamaño, sin salirse del lienzo.</summary>
+    public static SourceTransform Reaspect(LayoutRect r, double aspect)
+    {
+        double area = Math.Max(1, r.W * r.H), w = Math.Sqrt(area * aspect), h = w / aspect;
+        double k = Math.Min(1, Math.Min(Width / w, Height / h));
+        w *= k; h *= k;
+        double x = Math.Clamp(r.CenterX - w / 2, 0, Width - w), y = Math.Clamp(r.CenterY - h / 2, 0, Height - h);
+        return SourceTransform.FromCanvas(new LayoutRect(x, y, w, h), Width, Height);
+    }
+
+    /// <summary>El círculo es el estilo «Círculo» de siempre; las demás formas van limpias.</summary>
+    public static SourceStyle? CropStyle(string shape) => shape == GameCrop.Circle ? SourceStyle.Preset(SourceStyle.PresetCircle) : null;
 
     static SourceTransform T(LayoutRect r) => new() { X = r.X, Y = r.Y, W = r.W, H = r.H };
 
@@ -176,7 +230,15 @@ public static class VerticalMath
             var item = new VerticalItem { SourceId = s.Id, FocusX = old?.FocusX ?? 0.5, FocusY = old?.FocusY ?? 0.5 };
             // El acercamiento del vertical tampoco se pierde al cambiar de plantilla (sin forma: «Limpia» acercada).
             if (old?.Style is { IsZoomed: true } oz) item.Style = SourceStyle.Preset(SourceStyle.PresetClean).WithFraming(oz);
-            if (s == camera)
+            if (s.Kind == SourceKind.Crop)
+            {
+                // El mapa: donde se dejó; nuevo, en el espacio libre de la plantilla.
+                item = old?.Clone() ?? new VerticalItem
+                {
+                    SourceId = s.Id, Fill = false, Style = CropStyle(GameCrop.ShapeOf(s)), Transform = CropSpot(t, GameCrop.AspectOf(s)),
+                };
+            }
+            else if (s == camera)
             {
                 if (camR == null) { item.Visible = false; item.Transform = T(new LayoutRect(0, 0, 1, 1.0 / 3.0)); }
                 else item.Transform = T(camR.Value);
@@ -193,6 +255,15 @@ public static class VerticalMath
             else if (s.Kind == SourceKind.Color)
             {
                 item.Transform = null;
+            }
+            else if (camera != null && (old != null ? old.FrameOf == camera.Id : LooksLikeFrame(s, camera)))
+            {
+                // El marco de la cámara va con ella; si la plantilla no tiene cámara, se esconde.
+                item.FrameOf = camera.Id;
+                item.Fill = false;
+                item.Style = null;
+                item.Transform = T(camR ?? new LayoutRect(0, 0, 1, 1.0 / 3.0));
+                item.Visible = camR != null && (old == null || old.Visible || previous?.Get(camera.Id)?.Visible == false);
             }
             else if (old != null)
             {
@@ -224,12 +295,22 @@ public static class VerticalMath
         bool changed = false;
         var ids = sources.Where(s => !s.IsAudioOnly).Select(s => s.Id).ToHashSet();
         if (layout.Items.RemoveAll(i => !ids.Contains(i.SourceId)) > 0) changed = true;
+        // Se borró la cámara: su marco queda como una imagen normal, donde estaba.
+        foreach (var i in layout.Items.Where(i => i.FrameOf != null && !ids.Contains(i.FrameOf))) { i.FrameOf = null; changed = true; }
         var missing = sources.Where(s => !s.IsAudioOnly && layout.Get(s.Id) == null).ToList();
         if (missing.Count == 0) return changed;
         var fresh = Build(layout.Template ?? VerticalTemplate.CameraTop, sources, layout);
         foreach (var s in missing)
         {
             var item = fresh.Get(s.Id)!;
+            if (item.FrameOf != null && (layout.Get(item.FrameOf) ?? fresh.Get(item.FrameOf)) is { } host)
+            {
+                // El marco nuevo entra donde está la cámara ahora (no donde la pondría la plantilla).
+                item.Transform = host.Transform?.Clone();
+                item.Visible = host.Visible;
+                layout.Items.Add(item);
+                continue;
+            }
             // Si la plantilla le daría a la fuente nueva el sitio del juego o de la cámara y ese sitio ya está ocupado
             // por otra, entra como las demás (proporcional, sin recortar) para no tapar lo que ya estaba.
             if (layout.Items.Any(i => i.Visible && SameRegion(i.Transform, item.Transform)))
@@ -251,6 +332,69 @@ public static class VerticalMath
         if (a == null || b == null) return a == null && b == null;
         const double e = 1e-3;
         return Math.Abs(a.X - b.X) < e && Math.Abs(a.Y - b.Y) < e && Math.Abs(a.W - b.W) < e && Math.Abs(a.H - b.H) < e;
+    }
+
+    /// <summary>Una franja vecina que se mueve con la línea que se arrastra.</summary>
+    /// <param name="Slides">Tiene espacio libre del otro lado: se corre sin cambiar de tamaño (hasta que lo llena).</param>
+    public readonly record struct LinkedBand(string SourceId, LayoutRect Start, bool Slides);
+
+    /// <summary>
+    /// Las franjas pegadas a la orilla de arriba o de abajo (<see cref="LayoutMath.SideTop"/>, <see cref="LayoutMath.SideBottom"/>)
+    /// de una fuente. Franja = va de lado a lado del lienzo y llena su región. Así la línea entre la cámara y el juego se
+    /// arrastra como una sola, sin dejar huecos ni encimar.
+    /// </summary>
+    public static List<LinkedBand> LinkedBands(VerticalLayout layout, string sourceId, int side)
+    {
+        var found = new List<LinkedBand>();
+        if (side is not (LayoutMath.SideTop or LayoutMath.SideBottom)) return found;
+        if (layout.Get(sourceId) is not { } self || !IsBand(self)) return found;
+        var r = RegionPx(self);
+        double edge = side == LayoutMath.SideBottom ? r.Bottom : r.Y;
+        foreach (var i in layout.Items)
+        {
+            if (i == self || !i.Visible || !IsBand(i)) continue;
+            var n = RegionPx(i);
+            if (Math.Abs((side == LayoutMath.SideBottom ? n.Y : n.Bottom) - edge) > BandTolerance) continue;
+            double far = side == LayoutMath.SideBottom ? n.Bottom : n.Y;
+            bool atBorder = side == LayoutMath.SideBottom ? far >= Height - BandTolerance : far <= BandTolerance;
+            bool touched = layout.Items.Any(o => o != i && o != self && o.Visible && IsBand(o)
+                && Math.Abs((side == LayoutMath.SideBottom ? RegionPx(o).Y : RegionPx(o).Bottom) - far) <= BandTolerance);
+            found.Add(new LinkedBand(i.SourceId, n, !atBorder && !touched));
+        }
+        return found;
+    }
+
+    const double BandTolerance = 4;
+
+    static bool IsBand(VerticalItem i)
+    {
+        if (!i.Fill || i.FrameOf != null || i.Style is { IsActive: true }) return false;
+        var r = RegionPx(i);
+        return Math.Abs(r.X) <= BandTolerance && Math.Abs(r.W - Width) <= BandTolerance && r.H < Height - BandTolerance;
+    }
+
+    /// <summary>Hasta dónde puede llegar la línea (píxeles del lienzo) sin aplastar a las vecinas.</summary>
+    public static (double Min, double Max) EdgeLimits(IReadOnlyList<LinkedBand> linked, int side)
+    {
+        double min = double.NegativeInfinity, max = double.PositiveInfinity;
+        foreach (var b in linked)
+        {
+            if (side == LayoutMath.SideBottom) max = Math.Min(max, (b.Slides ? Height : b.Start.Bottom) - MinBand);
+            else min = Math.Max(min, (b.Slides ? 0 : b.Start.Y) + MinBand);
+        }
+        return (min, max);
+    }
+
+    /// <summary>Dónde queda la franja vecina cuando la línea está en <paramref name="edge"/>.</summary>
+    public static LayoutRect FollowEdge(LinkedBand b, int side, double edge)
+    {
+        if (side == LayoutMath.SideBottom)
+        {
+            double bottom = b.Slides ? Math.Min(Height, edge + b.Start.H) : b.Start.Bottom;
+            return new LayoutRect(b.Start.X, edge, b.Start.W, bottom - edge);
+        }
+        double top = b.Slides ? Math.Max(0, edge - b.Start.H) : b.Start.Y;
+        return new LayoutRect(b.Start.X, top, b.Start.W, edge - top);
     }
 
     /// <summary>La región de una fuente en píxeles del lienzo vertical.</summary>
@@ -307,6 +451,7 @@ public static class VerticalMath
         {
             var cur = layout.Get(b.SourceId);
             if (cur == null) return null;
+            if (cur.FrameOf != null) continue; // el marco va donde vaya la cámara
             if (!SameRect(cur.Transform, b.Transform) || cur.Visible != b.Visible) return null;
         }
         return t;

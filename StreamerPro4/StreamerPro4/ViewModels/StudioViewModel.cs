@@ -294,8 +294,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var vm = new SceneVM(cfg) { Obs = ObsScene.Create(Engine!, cfg.Name) };
         // La lista va de arriba hacia abajo; libobs pone encima lo último que se agrega: se agrega al revés.
         var items = cfg.Sources.Select(c => new SourceVM(c, Save)).ToList();
-        for (int i = items.Count - 1; i >= 0; i--) CreateInScene(vm, items[i]);
         foreach (var it in items) vm.Sources.Add(it);
+        for (int i = items.Count - 1; i >= 0; i--) if (!GameCrop.Is(items[i].Config)) CreateInScene(vm, items[i]);
+        CreateCrops(vm, items.Where(s => GameCrop.Is(s.Config))); // después: necesitan la fuente de donde salen
         vm.Sources.CollectionChanged += (_, _) => vm.RefreshSummary();
         return vm;
     }
@@ -314,10 +315,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             var player = src.Player;
             player.HwDecodeChanged = () => { if (_channels.TryGetValue(src.Config.Id, out var c)) c.RaiseHwDecode(); };
         }
-        else src.Obs = SourceFactory.Create(Engine!, src.Config);
+        else src.Obs = GameCrop.Is(src.Config) ? CreateCrop(scene, src.Config) : SourceFactory.Create(Engine!, src.Config);
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
-        if (!src.Config.Visible) src.Item?.SetVisible(false);
+        if (!src.Config.Visible || GameCrop.Is(src.Config)) src.Item?.SetVisible(false);
         if (src.Config.Color?.IsActive == true) ApplyColor(src); // antes que el estilo: LUT → ajustes → estilo
         if (src.Config.Transform != null || src.Config.Style?.IsActive == true) ApplyLayout(src);
         // El audio de la cámara (si trae micrófono) no entra a la mezcla: el micrófono va por «Micrófono» en el mezclador.
@@ -492,6 +493,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         var scene = SelectedScene;
         if (scene == null) return;
+        // Sus recortes se van con ella (no hay de dónde sacarlos).
+        foreach (var c in CropsOf(scene, src.Config.Id))
+        {
+            DisposeSource(c);
+            scene.Sources.Remove(c);
+            scene.Config.Sources.Remove(c.Config);
+        }
         int idx = scene.Sources.IndexOf(src);
         DisposeSource(src);
         scene.Sources.Remove(src);

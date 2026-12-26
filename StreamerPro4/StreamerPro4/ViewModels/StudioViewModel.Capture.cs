@@ -116,13 +116,16 @@ public partial class StudioViewModel
         var r = GameHookWatch.ReplaceInScene(scene.Config, game.Config.Id, _hookWatch.ExeOf(internalName));
         if (r == null) { AddActivity(L.T("s.juego.sinventana"), "warn"); return false; }
         bool selected = SelectedSource == game;
+        var crops = CropsOf(scene, game.Config.Id);
+        foreach (var c in crops) DisposeSource(c);
         DisposeSource(game);
         _hookWatch.Forget(internalName);
         var vm = new SourceVM(r.Value.New, Save);
         CreateInScene(scene, vm);
         scene.Sources[idx] = vm;
         // libobs: lo nuevo entra encima; se baja a su lugar (0 = fondo, la lista va de arriba hacia abajo).
-        vm.Item?.SetOrderPosition(scene.Sources.Count - 1 - idx);
+        vm.Item?.SetOrderPosition(scene.Sources.Count - 1 - crops.Count(c => scene.Sources.IndexOf(c) > idx) - idx);
+        CreateCrops(scene, crops); // los recortes del juego siguen, ahora de la ventana
         VerticalSourcesChanged(scene);
         if (selected || SelectedSource == null) SelectedSource = vm;
         RebuildMixer();

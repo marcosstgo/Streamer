@@ -443,6 +443,10 @@
                                                   ToolTip="{DynamicResource s.menu.imagen.ayuda}">
                                             <MenuItem.Icon><TextBlock Text="&#xEB9F;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.recorte.menu}" InputGestureText="{DynamicResource s.recorte.menu.desc}" Click="MenuRecorte_Click"
+                                                  ToolTip="{DynamicResource s.recorte.ayuda}">
+                                            <MenuItem.Icon><TextBlock Text="&#xE7A8;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.music}" InputGestureText="{DynamicResource s.menu.musica.desc}" Tag="Music" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE8D6;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
@@ -541,6 +545,8 @@
                                     <RowDefinition Height="46"/>
                                     <!-- Ventana angosta: la barra de la fuente escogida baja aquí (no cabe al lado del nombre) -->
                                     <RowDefinition Height="Auto"/>
+                                    <!-- Lo que se hace en el vertical, con palabras -->
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -553,6 +559,12 @@
                                     </Border>
                                     <TextBlock Text="{Binding SelectedScene.Name}" FontWeight="SemiBold" FontSize="14" Margin="12,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
+                                <WrapPanel x:Name="AccionesV" Grid.Row="2" Grid.ColumnSpan="3" HorizontalAlignment="Center" Margin="0,0,0,4" Visibility="Collapsed">
+                                    <Button x:Name="BotonMoverV" Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="3,0,3,6" Click="MoverV_Click" ToolTip="{DynamicResource s.v.mover.ayuda}"/>
+                                    <Button x:Name="BotonLlenarV" Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="3,0,3,6" Click="LlenarV_Click" ToolTip="{DynamicResource s.v.llenar.ayuda}"/>
+                                    <Button x:Name="BotonMarcoV" Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="3,0,3,6" Click="MarcoV_Click" ToolTip="{DynamicResource s.v.marco.ayuda}"/>
+                                    <Button x:Name="BotonMapaV" Style="{StaticResource BotonContorno}" Padding="10,4" FontSize="12" Margin="3,0,3,6" Click="MapaV_Click" ToolTip="{DynamicResource s.recorte.ayuda}"/>
+                                </WrapPanel>
                                 <!-- Posición y estilo de la fuente escogida (se ve solo si es de imagen) -->
                                 <StackPanel x:Name="BarraFuente" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                                             Margin="10,0" Visibility="Collapsed">
@@ -575,6 +587,11 @@
                                     </StackPanel>
                                     <!-- Plantillas del vertical (para toda la escena): una miniatura de cómo queda cada una -->
                                     <StackPanel x:Name="PlantillasV" Orientation="Horizontal" Visibility="Collapsed">
+                                        <Button x:Name="PlantillaVTresFranjas" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="CameraGamePanel" ToolTip="{DynamicResource s.vplant.tresfranjas}">
+                                            <Grid><Grid.RowDefinitions><RowDefinition Height="1*"/><RowDefinition Height="1*"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
+                                                <Border Background="{StaticResource B.Acento}" CornerRadius="1" Margin="0,0,0,1"/>
+                                                <Border Grid.Row="1" Background="#5B6B8C" CornerRadius="1"/></Grid>
+                                        </Button>
                                         <Button x:Name="PlantillaVCamaraArriba" Style="{StaticResource BotonPlantillaV}" Tag="" Click="PlantillaV_Click" CommandParameter="CameraTop" ToolTip="{DynamicResource s.vplant.camaraarriba}">
                                             <Grid><Grid.RowDefinitions><RowDefinition Height="1*"/><RowDefinition Height="2*"/></Grid.RowDefinitions>
                                                 <Border Background="{StaticResource B.Acento}" CornerRadius="1" Margin="0,0,0,1"/>

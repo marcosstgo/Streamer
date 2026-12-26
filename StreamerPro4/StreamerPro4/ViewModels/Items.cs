@@ -9,7 +9,7 @@ namespace StreamerPro4.ViewModels;
 public static class Glyphs
 {
     public const string Monitor = "", Window = "", Game = "", Speaker = "", Mic = "",
-        Media = "", Music = "\uE8D6", Camera = "\uE714", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+        Media = "", Music = "\uE8D6", Camera = "\uE714", Crop = "\uE7A8", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
 
     public static string For(SourceKind k) => k switch
     {
@@ -23,6 +23,7 @@ public static class Glyphs
         SourceKind.Image => Image,
         SourceKind.Music => Music,
         SourceKind.Camera => Camera,
+        SourceKind.Crop => Crop,
         _ => Monitor,
     };
 }
@@ -83,7 +84,7 @@ public sealed class SourceVM : ObservableObject
         {
             if (Config.Visible == value) return;
             Config.Visible = value;
-            Item?.SetVisible(value);
+            Item?.SetVisible(value && !GameCrop.Is(Config)); // un recorte del juego solo sale en el vertical
             VItem?.SetVisible(value && (VConfig?.Visible ?? true));
             Raise(); Raise(nameof(VisibleGlyph));
             _changed();

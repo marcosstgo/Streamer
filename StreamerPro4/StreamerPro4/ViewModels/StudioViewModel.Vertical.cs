@@ -156,8 +156,8 @@ public sealed partial class StudioViewModel
         var sources = sc.Config.Sources;
         if (sc.Config.Vertical == null)
         {
-            sc.Config.Vertical = VerticalMath.Build(VerticalTemplate.CameraTop, sources);
-            AppLog.Info($"Vertical de «{sc.Name}»: armado con la plantilla «Cámara arriba»");
+            sc.Config.Vertical = VerticalMath.Build(VerticalTemplate.CameraGamePanel, sources);
+            AppLog.Info($"Vertical de «{sc.Name}»: armado con la plantilla «Cámara + juego completo + panel»");
             Save();
         }
         else if (VerticalMath.Sync(sc.Config.Vertical, sources)) Save();
@@ -223,22 +223,38 @@ public sealed partial class StudioViewModel
     /// <summary>La región de la fuente en el vertical (píxeles de 1080×1920).</summary>
     static LayoutRect Region(SourceVM s) => s.VConfig == null ? new LayoutRect(0, 0, VerticalMath.Width, VerticalMath.Height) : VerticalMath.RegionPx(s.VConfig);
 
-    static SourceStyle? VStyleOf(SourceVM s) => s.VConfig?.Style is { IsActive: true } st ? st : null;
+    static SourceStyle? VStyleOf(SourceVM s) => s.VConfig?.FrameOf != null ? null : s.VConfig?.Style is { IsActive: true } st ? st : null;
 
     /// <summary>¿Llena su región recortando? (sin estilo y con el tamaño de la fuente ya conocido)</summary>
-    static bool Fills(SourceVM s) => s.VConfig is { Fill: true } && VStyleOf(s) == null;
+    static bool Fills(SourceVM s) => s.VConfig is { Fill: true, FrameOf: null } && VStyleOf(s) == null;
 
     /// <summary>Lo que se ve de la fuente en el vertical: la región entera si la llena, o la fuente encajada en ella.</summary>
     public LayoutRect VerticalVisibleRect(SourceVM s)
     {
         var region = Region(s);
-        if (Fills(s)) return region;
+        if (Fills(s) || s.VConfig?.FrameOf != null) return region;
         var (w, h) = SourceSize(s);
         var st = VStyleOf(s);
         return LayoutMath.Fit(region, LayoutMath.ContentAspect(w, h, st?.IsCircle == true));
     }
 
+    /// <summary>Acomoda la fuente en el vertical y, si tiene marco pegado, el marco con ella.</summary>
     void ApplyVLayout(SourceVM s, bool live = false)
+    {
+        PlaceVertical(s, live);
+        if (s.VItem == null || s.VConfig == null || s.VConfig.FrameOf != null) return;
+        foreach (var f in FramesOf(s))
+        {
+            f.VConfig!.Transform = SourceTransform.FromCanvas(VerticalVisibleRect(s), VerticalMath.Width, VerticalMath.Height);
+            PlaceVertical(f, live);
+        }
+    }
+
+    /// <summary>Los marcos pegados a esta fuente (en su escena).</summary>
+    List<SourceVM> FramesOf(SourceVM s) =>
+        Scenes.FirstOrDefault(sc => sc.Sources.Contains(s))?.Sources.Where(f => f != s && f.VConfig?.FrameOf == s.Config.Id).ToList() ?? new();
+
+    void PlaceVertical(SourceVM s, bool live)
     {
         if (s.VItem == null || s.VMirror == null || s.VConfig == null) return;
         var v = s.VConfig;
@@ -256,7 +272,7 @@ public sealed partial class StudioViewModel
             return;
         }
         if (!live) RemoveVStyle(s);
-        Box(s.VItem, region, stretch: v.Fill && size.W > 0 && size.H > 0, VerticalCrop(s, size), live);
+        Box(s.VItem, region, stretch: (v.Fill || v.FrameOf != null) && size.W > 0 && size.H > 0, VerticalCrop(s, size), live);
     }
 
     /// <summary>
@@ -266,7 +282,7 @@ public sealed partial class StudioViewModel
     static (int L, int T, int R, int B) VerticalCrop(SourceVM s, (int W, int H) size)
     {
         var v = s.VConfig!;
-        if (size.W <= 0 || size.H <= 0) return (0, 0, 0, 0);
+        if (size.W <= 0 || size.H <= 0 || v.FrameOf != null) return (0, 0, 0, 0);
         var region = Region(s);
         var z = v.Style is { IsZoomed: true } zs ? zs : null;
         if (v.Fill)
@@ -342,6 +358,7 @@ public sealed partial class StudioViewModel
             {
                 _vLivePending = null;
                 ApplyVLayout(p, live: true);
+                foreach (var n in _vLinked) ApplyVLayout(n.Source, live: true);
                 await Task.Yield();
                 if (Engine != null) await Engine.InvokeAsync(() => { }); // espera a que el motor aplique antes del siguiente
             }
@@ -355,6 +372,7 @@ public sealed partial class StudioViewModel
     public void SetVerticalRect(SourceVM s, LayoutRect visible, bool final)
     {
         if (s.VConfig == null) return;
+        s.VConfig.FrameOf = null; // un marco que se mueve a mano se despega de la cámara
         s.VConfig.Transform = IsFullCanvas(visible) ? null : SourceTransform.FromCanvas(visible, VerticalMath.Width, VerticalMath.Height);
         if (final)
         {
@@ -365,6 +383,51 @@ public sealed partial class StudioViewModel
             return;
         }
         QueueVerticalLive(s);
+    }
+
+    // ---- los lados del cuadro y la línea entre franjas
+
+    bool _vDragsImage;
+    /// <summary>Al arrastrar en el vertical una fuente recortada: false = se mueve el cuadro (de fábrica); true = la imagen dentro de él.</summary>
+    public bool VerticalDragsImage
+    {
+        get => _vDragsImage;
+        set { if (Set(ref _vDragsImage, value)) LayoutChanged?.Invoke(); }
+    }
+
+    readonly List<(SourceVM Source, VerticalMath.LinkedBand Band)> _vLinked = new();
+    int _vSide;
+
+    public bool VerticalResizesSides(SourceVM s) => Fills(s);
+
+    /// <summary>Empieza a arrastrar un lado: qué franjas pegadas van con él y hasta dónde puede llegar.</summary>
+    public (double Min, double Max) BeginVerticalSide(SourceVM s, int side, bool link)
+    {
+        _vLinked.Clear();
+        _vSide = side;
+        var layout = SelectedScene?.Config.Vertical;
+        if (link && layout != null)
+            foreach (var b in VerticalMath.LinkedBands(layout, s.Config.Id, side))
+                if (SelectedScene!.Sources.FirstOrDefault(x => x.Config.Id == b.SourceId) is { } n && VerticalShows(n)) _vLinked.Add((n, b));
+        return VerticalMath.EdgeLimits(_vLinked.Select(x => x.Band).ToList(), side);
+    }
+
+    public void SetVerticalSide(SourceVM s, LayoutRect visible, bool final)
+    {
+        double edge = _vSide == LayoutMath.SideBottom ? visible.Bottom : visible.Y;
+        foreach (var (n, band) in _vLinked)
+        {
+            n.VConfig!.Transform = SourceTransform.FromCanvas(VerticalMath.FollowEdge(band, _vSide, edge), VerticalMath.Width, VerticalMath.Height);
+            if (final) ApplyVLayout(n);
+        }
+        if (final) _vLinked.Clear();
+        SetVerticalRect(s, visible, final);
+    }
+
+    public double VerticalContentAspect(SourceVM s)
+    {
+        var (w, h) = SourceSize(s);
+        return w > 0 && h > 0 ? (double)w / h : 0;
     }
 
     static bool IsFullCanvas(LayoutRect r) =>
@@ -443,7 +506,37 @@ public sealed partial class StudioViewModel
     {
         if (s.VConfig == null || s.VConfig.Fill == fill) return;
         s.VConfig.Fill = fill;
+        // Entera: se ve toda la imagen; el acercamiento volvería a cortarla.
+        if (!fill && s.VConfig.Style is { IsZoomed: true, IsActive: false }) s.VConfig.Style = null;
         ApplyVLayout(s);
+        Save();
+        LayoutChanged?.Invoke();
+    }
+
+    /// <summary>¿Se puede escoger «Llenar» o «Entero»? Con forma (círculo, redondeada…) no: nunca se recorta.</summary>
+    public bool VerticalCanFill(SourceVM s) => s.Config.Kind is not (SourceKind.Color or SourceKind.Crop) && s.VConfig is { FrameOf: null } && VStyleOf(s) == null;
+
+    /// <summary>La cámara a la que se le puede pegar esta imagen como marco (null = no aplica).</summary>
+    public SourceVM? FrameHost(SourceVM s)
+    {
+        if (s.Config.Kind != SourceKind.Image || s.VConfig == null || SelectedScene is not { } sc) return null;
+        var cam = VerticalMath.FindCamera(sc.Config.Sources);
+        return cam == null ? null : sc.Sources.FirstOrDefault(x => x.Config == cam && x != s && x.VConfig != null);
+    }
+
+    /// <summary>Pega la imagen a la cámara (mismo sitio y tamaño, y se mueve con ella) o la despega.</summary>
+    public void ToggleVerticalFrame(SourceVM s)
+    {
+        if (s.VConfig == null) return;
+        if (s.VConfig.FrameOf != null) { s.VConfig.FrameOf = null; ApplyVLayout(s); }
+        else if (FrameHost(s) is { } cam)
+        {
+            s.VConfig.FrameOf = cam.Config.Id;
+            s.VConfig.Fill = false;
+            ApplyVLayout(cam);
+        }
+        else return;
+        AppLog.Info($"Vertical «{s.Config.Name}»: {(s.VConfig.FrameOf != null ? "pegada a la cámara" : "suelta")}");
         Save();
         LayoutChanged?.Invoke();
     }
@@ -487,11 +580,14 @@ public sealed partial class StudioViewModel
     {
         foreach (var s in SelectedScene?.Sources ?? new())
         {
-            if (!VerticalShows(s)) continue;
+            if (!VerticalShows(s) || GluedToVisible(s)) continue; // el clic en el marco escoge la cámara
             if (VerticalVisibleRect(s).Contains(x, y)) return s;
         }
         return null;
     }
+
+    bool GluedToVisible(SourceVM s) =>
+        s.VConfig?.FrameOf is { } id && SelectedScene?.Sources.FirstOrDefault(x => x.Config.Id == id) is { } host && VerticalShows(host);
 
     public bool VerticalShows(SourceVM s) =>
         s.Config.Visible && s.VItem != null && s.VConfig is { Visible: true } && s.Obs != null && !s.Config.IsAudioOnly;
@@ -739,4 +835,8 @@ sealed class VerticalEditor : ICanvasEditor
         ? (_vm.GetZoomFrame(s, CanvasKind.Vertical).FocusX, _vm.GetZoomFrame(s, CanvasKind.Vertical).FocusY)
         : (s.VConfig?.FocusX ?? 0.5, s.VConfig?.FocusY ?? 0.5);
     public bool Shows(SourceVM s) => _vm.VerticalShows(s);
+    public bool ResizesSides(SourceVM s) => _vm.VerticalResizesSides(s);
+    public (double Min, double Max) BeginSide(SourceVM s, int side, bool link) => _vm.BeginVerticalSide(s, side, link);
+    public void SetSideRect(SourceVM s, LayoutRect visible, bool final) => _vm.SetVerticalSide(s, visible, final);
+    public double ContentAspect(SourceVM s) => _vm.VerticalContentAspect(s);
 }

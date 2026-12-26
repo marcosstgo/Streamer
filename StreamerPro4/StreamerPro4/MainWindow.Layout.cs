@@ -36,7 +36,7 @@ public partial class MainWindow
     }
 
     /// <summary>La fuente escogida si es de imagen y está en el lienzo activo.</summary>
-    SourceVM? VisualSelected => _vm.SelectedSource is { } s && !s.Config.IsAudioOnly && (!_vm.VerticalActive || s.VConfig != null) ? s : null;
+    SourceVM? VisualSelected => _vm.SelectedSource is { } s && !s.Config.IsAudioOnly && (_vm.VerticalActive ? s.VConfig != null : !GameCrop.Is(s.Config)) ? s : null;
 
     /// <summary>
     /// Muestra la barra del lienzo activo: en el horizontal, las esquinas de la fuente escogida; en el vertical, las
@@ -53,9 +53,11 @@ public partial class MainWindow
         BarraFuente.Visibility = s == null && !vertical ? Visibility.Collapsed : Visibility.Visible;
         RefreshColorButtons(s);
         SyncInVerticalButton(s);
+        SyncVerticalActions(s);
         if (vertical)
         {
             var vt = _vm.CurrentVerticalTemplate();
+            Mark(PlantillaVTresFranjas, vt == VerticalTemplate.CameraGamePanel);
             Mark(PlantillaVCamaraArriba, vt == VerticalTemplate.CameraTop);
             Mark(PlantillaVJuegoArriba, vt == VerticalTemplate.GameTop);
             Mark(PlantillaVMitad, vt == VerticalTemplate.Split);

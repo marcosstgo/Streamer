@@ -238,7 +238,7 @@ public sealed class AppSettings
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image, Music, Camera }
+public enum SourceKind { Monitor, Window, Game, AudioOutput, AudioInput, Media, Color, Image, Music, Camera, Crop }
 
 /// <summary>Una fuente guardada. Settings son los ajustes de libobs que importan (monitor_id, window, device_id...).</summary>
 public sealed class SourceConfig

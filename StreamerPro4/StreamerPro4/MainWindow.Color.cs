@@ -12,8 +12,8 @@ namespace StreamerPro4;
 /// <summary>Botón «Color» (LUT y ajustes), ajustes de captura de cámaras, «Consola / capturadora» y retraso del audio.</summary>
 public partial class MainWindow
 {
-    /// <summary>Fuentes que pueden llevar color: todas las de imagen menos «Color» (un color fijo).</summary>
-    static bool CanColor(SourceVM s) => !s.Config.IsAudioOnly && s.Config.Kind != SourceKind.Color;
+    /// <summary>Fuentes que pueden llevar color: todas las de imagen menos «Color» (un color fijo) y el recorte (trae el de su fuente).</summary>
+    static bool CanColor(SourceVM s) => !s.Config.IsAudioOnly && s.Config.Kind is not (SourceKind.Color or SourceKind.Crop);
 
     /// <summary>Lo llama RefreshSourceBar: muestra u oculta «Color» y «Captura» para la fuente escogida.</summary>
     void RefreshColorButtons(SourceVM? s)

@@ -401,7 +401,7 @@
     <sys:String x:Key="s.aj.multi.error.servidor">El servidor de {0} no es válido.</sys:String>
     <sys:String x:Key="s.aj.multi.error.canal">Escribe el canal de {0}.</sys:String>
     <sys:String x:Key="s.aj.multi.error.clave">Pega la clave de {0}.</sys:String>
-    <sys:String x:Key="s.v.pista">Vertical: arrastra para escoger qué parte se ve · Ctrl + arrastrar mueve la región · las esquinas cambian el tamaño</sys:String>
+    <sys:String x:Key="s.v.pista">Vertical: arrastra para mover el cuadro · las orillas y esquinas lo estiran · la rueda acerca</sys:String>
     <sys:String x:Key="s.v.pista.h">Toca una vista previa para editarla: plantillas, estilo y tiradores van al lienzo activo</sys:String>
     <sys:String x:Key="s.v.centrarrecorte">Centrar lo que se ve</sys:String>
     <sys:String x:Key="s.vplant.camaraarriba">Cámara arriba (⅓) + juego abajo (⅔)</sys:String>
@@ -676,4 +676,33 @@
     <sys:String x:Key="s.informe.preguntar.no">No</sys:String>
     <sys:String x:Key="s.informe.danado">Un archivo de ajustes estaba dañado y se usó lo de fábrica (se guardó una copia .danado): {0}</sys:String>
     <sys:String x:Key="s.informe.modulos">Faltan partes de OBS en la carpeta de la app: {0}. Vuelve a descomprimir Streamer Pro 4.</sys:String>
+    <!-- Vertical: el cuadro libre y el recorte del juego -->
+    <sys:String x:Key="s.tipo.crop">Recorte</sys:String>
+    <sys:String x:Key="s.vplant.tresfranjas">Cámara arriba + juego completo + espacio abajo</sys:String>
+    <sys:String x:Key="s.v.mover.cuadro">Arrastrar mueve: el cuadro</sys:String>
+    <sys:String x:Key="s.v.mover.imagen">Arrastrar mueve: la imagen</sys:String>
+    <sys:String x:Key="s.v.mover.ayuda">Escoge si al arrastrar se mueve el cuadro entero o lo que se ve dentro de él (Ctrl hace lo contrario)</sys:String>
+    <sys:String x:Key="s.v.entera">Verla entera</sys:String>
+    <sys:String x:Key="s.v.llenar">Llenar el cuadro</sys:String>
+    <sys:String x:Key="s.v.llenar.ayuda">Llenar recorta la imagen para que no queden espacios; entera se ve completa, sin cortar</sys:String>
+    <sys:String x:Key="s.v.marco.pegar">Pegar a la cámara</sys:String>
+    <sys:String x:Key="s.v.marco.soltar">Soltar de la cámara</sys:String>
+    <sys:String x:Key="s.v.marco.ayuda">El marco se pone sobre la cámara y se mueve y cambia de tamaño con ella</sys:String>
+    <sys:String x:Key="s.recorte.menu">Mapa del juego (recorte)</sys:String>
+    <sys:String x:Key="s.recorte.menu.desc">Un pedazo del juego, en el vertical</sys:String>
+    <sys:String x:Key="s.recorte.boton">+ Mapa del juego</sys:String>
+    <sys:String x:Key="s.recorte.cambiar">Cambiar el pedazo</sys:String>
+    <sys:String x:Key="s.recorte.ayuda">Agarra un pedazo del juego (el mapa, la vida, las balas) y ponlo aparte en el vertical. No captura el juego dos veces.</sys:String>
+    <sys:String x:Key="s.recorte.nombre">Mapa del juego</sys:String>
+    <sys:String x:Key="s.recorte.titulo">Escoge el pedazo del juego</sys:String>
+    <sys:String x:Key="s.recorte.sub">Pon el marco sobre el mapa: arrástralo para moverlo y usa las esquinas para el tamaño. Luego lo acomodas donde quieras en el vertical.</sys:String>
+    <sys:String x:Key="s.recorte.rectangulo">Rectángulo</sys:String>
+    <sys:String x:Key="s.recorte.cuadrado">Cuadrado</sys:String>
+    <sys:String x:Key="s.recorte.vertical">Vertical</sys:String>
+    <sys:String x:Key="s.recorte.circulo">Círculo</sys:String>
+    <sys:String x:Key="s.recorte.poner">Poner en el vertical</sys:String>
+    <sys:String x:Key="s.recorte.guardar">Usar este pedazo</sys:String>
+    <sys:String x:Key="s.recorte.sinimagen">Esta fuente todavía no da imagen. Abre el juego y espera a que se vea en la vista previa.</sys:String>
+    <sys:String x:Key="s.recorte.sinvertical">El mapa va en el vertical: primero escoge «Horizontal + Vertical» o «Vertical» arriba de la vista previa.</sys:String>
+    <sys:String x:Key="s.recorte.sinjuego">Primero agrega el juego (o la pantalla) a la escena; de ahí se saca el mapa.</sys:String>
 </ResourceDictionary>

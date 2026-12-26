@@ -90,6 +90,98 @@ public sealed partial class AutoTest
         }
     }
 
+    /// <summary>El cuadro a mano: la línea entre franjas, un lado, moverlo sin teclas y «Verla entera» / «Llenar».</summary>
+    async Task CheckFreeFrame(ObsCanvas vc, SourceVM? cam, SourceVM game, Dictionary<string, object> r)
+    {
+        var ed = _window.VerticalEditor!;
+        if (cam?.VConfig == null || game.VConfig == null) return;
+        _vm.ApplyVerticalTemplate(VerticalTemplate.CameraGamePanel);
+        await Task.Delay(500);
+        var c0 = VerticalMath.RegionPx(cam.VConfig!); var g0 = VerticalMath.RegionPx(game.VConfig!);
+        // La cámara escogida; se agarra su orilla de abajo (la línea con el juego) lejos de los tiradores.
+        var (px, py) = ed.CanvasToScreen(c0.CenterX, c0.CenterY);
+        ed.SimulateClick(px, py);
+        await Task.Delay(200);
+        var (lx, ly) = ed.CanvasToScreen(c0.CenterX, c0.Bottom);
+        var (_, ly2) = ed.CanvasToScreen(c0.CenterX, c0.Bottom + 150);
+        ed.SimulateDrag(lx, ly, lx, ly2, shift: false);
+        await Task.Delay(400);
+        var c1 = VerticalMath.RegionPx(cam.VConfig!); var g1 = VerticalMath.RegionPx(game.VConfig!);
+        r["linea_entre_franjas"] = new { camara = $"{c0.H:0} → {c1.H:0}", juego_y = $"{g0.Y:0} → {g1.Y:0}", juego_alto = $"{g0.H:0} → {g1.H:0}" };
+        if (c1.H < c0.H + 80) _failures.Add("vertical: arrastrar la orilla de la cámara no cambió su alto");
+        if (Math.Abs(g1.Y - c1.Bottom) > 2) _failures.Add("vertical: el juego no siguió la línea de la cámara");
+        CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "66-vertical-linea.png"));
+
+        // El juego: moverlo sin teclas mueve el cuadro, no la imagen.
+        var (gx, gy) = ed.CanvasToScreen(g1.CenterX, g1.CenterY);
+        ed.SimulateClick(gx, gy);
+        await Task.Delay(200);
+        double focus = game.VConfig!.FocusX;
+        var (_, gy2) = ed.CanvasToScreen(g1.CenterX, g1.CenterY + 160);
+        ed.SimulateDrag(gx, gy, gx, gy2, shift: false);
+        await Task.Delay(300);
+        var g2 = VerticalMath.RegionPx(game.VConfig);
+        r["mover_cuadro"] = new { y = $"{g1.Y:0} → {g2.Y:0}" };
+        if (g2.Y < g1.Y + 60 || Math.Abs(game.VConfig.FocusX - focus) > 1e-6) _failures.Add("vertical: arrastrar no movió el cuadro");
+        // Un cuadro alto: llenándolo se recorta; «Verla entera» no corta nada.
+        _vm.SetVerticalRect(game, new LayoutRect(100, 700, 500, 900), final: true);
+        _vm.SetVerticalFill(game, true);
+        await Task.Delay(300);
+        var full = game.VItem!.GetCrop();
+        _vm.SetVerticalFill(game, false);
+        await Task.Delay(300);
+        var whole = game.VItem.GetCrop();
+        r["llenar_entera"] = new { llenar = $"{full.L},{full.T},{full.R},{full.B}", entera = $"{whole.L},{whole.T},{whole.R},{whole.B}" };
+        if (full.L + full.R <= 0) _failures.Add("vertical: «Llenar el cuadro» no recortó");
+        if (whole.L + whole.T + whole.R + whole.B != 0) _failures.Add("vertical: «Verla entera» sigue recortando");
+        _vm.SetVerticalFill(game, true);
+    }
+
+    /// <summary>El mapa del juego: un pedazo aparte en el vertical, del mismo color que el original y sin otra captura.</summary>
+    async Task CheckGameMap(ObsCanvas vc, SourceVM game, Dictionary<string, object> r)
+    {
+        _vm.ApplyVerticalTemplate(VerticalTemplate.CameraGamePanel);
+        await Task.Delay(300);
+        var region = new CropRegion(0.05, 0.05, 0.25, 0.25);
+        double aspect = _vm.SnapshotForCrop(game)?.Aspect ?? 0;
+        var map = aspect > 0 ? _vm.AddGameCrop(game, region, GameCrop.Wide, aspect) : null;
+        await Task.Delay(700);
+        if (map?.VItem == null || map.Obs == null) { _failures.Add("mapa: no se puso en el vertical"); return; }
+        int w = map.Obs.BaseWidth, h = map.Obs.BaseHeight, gw = game.Obs!.BaseWidth, gh = game.Obs.BaseHeight;
+        if (Math.Abs(w - gw * 0.25) > 1 || Math.Abs(h - gh * 0.25) > 1) _failures.Add($"mapa: mide {w}x{h} y el juego {gw}x{gh}");
+        // Lo que se ve en el lienzo contra la misma zona de la fuente (el video se mueve: se compara el promedio).
+        var at = _vm.VerticalVisibleRect(map);
+        var shot = CanvasShot.Grab(vc);
+        var orig = _vm.SnapshotForCrop(game);
+        double seen = shot?.Luma(at.X + 4, at.Y + 4, at.W - 8, at.H - 8) ?? 0, want = 0;
+        if (orig is { } o)
+        {
+            int n = 0;
+            for (int y = (int)(o.H * 0.06); y < o.H * 0.29; y += 4)
+                for (int x = (int)(o.W * 0.06); x < o.W * 0.29; x += 4) { int i = (y * o.W + x) * 4; want += 0.2126 * o.Rgba[i] + 0.7152 * o.Rgba[i + 1] + 0.0722 * o.Rgba[i + 2]; n++; }
+            want /= Math.Max(1, n);
+        }
+        shot?.Save(Path.Combine(_o.OutDir, "67-vertical-mapa.png"));
+        r["mapa"] = new { tamano = $"{w}x{h}", sitio = $"{at.X:0},{at.Y:0} {at.W:0}x{at.H:0}", brillo = Math.Round(seen), brillo_original = Math.Round(want), en_horizontal = _window.Editor != null && _vm.HitTest(5, 5) == map };
+        if (seen < 5) _failures.Add("mapa: sale negro en el vertical");
+        if (Math.Abs(seen - want) > 20) _failures.Add($"mapa: no se ve igual que en el juego (brillo {seen:0} contra {want:0})");
+        // La ventana para escogerlo, y cambiarlo a círculo.
+        var win = _window.OpenCropWindow(map, modal: false);
+        await Task.Delay(1200);
+        if (win == null) _failures.Add("mapa: no abrió la ventana para escogerlo");
+        else { Shot(win, "68-escoger-mapa.png"); win.Close(); }
+        _vm.UpdateGameCrop(map, game, GameCrop.Reshape(region, GameCrop.Circle, aspect), GameCrop.Circle, aspect);
+        await Task.Delay(500);
+        if (!_vm.HasVerticalStyleFilter(map)) _failures.Add("mapa: en círculo no tiene la forma");
+        CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "67b-vertical-mapa-circulo.png"));
+        Shot("67c-mapa-ventana.png");
+        int mirrors = ObsMirror.Count;
+        _vm.RemoveSource(map);
+        await Task.Delay(500);
+        r["mapa_espejos"] = $"{mirrors} → {ObsMirror.Count}";
+        if (ObsMirror.Count >= mirrors) _failures.Add("mapa: al quitarlo no se soltó");
+    }
+
     async Task CheckVertical()
     {
         var r = new Dictionary<string, object>();
@@ -116,7 +208,10 @@ public sealed partial class AutoTest
             var vc = _vm.VerticalObsCanvas!;
             var sc = _vm.SelectedScene!;
             r["plantilla_inicial"] = _vm.CurrentVerticalTemplate()?.ToString() ?? "ninguna";
-            if (_vm.CurrentVerticalTemplate() != VerticalTemplate.CameraTop) _failures.Add($"vertical: la plantilla de fábrica no es «Cámara arriba» ({r["plantilla_inicial"]})");
+            if (_vm.CurrentVerticalTemplate() != VerticalTemplate.CameraGamePanel) _failures.Add($"vertical: la plantilla de fábrica no es la de tres franjas ({r["plantilla_inicial"]})");
+            CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "60a-vertical-tres-franjas.png"));
+            _vm.ApplyVerticalTemplate(VerticalTemplate.CameraTop); // el resto de la prueba mide esta
+            await Task.Delay(700);
             var cam = sc.Sources.FirstOrDefault(s => s.Name == AutoTestNames.Camera);
             // El juego del vertical es lo que el público ve de fondo en el horizontal (aquí el video, que tapa la pantalla).
             var gameCfg = VerticalMath.FindGame(sc.Config.Sources, VerticalMath.FindCamera(sc.Config.Sources));
@@ -161,7 +256,7 @@ public sealed partial class AutoTest
                 if (crop.L + crop.R <= 0) _failures.Add("vertical: el juego no se recortó para llenar su franja");
             }
 
-            // ---- 2. Las cinco plantillas
+            // ---- 2. Todas las plantillas
             var plantillas = new Dictionary<string, object>();
             foreach (var tpl in Enum.GetValues<VerticalTemplate>())
             {
@@ -221,6 +316,7 @@ public sealed partial class AutoTest
                 r["activo_tras_clic"] = _vm.ActiveCanvas.ToString();
                 r["escogida_tras_clic"] = _vm.SelectedSource?.Name ?? "";
                 if (_vm.ActiveCanvas != CanvasKind.Vertical) _failures.Add("vertical: el clic no hizo activo el lienzo vertical");
+                _vm.VerticalDragsImage = true; // «Arrastrar mueve: la imagen»; con Ctrl, el cuadro
                 double fx0 = game.VConfig.FocusX;
                 var crop0 = game.VItem!.GetCrop();
                 var (tx, _) = ed.CanvasToScreen(region.CenterX + 200, region.CenterY);
@@ -242,6 +338,9 @@ public sealed partial class AutoTest
                 var after = VerticalMath.RegionPx(game.VConfig);
                 r["ctrl_arrastre"] = new { y_antes = Math.Round(before.Y), y_despues = Math.Round(after.Y), plantilla = _vm.CurrentVerticalTemplate()?.ToString() ?? "a mano" };
                 if (after.Y <= before.Y + 20) _failures.Add("vertical: Ctrl + arrastrar no movió la región");
+                _vm.VerticalDragsImage = false;
+                await CheckFreeFrame(vc, cam, game, r);
+                await CheckGameMap(vc, game, r);
                 // De vuelta a la plantilla, con el recorte que se escogió (se respeta).
                 _vm.ApplyVerticalTemplate(VerticalTemplate.CameraTop);
                 _vm.ActiveCanvas = CanvasKind.Horizontal;

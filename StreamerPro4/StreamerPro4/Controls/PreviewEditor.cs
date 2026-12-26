@@ -10,8 +10,9 @@ namespace StreamerPro4.Controls;
 /// punto; arrastrar la mueve; las esquinas cambian el tamaño sin deformar (con Shift, libre). Se pega a los bordes y al
 /// centro del lienzo. Los tiradores se ven cuando el ratón está en la vista previa (no estorban el resto del tiempo) y
 /// nunca salen en la transmisión. Hay un editor por vista previa (horizontal y vertical): el clic en una la hace el
-/// lienzo activo (a ese lienzo van los botones de plantilla y estilo). En el vertical, arrastrar una fuente que llena su
-/// región mueve lo que se ve dentro (el recorte); con Ctrl se mueve la región.
+/// lienzo activo (a ese lienzo van los botones de plantilla y estilo). En el vertical, una fuente que llena su
+/// región tiene además tiradores en los lados (cambian la forma del cuadro sin deformar la imagen), y arrastrarla mueve
+/// el cuadro o la imagen de adentro según el botón de la barra (Ctrl hace lo contrario).
 /// Acercar dentro de la forma: la rueda sobre la fuente escogida acerca o aleja alrededor del ratón, y Alt + arrastrar
 /// mueve el encuadre (qué parte de la fuente se ve). Arrastrar sin Alt sigue moviendo la fuente y las esquinas su tamaño.
 /// </summary>
@@ -22,7 +23,7 @@ public sealed class PreviewEditor
     readonly ICanvasEditor _ed;
     readonly PreviewTarget _target;
 
-    enum Mode { None, Pending, Move, Resize, Pan, Frame }
+    enum Mode { None, Pending, Move, Resize, Side, Pan, Frame }
     Mode _mode;
     SourceVM? _drag;
     LayoutRect _start, _current;
@@ -34,6 +35,8 @@ public sealed class PreviewEditor
     int _downPx, _downPy;       // donde se apretó (pantalla)
     int _lastPx, _lastPy;       // dónde estaba el ratón la última vez (pantalla)
     int _corner = -1;
+    int _side = -1;
+    (double Min, double Max) _sideRange;
     bool _stretch;
     bool _hover;
     int _hot = -1;
@@ -89,13 +92,13 @@ public sealed class PreviewEditor
 
     SourceVM? Selected => _vm.SelectedSource is { } s && _ed.Shows(s) ? s : null;
 
-    /// <summary>¿Está sobre un tirador de la fuente escogida? 0..3 esquinas, 4 adentro, -1 fuera.</summary>
+    /// <summary>¿Está sobre un tirador de la fuente escogida? 0..3 esquinas, 5..8 lados, 4 adentro, -1 fuera.</summary>
     int HotAt(int px, int py)
     {
         if (Selected is not { } s || !IsActive) return -1;
         var (cw, ch) = _ed.CanvasSize;
         var b = Box();
-        var r = _mode is Mode.Move or Mode.Resize ? _current : _ed.VisibleRect(s);
+        var r = _mode is Mode.Move or Mode.Resize or Mode.Side ? _current : _ed.VisibleRect(s);
         double grab = PreviewOverlay.HandleRadius + 4;
         for (int c = 0; c < 4; c++)
         {
@@ -104,6 +107,21 @@ public sealed class PreviewEditor
             if (Math.Abs(px - sx) <= grab && Math.Abs(py - sy) <= grab) return c;
         }
         var (cx, cy) = ToCanvas(px, py);
+        if (_ed.ResizesSides(s))
+        {
+            // Los lados se agarran en su tirador o en cualquier punto de la orilla.
+            double perPx = CanvasPerPx();
+            for (int side = LayoutMath.SideTop; side <= LayoutMath.SideLeft; side++)
+            {
+                bool horizontalEdge = side is LayoutMath.SideTop or LayoutMath.SideBottom;
+                if ((horizontalEdge ? r.W : r.H) / perPx < 40) continue; // no cabe entre las esquinas
+                var (mx, my) = LayoutMath.SideCenter(r, side);
+                double off = Math.Abs(horizontalEdge ? cy - my : cx - mx) / perPx;
+                double along = Math.Abs(horizontalEdge ? cx - mx : cy - my) / perPx;
+                if (off <= grab && along <= grab) return side;
+                if (off <= 4 && along <= (horizontalEdge ? r.W : r.H) / perPx / 2) return side;
+            }
+        }
         return r.Contains(cx, cy) ? 4 : -1;
     }
 
@@ -116,7 +134,9 @@ public sealed class PreviewEditor
         int hot = wasActive ? HotAt(px, py) : -1;
         var (x, y) = ToCanvas(px, py);
         SourceVM? target;
+        _side = -1;
         if (hot is >= 0 and <= 3) { target = Selected; _corner = hot; }
+        else if (hot >= LayoutMath.SideTop) { target = Selected; _corner = -1; _side = hot; }
         else
         {
             // Lo de más arriba en ese punto (una fuente encima de la escogida gana el clic).
@@ -130,11 +150,12 @@ public sealed class PreviewEditor
         _stretch = _ed.IsStretch(target);
         _startFocus = _ed.Focus(target);
         // Alt + arrastrar (no en una esquina): el encuadre dentro de la forma.
-        _frameOnDrag = _corner < 0 && _host.AltDown;
+        _frameOnDrag = _corner < 0 && _side < 0 && _host.AltDown;
         if (_frameOnDrag) _startFrame = _vm.GetZoomFrame(target, _ed.Kind);
-        _panOnDrag = _corner < 0 && !_frameOnDrag && _ed.PansCrop(target) && !_host.CtrlDown;
+        _panOnDrag = _corner < 0 && _side < 0 && !_frameOnDrag && _ed.PansCrop(target) && _vm.VerticalDragsImage != _host.CtrlDown;
+        if (_side >= 0) _sideRange = _ed.BeginSide(target, _side, link: !_host.CtrlDown);
         _downX = x; _downY = y; _downPx = _lastPx = px; _downPy = _lastPy = py;
-        _mode = _corner >= 0 ? Mode.Resize : Mode.Pending;
+        _mode = _corner >= 0 ? Mode.Resize : _side >= 0 ? Mode.Side : Mode.Pending;
         Refresh();
     }
 
@@ -152,6 +173,8 @@ public sealed class PreviewEditor
                 0 or 3 => PreviewCursor.SizeNwse,
                 1 or 2 => PreviewCursor.SizeNesw,
                 4 => PreviewCursor.Move,
+                LayoutMath.SideTop or LayoutMath.SideBottom => PreviewCursor.SizeNs,
+                LayoutMath.SideLeft or LayoutMath.SideRight => PreviewCursor.SizeWe,
                 _ => under != null ? PreviewCursor.Hand : PreviewCursor.Arrow,
             };
             Refresh();
@@ -179,6 +202,13 @@ public sealed class PreviewEditor
             Refresh();
             return;
         }
+        if (_mode == Mode.Side)
+        {
+            _current = LayoutMath.ResizeFromSide(_start, _side, x, y, _ed.ContentAspect(_drag), cw, ch, snap, 24 * CanvasPerPx(), _sideRange.Min, _sideRange.Max);
+            _ed.SetSideRect(_drag, _current, final: false);
+            Refresh();
+            return;
+        }
         if (_mode == Mode.Move)
         {
             var moved = _start.Offset(x - _downX, y - _downY);
@@ -201,6 +231,7 @@ public sealed class PreviewEditor
     void OnUp(int px, int py, bool shift)
     {
         if (_drag != null && _mode is Mode.Move or Mode.Resize) _ed.SetVisibleRect(_drag, _current, _stretch, final: true);
+        if (_drag != null && _mode == Mode.Side) _ed.SetSideRect(_drag, _current, final: true);
         if (_drag != null && _mode == Mode.Pan)
         {
             var (x, y) = ToCanvas(px, py);
@@ -263,8 +294,8 @@ public sealed class PreviewEditor
             _target.Overlay = null;
             return;
         }
-        var r = _mode is Mode.Move or Mode.Resize ? _current : _ed.VisibleRect(s);
-        _target.Overlay = new OverlayState(r.X, r.Y, r.W, r.H, _hot, _guideX, _guideY, _mode is Mode.Move or Mode.Resize or Mode.Pan or Mode.Frame);
+        var r = _mode is Mode.Move or Mode.Resize or Mode.Side ? _current : _ed.VisibleRect(s);
+        _target.Overlay = new OverlayState(r.X, r.Y, r.W, r.H, _hot, _guideX, _guideY, _mode is Mode.Move or Mode.Resize or Mode.Side or Mode.Pan or Mode.Frame, _ed.ResizesSides(s));
     }
 
     /// <summary>Para el autotest: arrastra como lo haría el ratón (pantalla), sin mover el ratón de verdad.</summary>

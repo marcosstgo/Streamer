@@ -427,13 +427,23 @@ misma altura (el vertical ≈ un tercio del ancho; si la ventana es estrecha, pe
 (borde naranja suave): Agregar fuente, las plantillas, Estilo, Centrar y los tiradores van a ese lienzo. El ojo de la
 lista apaga la fuente en los dos; en el vertical hay además un ojo propio en la barra.
 
-**Plantillas verticales** (con dibujito): Cámara arriba ⅓ + juego abajo ⅔ (de fábrica), Juego arriba + cámara abajo,
+**Plantillas verticales** (con dibujito): Cámara arriba ⅓ + juego completo 16:9 en el medio + espacio libre abajo (de
+fábrica en las escenas nuevas; las guardadas no cambian), Cámara arriba ⅓ + juego abajo ⅔, Juego arriba + cámara abajo,
 Mitad y mitad, Juego completo + cámara flotante (círculo con borde Corillo) y Solo el juego. El juego **llena** su franja
-recortando (`obs_sceneitem_set_crop`), centrado de fábrica; arrastrarlo escoge qué parte se ve, Ctrl + arrastrar mueve
-la región. El juego es lo que el público ve de fondo en el horizontal (la más grande, la de más arriba en la lista);
+recortando (`obs_sceneitem_set_crop`), centrado de fábrica. El juego es lo que el público ve de fondo en el horizontal (la más grande, la de más arriba en la lista);
 lo grande que no es ni cámara ni juego (otro video, una capa de pantalla completa) empieza escondido en el vertical, los
 logos chicos quedan en su sitio proporcional. Cada escena guarda su vertical en `escenas.json` (`Vertical`: plantilla,
 sitio, recorte y estilo por fuente); se arma con la plantilla la primera vez, y cambiar de formato nunca lo borra.
+
+**El cuadro a mano**: arrastrar mueve el cuadro; el botón «Arrastrar mueve» lo cambia a mover la imagen de adentro (Ctrl
+hace lo contrario por esa vez). Las orillas y sus tiradores lo estiran por un lado sin deformar la imagen; la línea entre
+dos franjas mueve las dos (con Ctrl, solo una). «Verla entera» / «Llenar el cuadro» escoge si se recorta. Una imagen se
+puede **pegar a la cámara** como marco: va siempre donde vaya ella (`VerticalItem.FrameOf`).
+
+**Mapa del juego (recorte)**: «+ Mapa del juego» abre el juego y con un marco (rectángulo, cuadrado, vertical o círculo) se
+escoge un pedazo, que queda como un recuadro aparte en el vertical. Es una fuente `Crop` de la escena (`Core/Crop.cs`):
+un espejo que dibuja solo esa parte de la fuente que ya existe (`ObsMirror.CreateCrop`), sin capturar otra vez. En el
+horizontal no sale; si se quita el juego, se va con él.
 
 **Cómo está hecho**: un **segundo lienzo de libobs** (`obs_canvas_create_private`, API de canvas de OBS 33) de
 1080×1920 con su propia mezcla de video, sus escenas (`obs_canvas_scene_create`) y su textura para la vista previa

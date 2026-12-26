@@ -23,6 +23,10 @@ namespace StreamerPro4.Obs;
 /// igual que hace una escena con sus elementos. Solo se usa cuando el lienzo vertical mezcla el audio; en los demás
 /// formatos el espejo sigue sin audio (ni un memcpy de más).
 /// </para>
+/// <para>
+/// Recorte: con un <see cref="CropArea"/> el espejo mide y dibuja solo ese pedazo (el mapa del juego). Se dibuja en una
+/// textura del tamaño del pedazo, así nada de afuera se cuela, y sigue sin capturar nada.
+/// </para>
 /// </summary>
 public static unsafe class ObsMirror
 {
@@ -30,12 +34,20 @@ public static unsafe class ObsMirror
     /// <summary>El mismo espejo, que además entrega el audio de su fuente (solo en formato «Vertical»).</summary>
     public const string AudioTypeId = "sp4_espejo_audio";
 
-    sealed class Instance { public IntPtr Self, Target; }
+    sealed class Instance
+    {
+        public IntPtr Self, Target;
+        /// <summary>El pedazo que se ve (null = la fuente entera).</summary>
+        public volatile CropArea? Area;
+        /// <summary>Solo el hilo de gráficos.</summary>
+        public IntPtr Tex;
+    }
 
     static readonly ConcurrentDictionary<IntPtr, Instance> Instances = new();
     static IntPtr _idStr, _audioIdStr, _nameStr;
     static bool _registered;
     [ThreadStatic] static IntPtr _pendingTarget;
+    [ThreadStatic] static CropArea? _pendingArea;
     [ThreadStatic] static int _bypass;
 
     /// <summary>
@@ -78,12 +90,24 @@ public static unsafe class ObsMirror
     /// Crea un espejo de <paramref name="target"/> (privado: no sale en las listas). null si no se pudo.
     /// <paramref name="withAudio"/>: también entrega el audio de la fuente (solo cuando el lienzo del espejo mezcla el audio).
     /// </summary>
-    public static ObsSource? Create(ObsEngine engine, ObsSource target, string name, bool withAudio = false) => engine.Invoke(() =>
+    public static ObsSource? Create(ObsEngine engine, ObsSource target, string name, bool withAudio = false) => Create(engine, target, name, withAudio, null);
+
+    /// <summary>Un espejo que enseña solo un pedazo de <paramref name="target"/> (sin audio).</summary>
+    public static ObsSource? CreateCrop(ObsEngine engine, ObsSource target, string name, CropArea area) => Create(engine, target, name, false, area);
+
+    /// <summary>Cambia el pedazo de un recorte (se ve en el próximo cuadro).</summary>
+    public static void SetArea(ObsSource crop, CropArea area)
+    {
+        if (crop.IsAlive && Instances.TryGetValue(crop.Handle, out var i) && i.Area != null) i.Area = area;
+    }
+
+    static ObsSource? Create(ObsEngine engine, ObsSource target, string name, bool withAudio, CropArea? area) => engine.Invoke(() =>
     {
         if (!_registered || !target.IsAlive) return null;
         IntPtr t = obs_source_get_ref(target.Handle);
         if (t == IntPtr.Zero) return null;
         _pendingTarget = t;
+        _pendingArea = area;
         try
         {
             string type = withAudio ? AudioTypeId : TypeId;
@@ -91,7 +115,7 @@ public static unsafe class ObsMirror
             if (h == IntPtr.Zero) { obs_source_release(t); return null; }
             return ObsSource.Wrap(engine, h, type, name);
         }
-        finally { _pendingTarget = IntPtr.Zero; }
+        finally { _pendingTarget = IntPtr.Zero; _pendingArea = null; }
     });
 
     /// <summary>¿Cuántos espejos hay vivos? (pruebas)</summary>
@@ -108,7 +132,7 @@ public static unsafe class ObsMirror
             IntPtr t = _pendingTarget;
             _pendingTarget = IntPtr.Zero;
             if (t == IntPtr.Zero) return IntPtr.Zero; // solo se crean desde ObsMirror.Create
-            Instances[source] = new Instance { Self = source, Target = t };
+            Instances[source] = new Instance { Self = source, Target = t, Area = _pendingArea };
             return source;
         }
         catch { return IntPtr.Zero; }
@@ -119,7 +143,15 @@ public static unsafe class ObsMirror
     {
         try
         {
-            if (Instances.TryRemove(data, out var inst) && inst.Target != IntPtr.Zero) obs_source_release(inst.Target);
+            if (!Instances.TryRemove(data, out var inst)) return;
+            if (inst.Tex != IntPtr.Zero)
+            {
+                obs_enter_graphics();
+                gs_texrender_destroy(inst.Tex);
+                obs_leave_graphics();
+                inst.Tex = IntPtr.Zero;
+            }
+            if (inst.Target != IntPtr.Zero) obs_source_release(inst.Target);
         }
         catch { }
     }
@@ -128,13 +160,21 @@ public static unsafe class ObsMirror
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     static uint GetWidth(IntPtr data)
     {
-        try { return Instances.TryGetValue(data, out var i) ? obs_source_get_base_width(i.Target) : 0; } catch { return 0; }
+        try { return Instances.TryGetValue(data, out var i) ? Size(i).W : 0; } catch { return 0; }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     static uint GetHeight(IntPtr data)
     {
-        try { return Instances.TryGetValue(data, out var i) ? obs_source_get_base_height(i.Target) : 0; } catch { return 0; }
+        try { return Instances.TryGetValue(data, out var i) ? Size(i).H : 0; } catch { return 0; }
+    }
+
+    static (uint W, uint H) Size(Instance i)
+    {
+        uint w = obs_source_get_base_width(i.Target), h = obs_source_get_base_height(i.Target);
+        if (i.Area is not { } a || w == 0 || h == 0) return (w, h);
+        var p = a.Pixels(w, h);
+        return (p.W, p.H);
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -144,10 +184,53 @@ public static unsafe class ObsMirror
         {
             if (!Instances.TryGetValue(data, out var inst)) return;
             _bypass++;
-            try { obs_source_video_render(inst.Target); }
+            try
+            {
+                if (inst.Area is { } area) RenderArea(inst, area);
+                else obs_source_video_render(inst.Target);
+            }
             finally { _bypass--; }
         }
         catch { }
+    }
+
+    /// <summary>
+    /// El pedazo, como hace libobs con un elemento recortado (obs-scene.c, render_item): la fuente a una textura del tamaño
+    /// del pedazo, corrida, y la textura a la escena con alfa premultiplicado y el mismo espacio de color.
+    /// </summary>
+    static void RenderArea(Instance inst, CropArea area)
+    {
+        uint tw = obs_source_get_base_width(inst.Target), th = obs_source_get_base_height(inst.Target);
+        if (tw == 0 || th == 0) return;
+        var p = area.Pixels(tw, th);
+        if (inst.Tex == IntPtr.Zero) inst.Tex = gs_texrender_create(GS_RGBA, 0);
+        if (inst.Tex == IntPtr.Zero) return;
+        gs_texrender_reset(inst.Tex);
+        if (!gs_texrender_begin(inst.Tex, p.W, p.H)) return;
+        float* clear = stackalloc float[4] { 0, 0, 0, 0 };
+        gs_clear(GS_CLEAR_COLOR, clear, 0, 0);
+        gs_ortho(p.X, p.X + (float)p.W, p.Y, p.Y + (float)p.H, -100.0f, 100.0f);
+        gs_blend_state_push();
+        gs_reset_blend_state();
+        bool wasLinear = gs_set_linear_srgb(true);
+        obs_source_video_render(inst.Target);
+        gs_set_linear_srgb(wasLinear);
+        gs_blend_state_pop();
+        gs_texrender_end(inst.Tex);
+
+        IntPtr tex = gs_texrender_get_texture(inst.Tex), effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+        if (tex == IntPtr.Zero || effect == IntPtr.Zero) return;
+        IntPtr image;
+        fixed (byte* n = "image\0"u8) image = gs_effect_get_param_by_name(effect, n);
+        bool linear = gs_get_linear_srgb(), wasSrgb = gs_framebuffer_srgb_enabled();
+        gs_enable_framebuffer_srgb(linear);
+        if (linear) gs_effect_set_texture_srgb(image, tex); else gs_effect_set_texture(image, tex);
+        gs_blend_state_push();
+        gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+        fixed (byte* tech = "Draw\0"u8)
+            while (gs_effect_loop(effect, tech)) gs_draw_sprite(tex, 0, p.W, p.H);
+        gs_blend_state_pop();
+        gs_enable_framebuffer_srgb(wasSrgb);
     }
 
     /// <summary>
@@ -194,5 +277,16 @@ public static unsafe class ObsMirror
                 ((delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, void>)callback)(inst.Self, inst.Target, param);
         }
         catch { }
+    }
+}
+
+/// <summary>Un pedazo de una fuente, en fracciones de ella (0..1).</summary>
+public sealed record CropArea(double X, double Y, double W, double H)
+{
+    /// <summary>El pedazo en píxeles de una fuente de <paramref name="w"/>×<paramref name="h"/>, siempre dentro de ella.</summary>
+    public (uint X, uint Y, uint W, uint H) Pixels(uint w, uint h)
+    {
+        uint pw = (uint)Math.Clamp(Math.Round(W * w), 1, w), ph = (uint)Math.Clamp(Math.Round(H * h), 1, h);
+        return ((uint)Math.Clamp(Math.Round(X * w), 0, w - pw), (uint)Math.Clamp(Math.Round(Y * h), 0, h - ph), pw, ph);
     }
 }

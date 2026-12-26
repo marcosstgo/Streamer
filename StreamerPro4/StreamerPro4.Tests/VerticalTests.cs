@@ -95,6 +95,7 @@ public class VerticalTests
     [InlineData(VerticalTemplate.Split)]
     [InlineData(VerticalTemplate.Floating)]
     [InlineData(VerticalTemplate.GameOnly)]
+    [InlineData(VerticalTemplate.CameraGamePanel)]
     public void Every_template_matches_itself(VerticalTemplate t)
     {
         var src = GameAndCamera();
@@ -111,6 +112,103 @@ public class VerticalTests
         // Mover a mano = ya no es la plantilla.
         l.Get("juego")!.Transform = new SourceTransform { X = 0.1, Y = 0.1, W = 0.5, H = 0.5 };
         Assert.Null(VerticalMath.Match(l, src));
+    }
+
+    static readonly LayoutRect Full = new(0, 0, 1080, 1920);
+
+    [Fact]
+    public void Three_bands_show_the_whole_game_and_leave_room_below()
+    {
+        var src = GameAndCamera();
+        var l = VerticalMath.Build(VerticalTemplate.CameraGamePanel, src);
+        var cam = VerticalMath.RegionPx(l.Get("cam")!);
+        var game = VerticalMath.RegionPx(l.Get("juego")!);
+        Near(640, cam.H, 0.5);
+        Near(cam.Bottom, game.Y, 0.5);   // sin hueco entre la cámara y el juego
+        Near(1080, game.W, 0.5); Near(607.5, game.H, 0.5);
+        Assert.True(1920 - game.Bottom > 600);
+        // Un juego de 16:9 no pierde nada (a lo más un píxel de redondeo).
+        var (a, t, r, b) = VerticalMath.FillCrop(1920, 1080, game.W / game.H, 0.5, 0.5);
+        Assert.InRange(a + t + r + b, 0, 1);
+        // Sin cámara el juego espera en su franja.
+        var solo = VerticalMath.Build(VerticalTemplate.CameraGamePanel, new List<SourceConfig> { src[1] });
+        Near(640, VerticalMath.RegionPx(solo.Get("juego")!).Y, 0.5);
+    }
+
+    [Fact]
+    public void Line_between_bands_moves_both_and_the_game_slides_while_there_is_room()
+    {
+        var l = VerticalMath.Build(VerticalTemplate.CameraGamePanel, GameAndCamera());
+        var linked = VerticalMath.LinkedBands(l, "cam", LayoutMath.SideBottom);
+        var game = Assert.Single(linked);           // el fondo de color no es una franja
+        Assert.Equal("juego", game.SourceId);
+        Assert.True(game.Slides);
+        var down = VerticalMath.FollowEdge(game, LayoutMath.SideBottom, 900);
+        Near(900, down.Y); Near(607.5, down.H, 0.5); // se corre, sigue completo
+        var limit = VerticalMath.FollowEdge(game, LayoutMath.SideBottom, 1500);
+        Near(1500, limit.Y); Near(1920, limit.Bottom); // ya no cabe: se achica contra el borde
+        Near(1920 - VerticalMath.MinBand, VerticalMath.EdgeLimits(linked, LayoutMath.SideBottom).Max);
+        // Dos franjas que llenan el lienzo: la de abajo se achica, no se sale.
+        var two = VerticalMath.Build(VerticalTemplate.CameraTop, GameAndCamera());
+        var below = Assert.Single(VerticalMath.LinkedBands(two, "cam", LayoutMath.SideBottom));
+        Assert.False(below.Slides);
+        Near(1920, VerticalMath.FollowEdge(below, LayoutMath.SideBottom, 900).Bottom);
+        // La misma línea, agarrada desde el juego: la cámara crece.
+        var above = Assert.Single(VerticalMath.LinkedBands(two, "juego", LayoutMath.SideTop));
+        var cam = VerticalMath.FollowEdge(above, LayoutMath.SideTop, 900);
+        Near(0, cam.Y); Near(900, cam.H);
+        // Una fuente que no va de lado a lado se mueve sola.
+        two.Get("cam")!.Transform!.W = 0.5;
+        Assert.Empty(VerticalMath.LinkedBands(two, "cam", LayoutMath.SideBottom));
+        Assert.Empty(VerticalMath.LinkedBands(two, "juego", LayoutMath.SideTop));
+        Assert.Empty(VerticalMath.LinkedBands(two, "juego", LayoutMath.SideRight));
+    }
+
+    [Fact]
+    public void Dragging_a_side_changes_only_that_side_and_snaps_to_the_whole_picture()
+    {
+        var start = new LayoutRect(0, 640, 1080, 1280);
+        var r = LayoutMath.ResizeFromSide(start, LayoutMath.SideBottom, 0, 1500, 16.0 / 9, Full.W, Full.H, 10);
+        Near(640, r.Y); Near(1500, r.Bottom); Near(1080, r.W);
+        var whole = LayoutMath.ResizeFromSide(start, LayoutMath.SideBottom, 0, 1243, 16.0 / 9, Full.W, Full.H, 10);
+        Near(607.5, whole.H); // cerca de 16:9 se pega: el juego completo
+        var top = LayoutMath.ResizeFromSide(start, LayoutMath.SideTop, 0, 800, 0, Full.W, Full.H, 0);
+        Near(800, top.Y); Near(1920, top.Bottom);
+        var left = LayoutMath.ResizeFromSide(start, LayoutMath.SideLeft, 300, 0, 0, Full.W, Full.H, 0);
+        Near(300, left.X); Near(1080, left.Right); Near(1280, left.H);
+        var tiny = LayoutMath.ResizeFromSide(start, LayoutMath.SideRight, -500, 0, 0, Full.W, Full.H, 0, minSize: 24);
+        Near(24, tiny.W); Near(0, tiny.X);
+        var limited = LayoutMath.ResizeFromSide(start, LayoutMath.SideBottom, 0, 1900, 0, Full.W, Full.H, 0, max: 1700);
+        Near(1700, limited.Bottom);
+    }
+
+    [Fact]
+    public void Camera_frame_follows_the_camera_and_hides_without_it()
+    {
+        var src = GameAndCamera();
+        var marco = new SourceConfig { Id = "marco", Kind = SourceKind.Image, Transform = src[0].Transform!.Clone() };
+        var logo = new SourceConfig { Id = "logo", Kind = SourceKind.Image, Transform = new SourceTransform { X = 0.02, Y = 0.02, W = 0.1, H = 0.1 } };
+        src.Insert(0, marco); src.Insert(0, logo);
+        var l = VerticalMath.Build(VerticalTemplate.CameraGamePanel, src);
+        Assert.Equal("cam", l.Get("marco")!.FrameOf);
+        Assert.Null(l.Get("logo")!.FrameOf);
+        Near(640, VerticalMath.RegionPx(l.Get("marco")!).H, 0.5);
+        Assert.Equal(VerticalTemplate.CameraGamePanel, VerticalMath.Match(l, src));
+        var only = VerticalMath.Build(VerticalTemplate.GameOnly, src, l);
+        Assert.False(only.Get("marco")!.Visible);
+        Assert.True(VerticalMath.Build(VerticalTemplate.CameraTop, src, only).Get("marco")!.Visible);
+        // Un marco que se agrega después entra donde está la cámara, no encima de otra cosa ni escondido.
+        var later = GameAndCamera();
+        var l2 = VerticalMath.Build(VerticalTemplate.CameraGamePanel, later);
+        l2.Get("cam")!.Transform = new SourceTransform { X = 0.1, Y = 0.1, W = 0.5, H = 0.2 };
+        later.Insert(0, marco);
+        Assert.True(VerticalMath.Sync(l2, later));
+        Near(0.1, l2.Get("marco")!.Transform!.X);
+        Assert.True(l2.Get("marco")!.Visible);
+        // Sin la cámara queda como una imagen normal.
+        later.RemoveAll(s => s.Id == "cam");
+        VerticalMath.Sync(l2, later);
+        Assert.Null(l2.Get("marco")!.FrameOf);
     }
 
     [Fact]
@@ -244,6 +342,66 @@ public class VerticalTests
         Near(0.5, l.Items[0].FocusX);
         Near(1, l.Items[0].FocusY);
     }
+
+    static SourceConfig MapCrop(string shape = GameCrop.Square)
+    {
+        var c = new SourceConfig { Id = "mapa", Kind = SourceKind.Crop, Name = "Mapa" };
+        GameCrop.Set(c, "juego", new CropRegion(0.01, 0.02, 0.2, 0.2 * 16 / 9), shape, 16.0 / 9.0);
+        return c;
+    }
+
+    [Fact]
+    public void Game_map_goes_in_the_free_panel_and_stays_where_it_was_left()
+    {
+        var src = GameAndCamera();
+        var l = VerticalMath.Build(VerticalTemplate.CameraGamePanel, src);
+        src.Insert(0, MapCrop());
+        Assert.True(VerticalMath.Sync(l, src));
+        var map = l.Get("mapa")!;
+        var r = VerticalMath.RegionPx(map);
+        Assert.True(map.Visible);
+        Assert.False(map.Fill);
+        Near(1, r.W / r.H, 0.01);
+        Assert.True(r.Y >= VerticalMath.RegionPx(l.Get("juego")!).Bottom && r.Bottom <= 1920);
+        // El mapa nunca pasa por el juego ni por la cámara.
+        Assert.Equal("juego", VerticalMath.FindGame(src, VerticalMath.FindCamera(src))!.Id);
+        // Se deja en otro sitio: cambiar de plantilla no lo mueve.
+        map.Transform = SourceTransform.FromCanvas(new LayoutRect(700, 100, 300, 300), 1080, 1920);
+        var other = VerticalMath.RegionPx(VerticalMath.Build(VerticalTemplate.Split, src, l).Get("mapa")!);
+        Near(700, other.X, 0.5); Near(300, other.W, 0.5);
+        // Círculo = el estilo «Círculo».
+        Assert.True(VerticalMath.Build(VerticalTemplate.CameraTop, new List<SourceConfig> { MapCrop(GameCrop.Circle), src[1], src[2] }).Get("mapa")!.Style!.IsCircle);
+    }
+
+    [Fact]
+    public void Crop_frame_stays_inside_the_game_and_square_means_square_in_pixels()
+    {
+        const double a = 16.0 / 9.0;
+        var sq = GameCrop.Draw(0.1, 0.1, 0.3, 0.2, locked: true, a);
+        Near(sq.W * 1920, sq.H * 1080, 0.5);
+        Near(0.1, sq.X);
+        // Hacia arriba y a la izquierda, pegado a la orilla: se queda adentro y cuadrado.
+        var corner = GameCrop.Draw(0.1, 0.1, -1, -1, locked: true, a);
+        Assert.True(corner.X >= 0 && corner.Y >= 0);
+        Near(corner.W * 1920, corner.H * 1080, 0.5);
+        var free = GameCrop.Draw(0.5, 0.5, 0.2, 0.9, locked: false, a);
+        Near(0.2, free.X); Near(0.3, free.W); Near(0.5, free.Y); Near(0.4, free.H);
+        var moved = GameCrop.Move(free, 5, -5);
+        Near(1, moved.X + moved.W); Near(0, moved.Y); Near(0.3, moved.W);
+        var tall = GameCrop.Reshape(sq, GameCrop.Tall, a);
+        Near(0.75, tall.W * 1920 / (tall.H * 1080), 0.01);
+        // Ida y vuelta por lo guardado.
+        var c = MapCrop(GameCrop.Circle);
+        Assert.Equal(GameCrop.Circle, GameCrop.ShapeOf(c));
+        Assert.Equal("juego", GameCrop.TargetOf(c));
+        Near(0.2, GameCrop.RegionOf(c).W);
+        Near(1, GameCrop.AspectOf(c), 0.01);
+        // Otra proporción: mismo centro y sin salirse.
+        var re = SourceTransformPx(VerticalMath.Reaspect(new LayoutRect(400, 800, 200, 200), 4));
+        Near(500, re.CenterX, 0.5); Near(900, re.CenterY, 0.5); Near(4, re.W / re.H, 0.01);
+    }
+
+    static LayoutRect SourceTransformPx(SourceTransform t) => t.ToCanvas(1080, 1920);
 
     [Fact]
     public void Game_is_what_the_audience_sees_and_big_extras_start_hidden()

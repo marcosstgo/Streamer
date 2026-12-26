@@ -393,6 +393,18 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern IntPtr gs_texrender_get_texture(IntPtr texrender);
     [DllImport(Lib)] public static extern void gs_clear(uint flags, float* color, float depth, byte stencil);
 
+    // --- Recorte de una fuente (el mapa del juego): dibujarla en una textura del tamaño del pedazo ---
+    public const int OBS_EFFECT_DEFAULT = 0;
+    [DllImport(Lib)] public static extern void gs_texrender_reset(IntPtr texrender);
+    [DllImport(Lib)] public static extern IntPtr obs_get_base_effect(int effect);
+    [DllImport(Lib)] public static extern void gs_effect_set_texture(IntPtr param, IntPtr tex);
+    [DllImport(Lib)] public static extern void gs_effect_set_texture_srgb(IntPtr param, IntPtr tex);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_set_linear_srgb([MarshalAs(UnmanagedType.U1)] bool linear);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_get_linear_srgb();
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_framebuffer_srgb_enabled();
+    [DllImport(Lib)] public static extern void gs_enable_framebuffer_srgb([MarshalAs(UnmanagedType.U1)] bool enable);
+    [DllImport(Lib)] public static extern void gs_reset_blend_state();
+
     // --- Registro: base_set_log_handler(handler, param). El mensaje llega como printf + va_list. ---
     [DllImport(Lib)] public static extern void base_set_log_handler(delegate* unmanaged[Cdecl]<int, byte*, IntPtr, IntPtr, void> handler, IntPtr param);
 

@@ -254,7 +254,7 @@ public sealed partial class StudioViewModel
     {
         foreach (var s in SelectedScene?.Sources ?? new())
         {
-            if (!s.Config.Visible || s.Obs == null || !IsVisual(s.Config)) continue;
+            if (!s.Config.Visible || s.Obs == null || !IsVisual(s.Config) || GameCrop.Is(s.Config)) continue;
             var (w, h) = SourceSize(s);
             if (w <= 0 || h <= 0) continue;
             if (VisibleRect(s).Contains(x, y)) return s;

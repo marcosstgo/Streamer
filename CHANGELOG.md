@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin publicar (Streamer Pro 4)
+
+### Nuevo
+- **Vertical con tres franjas**: plantilla nueva con la cámara arriba, el juego completo en el medio y espacio abajo para un
+  panel. Es la de fábrica en las escenas nuevas; las que ya tienes no cambian.
+- **El cuadro del vertical se maneja a mano**: arrastrar mueve el cuadro, las orillas lo estiran sin deformar la imagen y la
+  línea entre la cámara y el juego mueve los dos. Botones «Arrastrar mueve», «Verla entera / Llenar el cuadro» y «Pegar a
+  la cámara» (un marco que se mueve con ella).
+- **Mapa del juego en el vertical**: se escoge un pedazo del juego con un marco (rectángulo, cuadrado, vertical o círculo) y
+  se pone aparte donde quieras. Sirve también para la vida, las balas o el marcador. No captura el juego dos veces.
+
 ## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
 
 ### Nuevo

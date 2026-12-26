@@ -458,6 +458,41 @@ public static class LayoutMath
         return new LayoutRect(x, y, w, h);
     }
 
+    /// <summary>Lados que se arrastran (después de las esquinas 0..3 y de «adentro», 4).</summary>
+    public const int SideTop = 5, SideRight = 6, SideBottom = 7, SideLeft = 8;
+
+    /// <summary>El medio de un lado (donde va su tirador).</summary>
+    public static (double X, double Y) SideCenter(LayoutRect r, int side) => side switch
+    {
+        SideTop => (r.CenterX, r.Y),
+        SideRight => (r.Right, r.CenterY),
+        SideBottom => (r.CenterX, r.Bottom),
+        _ => (r.X, r.CenterY),
+    };
+
+    /// <summary>
+    /// Cambiar solo el ancho o solo el alto arrastrando un lado: el lado opuesto se queda quieto. Se pega a los bordes y al
+    /// centro del lienzo, y al tamaño donde la fuente se ve entera (<paramref name="contentAspect"/>, ancho/alto; 0 = no se
+    /// sabe). <paramref name="min"/> y <paramref name="max"/> limitan hasta dónde llega el lado.
+    /// </summary>
+    public static LayoutRect ResizeFromSide(LayoutRect start, int side, double px, double py, double contentAspect,
+        double canvasW, double canvasH, double threshold, double minSize = 16,
+        double min = double.NegativeInfinity, double max = double.PositiveInfinity)
+    {
+        bool vertical = side is SideTop or SideBottom;           // cambia el alto
+        double size = vertical ? canvasH : canvasW;
+        double whole = contentAspect > 0 ? (vertical ? start.W / contentAspect : start.H * contentAspect) : 0;
+        bool far = side is SideBottom or SideRight;              // se arrastra la orilla de abajo o de la derecha
+        double anchor = vertical ? (far ? start.Y : start.Bottom) : (far ? start.X : start.Right);
+        double v = vertical ? py : px;
+        double whereWhole = far ? anchor + whole : anchor - whole;
+        v = SnapValue(v, whole > 0 ? new[] { whereWhole, 0, size, size / 2 } : new[] { 0, size, size / 2 }, threshold);
+        if (min <= max) v = Math.Clamp(v, min, max);
+        v = far ? Math.Max(v, anchor + minSize) : Math.Min(v, anchor - minSize);
+        double lo = Math.Min(v, anchor), len = Math.Abs(v - anchor);
+        return vertical ? new LayoutRect(start.X, lo, start.W, len) : new LayoutRect(lo, start.Y, len, start.H);
+    }
+
     static double SnapValue(double v, double[] targets, double threshold)
     {
         foreach (var t in targets) if (Math.Abs(v - t) <= threshold) return t;
