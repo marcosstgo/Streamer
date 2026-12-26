@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/sp4/ui-en-vivo.webp" alt="Streamer Pro 4 en vivo: Battlefield en horizontal y vertical a la vez, con la cámara encima" width="900"/>
+  <img src="https://corillo.live/streamer-pro/v4/github/sp4-anuncio.webp" alt="Streamer Pro 4 en acción: horizontal y vertical a la vez, y la cámara cambiando de estilo en dos clics" width="900"/>
 </p>
 
 <h1 align="center">Streamer Pro 4</h1>
@@ -40,16 +40,25 @@ más común (cámara con estilo, vertical, clips, color) listo con un clic.
 | 🎙 **Audio claro** | El juego baja solo cuando hablas y el ruido del micrófono se va. Todo viene apagado: tú decides. |
 | 📶 **El bitrate ideal para tu internet** | Antes de salir, mide tu conexión y te dice qué calidad aguanta sin que se trabe. |
 | 🔄 **Se actualiza con un clic** | Te avisa cuando hay versión nueva y se pone al día sin tocar tus escenas. Nunca mientras estás en vivo. |
+| 🎛 **Control desde el Stream Deck** | Sal en vivo, cambia de escena y guarda clips con un botón. El plugin viene en la descarga. |
 | 🛡 **Juegos con anti-trampas** | Si un juego no deja capturarse (como Roblox), te avisa y lo cambia a «Ventana» con un botón. |
 
 Sale a **Corillo, Twitch, YouTube, Kick, Facebook, TikTok** o a cualquier servidor RTMP o RTMPS.
 
 <p align="center">
-  <img src="docs/sp4/estilo.png" alt="Panel de estilo de la cámara: limpia, redondeada, círculo o con borde, con sombra" height="420"/>
+  <img src="https://corillo.live/streamer-pro/v4/github/sp4-horizontal-y-vertical.webp" alt="Horizontal y vertical a la vez: el juego con la cámara en 16:9 y en 9:16 en la misma pantalla" width="880"/>
+</p>
+
+<p align="center">
+  <img src="https://corillo.live/streamer-pro/v4/github/sp4-camara-con-estilo.webp" alt="Panel de estilo: la cámara con borde anaranjado y sombra sobre el juego" width="436"/>
   &nbsp;
-  <img src="docs/sp4/grabar.webp" alt="Panel de transmisión: salir en vivo, grabar y guardar clip, con bitrate y CPU" height="420"/>
+  <img src="https://corillo.live/streamer-pro/v4/github/sp4-vertical.webp" alt="Solo vertical 9:16: la cámara arriba y el juego abajo, listo para TikTok" width="436"/>
+</p>
+
+<p align="center">
+  <img src="https://corillo.live/streamer-pro/v4/github/sp4-plataformas.webp" alt="Ajustes: escoge tu plataforma y pega tu clave" width="436"/>
   &nbsp;
-  <img src="docs/sp4/lienzo-v.webp" alt="Vista previa del lienzo vertical 9:16 con la cámara arriba y el juego abajo" height="420"/>
+  <img src="https://corillo.live/streamer-pro/v4/github/sp4-stream-deck.webp" alt="Ajustes: control desde el Stream Deck" width="436"/>
 </p>
 
 <p align="center">
