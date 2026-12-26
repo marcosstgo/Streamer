@@ -268,9 +268,10 @@ public partial class MainWindow
     /// <summary>La fila de botones del vertical: qué se mueve, llenar o entera, el marco de la cámara y el mapa.</summary>
     void SyncVerticalActions(SourceVM? s)
     {
-        AccionesV.Visibility = _vm.VerticalActive ? Visibility.Visible : Visibility.Collapsed;
-        if (!_vm.VerticalActive) return;
         static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        // La fila está siempre que haya vertical: si saliera al tocarlo, la vista previa brincaría bajo el ratón.
+        AccionesV.Visibility = Show(_vm.VerticalCanvasExists);
+        if (!_vm.VerticalActive) s = null;
         BotonMoverV.Visibility = Show(s != null && _vm.VerticalPansCrop(s));
         BotonMoverV.SetResourceReference(ContentProperty, _vm.VerticalDragsImage ? "s.v.mover.imagen" : "s.v.mover.cuadro");
         BotonLlenarV.Visibility = Show(s != null && _vm.VerticalCanFill(s));

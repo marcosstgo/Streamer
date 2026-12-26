@@ -107,6 +107,8 @@ public sealed partial class AutoTest
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
         Shot("01-estudio.png");
 
+        if (_o.VerticalOnly) { await CheckVerticalOnly(); return _failures.Count == 0 ? 0 : 4; }
+
         // Sin nivel de blanco, en un monitor HDR la vista previa sale toda negra (PC de Adrián, beta 8).
         float blanco = _vm.Engine!.SdrWhiteLevel();
         _result["blanco_sdr_nits"] = blanco;

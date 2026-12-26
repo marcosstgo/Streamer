@@ -90,6 +90,20 @@ public sealed partial class AutoTest
         }
     }
 
+    /// <summary>--solo-vertical: para probar en una PC sin salir en vivo (una «cámara» de video y el video de «juego»).</summary>
+    async Task CheckVerticalOnly()
+    {
+        var cfg = new SourceConfig
+        {
+            Kind = SourceKind.Media, Name = AutoTestNames.Camera, Muted = true,
+            Settings = { ["local_file"] = Path.GetFullPath(_o.CameraVideoPath ?? _o.VideoPath ?? ""), ["looping"] = "true" },
+        };
+        CameraDefaults.Apply(cfg, 1280, 720);
+        _vm.AddSource(cfg);
+        await Task.Delay(2000);
+        await CheckVertical();
+    }
+
     /// <summary>El cuadro a mano: la línea entre franjas, un lado, moverlo sin teclas y «Verla entera» / «Llenar».</summary>
     async Task CheckFreeFrame(ObsCanvas vc, SourceVM? cam, SourceVM game, Dictionary<string, object> r)
     {
@@ -190,7 +204,8 @@ public sealed partial class AutoTest
         try
         {
             // ---- 0. El audio del video en «Horizontal» (la referencia)
-            var (audioH, _) = await MeasureVideoAudio("horizontal", r);
+            // (Con --solo-vertical no: no hay nada en vivo con qué compararlo.)
+            var audioH = _o.VerticalOnly ? 0 : (await MeasureVideoAudio("horizontal", r)).Item1;
             if (audioH < -45) _failures.Add($"audio del video: en «Horizontal» no se oye el video ({audioH} dBFS): la prueba no sirve");
 
             // ---- 1. «Horizontal + Vertical»: el lienzo nace con la plantilla de fábrica
@@ -224,7 +239,7 @@ public sealed partial class AutoTest
             if (cam != null && _vm.HasVerticalStyleFilter(cam)) _failures.Add("vertical: la cámara heredó el estilo del horizontal");
             Shot("60-formato-ambos.png");
             // Con los dos, el audio sale una vez (el lienzo vertical no mezcla): igual que en «Horizontal», no 6 dB más.
-            var (audioB, _) = await MeasureVideoAudio("ambos", r);
+            var audioB = _o.VerticalOnly ? audioH : (await MeasureVideoAudio("ambos", r)).Item1;
             if (Math.Abs(audioB - audioH) > 1.5) _failures.Add($"audio del video: en «Horizontal + Vertical» va a {audioB} dBFS y en «Horizontal» a {audioH} (¿doble o perdido?)");
             // Vista previa apagada: las dos vistas nativas se esconden (si no, la vertical tapa «Vista previa apagada»).
             _vm.PreviewOn = false;
@@ -313,6 +328,7 @@ public sealed partial class AutoTest
                 var (cx, cy) = ed.CanvasToScreen(region.CenterX, region.CenterY);
                 ed.SimulateClick(cx, cy);
                 await Task.Delay(300);
+                if (ed.CanvasToScreen(region.CenterX, region.CenterY) != (cx, cy)) _failures.Add("vertical: al tocarlo la vista previa brincó bajo el ratón");
                 r["activo_tras_clic"] = _vm.ActiveCanvas.ToString();
                 r["escogida_tras_clic"] = _vm.SelectedSource?.Name ?? "";
                 if (_vm.ActiveCanvas != CanvasKind.Vertical) _failures.Add("vertical: el clic no hizo activo el lienzo vertical");
@@ -358,6 +374,7 @@ public sealed partial class AutoTest
             await Task.Delay(600);
             Shot(settings, "64b-ajustes-vertical-tiktok.png");
             settings.Close(); // sin guardar
+            if (_o.VerticalOnly) return;
 
             // ---- 5. En vivo los dos a la vez
             var startV = DateTime.Now;

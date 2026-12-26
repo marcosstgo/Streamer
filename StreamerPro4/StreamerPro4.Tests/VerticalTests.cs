@@ -399,6 +399,9 @@ public class VerticalTests
         // Otra proporción: mismo centro y sin salirse.
         var re = SourceTransformPx(VerticalMath.Reaspect(new LayoutRect(400, 800, 200, 200), 4));
         Near(500, re.CenterX, 0.5); Near(900, re.CenterY, 0.5); Near(4, re.W / re.H, 0.01);
+        // De ancho a cuadrado no crece a lo alto.
+        var sqr = SourceTransformPx(VerticalMath.Reaspect(new LayoutRect(80, 1286, 922, 518), 1));
+        Near(518, sqr.H, 0.5); Near(518, sqr.W, 0.5);
     }
 
     static LayoutRect SourceTransformPx(SourceTransform t) => t.ToCanvas(1080, 1920);

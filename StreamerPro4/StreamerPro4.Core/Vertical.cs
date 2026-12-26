@@ -198,11 +198,11 @@ public static class VerticalMath
         return SourceTransform.FromCanvas(LayoutMath.Fit(box, aspect), Width, Height);
     }
 
-    /// <summary>El recuadro con otra proporción: mismo centro y más o menos el mismo tamaño, sin salirse del lienzo.</summary>
+    /// <summary>El recuadro con otra proporción: mismo centro y más o menos el mismo tamaño, sin crecer a lo alto (taparía la franja de arriba) ni salirse del lienzo.</summary>
     public static SourceTransform Reaspect(LayoutRect r, double aspect)
     {
         double area = Math.Max(1, r.W * r.H), w = Math.Sqrt(area * aspect), h = w / aspect;
-        double k = Math.Min(1, Math.Min(Width / w, Height / h));
+        double k = Math.Min(1, Math.Min(Width / w, Math.Min(Height, Math.Max(1, r.H)) / h));
         w *= k; h *= k;
         double x = Math.Clamp(r.CenterX - w / 2, 0, Width - w), y = Math.Clamp(r.CenterY - h / 2, 0, Height - h);
         return SourceTransform.FromCanvas(new LayoutRect(x, y, w, h), Width, Height);
