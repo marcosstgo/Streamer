@@ -268,7 +268,7 @@ function build() {
     const nom = el('div', 'abs titulo', e, 'STREAMER PRO <span style="color:var(--n)">4</span>');
     const pal = [['GRATIS', T.L7 + 1.54], ['EN ESPAÑOL', T.L7 + 2.14], ['HECHO EN PR', T.L7 + 3.6]].map(([n, at]) => { const d = el('div', 'abs chip', e, n); css(d, { background: 'rgba(255,255,255,.06)', border: '2px solid rgba(255,255,255,.14)', fontSize: V ? 54 : 46 }); d._at = at; return d; });
     const url = el('div', 'abs chip', e, 'corillo.live'); css(url, { background: 'linear-gradient(90deg,var(--n2),var(--n))', fontSize: V ? 76 : 80, color: '#fff', padding: '.3em 1em' });
-    const sub = el('div', 'abs', e, 'Descárgalo gratis · Windows 10 y 11'); sub.dataset.safe = 'texto'; css(sub, { color: 'var(--t2)', fontWeight: 500, fontSize: V ? 40 : 34, width: W, textAlign: 'center', left: 0 });
+    const sub = el('div', 'abs', e, V ? 'Con el motor de OBS Studio<br>Gratis · Windows 10 y 11' : 'Con el motor de OBS Studio · Gratis · Windows 10 y 11'); sub.dataset.safe = 'texto'; css(sub, { color: 'var(--t2)', fontWeight: 500, fontSize: V ? 40 : 34, width: W, textAlign: 'center', left: 0 });
     S.push({ e, a: ESC[6][0], b: ESC[6][1], f(t) {
       const lt = t - T.L7; const cx = CXZ(), cy = V ? 470 : 300;
       const ls = (V ? 300 : 250) * back(P(lt, -.15, .35));
@@ -283,7 +283,7 @@ function build() {
         else { css(d, { left: x, top: cy + 300, opacity: k, transform: `scale(${back(k)})` }); x += ws[i] + gap; } });
       const ku = back(P(t, T.L7 + 5.0, T.L7 + 5.45)); const uw = url.offsetWidth;
       css(url, { left: cx - uw / 2, top: V ? cy + 540 : cy + 430, opacity: P(t, T.L7 + 5.0, T.L7 + 5.15), transform: `scale(${ku})` });
-      const ks = P(t, T.L7 + 5.6, T.L7 + 6.0); css(sub, V ? { left: ZONA.x0, width: ZONA.x1 - ZONA.x0, top: cy + 690, opacity: ks } : { top: cy + 590, opacity: ks });
+      const ks = P(t, T.L7 + 5.6, T.L7 + 6.0); css(sub, V ? { left: ZONA.x0, width: ZONA.x1 - ZONA.x0, top: cy + 670, opacity: ks, lineHeight: '1.3' } : { top: cy + 590, opacity: ks });
       e.style.opacity = 1 - P(t, T.FIN - .5, T.FIN);
     } });
   }
