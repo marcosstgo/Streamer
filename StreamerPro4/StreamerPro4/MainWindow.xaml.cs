@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     int _previewW, _previewH;
     readonly Stopwatch _frameClock = Stopwatch.StartNew();
     double _lastFrame;
-    bool _closingDone;
+    bool _closing, _closingDone;
     readonly UpdateCoordinator _updates;
 
     public StudioViewModel Studio => _vm;
@@ -406,13 +406,24 @@ public partial class MainWindow : Window
     async void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_closingDone) return;
+        // Ya se está cerrando (otro clic en la X, Alt+F4 o «Cerrar ventana» en la barra de tareas): el primero termina.
+        // Antes el segundo apagaba el motor mientras el primero aún paraba la transmisión.
+        if (_closing) { e.Cancel = true; return; }
         if (_vm.IsLive && !_vm.Options.StudioAutoTest && !Confirm(L.T("s.confirmar.cerrarenvivo"))) { e.Cancel = true; return; }
         e.Cancel = true;
+        _closing = true;
         IsEnabled = false;
         SaveBounds();
         CompositionTarget.Rendering -= OnFrame;
         await DisposeRemoteAsync(); // el control local primero: que nadie mande comandos mientras se cierra
-        if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
+        try
+        {
+            if (_vm.IsLive || _vm.LiveState == LiveState.Connecting) await _vm.StopLiveAsync();
+            // TERMINAR justo antes de cerrar: esperar a que esa parada acabe (hasta 15 s) antes de apagar el motor.
+            await Task.WhenAny(_vm.CurrentStop, Task.Delay(15000));
+        }
+        // Si algo falla al terminar, la app se cierra igual (antes la ventana se quedaba apagada y sin cerrar).
+        catch (Exception ex) { AppLog.Error("al cerrar (terminar la transmisión)", ex); }
         _vm.Dispose();
         _closingDone = true;
         // Fuera del evento Closing (si no hubo await, seguimos dentro y Close() lanzaría).

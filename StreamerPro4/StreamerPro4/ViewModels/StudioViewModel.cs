@@ -956,13 +956,22 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    public async Task StopLiveAsync()
+    Task _stopTask = Task.CompletedTask;
+
+    /// <summary>La parada en curso (TERMINAR): al cerrar la app se espera a que acabe antes de apagar el motor.</summary>
+    public Task CurrentStop => _stopTask;
+
+    public Task StopLiveAsync()
     {
-        if (_stream == null || LiveState is LiveState.Idle or LiveState.Stopping) return;
+        if (_stream is not { } stream || LiveState is LiveState.Idle or LiveState.Stopping) return Task.CompletedTask;
+        return _stopTask = StopLiveCoreAsync(stream);
+    }
+
+    async Task StopLiveCoreAsync(ObsStream stream)
+    {
         LiveState = LiveState.Stopping;
         _liveSession++;
         _primaryRescueBusy = false;
-        var stream = _stream;
         var statsFrom = StatsStream(stream);
         var stats = await Task.Run(statsFrom.GetStats);
         var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
