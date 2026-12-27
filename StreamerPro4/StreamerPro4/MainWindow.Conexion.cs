@@ -19,6 +19,8 @@ public partial class MainWindow
         string today = DateTime.Now.ToString("yyyy-MM-dd");
         if (_vm.Options.StudioAutoTest || _vm.IsLive || s.ConnectionTestedOn != null || s.ConnectionHintDay == today
             || _vm.Format == OutputFormat.Vertical || _vm.Engine == null) return false;
+        // Con todos los destinos apagados no se prueba ninguno: SALIR EN VIVO dice que hay que prender uno.
+        if (_vm.HorizontalMain is not { } main) return false;
         s.ConnectionHintDay = today;
         _vm.Store.SaveSettings(s);
         var ask = new PromptWindow(L.T("s.red.sugerir"), null) { Owner = this };
@@ -31,7 +33,6 @@ public partial class MainWindow
         }
         if (ask.ShowDialog() != true) return false;
 
-        var main = _vm.HorizontalMain ?? s;
         var platform = Platforms.Get(main.Platform) ?? Platforms.Detect(main.ServerUrl);
         var (server, channel) = Platforms.Resolve(main);
         var w = new ConnectionTestWindow(_vm, platform, server, channel, _vm.CurrentKey(), s.BitrateKbps) { Owner = this };
