@@ -189,7 +189,7 @@ public partial class StudioViewModel
     {
         if (Matches(cur, rec, clips) && !WrongEncoder(cur, vertical)) return cur;
         // PARAR GRABACIÓN con los clips prendidos: se cierra el archivo y el búfer sigue sin perder lo guardado.
-        if (cur is { FilePath: not null, ClipsOn: true, Paused: false } && !rec && clips && cur.SharesEncoder == (StreamFor(vertical) != null))
+        if (cur is { FilePath: not null, ClipsOn: true } && !rec && clips && cur.SharesEncoder == (StreamFor(vertical) != null))
         {
             await FinishRecorderAsync(cur, vertical, keepClips: true);
             return cur;

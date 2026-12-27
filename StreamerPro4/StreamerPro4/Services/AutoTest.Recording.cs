@@ -214,6 +214,16 @@ public sealed partial class AutoTest
             if (_vm.RecordingOn || !_vm.ClipsOn) _failures.Add("replay: PARAR GRABACIÓN lo apagó");
             // Lo de antes de PARAR sigue en el búfer: un clip pedido enseguida trae varios segundos.
             await SaveBothClips(r, "clips_al_parar", 12);
+            // Lo mismo con la grabación en pausa: PARAR no vacía el búfer y los clips siguen corriendo.
+            await _vm.ToggleRecordAsync();
+            await Task.Delay(3000);
+            if (await _vm.SetRecordingPausedAsync(true) is { } perr) _failures.Add("replay: pausar: " + perr.Message);
+            await Task.Delay(2000);
+            r["en_pausa"] = _vm.RecordingPaused;
+            if (!_vm.RecordingPaused) _failures.Add("replay: la grabación no quedó en pausa");
+            await _vm.ToggleRecordAsync();
+            await Task.Delay(1500);
+            await SaveBothClips(r, "clips_al_parar_en_pausa", 12);
             if (_o.ReplayOnly) await ReplayAcrossLive(r);
             await _vm.ToggleReplayAsync();
             await Task.Delay(500);

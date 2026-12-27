@@ -274,6 +274,8 @@ public sealed unsafe class ObsRecorder : IDisposable
         string? file = FilePath;
         if (_record != IntPtr.Zero)
         {
+            // En pausa el codificador está parado, y el búfer de clips vive de él: se reanuda antes de cerrar el archivo.
+            if (obs_output_paused(_record)) obs_output_pause(_record, false);
             obs_output_stop(_record);
             for (int i = 0; i < 100 && obs_output_active(_record); i++) Thread.Sleep(100);
             ReleaseRecord();
