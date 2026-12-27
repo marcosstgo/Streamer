@@ -349,11 +349,11 @@ public sealed unsafe class ObsRecorder : IDisposable
             obs_output_get_total_frames(o), obs_output_get_frames_dropped(o));
     });
 
-    public string? ReadLastError(bool clips = false)
+    public string? ReadLastError(bool clips = false) => _engine.Invoke(() =>
     {
-        IntPtr o = clips ? _replay : _record;
-        return o == IntPtr.Zero ? LastError : _engine.Invoke(() => Str(obs_output_get_last_error(o)) ?? LastError);
-    }
+        IntPtr o = clips ? _replay : _record; // en el hilo del motor: nadie la suelta mientras se lee
+        return o == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(o)) ?? LastError;
+    });
 
     /// <summary>Termina la grabación (cierra el MP4) y apaga los clips. Espera hasta 10 s a que libobs cierre.</summary>
     public void Stop() => _engine.InvokeIfAlive(StopCore);

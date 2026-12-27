@@ -13,6 +13,8 @@
   cambiaba todas las escenas por las de fábrica. Protege de esta versión en adelante: la beta 11 y las anteriores siguen igual.
 - Las copias de seguridad de un archivo que no se entiende llevan fecha y no se pisan (`escenas.json.danado-AAAAMMDD-HHMMSS`).
 - Las copias de prueba guardan en su propia carpeta (`%APPDATA%\StreamerPro4-prueba`), con una copia de tus ajustes la primera vez.
+- **La app ya no se cierra de golpe al reconectar**: si la conexión cifrada con Corillo fallaba al salir en vivo, o la tarjeta
+  fallaba transmitiendo, leer las estadísticas en ese instante podía cerrar la app. Pasaba pocas veces y venía de betas anteriores.
 - El aviso «va con x264» ya no sale dos veces cuando la conexión cifrada falla y se reintenta.
 - La galería de LUTs ya no despierta la interfaz 66 veces por segundo mientras está abierta.
 

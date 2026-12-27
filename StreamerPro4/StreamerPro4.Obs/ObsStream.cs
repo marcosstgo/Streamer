@@ -193,11 +193,16 @@ public sealed unsafe class ObsStream : IDisposable
 
     public StreamStats GetStats()
     {
-        var o = _output;
-        if (o == IntPtr.Zero) return default;
-        return _engine.Invoke(() => _output == IntPtr.Zero ? default : new StreamStats(
-            obs_output_active(o), obs_output_reconnecting(o), obs_output_get_total_bytes(o),
-            obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o)));
+        if (_output == IntPtr.Zero) return default;
+        // La salida se lee ya en el hilo del motor: mientras se esperaba el turno, un reintento (Start) pudo soltar la de
+        // antes y poner otra. Con la de antes, libobs leía memoria liberada y la app se cerraba de golpe.
+        return _engine.Invoke(() =>
+        {
+            var o = _output;
+            return o == IntPtr.Zero ? default : new StreamStats(
+                obs_output_active(o), obs_output_reconnecting(o), obs_output_get_total_bytes(o),
+                obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o));
+        });
     }
 
     /// <summary>

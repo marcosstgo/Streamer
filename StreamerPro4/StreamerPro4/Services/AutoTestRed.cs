@@ -59,6 +59,7 @@ public sealed class AutoTestRed
 
         // ---------------- Interfaz: botón en Ajustes, ventana con resultado y sugerencia antes de salir ----------------
         await Screens();
+        await StatsWhileRestarting(engine);
 
         // ---------------- A) prueba de conexión ----------------
         string key = Environment.GetEnvironmentVariable("CORILLO_PRUEBAS_KEY") ?? "";
@@ -126,6 +127,28 @@ public sealed class AutoTestRed
         // ---------------- C) respaldo RTMPS → RTMP (el workflow bloquea el 1936 de salida para esta app) ----------------
         await RtmpsFallback(key);
         return 0;
+    }
+
+    /// <summary>
+    /// Leer estadísticas mientras una salida se rearma (el respaldo RTMPS → RTMP, el de x264). Hasta la beta 11 la lectura
+    /// podía usar la salida ya soltada y la app se cerraba de golpe: si vuelve a pasar, esta prueba no llega al final.
+    /// </summary>
+    async Task StatsWhileRestarting(ObsEngine engine)
+    {
+        using var stream = new ObsStream(engine);
+        var req = new StreamRequest { Server = "rtmp://127.0.0.1:9/x", StreamKey = "prueba", EncoderPreference = EncoderChoice.PrefX264, X264Preset = "ultrafast", Reconnect = false, Tag = "-r" };
+        using var cts = new CancellationTokenSource();
+        long reads = 0;
+        var readers = Enumerable.Range(0, 4).Select(_ => Task.Factory.StartNew(() =>
+        {
+            while (!cts.IsCancellationRequested) { stream.GetStats(); Interlocked.Increment(ref reads); }
+        }, TaskCreationOptions.LongRunning)).ToList();
+        int restarts = 0;
+        try { for (; restarts < 8; restarts++) await Task.Run(() => stream.Start(req)); }
+        finally { cts.Cancel(); await Task.WhenAll(readers); }
+        await Task.Run(stream.Stop);
+        _result["reintentos_con_lecturas"] = new { reintentos = restarts, lecturas = Interlocked.Read(ref reads) };
+        AppLog.Info($"Autotest reintentos: {restarts} con {reads} lecturas a la vez, sin cerrarse");
     }
 
     /// <summary>
