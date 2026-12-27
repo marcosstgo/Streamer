@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar (Streamer Pro 4)
+## [v4.0.0-beta.11] - 2026-12-27 (Streamer Pro 4, beta)
 
 ### Nuevo
 - **Anuncio en pantalla**: tu página, tus redes o un auspiciador, con tu texto, enlace, logo y colores, en cuatro estilos: franja,
@@ -38,6 +38,9 @@
   animados ya se ven (antes no salía nada).
 - **Juego que no se veía y después sí**: solo un programa a la vez puede capturar un juego. Si lo tiene otro (OBS, por
   ejemplo), ahora la app lo dice y dice cuál está abierto; al cerrarlo entra solo. Antes quedaba en negro sin explicación.
+- **Al cerrar la app se guarda el último ajuste** (estilo, color, acercar) aunque la cierres enseguida.
+- **Cerrar la app mientras termina la transmisión** ya no la deja trabada.
+- **Terminar el diagnóstico enseguida** ya no traba la app.
 
 ## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
 
