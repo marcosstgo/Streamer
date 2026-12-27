@@ -304,7 +304,7 @@ public partial class SettingsWindow : Window
         updated.MonitorDeviceName = dev.Id == AudioMonitoring.DefaultId ? AudioMonitoring.DefaultName : dev.Name;
         updated.RecordWhat = GrabarH.IsChecked == true ? Recording.Horizontal : GrabarV.IsChecked == true ? Recording.Vertical : Recording.Both;
         updated.RecordOnLive = GrabarEnVivo.IsChecked == true;
-        updated.ClipCanvas = ClipsH.IsChecked == true ? Recording.Horizontal : ClipsV.IsChecked == true ? Recording.Vertical : Recording.Off;
+        updated.ClipCanvas = ClipsH.IsChecked == true ? Recording.Horizontal : ClipsV.IsChecked == true ? Recording.Vertical : ClipsAmbos.IsChecked == true ? Recording.Both : Recording.Off;
         updated.ClipSeconds = ClipSegundos.SelectedItem is ComboBoxItem { Tag: int secs } ? secs : Recording.DefaultClipSeconds;
         updated.RecordFolder = _recordFolder;
         if (!int.TryParse(ControlPuerto.Text.Trim(), out int cport) || cport < ControlProtocol.MinPort || cport > ControlProtocol.MaxPort)
@@ -313,12 +313,14 @@ public partial class SettingsWindow : Window
             cport = _vm.Settings.RemoteControlPort;
         }
         // Tecla de marcar: vacía = sin tecla; si no se entiende o choca con la de los clips, no se guarda.
+        if (!Hotkeys.TryParse(ClipTecla.Text.Trim(), out var clipCombo)) { ShowError(L.T("s.replay.tecla.error")); return; }
+        string clipKey = updated.ClipHotkey = Hotkeys.Format(clipCombo);
         string mk = MarcadorTecla.Text.Trim();
         if (mk.Length > 0)
         {
             if (!Hotkeys.TryParse(mk, out var mkCombo)) { ShowError(L.T("s.aj.mk.error")); return; }
             mk = Hotkeys.Format(mkCombo);
-            if (string.Equals(mk, Recording.HotkeyText, StringComparison.OrdinalIgnoreCase)) { ShowError(L.F("s.aj.mk.error.clip", Recording.HotkeyText)); return; }
+            if (string.Equals(mk, clipKey, StringComparison.OrdinalIgnoreCase)) { ShowError(L.F("s.aj.mk.error.clip", clipKey)); return; }
         }
         updated.MarkerHotkey = mk;
         // Teclas de las otras acciones: vacías = sin tecla; ninguna se puede repetir (ni ser la de clips).
@@ -330,7 +332,7 @@ public partial class SettingsWindow : Window
             if (!Hotkeys.TryParse(t, out var ac)) { ShowError(L.F("s.aj.ac.error", L.T(label))); return; }
             actionKeys[action] = Hotkeys.Format(ac);
         }
-        if (Hotkeys.FindConflict(actionKeys.Values.Prepend(mk), Recording.HotkeyText) is { } clash) { ShowError(L.F("s.aj.ac.choque", clash)); return; }
+        if (Hotkeys.FindConflict(actionKeys.Values.Prepend(mk), clipKey) is { } clash) { ShowError(L.F("s.aj.ac.choque", clash)); return; }
         updated.ActionHotkeys = actionKeys;
         updated.RemoteControl = ControlRemoto.IsChecked == true;
         updated.RemoteControlPort = cport;
@@ -384,11 +386,12 @@ public partial class SettingsWindow : Window
         var s = _vm.Settings;
         (s.RecordWhat switch { Recording.Horizontal => GrabarH, Recording.Vertical => GrabarV, _ => GrabarAmbos }).IsChecked = true;
         GrabarEnVivo.IsChecked = s.RecordOnLive;
-        (s.ClipCanvas switch { Recording.Horizontal => ClipsH, Recording.Vertical => ClipsV, _ => ClipsNo }).IsChecked = true;
+        (s.ClipCanvas switch { Recording.Horizontal => ClipsH, Recording.Vertical => ClipsV, Recording.Both => ClipsAmbos, _ => ClipsNo }).IsChecked = true;
         foreach (int secs in Recording.ClipChoices)
-            ClipSegundos.Items.Add(new ComboBoxItem { Content = L.F("s.aj.rec.segundos.item", secs), Tag = secs });
+            ClipSegundos.Items.Add(new ComboBoxItem { Content = secs >= 120 ? L.F("s.replay.minutos", secs / 60) : L.F("s.aj.rec.segundos.item", secs), Tag = secs });
         ClipSegundos.SelectedIndex = Math.Max(0, Array.IndexOf(Recording.ClipChoices, s.ClipSeconds));
-        ClipsAyuda.Text = L.F("s.aj.rec.clips.ayuda", Recording.HotkeyText);
+        ClipTecla.Text = s.ClipHotkey;
+        ClipsAyuda.Text = L.F("s.aj.rec.clips.ayuda", s.ClipHotkey);
         _recordFolder = s.RecordFolder;
         CarpetaGrabar.Text = _vm.RecordFolderPath;
         // Mientras se graba no se cambia qué ni dónde (la próxima vez sí).
@@ -412,7 +415,7 @@ public partial class SettingsWindow : Window
     public void SelectRecordingForTest(string what, string clips)
     {
         (what switch { Recording.Horizontal => GrabarH, Recording.Vertical => GrabarV, _ => GrabarAmbos }).IsChecked = true;
-        (clips switch { Recording.Horizontal => ClipsH, Recording.Vertical => ClipsV, _ => ClipsNo }).IsChecked = true;
+        (clips switch { Recording.Horizontal => ClipsH, Recording.Vertical => ClipsV, Recording.Both => ClipsAmbos, _ => ClipsNo }).IsChecked = true;
     }
 
     // ================================================================ vertical

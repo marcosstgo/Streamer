@@ -36,6 +36,8 @@ public sealed class AppOptions
     public string? RealGame { get; private set; }
     /// <summary>--solo-vertical (con --autotest): el lienzo vertical, el cuadro a mano y el mapa del juego, sin transmitir ni pedir clave.</summary>
     public bool VerticalOnly { get; private set; }
+    /// <summary>Solo pruebas: nada más REPLAY.</summary>
+    public bool ReplayOnly { get; set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
     /// <summary>Canal de pruebas de Corillo por RTMPS (como sale la app de fábrica); «rtmp://media.corillo.live/pruebas» también sirve.</summary>
@@ -93,6 +95,7 @@ public sealed class AppOptions
                 case "--capas": o.OverlayDir = Next(ref i); break;
                 case "--juego-real": o.RealGame = Next(ref i); break;
                 case "--solo-vertical": o.VerticalOnly = true; break;
+                case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;

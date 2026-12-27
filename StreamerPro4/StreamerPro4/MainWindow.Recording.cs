@@ -27,6 +27,14 @@ public partial class MainWindow
 
     async void Clip_Click(object sender, RoutedEventArgs e) => await _vm.SaveClipAsync();
 
+    async void Replay_Click(object sender, RoutedEventArgs e) => await _vm.ToggleReplayAsync();
+
+    void VerClip_Click(object sender, RoutedEventArgs e) => _vm.OpenSavedClip(inFolder: false);
+
+    void CarpetaClip_Click(object sender, RoutedEventArgs e) => _vm.OpenSavedClip(inFolder: true);
+
+    void CerrarClipGuardado_Click(object sender, RoutedEventArgs e) => _vm.CloseClipSaved();
+
     async void PrenderClips_Click(object sender, RoutedEventArgs e) => await _vm.TurnOnClipsFromNoticeAsync();
 
     void CerrarAvisoClips_Click(object sender, RoutedEventArgs e) => _vm.CloseClipsOffNotice();

@@ -136,29 +136,47 @@ public sealed unsafe class ObsRecorder : IDisposable
         string how = SharesEncoder ? $"{encoderId} de la transmisión" : $"{encoderId} propio, calidad {req.Quality}";
         string size = req.Canvas == null ? "lienzo principal" : $"{req.Canvas.Width}x{req.Canvas.Height}";
 
-        if (req.FilePath != null)
-        {
-            RecordOutputId = _engine.OutputTypes.Contains("mp4_output") ? "mp4_output" : "ffmpeg_muxer";
-            IntPtr od = new ObsSettings { ["path"] = req.FilePath }.ToData();
-            _record = obs_output_create(RecordOutputId, "sp4-grabar" + tag, od, IntPtr.Zero);
-            obs_data_release(od);
-            if (_record == IntPtr.Zero) { LastError = $"no se pudo crear la salida {RecordOutputId}"; return false; }
-            obs_output_set_video_encoder(_record, _venc);
-            obs_output_set_audio_encoder(_record, _aenc, 0);
-            _recSignals = obs_output_get_signal_handler(_record);
-            if (_recSignals != IntPtr.Zero) signal_handler_connect(_recSignals, "stop", &OnRecordStop, me);
-            ObsEngine.Emit(ObsLogLevel.Info, $"[grabación{tag}] {RecordOutputId}, {how}, {size}");
-            if (!obs_output_start(_record))
-            {
-                LastError = Str(obs_output_get_last_error(_record)) ?? "no arrancó la grabación";
-                return false;
-            }
-            FilePath = req.FilePath;
-        }
-
+        if (req.FilePath != null && !StartFileCore(req, how, size)) return false;
         if (req.ClipFolder != null && !StartReplayCore(req, how, size)) return FilePath != null;
         return true;
     }
+
+    /// <summary>Abre el MP4 sobre los codificadores que ya hay.</summary>
+    bool StartFileCore(RecordRequest req, string how, string size)
+    {
+        string tag = req.Tag;
+        IntPtr me = GCHandle.ToIntPtr(_self);
+        RecordOutputId = _engine.OutputTypes.Contains("mp4_output") ? "mp4_output" : "ffmpeg_muxer";
+        IntPtr od = new ObsSettings { ["path"] = req.FilePath }.ToData();
+        _record = obs_output_create(RecordOutputId, "sp4-grabar" + tag, od, IntPtr.Zero);
+        obs_data_release(od);
+        if (_record == IntPtr.Zero) { LastError = $"no se pudo crear la salida {RecordOutputId}"; return false; }
+        obs_output_set_video_encoder(_record, _venc);
+        obs_output_set_audio_encoder(_record, _aenc, 0);
+        _recSignals = obs_output_get_signal_handler(_record);
+        if (_recSignals != IntPtr.Zero) signal_handler_connect(_recSignals, "stop", &OnRecordStop, me);
+        ObsEngine.Emit(ObsLogLevel.Info, $"[grabación{tag}] {RecordOutputId}, {how}, {size}");
+        if (!obs_output_start(_record))
+        {
+            LastError = Str(obs_output_get_last_error(_record)) ?? "no arrancó la grabación";
+            return false;
+        }
+        FilePath = req.FilePath;
+        return true;
+    }
+
+    /// <summary>
+    /// GRABAR con REPLAY prendido: abre el archivo con el mismo codificador, sin vaciar el búfer. false si no se pudo (el
+    /// motivo en <see cref="LastError"/>); los clips siguen.
+    /// </summary>
+    public bool StartRecording(RecordRequest req) => _engine.Invoke(() =>
+    {
+        if (_record != IntPtr.Zero || req.FilePath == null || _venc == IntPtr.Zero || _aenc == IntPtr.Zero || !_self.IsAllocated) { LastError = "no hay codificador"; return false; }
+        string how = SharesEncoder ? $"{EncoderId} de la transmisión" : $"{EncoderId} propio";
+        if (StartFileCore(req, how, req.Canvas == null ? "lienzo principal" : $"{req.Canvas.Width}x{req.Canvas.Height}")) return true;
+        ReleaseRecord();
+        return false;
+    });
 
     public bool ClipsOn => _replay != IntPtr.Zero;
 
@@ -247,7 +265,8 @@ public sealed unsafe class ObsRecorder : IDisposable
     });
 
     /// <summary>
-    /// Quita solo la grabación del archivo (se paró sola, p. ej. disco lleno): los clips siguen. Devuelve el archivo (lo
+    /// Termina solo la grabación del archivo (se paró sola, p. ej. disco lleno, o PARAR con REPLAY prendido): los clips
+    /// siguen. Espera hasta 10 s a que libobs cierre el MP4. Devuelve el archivo (lo
     /// que alcanzó a grabar queda: el MP4 híbrido se puede abrir).
     /// </summary>
     public string? DropRecording() => _engine.Invoke(() =>
@@ -256,10 +275,8 @@ public sealed unsafe class ObsRecorder : IDisposable
         if (_record != IntPtr.Zero)
         {
             obs_output_stop(_record);
-            if (_recSignals != IntPtr.Zero && _self.IsAllocated) signal_handler_disconnect(_recSignals, "stop", &OnRecordStop, GCHandle.ToIntPtr(_self));
-            _recSignals = IntPtr.Zero;
-            obs_output_release(_record);
-            _record = IntPtr.Zero;
+            for (int i = 0; i < 100 && obs_output_active(_record); i++) Thread.Sleep(100);
+            ReleaseRecord();
         }
         FilePath = null;
         Paused = false;
@@ -392,18 +409,21 @@ public sealed unsafe class ObsRecorder : IDisposable
         _replay = IntPtr.Zero;
     }
 
+    void ReleaseRecord()
+    {
+        if (_record == IntPtr.Zero) return;
+        if (_recSignals != IntPtr.Zero && _self.IsAllocated) signal_handler_disconnect(_recSignals, "stop", &OnRecordStop, GCHandle.ToIntPtr(_self));
+        _recSignals = IntPtr.Zero;
+        obs_output_release(_record);
+        _record = IntPtr.Zero;
+    }
+
     void ReleaseAll()
     {
         Paused = false;
         _canPause = null;
         ReleaseReplay();
-        if (_record != IntPtr.Zero)
-        {
-            if (_recSignals != IntPtr.Zero && _self.IsAllocated) signal_handler_disconnect(_recSignals, "stop", &OnRecordStop, GCHandle.ToIntPtr(_self));
-            _recSignals = IntPtr.Zero;
-            obs_output_release(_record);
-            _record = IntPtr.Zero;
-        }
+        ReleaseRecord();
         if (_venc != IntPtr.Zero) { obs_encoder_release(_venc); _venc = IntPtr.Zero; }
         if (_aenc != IntPtr.Zero) { obs_encoder_release(_aenc); _aenc = IntPtr.Zero; }
     }

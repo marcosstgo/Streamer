@@ -532,6 +532,10 @@ y después «también grabar el horizontal» y «jugar una partida sin transmiti
   botón **Guardar clip** guardan los últimos N segundos del lienzo escogido: «Clip vertical 2026-12-20 21-30-05.mp4»
   para TikTok/Reels/Shorts, «Clip horizontal …» para YouTube. La tecla se registra mientras hay clips (si otro
   programa la tiene, se avisa y queda el botón).
+- **REPLAY** (al lado de GRABAR): prende el búfer de los últimos segundos **sin transmitir ni grabar**. La tecla
+  (Ctrl+Alt+C de fábrica, se cambia en Ajustes) guarda el horizontal y el vertical a la vez, de 15 s a 5 min, y sale
+  «Clip guardado» con **Ver** y **Abrir carpeta**. GRABAR y PARAR no vacían el búfer; al salir en vivo o terminar empieza
+  de nuevo (cambia de codificador para no codificar dos veces). No se prende solo al abrir la app. Lo prueba `--solo-replay`.
 - **Clip con los clips apagados** (beta 7; antes no pasaba nada y no se sabía qué hacer): en vivo o grabando, la tecla,
   el botón **Guardar clip** (que ya se ve aunque estén apagados) o el Stream Deck sacan arriba de la vista previa el aviso
   «Los clips están apagados: este no se guardó…» con **Prender clips** (lo mismo que *Clips con tecla* en Ajustes y que

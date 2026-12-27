@@ -3,6 +3,9 @@
 ## Sin publicar (Streamer Pro 4)
 
 ### Nuevo
+- **REPLAY** al lado de GRABAR: tiene siempre listos los últimos segundos de lo que juegas, sin transmitir ni grabar. Una
+  tecla (la escoges tú) guarda el horizontal y el vertical a la vez, de 15 segundos a 5 minutos, y sale «Clip guardado» con
+  «Ver» y «Abrir carpeta». Parar la grabación ya no vacía lo que tenía guardado.
 - **Vertical con tres franjas**: plantilla nueva con la cámara arriba, el juego completo en el medio y espacio abajo para un
   panel. Es la de fábrica en las escenas nuevas; las que ya tienes no cambian.
 - **El cuadro del vertical se maneja a mano**: arrastrar mueve el cuadro, las orillas lo estiran sin deformar la imagen y la

@@ -511,6 +511,27 @@
                         </Grid>
                     </Border>
 
+                    <!-- Clip guardado (REPLAY): verlo o abrir la carpeta. Se va solo. -->
+                    <Border x:Name="AvisoClipGuardado" CornerRadius="12" Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1"
+                            Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ClipSavedVisible, Converter={StaticResource BoolVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE73E;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}" Margin="0,0,10,0"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ClipSavedText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="8,0,0,0"
+                                        Content="{DynamicResource s.replay.ver}" Click="VerClip_Click"/>
+                                <Button Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="8,0,4,0"
+                                        Content="{DynamicResource s.replay.carpeta}" Click="CarpetaClip_Click"/>
+                                <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarClipGuardado_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
                     <!-- Fuente Juego que no engancha (anti-trampas): aviso con «Cambiar a Ventana». No es ventana: no roba el foco del juego. -->
                     <Border x:Name="AvisoJuego" CornerRadius="12" Background="{StaticResource B.AvisoSuave}" BorderBrush="#55F7B23B" BorderThickness="1"
                             Padding="14,10" Margin="0,0,0,12" Visibility="{Binding GameHookNoticeVisible, Converter={StaticResource BoolVis}}">
@@ -848,7 +869,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Border x:Name="SelectorFormato" Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="9" Padding="1"
-                                        IsEnabled="{Binding CanEditVideo}" ToolTip="{DynamicResource s.formato.ayuda}" HorizontalAlignment="Left">
+                                        IsEnabled="{Binding CanEditVideo}" ToolTipService.ShowOnDisabled="True" ToolTip="{DynamicResource s.formato.ayuda}" HorizontalAlignment="Left">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="FormatoH" Style="{StaticResource Segmento}" GroupName="formato" Checked="Formato_Checked" Tag="horizontal">
                                             <StackPanel Orientation="Horizontal">
@@ -1240,8 +1261,13 @@
                             <Grid x:Name="BarraGrabar" Margin="0,8,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <Button x:Name="BotonGrabar" Style="{StaticResource BotonSecundario}" Padding="10,7" Click="Grabar_Click"
                                         ToolTip="{DynamicResource s.rec.tip}" HorizontalContentAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
@@ -1249,12 +1275,53 @@
                                         <TextBlock Text="{Binding RecordButtonText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="BotonClip" Grid.Column="1" Style="{StaticResource BotonSecundario}" Padding="10,7" Margin="8,0,0,0"
+                                <!-- REPLAY: el búfer de los últimos segundos, sin transmitir ni grabar -->
+                                <Button x:Name="BotonReplay" Grid.Column="1" Padding="10,7" Margin="8,0,0,0"
+                                        Click="Replay_Click" ToolTip="{Binding ReplayButtonTip}" HorizontalContentAlignment="Center">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ClipsOn}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{StaticResource B.AcentoClaro}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource B.AcentoClaro}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{StaticResource B.Borde}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ClipsOn}" Value="True">
+                                                            <Setter Property="Fill" Value="{StaticResource B.AcentoClaro}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding ReplayButtonText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BotonClip" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource BotonSecundario}" Padding="10,7" Margin="0,8,0,0"
                                         Click="Clip_Click" Content="{DynamicResource s.rec.clip.boton}" ToolTip="{Binding ClipButtonTip}"
                                         Visibility="{Binding ClipButtonVisible, Converter={StaticResource BoolVis}}"/>
                             </Grid>
-                            <TextBlock x:Name="TextoGrabar" Text="{Binding RecordText}" FontSize="11.5" Margin="2,6,0,0" Foreground="{StaticResource B.Vivo}"
-                                       FontWeight="SemiBold" Visibility="{Binding RecordStatusVisible, Converter={StaticResource BoolVis}}"/>
+                            <TextBlock x:Name="TextoGrabar" Text="{Binding RecordText}" FontSize="11.5" Margin="2,6,0,0" TextTrimming="CharacterEllipsis"
+                                       FontWeight="SemiBold" Visibility="{Binding RecordStatusVisible, Converter={StaticResource BoolVis}}">
+                                <TextBlock.Style>
+                                    <!-- Rojo = grabando; REPLAY listo no es una alarma -->
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Foreground" Value="{StaticResource B.AcentoClaro}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RecordingOn}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource B.Vivo}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             </StackPanel>
 
                             <!-- Datos -->

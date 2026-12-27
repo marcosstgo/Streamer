@@ -16,9 +16,13 @@ public partial class StudioViewModel
 {
     ObsRecorder? _recH, _recV;
     bool _recordButton;
+    /// <summary>REPLAY prendido con el botón: el búfer existe aunque no se transmita ni se grabe. No se guarda al cerrar.</summary>
+    bool _replayArmed;
     bool _applyingRecord;
     DateTime? _recSince;
     GlobalHotkey? _clipKey;
+    string? _clipKeyText;
+    bool _clipKeyFailed;
     /// <summary>
     /// Lo que falló en esta sesión, por lienzo y por salida (archivo o clips): no se reintenta solo (se dice una vez), y
     /// que se caigan los clips no para la grabación del archivo ni al revés.
@@ -35,13 +39,18 @@ public partial class StudioViewModel
     /// <summary>GRABAR está prendido (grabación sin depender de la transmisión).</summary>
     public bool RecordButtonOn => _recordButton;
     public bool ClipsOn => _recH?.ClipsOn == true || _recV?.ClipsOn == true;
+    /// <summary>La tecla de clips que está puesta ahora; null si ninguna.</summary>
+    public string? ClipKeyActive => _clipKeyText;
+    string ClipLength => Recording.LengthText(Settings.ClipSeconds);
+    public string ReplayButtonText => L.T("s.replay.boton");
+    public string ReplayButtonTip => ClipsOn ? L.F("s.replay.apagar", ClipLength) : L.F("s.replay.tip", ClipLength, Settings.ClipHotkey);
     public string RecordButtonText => _recordButton ? L.T("s.rec.parar") : L.T("s.rec.boton");
 
     string _recordText = "";
     /// <summary>«REC 00:01:23 · 245 MB» o «Clips listos · últimos 30 s».</summary>
     public string RecordText { get => _recordText; private set => Set(ref _recordText, value); }
     public bool RecordStatusVisible => RecordingOn || ClipsOn;
-    public string ClipButtonTip => L.F("s.rec.clip.tip", Settings.ClipSeconds, Recording.HotkeyText);
+    public string ClipButtonTip => L.F("s.rec.clip.tip", ClipLength, Settings.ClipHotkey);
     /// <summary>En vivo (o conectando) o grabando un archivo: el búfer de clips solo existe entonces.</summary>
     bool ClipsActive => LiveState is LiveState.Connecting or LiveState.Live or LiveState.Reconnecting || RecordingOn;
     /// <summary>«Guardar clip» se ve con el búfer prendido, o en vivo/grabando con los clips apagados (avisa y ofrece prenderlos).</summary>
@@ -57,7 +66,7 @@ public partial class StudioViewModel
     {
         Raise(nameof(RecordingOn)); Raise(nameof(RecordButtonOn)); Raise(nameof(ClipsOn)); Raise(nameof(RecordButtonText));
         Raise(nameof(RecordStatusVisible)); Raise(nameof(CanEditVideo)); Raise(nameof(VerticalStatusText)); Raise(nameof(ClipButtonTip));
-        Raise(nameof(ClipButtonVisible));
+        Raise(nameof(ClipButtonVisible)); Raise(nameof(ReplayButtonText)); Raise(nameof(ReplayButtonTip));
         Raise(nameof(StatusText));
     }
 
@@ -83,6 +92,26 @@ public partial class StudioViewModel
     }
 
     /// <summary>
+    /// REPLAY: prende el búfer de los últimos segundos sin transmitir ni grabar, o lo apaga. Es lo mismo que los clips
+    /// (<see cref="ClipsEnabled"/>): apagado aquí, tampoco hay clips en el próximo directo.
+    /// </summary>
+    public async Task ToggleReplayAsync()
+    {
+        if (Engine == null || EngineState != EngineState.Ready || _applyingRecord) return;
+        if (ClipsOn) { await SetClipsEnabledAsync(false); return; }
+        if (Recording.MissingClipCanvas(Settings, Format) is { } missing)
+        {
+            Banner = missing == Recording.Vertical ? L.T("s.rec.falta.vertical") : L.T("s.rec.falta.horizontal");
+            AddActivity(Banner, "warn");
+            return;
+        }
+        _replayArmed = true;
+        if (!ClipsEnabled) await SetClipsEnabledAsync(true);
+        else { _recFailed.RemoveWhere(f => f.Clips); await ApplyRecordPlanAsync(); }
+        AppLog.Info($"REPLAY {(ClipsOn ? "prendido" : "no arrancó")} ({Settings.ClipCanvas}, {Settings.ClipSeconds} s)");
+    }
+
+    /// <summary>
     /// Pone la grabación como dice el plan (formato, en vivo o no, GRABAR, ajustes). Lo que ya está como debe se deja
     /// quieto (la grabación no se corta al salir en vivo ni al terminar si GRABAR sigue prendido).
     /// </summary>
@@ -93,8 +122,8 @@ public partial class StudioViewModel
         try
         {
             bool live = LiveState is LiveState.Connecting or LiveState.Live or LiveState.Reconnecting;
-            if (!live && !_recordButton) _recFailed.Clear();
-            var plan = Recording.Plan(Settings, Format, live, _recordButton);
+            if (!live && !_recordButton && !_replayArmed) _recFailed.Clear();
+            var plan = Recording.Plan(Settings, Format, live, _recordButton, _replayArmed);
             if (_recFailed.Contains((false, false))) plan = plan with { RecordHorizontal = false };
             if (_recFailed.Contains((true, false))) plan = plan with { RecordVertical = false };
             if (_recFailed.Contains((false, true))) plan = plan with { ClipsHorizontal = false };
@@ -118,12 +147,13 @@ public partial class StudioViewModel
                     ClipsVertical = plan.ClipsVertical && _recV?.ClipsOn == true,
                 };
             }
-            bool wasOn = RecordingOn || ClipsOn;
+            bool wasRecording = RecordingOn;
             _recH = await SetRecorderAsync(_recH, false, plan.RecordHorizontal, plan.ClipsHorizontal, folder, live);
             _recV = await SetRecorderAsync(_recV, true, plan.RecordVertical, plan.ClipsVertical, folder, live);
-            bool isOn = RecordingOn || ClipsOn;
-            if (isOn && !wasOn) _recSince = DateTime.Now;
-            if (!isOn) { _recSince = null; RecordText = ""; }
+            if (!ClipsOn) _replayArmed = false; // no arrancó, se cayó o se apagó
+            // El reloj de REC es el del archivo: con REPLAY prendido desde antes no cuenta ese rato.
+            if (RecordingOn && !wasRecording) _recSince = DateTime.Now;
+            if (!RecordingOn) _recSince = null;
             UpdateClipKey();
             UpdateMarkerKey();
             UpdateRecordText();
@@ -139,6 +169,13 @@ public partial class StudioViewModel
     static bool Matches(ObsRecorder? r, bool rec, bool clips) =>
         r == null ? !rec && !clips : (rec || clips) && (r.FilePath != null) == rec && r.ClipsOn == clips;
 
+    /// <summary>
+    /// Clips solos (sin archivo que cortar) con el codificador que no toca: al salir en vivo pasan al de la transmisión
+    /// (no se codifica dos veces) y al terminar, a uno propio. El búfer empieza de nuevo.
+    /// </summary>
+    bool WrongEncoder(ObsRecorder? r, bool vertical) =>
+        r is { FilePath: null, ClipsOn: true } && r.SharesEncoder != (StreamFor(vertical) != null);
+
     /// <summary>La transmisión de ese lienzo, si sale ahora (para reusar su codificador).</summary>
     ObsStream? StreamFor(bool vertical)
     {
@@ -150,7 +187,13 @@ public partial class StudioViewModel
 
     async Task<ObsRecorder?> SetRecorderAsync(ObsRecorder? cur, bool vertical, bool rec, bool clips, string folder, bool live)
     {
-        if (Matches(cur, rec, clips)) return cur;
+        if (Matches(cur, rec, clips) && !WrongEncoder(cur, vertical)) return cur;
+        // PARAR GRABACIÓN con los clips prendidos: se cierra el archivo y el búfer sigue sin perder lo guardado.
+        if (cur is { FilePath: not null, ClipsOn: true, Paused: false } && !rec && clips && cur.SharesEncoder == (StreamFor(vertical) != null))
+        {
+            await FinishRecorderAsync(cur, vertical, keepClips: true);
+            return cur;
+        }
         // Solo cambian los clips (botón «Clips» o tecla) y el archivo sigue: se prenden o apagan sobre el mismo
         // codificador, sin cortar la grabación.
         if (cur?.FilePath != null && rec && cur.ClipsOn != clips)
@@ -164,7 +207,7 @@ public partial class StudioViewModel
             var creq = MakeRecordRequest(vertical, null, true, folder);
             if (await Task.Run(() => cur.StartClips(creq)))
             {
-                AddActivity(L.F("s.rec.clips.listos", CanvasName(vertical), Recording.HotkeyText, Settings.ClipSeconds), "info");
+                AddActivity(L.F("s.rec.clips.listos", CanvasName(vertical), Settings.ClipHotkey, ClipLength), "info");
                 AppLog.Info($"Clips {(vertical ? "vertical" : "horizontal")}: prendidos sobre la grabación que corre");
             }
             else
@@ -173,6 +216,13 @@ public partial class StudioViewModel
                 AddActivity(L.F("s.rec.error.clips", CanvasName(vertical), cur.LastError ?? "?"), "warn");
             }
             return cur;
+        }
+        // GRABAR con REPLAY prendido: el archivo se abre sobre el mismo codificador y el búfer no se vacía.
+        if (cur is { FilePath: null, ClipsOn: true } && rec && clips && !WrongEncoder(cur, vertical))
+        {
+            var freq = MakeRecordRequest(vertical, Recording.UniquePath(folder, Recording.FileName(vertical, DateTime.Now), File.Exists), true, folder);
+            if (await Task.Run(() => cur.StartRecording(freq))) { NoteRecordingStarted(cur, vertical); return cur; }
+            AppLog.Warn($"Grabación {(vertical ? "vertical" : "horizontal")}: sobre el búfer no arrancó ({cur.LastError}); se rehace");
         }
         if (cur != null) await FinishRecorderAsync(cur, vertical);
         if (!rec && !clips) return null;
@@ -192,12 +242,7 @@ public partial class StudioViewModel
             if (rec && r.FilePath == null) _recFailed.Add((vertical, false));
         }
         if (ok && r.FellBack) NotifyFallback(L.F("s.cod.salida.grabar", CanvasName(vertical)), r.RequestedEncoderId, r.FallbackReason);
-        if (r.FilePath != null)
-        {
-            MarkerRecordingStarted(r, vertical);
-            AddActivity(L.F("s.rec.empezo", Path.GetFileName(r.FilePath)), "live");
-            AppLog.Info($"Grabando {(vertical ? "vertical" : "horizontal")} con {r.EncoderId} ({(r.SharesEncoder ? "el de la transmisión" : "propio")}) vía {r.RecordOutputId}");
-        }
+        if (r.FilePath != null) NoteRecordingStarted(r, vertical);
         if (clips && !r.ClipsOn)
         {
             _recFailed.Add((vertical, true));
@@ -205,10 +250,17 @@ public partial class StudioViewModel
         }
         if (r.ClipsOn)
         {
-            AddActivity(L.F("s.rec.clips.listos", CanvasName(vertical), Recording.HotkeyText, Settings.ClipSeconds), "info");
+            AddActivity(L.F("s.rec.clips.listos", CanvasName(vertical), Settings.ClipHotkey, ClipLength), "info");
             AppLog.Info($"Clips {(vertical ? "vertical" : "horizontal")}: búfer de {Settings.ClipSeconds} s ({r.EncoderId}, {(r.SharesEncoder ? "el de la transmisión" : "propio")})");
         }
         return r;
+    }
+
+    void NoteRecordingStarted(ObsRecorder r, bool vertical)
+    {
+        MarkerRecordingStarted(r, vertical);
+        AddActivity(L.F("s.rec.empezo", Path.GetFileName(r.FilePath)), "live");
+        AppLog.Info($"Grabando {(vertical ? "vertical" : "horizontal")} con {r.EncoderId} ({(r.SharesEncoder ? "el de la transmisión" : "propio")}) vía {r.RecordOutputId}");
     }
 
     RecordRequest MakeRecordRequest(bool vertical, string? file, bool clips, string folder) => new()
@@ -226,12 +278,13 @@ public partial class StudioViewModel
     };
 
     /// <summary>Cierra la grabación (el MP4 queda listo) y dice dónde quedó.</summary>
-    async Task FinishRecorderAsync(ObsRecorder r, bool vertical)
+    async Task FinishRecorderAsync(ObsRecorder r, bool vertical, bool keepClips = false)
     {
         string? file = r.FilePath;
         MarkerRecordingEnded(file); // un marcador de ahora en adelante ya no va a este archivo
         var stats = await Task.Run(r.GetStats);
-        await Task.Run(r.Dispose);
+        if (keepClips) await Task.Run(r.DropRecording);
+        else await Task.Run(r.Dispose);
         await DrainRecorderEventsAsync(r, vertical);
         if (file == null) return;
         long size = File.Exists(file) ? new FileInfo(file).Length : 0;
@@ -242,12 +295,12 @@ public partial class StudioViewModel
 
     // ================================================================ clips
 
-    /// <summary>«Guardar clip» (botón o tecla): los últimos N segundos del lienzo escogido.</summary>
+    /// <summary>«Guardar clip» (botón o tecla): los últimos N segundos del lienzo escogido, o de los dos a la vez.</summary>
     public async Task<bool> SaveClipAsync()
     {
-        var r = _recV?.ClipsOn == true ? _recV : _recH?.ClipsOn == true ? _recH : null;
-        if (r == null) { ClipAskedWithoutBuffer(); return false; }
-        bool ok = await Task.Run(r.SaveClip);
+        var on = new[] { _recH, _recV }.Where(r => r?.ClipsOn == true).Select(r => r!).ToList();
+        if (on.Count == 0) { ClipAskedWithoutBuffer(); return false; }
+        bool ok = await Task.Run(() => on.Count(r => r.SaveClip()) > 0);
         AppLog.Info($"Clip pedido: {(ok ? "guardando" : "no se pudo")}");
         if (!ok) AddActivity(L.T("s.rec.clip.nohay"), "warn");
         return ok;
@@ -284,7 +337,7 @@ public partial class StudioViewModel
 
     /// <summary>El aviso de arriba con «Prender clips» (se quita solo al prenderlos, con la X o a los 2 min).</summary>
     public bool ClipsOffNoticeVisible { get => _clipsOffNotice; private set { if (Set(ref _clipsOffNotice, value)) Raise(nameof(ClipsOffNoticeText)); } }
-    public string ClipsOffNoticeText => L.F("s.clips.aviso", Recording.HotkeyText, Settings.ClipSeconds);
+    public string ClipsOffNoticeText => L.F("s.clips.aviso", Settings.ClipHotkey, ClipLength);
 
     void ShowClipsOffNotice()
     {
@@ -312,18 +365,75 @@ public partial class StudioViewModel
     void UpdateClipKey()
     {
         bool want = Recording.WantsClipKey(ClipsEnabled, ClipsOn, ClipsActive);
-        if (want && _clipKey == null && OperatingSystem.IsWindows())
-        {
-            _clipKey = GlobalHotkey.Register(GlobalHotkey.MOD_CONTROL | GlobalHotkey.MOD_ALT, 0x43 /* C */, () => _ = SaveClipAsync());
-            if (_clipKey == null) AddActivity(L.F("s.rec.error.tecla", Recording.HotkeyText), "warn");
-            else AppLog.Info($"Tecla de clip {Recording.HotkeyText} registrada{(ClipsOn ? "" : " (clips apagados: avisa)")}");
-        }
-        else if (!want && _clipKey != null)
+        if (!want) _clipKeyFailed = false;
+        if (_clipKey != null && (!want || _clipKeyText != Settings.ClipHotkey))
         {
             _clipKey.Dispose();
             _clipKey = null;
+            _clipKeyText = null;
             AppLog.Info("Tecla de clip soltada");
         }
+        if (want && _clipKey == null && !_clipKeyFailed && OperatingSystem.IsWindows() && Hotkeys.TryParse(Settings.ClipHotkey, out var combo))
+        {
+            _clipKey = GlobalHotkey.Register(combo.Modifiers, combo.Vk, () => _ = SaveClipAsync());
+            _clipKeyFailed = _clipKey == null; // se dice una vez
+            if (_clipKey == null) { AddActivity(L.F("s.rec.error.tecla", Settings.ClipHotkey), "warn"); return; }
+            _clipKeyText = Settings.ClipHotkey;
+            AppLog.Info($"Tecla de clip {_clipKeyText} registrada{(ClipsOn ? "" : " (clips apagados: avisa)")}");
+        }
+    }
+
+    /// <summary>Se guardaron los Ajustes: si cambió la tecla, se suelta la vieja y se registra la nueva.</summary>
+    void ApplyClipKeySettings()
+    {
+        _clipKeyFailed = false;
+        UpdateClipKey();
+    }
+
+    // ================================================================ aviso «Clip guardado»
+
+    readonly List<string> _savedClips = new();
+    DateTime _savedClipsAt;
+    static readonly TimeSpan SavedClipNoticeTime = TimeSpan.FromSeconds(20);
+
+    /// <summary>«Clip guardado», con Ver y Abrir carpeta. No es ventana: no roba el foco del juego. Se va solo a los 20 s.</summary>
+    public bool ClipSavedVisible => _savedClips.Count > 0;
+    public string ClipSavedText => _savedClips.Count switch
+    {
+        0 => "",
+        1 => L.F("s.rec.clip.guardado", Path.GetFileName(_savedClips[0])),
+        _ => L.T("s.replay.guardados"),
+    };
+
+    void ShowClipSaved(string path)
+    {
+        // El horizontal y el vertical de la misma tecla llegan casi juntos: un solo aviso.
+        if (DateTime.Now - _savedClipsAt > TimeSpan.FromSeconds(4) || _savedClips.Count >= 2) _savedClips.Clear();
+        _savedClips.Add(path);
+        _savedClipsAt = DateTime.Now;
+        RaiseClipSaved();
+    }
+
+    void RaiseClipSaved() { Raise(nameof(ClipSavedVisible)); Raise(nameof(ClipSavedText)); }
+
+    public void CloseClipSaved() { _savedClips.Clear(); RaiseClipSaved(); }
+
+    void ExpireClipSaved()
+    {
+        if (ClipSavedVisible && DateTime.Now - _savedClipsAt > SavedClipNoticeTime) CloseClipSaved();
+    }
+
+    /// <summary>Ver el clip en el reproductor de la PC, o enseñarlo en su carpeta.</summary>
+    public void OpenSavedClip(bool inFolder)
+    {
+        if (_savedClips.FirstOrDefault(File.Exists) is not { } file) return;
+        try
+        {
+            System.Diagnostics.Process.Start(inFolder
+                ? new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true }
+                : new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+        }
+        catch (Exception ex) { AppLog.Error("abrir el clip", ex); }
     }
 
     // ================================================================ cada segundo
@@ -344,7 +454,7 @@ public partial class StudioViewModel
             {
                 case RecordEventKind.ClipSaved:
                     string? path = await Task.Run(r.LastClipPath) ?? NewestClip(vertical);
-                    if (path != null) LastClipFiles.Add(path);
+                    if (path != null) { LastClipFiles.Add(path); ShowClipSaved(path); }
                     AddActivity(L.F("s.rec.clip.guardado", path == null ? "?" : Path.GetFileName(path)), "ok");
                     AppLog.Info($"Clip guardado: {(path == null ? "?" : Path.GetFileName(path))}");
                     break;
@@ -402,7 +512,7 @@ public partial class StudioViewModel
             VerticalDroppedText = $"{st.DroppedFrames}";
         }
         if (!RecordingOn && !ClipsOn) { RecordText = ""; return; }
-        if (!RecordingOn) { RecordText = L.F("s.rec.soloclips", Settings.ClipSeconds); return; }
+        if (!RecordingOn) { RecordText = L.F("s.rec.soloclips", ClipLength, Settings.ClipHotkey); return; }
         ulong bytes = 0;
         foreach (var r in new[] { _recH, _recV })
             if (r?.FilePath != null) bytes += r.GetStats().RecordedBytes;

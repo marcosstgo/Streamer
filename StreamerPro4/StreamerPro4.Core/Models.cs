@@ -91,9 +91,11 @@ public sealed class AppSettings
     public string RecordWhat { get; set; } = Recording.Both;
     /// <summary>Empezar a grabar solo al salir en vivo (apagado de fábrica; GRABAR siempre funciona).</summary>
     public bool RecordOnLive { get; set; }
-    /// <summary>Clips con tecla: «no» (de fábrica), horizontal o vertical.</summary>
+    /// <summary>Clips con tecla: «no» (de fábrica), horizontal, vertical o ambos.</summary>
     public string ClipCanvas { get; set; } = Recording.Off;
     public int ClipSeconds { get; set; } = Recording.DefaultClipSeconds;
+    /// <summary>Tecla global para guardar el clip.</summary>
+    public string ClipHotkey { get; set; } = Recording.HotkeyText;
     /// <summary>El lienzo de los clips antes de apagarlos con el botón «Clips» (para volver a él al prenderlos).</summary>
     public string? LastClipCanvas { get; set; }
     /// <summary>Carpeta de las grabaciones y clips; null = «Videos\Streamer Pro».</summary>
@@ -147,7 +149,7 @@ public sealed class AppSettings
         nameof(Platform), nameof(ServerUrl), nameof(Channel), nameof(Width), nameof(Height), nameof(Fps), nameof(BitrateKbps),
         nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
-        nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(RecordFolder),
+        nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(ClipHotkey), nameof(RecordFolder),
         nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
         nameof(MarkerHotkey), nameof(ActionHotkeys), nameof(ExtraDestinations),
     };
@@ -201,6 +203,7 @@ public sealed class AppSettings
         if (VerticalBitrateKbps < 500 || VerticalBitrateKbps > 20000) VerticalBitrateKbps = 4500;
         RecordWhat = Recording.NormalizeWhat(RecordWhat);
         ClipCanvas = Recording.NormalizeClipCanvas(ClipCanvas);
+        ClipHotkey = Recording.NormalizeClipHotkey(ClipHotkey);
         ClipSeconds = Recording.NormalizeClipSeconds(ClipSeconds);
         if (string.IsNullOrWhiteSpace(RecordFolder)) RecordFolder = null;
         if (RemoteControlPort is < Control.ControlProtocol.MinPort or > Control.ControlProtocol.MaxPort) RemoteControlPort = Control.ControlProtocol.DefaultPort;

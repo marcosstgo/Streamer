@@ -30,10 +30,10 @@ public static class Recording
     // Qué grabar (RecordWhat) y de dónde los clips (ClipCanvas).
     public const string Horizontal = "horizontal", Vertical = "vertical", Both = "ambos", Off = "no";
     public const string FolderName = "Streamer Pro";
-    public static readonly int[] ClipChoices = { 15, 30, 60, 90 };
+    public static readonly int[] ClipChoices = { 15, 30, 60, 90, 120, 180, 300 };
     public const int DefaultClipSeconds = 30;
     /// <summary>
-    /// Tecla global para guardar un clip. Se registra con el búfer de clips prendido y también en vivo o grabando con los
+    /// Tecla global de fábrica para guardar un clip (se cambia en Ajustes: <see cref="AppSettings.ClipHotkey"/>). Se registra con el búfer de clips prendido y también en vivo o grabando con los
     /// clips apagados (para avisar «Los clips están apagados» en vez de no hacer nada). Sin transmitir ni grabar no se
     /// roba la tecla. Ver <see cref="WantsClipKey"/>.
     /// </summary>
@@ -61,7 +61,11 @@ public static class Recording
     public static bool ShowClipButton(bool clipsEnabled, bool bufferOn, bool active) => WantsClipKey(clipsEnabled, bufferOn, active);
 
     public static string NormalizeWhat(string? s) => s is Horizontal or Vertical or Both ? s : Both;
-    public static string NormalizeClipCanvas(string? s) => s is Horizontal or Vertical ? s : Off;
+    public static string NormalizeClipCanvas(string? s) => s is Horizontal or Vertical or Both ? s : Off;
+    /// <summary>La tecla de los clips; vacía o que no se entiende = la de fábrica.</summary>
+    public static string NormalizeClipHotkey(string? s) => Hotkeys.TryParse(s ?? "", out var c) ? Hotkeys.Format(c) : HotkeyText;
+    /// <summary>«30 s», «90 s», «2 min», «5 min».</summary>
+    public static string LengthText(int seconds) => seconds >= 120 && seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds} s";
     public static int NormalizeClipSeconds(int s) => ClipChoices.Contains(s) ? s : DefaultClipSeconds;
 
     public static string DefaultFolder(string myVideos) => Path.Combine(myVideos, FolderName);
@@ -103,19 +107,28 @@ public static class Recording
     /// Qué se graba. Solo se graba un lienzo que existe en el formato (en «Horizontal» no hay vertical: costo cero).
     /// <paramref name="live"/>: hay transmisión. <paramref name="recordButton"/>: se tocó GRABAR.
     /// Grabar = GRABAR, o «Grabar al salir en vivo», o el vertical con destino «No transmitir (solo grabar)».
-    /// Los clips están mientras haya transmisión o grabación, del lienzo escogido.
+    /// Los clips están mientras haya transmisión o grabación, o con REPLAY prendido (<paramref name="replay"/>: sin transmitir
+    /// ni grabar), del lienzo escogido o de los dos.
     /// </summary>
-    public static RecordPlan Plan(AppSettings s, OutputFormat f, bool live, bool recordButton)
+    public static RecordPlan Plan(AppSettings s, OutputFormat f, bool live, bool recordButton, bool replay = false)
     {
         bool h = f.HasHorizontal(), v = f.HasVertical();
         string what = NormalizeWhat(s.RecordWhat);
         bool rec = recordButton || (live && s.RecordOnLive);
         bool recH = rec && h && what is Horizontal or Both;
         bool recV = (rec && v && what is Vertical or Both) || (live && v && VerticalRecordsOnly(s));
-        bool session = live || recordButton;
+        bool session = live || recordButton || replay;
         string clips = NormalizeClipCanvas(s.ClipCanvas);
-        return new RecordPlan(recH, recV, session && h && clips == Horizontal, session && v && clips == Vertical);
+        return new RecordPlan(recH, recV, session && h && (clips is Horizontal or Both), session && v && (clips is Vertical or Both));
     }
+
+    /// <summary>El lienzo de los clips que este formato no tiene (REPLAY no guardaría nada); con «los dos» basta uno.</summary>
+    public static string? MissingClipCanvas(AppSettings s, OutputFormat f) => NormalizeClipCanvas(s.ClipCanvas) switch
+    {
+        Vertical when !f.HasVertical() => Vertical,
+        Horizontal when !f.HasHorizontal() => Horizontal,
+        _ => null,
+    };
 
     /// <summary>Lo que se pidió grabar y este formato no tiene (para avisarlo): «vertical» en «Horizontal», etc.</summary>
     public static string? MissingCanvas(AppSettings s, OutputFormat f)

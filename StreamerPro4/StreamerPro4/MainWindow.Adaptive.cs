@@ -100,7 +100,7 @@ public partial class MainWindow
             new FrameworkElement[]
             {
                 ColumnaIzq, ColumnaCentro, ColumnaDer, TarjetaEscenas, TarjetaFuentes, TarjetaMezclador, TarjetaActividad, MedioCompacto,
-                MezcladorScroll, MarcoEscenario, BarraFuente, TituloTransmision, TarjetaDestino, BotonVivo, BloqueGrabar, DatosTransmision, TarjetaGrafica, Grafica,
+                MezcladorScroll, MarcoEscenario, BarraFuente, TituloTransmision, TarjetaDestino, BotonVivo, BloqueGrabar, BotonClip, DatosTransmision, TarjetaGrafica, Grafica,
             },
             new[] { Cuerpo, ColumnaIzq, ColumnaCentro, ColumnaDer, RejillaTransmision });
         _compact = true;
@@ -141,7 +141,8 @@ public partial class MainWindow
         BotonVivo.MaxHeight = 76;
         BotonVivo.VerticalAlignment = VerticalAlignment.Stretch;
         DatosTransmision.Columns = 4;
-        // GRABAR y «Guardar clip» a todo lo ancho, debajo del destino y de SALIR EN VIVO.
+        // GRABAR, REPLAY y «Guardar clip» a todo lo ancho en una fila, debajo del destino y de SALIR EN VIVO.
+        Place(BotonClip, 0, 2, 1, new Thickness(8, 0, 0, 0));
         Place(BloqueGrabar, 2, 0, 3, new Thickness(0, 2, 0, 0));
     }
 

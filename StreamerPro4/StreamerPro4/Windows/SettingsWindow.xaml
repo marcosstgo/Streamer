@@ -284,6 +284,7 @@
                                 <RadioButton x:Name="ClipsNo" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.clips.no}"/>
                                 <RadioButton x:Name="ClipsH" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.h}"/>
                                 <RadioButton x:Name="ClipsV" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.v}"/>
+                                <RadioButton x:Name="ClipsAmbos" Style="{StaticResource Pastilla}" GroupName="clips" Content="{DynamicResource s.aj.rec.que.ambos}"/>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
@@ -291,6 +292,8 @@
                             <ComboBox x:Name="ClipSegundos"/>
                         </StackPanel>
                     </Grid>
+                    <TextBlock Text="{DynamicResource s.replay.tecla}" Style="{StaticResource Etiqueta}" Margin="0,14,0,0"/>
+                    <TextBox x:Name="ClipTecla" Width="200" HorizontalAlignment="Left" MaxLength="24"/>
                     <TextBlock x:Name="ClipsAyuda" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                     <TextBlock Text="{DynamicResource s.aj.rec.carpeta}" Style="{StaticResource Etiqueta}" Margin="0,14,0,0"/>
                     <Grid>

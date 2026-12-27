@@ -20,6 +20,7 @@ public sealed partial class AutoTest
 
     async Task CheckRecording()
     {
+        await CheckReplay();
         var r = new Dictionary<string, object>();
         _result["grabar"] = r;
         var eng = _vm.Engine!;
@@ -173,6 +174,103 @@ public sealed partial class AutoTest
                 expected.Add(new { archivo = c, vertical = Path.GetFileName(c).Contains("vertical"), minimo_s = 8, tipo = "clip", ancho = s.Width, alto = s.Height });
             File.WriteAllText(Path.Combine(_o.OutDir, RecordingsFile), JsonSerializer.Serialize(expected, new JsonSerializerOptions { WriteIndented = true }));
         }
+    }
+
+    /// <summary>
+    /// REPLAY sin transmitir ni grabar: guarda el horizontal y el vertical con una sola tecla (cambiada en Ajustes), GRABAR
+    /// y PARAR no lo apagan, y al apagarlo no queda ningún codificador.
+    /// </summary>
+    async Task CheckReplay()
+    {
+        var r = new Dictionary<string, object>();
+        _result["replay"] = r;
+        var s = _vm.Settings;
+        var keep = new { s.ClipCanvas, s.LastClipCanvas, s.ClipSeconds, s.ClipHotkey, s.RecordFolder, s.RecordWhat, _vm.Format };
+        try
+        {
+            _window.SelectFormat(OutputFormat.Both);
+            await Task.Delay(1000);
+            s.RecordFolder = Path.Combine(_o.OutDir, "grabaciones");
+            s.RecordWhat = Recording.Horizontal;
+            s.ClipCanvas = Recording.Off; s.LastClipCanvas = null; s.ClipSeconds = 15; s.ClipHotkey = "Ctrl+Alt+F11";
+            await _vm.ToggleReplayAsync();
+            var enc = await Task.Run(_vm.Engine!.LiveEncoderNames);
+            r["prendido"] = _vm.ClipsOn; r["tecla"] = _vm.ClipKeyActive ?? "ninguna"; r["codificadores"] = enc;
+            if (!_vm.ClipsOn || _vm.IsLive || _vm.RecordingOn) { _failures.Add("replay: no se prendió solo (sin transmitir ni grabar)"); return; }
+            if (!enc.Contains("sp4-video-grabar-gh") || !enc.Contains("sp4-video-grabar-gv")) _failures.Add("replay: no corre en los dos lienzos");
+            if (_vm.ClipKeyActive != s.ClipHotkey) _failures.Add("replay: la tecla escogida no quedó puesta");
+            await Task.Delay(11000);
+            await SaveBothClips(r, "clips", 8);
+            await Task.Delay(400);
+            if (!_vm.ClipSavedVisible) _failures.Add("replay: no salió el aviso «Clip guardado»");
+            Shot("94-replay-clip-guardado.png");
+            // GRABAR y PARAR: el búfer sigue.
+            await _vm.ToggleRecordAsync();
+            await Task.Delay(9000);
+            if (!_vm.RecordingOn || !_vm.ClipsOn) _failures.Add("replay: con GRABAR no quedaron los dos prendidos");
+            Shot("94b-replay-y-grabar.png");
+            await _vm.ToggleRecordAsync();
+            r["sigue_al_parar"] = _vm.ClipsOn;
+            if (_vm.RecordingOn || !_vm.ClipsOn) _failures.Add("replay: PARAR GRABACIÓN lo apagó");
+            // Lo de antes de PARAR sigue en el búfer: un clip pedido enseguida trae varios segundos.
+            await SaveBothClips(r, "clips_al_parar", 12);
+            if (_o.ReplayOnly) await ReplayAcrossLive(r);
+            await _vm.ToggleReplayAsync();
+            await Task.Delay(500);
+            var left = (await Task.Run(_vm.Engine!.LiveEncoderNames)).Where(e => e.Contains("grabar")).ToList();
+            if (_vm.ClipsOn || left.Count > 0 || _vm.ClipKeyActive != null) _failures.Add("replay: al apagarlo quedó algo prendido");
+        }
+        catch (Exception ex) { AppLog.Error("Autotest replay", ex); _failures.Add("replay: excepción: " + ex.Message); }
+        finally
+        {
+            if (_vm.RecordButtonOn) await _vm.ToggleRecordAsync();
+            if (_vm.ClipsOn) await _vm.ToggleReplayAsync();
+            _vm.CloseClipSaved();
+            s.ClipCanvas = keep.ClipCanvas; s.LastClipCanvas = keep.LastClipCanvas; s.ClipSeconds = keep.ClipSeconds; s.ClipHotkey = keep.ClipHotkey;
+            s.RecordFolder = keep.RecordFolder; s.RecordWhat = keep.RecordWhat;
+            _window.SelectFormat(keep.Format);
+            _vm.RefreshTextsForTest();
+            await Task.Delay(800);
+        }
+    }
+
+    /// <summary>Salir en vivo y terminar con REPLAY prendido: en vivo no codifica dos veces y al terminar sigue solo.</summary>
+    async Task ReplayAcrossLive(Dictionary<string, object> r)
+    {
+        bool onLive = _vm.Settings.RecordOnLive;
+        try
+        {
+            _vm.Settings.RecordOnLive = false;
+            _window.SelectFormat(OutputFormat.Both);
+            bool started = await _vm.StartLiveAsync();
+            for (int i = 0; i < 20 && !_vm.IsLive; i++) await Task.Delay(500);
+            await Task.Delay(9000);
+            var live = await Task.Run(_vm.Engine!.LiveEncoderNames);
+            r["en_vivo"] = started && _vm.IsLive; r["codificadores_en_vivo"] = live;
+            if (!_vm.IsLive) { _failures.Add("replay: no salió en vivo"); return; }
+            if (!_vm.ClipsOn) _failures.Add("replay: se apagó al salir en vivo");
+            if (live.Contains("sp4-video-grabar-gh")) _failures.Add("replay: en vivo el horizontal se codifica dos veces");
+            await SaveBothClips(r, "clips_en_vivo", 6);
+            await _vm.StopLiveAsync();
+            await Task.Delay(9000);
+            var after = await Task.Run(_vm.Engine!.LiveEncoderNames);
+            r["sigue_al_terminar"] = _vm.ClipsOn; r["codificadores_al_terminar"] = after;
+            if (!_vm.ClipsOn || !after.Contains("sp4-video-grabar-gh")) _failures.Add("replay: no siguió al terminar la transmisión");
+            await SaveBothClips(r, "clips_al_terminar", 6);
+        }
+        finally { _vm.Settings.RecordOnLive = onLive; }
+    }
+
+    async Task SaveBothClips(Dictionary<string, object> r, string key, int minSeconds)
+    {
+        int before = _vm.LastClipFiles.Count;
+        await _vm.SaveClipAsync();
+        for (int i = 0; i < 40 && _vm.LastClipFiles.Count < before + 2; i++) await Task.Delay(250);
+        var files = _vm.LastClipFiles.Skip(before).ToList();
+        r[key] = files.Select(f => $"{Path.GetFileName(f)} ({(File.Exists(f) ? new FileInfo(f).Length : 0) / 1024} KB)").ToList();
+        r[key + "_minimo_s"] = minSeconds;
+        bool Has(string canvas) => files.Any(f => Path.GetFileName(f).Contains(canvas) && File.Exists(f));
+        if (!Has("horizontal") || !Has("vertical")) _failures.Add($"replay ({key}): no se guardaron los dos ({files.Count})");
     }
 
     double Cpu() => double.TryParse(_vm.CpuText.Replace("%", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out double c) ? c : 0;

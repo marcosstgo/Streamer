@@ -122,6 +122,8 @@ public class RecordingTests
     [InlineData(30, 30)]
     [InlineData(60, 60)]
     [InlineData(90, 90)]
+    [InlineData(300, 300)]
+    [InlineData(600, 30)]
     [InlineData(0, 30)]
     [InlineData(45, 30)]
     [InlineData(-5, 30)]
@@ -131,11 +133,28 @@ public class RecordingTests
     }
 
     [Fact]
+    public void Replay_SinTransmitirNiGrabar_LosDosLienzos()
+    {
+        var s = S(x => x.ClipCanvas = Recording.Both);
+        Assert.Equal(RecordPlan.None, Recording.Plan(s, OutputFormat.Both, false, false));
+        Assert.Equal(new RecordPlan(false, false, true, true), Recording.Plan(s, OutputFormat.Both, false, false, replay: true));
+        Assert.Equal(new RecordPlan(false, false, true, false), Recording.Plan(s, OutputFormat.Horizontal, false, false, replay: true));
+        // Con los clips apagados el botón no graba nada por su cuenta.
+        Assert.Equal(RecordPlan.None, Recording.Plan(S(), OutputFormat.Both, false, false, replay: true));
+        Assert.Null(Recording.MissingClipCanvas(s, OutputFormat.Horizontal));
+        Assert.Equal(Recording.Vertical, Recording.MissingClipCanvas(S(x => x.ClipCanvas = Recording.Vertical), OutputFormat.Horizontal));
+        Assert.Equal("90 s", Recording.LengthText(90));
+        Assert.Equal("5 min", Recording.LengthText(300));
+    }
+
+    [Fact]
     public void AjustesRarosSeCorrigen()
     {
-        var s = S(x => { x.RecordWhat = "???"; x.ClipCanvas = "ambos"; x.RecordFolder = "   "; });
+        var s = S(x => { x.RecordWhat = "???"; x.ClipCanvas = "otro"; x.ClipHotkey = "basura"; x.RecordFolder = "   "; });
         Assert.Equal(Recording.Both, s.RecordWhat);
         Assert.Equal(Recording.Off, s.ClipCanvas);
+        Assert.Equal("Ctrl+Alt+C", s.ClipHotkey);
+        Assert.Equal("Ctrl+Alt+F9", S(x => x.ClipHotkey = "alt+ctrl+f9").ClipHotkey);
         Assert.Null(s.RecordFolder);
     }
 
@@ -185,7 +204,7 @@ public class RecordingTests
     public void LosAjustesDeGrabarSonDeLaVentanaAjustes()
     {
         foreach (var n in new[] { nameof(AppSettings.RecordWhat), nameof(AppSettings.RecordOnLive), nameof(AppSettings.ClipCanvas),
-                                  nameof(AppSettings.ClipSeconds), nameof(AppSettings.RecordFolder) })
+                                  nameof(AppSettings.ClipSeconds), nameof(AppSettings.ClipHotkey), nameof(AppSettings.RecordFolder) })
             Assert.Contains(n, AppSettings.OwnedBySettingsWindow);
     }
 

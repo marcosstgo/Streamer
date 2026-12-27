@@ -833,6 +833,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         RaiseVerticalTexts();
         RaiseMultiTexts();
         ApplyMarkerSettings();
+        ApplyClipKeySettings();
         ApplyActionKeySettings();
         SettingsApplied?.Invoke();
         AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}; destinos extra: {(Settings.ExtraDestinations.Count == 0 ? "ninguno" : string.Join(", ", Settings.ExtraDestinations.Select(d => d.Platform)))}");
@@ -1046,6 +1047,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (_recH != null || _recV != null) await TickRecordingAsync();
             if (_hwProbe.Count > 0) ProbeNewVideos();
             ExpireClipsOffNotice();
+            ExpireClipSaved();
             foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;

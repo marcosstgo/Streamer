@@ -97,7 +97,7 @@ public partial class StudioViewModel
         if (on)
         {
             string want = Recording.NormalizeClipCanvas(Settings.LastClipCanvas);
-            if (want == Recording.Off) want = Format.HasHorizontal() ? Recording.Horizontal : Recording.Vertical;
+            if (want == Recording.Off) want = Recording.Both; // lo que tenga el formato
             if (want == Recording.Vertical && !Format.HasVertical()) want = Recording.Horizontal;
             if (want == Recording.Horizontal && !Format.HasHorizontal()) want = Recording.Vertical;
             Settings.ClipCanvas = want;
@@ -107,9 +107,10 @@ public partial class StudioViewModel
         {
             Settings.LastClipCanvas = cur;
             Settings.ClipCanvas = Recording.Off;
+            _replayArmed = false;
         }
         SaveAppSettings();
-        AddActivity(on ? L.F("s.ac.clips.si", CanvasName(Settings.ClipCanvas == Recording.Vertical)) : L.T("s.ac.clips.no"), "info");
+        AddActivity(on ? L.F("s.ac.clips.si", Settings.ClipCanvas == Recording.Both ? L.T("s.replay.losdos") : CanvasName(Settings.ClipCanvas == Recording.Vertical)) : L.T("s.ac.clips.no"), "info");
         AppLog.Info($"Clips {(on ? "prendidos (" + Settings.ClipCanvas + ")" : "apagados")} desde la botonera o la tecla");
         await ApplyRecordPlanAsync();
         RaiseSettingsTexts();
