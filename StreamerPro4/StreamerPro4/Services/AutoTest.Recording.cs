@@ -238,7 +238,7 @@ public sealed partial class AutoTest
                 _vm.Banner = null;
                 await _vm.ToggleReplayAsync();
                 var one = (await Task.Run(_vm.Engine!.LiveEncoderNames)).Where(e => e.Contains("grabar")).ToList();
-                await Task.Delay(7000);
+                await Task.Delay(11000); // el CI pide clips de 8 s o más: hay que darle más que eso al búfer
                 int had = _vm.LastClipFiles.Count;
                 await _vm.SaveClipAsync();
                 for (int i = 0; i < 20 && _vm.LastClipFiles.Count == had; i++) await Task.Delay(250);
