@@ -1002,6 +1002,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Engine == null) return false;
         _stream ??= new ObsStream(Engine);
         while (_stream.Events.TryDequeue(out _)) { }
+        _fallbackNotices.Clear();
         LiveState = LiveState.Connecting;
         AddActivity(L.F("s.act.conectando", destination), "info");
         AppLog.Info($"Saliendo en vivo a {destination} ({(req.Canvas == null ? $"{Settings.Width}x{Settings.Height}" : $"vertical {req.Canvas.Width}x{req.Canvas.Height}")}, clave {(req.StreamKey.Contains("secret=") || req.StreamKey.Length > 0 ? "sí" : "no")})");

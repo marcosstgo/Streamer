@@ -580,15 +580,18 @@ public partial class SettingsWindow : Window
         AppLog.Info("Plugin de Stream Deck: abierto para instalar");
         ControlRemoto.IsChecked = true;
         ShowRemoteControl();
-        CopiarToken_Click(sender, e);
-        PluginEstado.Text = L.T("s.aj.sd.instalar.listo");
+        PluginEstado.Text = L.T(CopyToken() ? "s.aj.sd.instalar.listo" : "s.aj.sd.instalar.sin.copiar");
     }
 
-    void CopiarToken_Click(object sender, RoutedEventArgs e)
+    void CopiarToken_Click(object sender, RoutedEventArgs e) => CopyToken();
+
+    bool CopyToken()
     {
-        if (string.IsNullOrEmpty(_controlToken)) return;
-        try { Clipboard.SetText(_controlToken); ControlEstado.Text = L.T("s.aj.sd.copiado"); }
-        catch (System.Runtime.InteropServices.COMException) { } // el portapapeles lo tenía otro programa
+        if (string.IsNullOrEmpty(_controlToken)) return false;
+        try { Clipboard.SetText(_controlToken); }
+        catch (System.Runtime.InteropServices.COMException) { return false; } // el portapapeles lo tenía otro programa
+        ControlEstado.Text = L.T("s.aj.sd.copiado");
+        return true;
     }
 
     void RegenerarToken_Click(object sender, RoutedEventArgs e)

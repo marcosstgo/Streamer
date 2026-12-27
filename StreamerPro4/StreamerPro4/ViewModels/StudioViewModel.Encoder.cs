@@ -30,8 +30,8 @@ public partial class StudioViewModel
     /// <summary>Avisos de respaldo de esta sesión (autotest y diagnóstico).</summary>
     public List<string> EncoderFallbacks { get; } = new();
 
-    /// <summary>El último respaldo avisado (sesión, salida, codificador): un reintento no lo repite.</summary>
-    (int Session, string Output, string Encoder)? _lastFallbackNotice;
+    /// <summary>Respaldos ya avisados en esta transmisión (salida, codificador). Se vacía al salir en vivo otra vez.</summary>
+    readonly HashSet<(string Output, string Encoder)> _fallbackNotices = new();
 
     /// <summary>«Transmisión», «Vertical»… para los avisos.</summary>
     static string OutputName(StreamRequest req) => req.Tag == "-v" ? L.T("s.cod.salida.v") : L.T("s.cod.salida.h");
@@ -39,14 +39,6 @@ public partial class StudioViewModel
     /// <summary>La tarjeta no abrió en esta salida y va con x264: se dice claro (actividad + aviso arriba) una vez.</summary>
     void NotifyFallback(string output, string requestedId, string? reason)
     {
-        // El segundo intento de la misma salida (p. ej. de RTMPS a RTMP) vuelve a caer en x264: es el mismo aviso.
-        var notice = (_liveSession, output, requestedId);
-        if (notice == _lastFallbackNotice)
-        {
-            AppLog.Info($"Respaldo del codificador: {output} sigue con obs_x264 al reintentar");
-            return;
-        }
-        _lastFallbackNotice = notice;
         string msg = L.F("s.cod.respaldo", output, EncoderChoice.Vendor(requestedId), string.IsNullOrWhiteSpace(reason) ? "?" : reason);
         EncoderFallbacks.Add($"{output}: {requestedId} → obs_x264 ({reason})");
         NoteEncoderFallback($"{output}: {requestedId} no arrancó ({reason}); va con obs_x264", live: false);
@@ -58,7 +50,10 @@ public partial class StudioViewModel
 
     void CheckFallback(ObsStream stream, StreamRequest req)
     {
-        if (stream.FellBack) NotifyFallback(OutputName(req), stream.RequestedEncoderId, stream.FallbackReason);
+        if (!stream.FellBack) return;
+        // El segundo intento de la misma salida (p. ej. de RTMPS a RTMP) vuelve a caer en x264: es el mismo aviso.
+        if (_fallbackNotices.Add((OutputName(req), stream.RequestedEncoderId))) NotifyFallback(OutputName(req), stream.RequestedEncoderId, stream.FallbackReason);
+        else AppLog.Info($"Respaldo del codificador: {OutputName(req)} sigue con obs_x264 al reintentar");
     }
 
     /// <summary>
