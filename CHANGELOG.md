@@ -1,10 +1,11 @@
 # Changelog
 
-## [v4.0.0-beta.12] - sin publicar (Streamer Pro 4, beta)
+## [v4.0.0-beta.12] - 2026-12-27 (Streamer Pro 4, beta)
 
 ### Nuevo
 - **El plugin de Stream Deck viene incluido**: Ajustes → Stream Deck y botoneras → «Instalar en mi Stream Deck». Lo abre en el
   programa de Elgato, prende el control y copia el token. Ya no hay que bajarlo aparte (sigue suelto en el release).
+  Si la PC no tiene el programa de Stream Deck, lo dice y no abre nada.
 
 ### Arreglado
 - **Abrir una versión distinta ya no borra tus escenas**: si el archivo trae algo que esta versión no conoce, salta solo eso, lo

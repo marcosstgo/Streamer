@@ -1,7 +1,7 @@
 # Streamer Pro 4
 
 El streamer de Corillo con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva en WPF.
-En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.11** (27-dic-2026: Replay sin transmitir ni grabar, fuentes por formato, mapa del juego en el vertical, bordes animados y anuncios en pantalla). Se actualiza sola.
+En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.12** (27-dic-2026: las escenas de otra versión ya no se pierden y el plugin de Stream Deck viene incluido; de la beta 11: Replay sin transmitir ni grabar, fuentes por formato, mapa del juego en el vertical, bordes animados y anuncios en pantalla). Se actualiza sola.
 
 ## Probarlo en la PC
 
