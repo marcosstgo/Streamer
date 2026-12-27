@@ -86,6 +86,8 @@ public sealed class VerticalItem
 public sealed class VerticalLayout
 {
     public VerticalTemplate? Template { get; set; } = VerticalTemplate.CameraTop;
+    /// <summary>Proporción (ancho/alto) del juego con que se midió su franja en «Cámara + juego completo + panel». null = 16:9.</summary>
+    public double? GameAspect { get; set; }
     public List<VerticalItem> Items { get; set; } = new();
 
     public VerticalItem? Get(string sourceId) => Items.FirstOrDefault(i => i.SourceId == sourceId);
@@ -93,6 +95,7 @@ public sealed class VerticalLayout
     public VerticalLayout Normalize()
     {
         Items ??= new();
+        if (GameAspect is { } a && !(double.IsFinite(a) && a > 0)) GameAspect = null;
         Items.RemoveAll(i => i == null || string.IsNullOrEmpty(i.SourceId));
         foreach (var i in Items)
         {
@@ -115,6 +118,33 @@ public static class VerticalMath
     public const int Width = 1080, Height = 1920;
     /// <summary>Alto de la franja del juego completo: 16:9 a todo el ancho (608 de 1920).</summary>
     public const double GameBand = Width * 9.0 / 16.0 / Height;
+    /// <summary>Lo más alto que puede ser la franja del juego: hasta el borde de abajo.</summary>
+    const double MaxGameBand = 2.0 / 3.0;
+
+    /// <summary>Alto de la franja (fracción del lienzo) para que un juego de esa proporción se vea completo a todo el ancho.</summary>
+    public static double BandFor(double? gameAspect) =>
+        gameAspect is { } a && double.IsFinite(a) && a > 0 ? Math.Clamp(Width / a / Height, MinBand / Height, MaxGameBand) : GameBand;
+
+    /// <summary>¿El juego es tan alto que ni así cabe a todo el ancho? Entonces va entero dentro de la franja, sin recortar.</summary>
+    static bool TallerThanBand(double? gameAspect) => gameAspect is { } a && a > 0 && Width / a / Height > MaxGameBand + 1e-6;
+
+    /// <summary>
+    /// Ya se sabe cuánto mide el juego (la captura tarda en dar imagen, o cambió de resolución): su franja toma su proporción,
+    /// solo si la plantilla sigue como salió (lo acomodado a mano no se toca). true si cambió algo.
+    /// </summary>
+    public static bool FitGameBand(VerticalLayout layout, IList<SourceConfig> sources, int sw, int sh)
+    {
+        if (sw <= 0 || sh <= 0 || layout.Template != VerticalTemplate.CameraGamePanel) return false;
+        double aspect = (double)sw / sh;
+        if (Math.Abs(aspect - (layout.GameAspect ?? 16.0 / 9.0)) < 0.005 || Match(layout, sources) == null) return false;
+        var camera = FindCamera(sources);
+        if (FindGame(sources, camera) is not { } game || layout.Get(game.Id) is not { } item) return false;
+        layout.GameAspect = aspect;
+        item.Transform = T(Regions(VerticalTemplate.CameraGamePanel, camera != null, aspect).Game!.Value);
+        if (TallerThanBand(aspect)) item.Fill = false;
+        return true;
+    }
+
     /// <summary>Lo menos que puede medir una franja al arrastrar la línea entre dos (píxeles del lienzo).</summary>
     public const double MinBand = 96;
 
@@ -149,12 +179,12 @@ public static class VerticalMath
     }
 
     /// <summary>Regiones (fracciones del lienzo vertical) de la cámara y del juego en una plantilla. null = no sale.</summary>
-    public static (LayoutRect? Camera, LayoutRect? Game) Regions(VerticalTemplate t, bool hasCamera)
+    public static (LayoutRect? Camera, LayoutRect? Game) Regions(VerticalTemplate t, bool hasCamera, double? gameAspect = null)
     {
         const double third = 1.0 / 3.0;
         // El juego se queda en su franja aunque todavía no haya cámara (así su sitio de arriba la espera).
         if (t == VerticalTemplate.CameraGamePanel)
-            return (hasCamera ? new LayoutRect(0, 0, 1, third) : null, new LayoutRect(0, third, 1, GameBand));
+            return (hasCamera ? new LayoutRect(0, 0, 1, third) : null, new LayoutRect(0, third, 1, BandFor(gameAspect)));
         if (!hasCamera) return (null, new LayoutRect(0, 0, 1, 1));
         return t switch
         {
@@ -186,11 +216,12 @@ public static class VerticalMath
     }
 
     /// <summary>Dónde entra un recorte del juego nuevo: en el panel de abajo si la plantilla lo tiene; si no, donde menos tapa.</summary>
-    public static SourceTransform CropSpot(VerticalTemplate t, double aspect)
+    public static SourceTransform CropSpot(VerticalTemplate t, double aspect, double? gameAspect = null)
     {
+        double panel = 1.0 / 3.0 + BandFor(gameAspect) + 0.02, free = 0.98 - panel; // el espacio libre debajo del juego
         var box = t switch
         {
-            VerticalTemplate.CameraGamePanel => new LayoutRect(0.04 * Width, (1.0 / 3.0 + GameBand + 0.02) * Height, 0.92 * Width, 0.27 * Height),
+            VerticalTemplate.CameraGamePanel when free >= 0.1 => new LayoutRect(0.04 * Width, panel * Height, 0.92 * Width, Math.Min(0.27, free) * Height),
             VerticalTemplate.CameraTop => new LayoutRect(0.04 * Width, (1.0 / 3.0 + 0.015) * Height, 0.4 * Width, 0.2 * Height),
             VerticalTemplate.Floating => new LayoutRect(0.55 * Width, BubbleTop * Height, 0.4 * Width, 0.2 * Height),
             _ => new LayoutRect(0.04 * Width, 0.08 * Height, 0.4 * Width, 0.2 * Height),
@@ -218,12 +249,12 @@ public static class VerticalMath
     /// lo demás (logos, imágenes) queda en el mismo sitio proporcional que en el horizontal, sin recortar.
     /// Del vertical anterior se guarda el punto de recorte de cada fuente (no se pierde lo que se afinó).
     /// </summary>
-    public static VerticalLayout Build(VerticalTemplate t, IList<SourceConfig> sources, VerticalLayout? previous = null)
+    public static VerticalLayout Build(VerticalTemplate t, IList<SourceConfig> sources, VerticalLayout? previous = null, double? gameAspect = null)
     {
         var camera = FindCamera(sources);
         var game = FindGame(sources, camera);
-        var (camR, gameR) = Regions(t, camera != null);
-        var layout = new VerticalLayout { Template = t };
+        var (camR, gameR) = Regions(t, camera != null, gameAspect ??= previous?.GameAspect);
+        var layout = new VerticalLayout { Template = t, GameAspect = gameAspect };
         foreach (var s in sources.Where(s => !s.IsAudioOnly))
         {
             var old = previous?.Get(s.Id);
@@ -235,7 +266,7 @@ public static class VerticalMath
                 // El mapa: donde se dejó; nuevo, en el espacio libre de la plantilla.
                 item = old?.Clone() ?? new VerticalItem
                 {
-                    SourceId = s.Id, Fill = false, Style = CropStyle(GameCrop.ShapeOf(s)), Transform = CropSpot(t, GameCrop.AspectOf(s)),
+                    SourceId = s.Id, Fill = false, Style = CropStyle(GameCrop.ShapeOf(s)), Transform = CropSpot(t, GameCrop.AspectOf(s), gameAspect),
                 };
             }
             else if (s == camera)
@@ -251,6 +282,7 @@ public static class VerticalMath
             else if (s == game)
             {
                 item.Transform = gameR is { } g && !(g.X == 0 && g.Y == 0 && g.W == 1 && g.H == 1) ? T(g) : null;
+                if (t == VerticalTemplate.CameraGamePanel && TallerThanBand(gameAspect)) item.Fill = false;
             }
             else if (s.Kind == SourceKind.Color)
             {

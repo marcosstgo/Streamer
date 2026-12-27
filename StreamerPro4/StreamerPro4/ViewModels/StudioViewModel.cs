@@ -447,7 +447,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     // ================================================================ fuentes
 
     /// <summary>Agrega una fuente: las de audio van al mezclador global; las de imagen, encima en la escena actual.</summary>
-    public void AddSource(SourceConfig cfg)
+    /// <param name="into">La escena donde se pidió (si tardó en prepararse y ya se está en otra). null = la escogida.</param>
+    public void AddSource(SourceConfig cfg, SceneVM? into = null)
     {
         if (Engine == null) return;
         AudioDefaults.ApplyFactory(cfg); // fuente nueva: niveles de fábrica (las guardadas no se tocan)
@@ -468,14 +469,14 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             MaybeShowMonitorHint(cfg);
             return;
         }
-        var scene = SelectedScene;
-        if (scene == null) return;
+        var scene = into ?? SelectedScene;
+        if (scene == null || !Scenes.Contains(scene)) return; // la borraron mientras tanto
         var vm = new SourceVM(cfg, Save);
         scene.Config.Sources.Insert(0, cfg);
         CreateInScene(scene, vm);
         scene.Sources.Insert(0, vm);
         VerticalSourcesChanged(scene);
-        SelectedSource = vm;
+        if (scene == SelectedScene) SelectedSource = vm;
         // Video nuevo: cuando FFmpeg lo abra se sabe su tamaño; si pasa de 1080p se lee con la tarjeta.
         if (cfg.Kind == SourceKind.Media && !VideoKeys.IsPlaylist(cfg) && !cfg.Settings.ContainsKey("hw_decode")) _hwProbe[cfg.Id] = 0;
         RebuildMixer();

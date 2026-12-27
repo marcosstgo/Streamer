@@ -135,6 +135,50 @@ public class VerticalTests
         Near(640, VerticalMath.RegionPx(solo.Get("juego")!).Y, 0.5);
     }
 
+    [Theory]
+    [InlineData(2560, 1080)]
+    [InlineData(3440, 1440)]
+    [InlineData(1920, 1200)]
+    [InlineData(1024, 768)]
+    [InlineData(1080, 1920)]
+    public void Three_bands_fit_the_whole_game_whatever_its_shape(int w, int h)
+    {
+        var src = GameAndCamera();
+        var l = VerticalMath.Build(VerticalTemplate.CameraGamePanel, src);
+        Assert.True(VerticalMath.FitGameBand(l, src, w, h));      // la captura dio imagen
+        Assert.False(VerticalMath.FitGameBand(l, src, w, h));
+        var item = l.Get("juego")!;
+        var r = VerticalMath.RegionPx(item);
+        Near(640, r.Y, 0.5); Assert.True(r.Bottom <= 1920.5);
+        if (item.Fill)
+        {
+            var (a, t, b, c) = VerticalMath.FillCrop(w, h, r.W / r.H, 0.5, 0.5);
+            Assert.InRange(a + t + b + c, 0, 2);
+            Assert.Single(VerticalMath.LinkedBands(l, "cam", LayoutMath.SideBottom)); // la línea sigue moviendo las dos
+        }
+        else Assert.True(w < h);
+        Assert.Equal(VerticalTemplate.CameraGamePanel, VerticalMath.Match(l, src));
+        // Escoger la plantilla con el tamaño ya sabido da lo mismo.
+        var again = VerticalMath.RegionPx(VerticalMath.Build(VerticalTemplate.CameraGamePanel, src, null, (double)w / h).Get("juego")!);
+        Near(r.H, again.H, 0.5);
+        // El mapa nuevo no se sale del lienzo.
+        src.Insert(0, MapCrop());
+        VerticalMath.Sync(l, src);
+        Assert.True(VerticalMath.RegionPx(l.Get("mapa")!).Bottom <= 1920);
+    }
+
+    [Fact]
+    public void Game_moved_by_hand_keeps_its_place_when_its_size_arrives()
+    {
+        var src = GameAndCamera();
+        var l = VerticalMath.Build(VerticalTemplate.CameraGamePanel, src);
+        Assert.False(VerticalMath.FitGameBand(l, src, 1920, 1080));
+        Assert.False(VerticalMath.FitGameBand(l, src, 0, 0));
+        l.Get("juego")!.Transform = new SourceTransform { X = 0, Y = 0.4, W = 1, H = 0.5 };
+        Assert.False(VerticalMath.FitGameBand(l, src, 3440, 1440));
+        Near(0.5, l.Get("juego")!.Transform!.H);
+    }
+
     [Fact]
     public void Line_between_bands_moves_both_and_the_game_slides_while_there_is_room()
     {

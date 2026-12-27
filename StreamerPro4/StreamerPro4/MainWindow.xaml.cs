@@ -345,15 +345,17 @@ public partial class MainWindow : Window
     public async Task<SourceConfig?> AddFileAsync(SourceKind kind, string path)
     {
         var cfg = FileSource(kind, path);
+        var scene = _vm.SelectedScene; // convertir tarda: si cambia de escena, entra en la que lo pidió
         if (AnimatedWebp.IsAnimated(path))
         {
-            _vm.Banner = L.T("s.imagen.preparando");
+            string preparing = L.T("s.imagen.preparando");
+            _vm.Banner = preparing;
             try
             {
                 cfg = FileSource(SourceKind.Image, await Task.Run(() => ConvertWebp(path)));
                 cfg.Name = System.IO.Path.GetFileNameWithoutExtension(path);
                 cfg.Settings["label"] = System.IO.Path.GetFileName(path);
-                _vm.Banner = null;
+                if (_vm.Banner == preparing) _vm.Banner = null;
             }
             catch (Exception ex)
             {
@@ -362,7 +364,7 @@ public partial class MainWindow : Window
                 return null;
             }
         }
-        _vm.AddSource(cfg);
+        _vm.AddSource(cfg, scene);
         return cfg;
     }
 

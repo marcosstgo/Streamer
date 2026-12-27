@@ -194,6 +194,22 @@ public sealed partial class AutoTest
         if (string.IsNullOrEmpty(_o.OverlayDir)) return;
         var r = new Dictionary<string, object>();
         _result["capas"] = r;
+        // Cambiar de escena mientras se convierte: la animación entra en la escena donde se pidió.
+        string webp = Path.Combine(_o.OverlayDir, "animada.webp");
+        if (File.Exists(webp) && _vm.SelectedScene is { } home)
+        {
+            var adding = _window.AddFileAsync(SourceKind.Image, webp);
+            _vm.AddScene();
+            var other = _vm.SelectedScene!;
+            var added = await adding;
+            bool ok = other != home && home.Sources.Any(x => x.Config == added) && other.Sources.All(x => x.Config != added);
+            r["cambio_de_escena"] = ok;
+            if (!ok) _failures.Add("capas: al cambiar de escena, la animación no entró donde se pidió");
+            _vm.RemoveScene(other);
+            _vm.SelectedScene = home;
+            if (home.Sources.FirstOrDefault(x => x.Config == added) is { } extra) _vm.RemoveSource(extra);
+            await Task.Delay(300);
+        }
         foreach (string path in Directory.GetFiles(_o.OverlayDir).OrderBy(p => p))
         {
             string name = Path.GetFileName(path);
@@ -207,7 +223,7 @@ public sealed partial class AutoTest
             if (a is { } g && b is { } h && g.Rgba.Length == h.Rgba.Length)
             {
                 // Transparente: en el lienzo, la orilla de la capa enseña el cielo del video de abajo (no negro).
-                var sky = CanvasShot.Grab(_vm.Engine!)?.At(_vm.Settings.Width * 0.6, _vm.Settings.Height * 0.08) ?? (0, 0, 0);
+                var sky = CanvasShot.Grab(_vm.Engine!)?.At(_vm.Settings.Width * 0.6, _vm.Settings.Height * 0.18) ?? (0, 0, 0);
                 if (name.StartsWith("animada-vp9")) CanvasShot.Grab(_vm.Engine!)?.Save(Path.Combine(_o.OutDir, "59-capa-webm.png"));
                 if (name == "animada.webp") CanvasShot.Grab(_vm.Engine!)?.Save(Path.Combine(_o.OutDir, "59b-capa-webp.png"));
                 // El color se mira en el lienzo (lo que sale al aire): la foto de un video de 12 bits sale en luz lineal.
@@ -261,6 +277,10 @@ public sealed partial class AutoTest
         if (cam?.VConfig == null || game.VConfig == null) return;
         _vm.ApplyVerticalTemplate(VerticalTemplate.CameraGamePanel);
         await Task.Delay(500);
+        // El juego se ve completo en su franja, también ultra ancho (a lo más el redondeo).
+        var band = VerticalMath.RegionPx(game.VConfig!); var cut = game.VItem!.GetCrop();
+        r["juego_completo"] = new { juego = $"{game.Obs!.BaseWidth}x{game.Obs.BaseHeight}", franja = $"{band.W:0}x{band.H:0}", recorte = $"{cut.L},{cut.T},{cut.R},{cut.B}" };
+        if (cut.L + cut.T + cut.R + cut.B > 4) _failures.Add("vertical: la plantilla de tres franjas corta el juego");
         var c0 = VerticalMath.RegionPx(cam.VConfig!); var g0 = VerticalMath.RegionPx(game.VConfig!);
         // La cámara escogida; se agarra su orilla de abajo (la línea con el juego) lejos de los tiradores.
         var (px, py) = ed.CanvasToScreen(c0.CenterX, c0.CenterY);

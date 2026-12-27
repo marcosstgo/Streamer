@@ -172,6 +172,7 @@ public sealed partial class StudioViewModel
     {
         if (_vCanvas == null || Engine == null) return;
         var layout = EnsureLayout(sc);
+        FitGameBand(sc);
         var old = sc.Sources.Select(s => (s, s.VItem, s.VMirror, s.VStyle)).ToList();
         var oldScene = sc.VObs;
         var vs = _vCanvas.CreateScene("vertical " + sc.Name + " " + Guid.NewGuid().ToString("N")[..6]);
@@ -331,9 +332,32 @@ public sealed partial class StudioViewModel
         s.VStyle = null;
     }
 
+    /// <summary>Lo que mide el juego de la escena (0×0 si todavía no da imagen).</summary>
+    static (int W, int H) GameSize(SceneVM sc)
+    {
+        var game = VerticalMath.FindGame(sc.Config.Sources, VerticalMath.FindCamera(sc.Config.Sources));
+        return sc.Sources.FirstOrDefault(s => s.Config == game) is { } vm ? SourceSize(vm) : (0, 0);
+    }
+
+    /// <summary>La franja del juego con la proporción de verdad (ultra ancho, 16:10…): se ve completo. true si cambió.</summary>
+    bool FitGameBand(SceneVM sc)
+    {
+        var (w, h) = GameSize(sc);
+        if (sc.Config.Vertical == null || !VerticalMath.FitGameBand(sc.Config.Vertical, sc.Config.Sources, w, h)) return false;
+        AppLog.Info($"Vertical de «{sc.Name}»: la franja del juego toma su proporción ({w}x{h})");
+        Save();
+        return true;
+    }
+
     void RelayoutVerticalChanged()
     {
         if (_vCanvas == null) return;
+        foreach (var sc in Scenes)
+        {
+            if (sc.VObs == null || !FitGameBand(sc)) continue;
+            foreach (var s in sc.Sources) ApplyVLayout(s);
+            LayoutChanged?.Invoke();
+        }
         foreach (var sc in Scenes)
             foreach (var s in sc.Sources)
             {
@@ -474,7 +498,8 @@ public sealed partial class StudioViewModel
     {
         var sc = SelectedScene;
         if (sc == null) return;
-        sc.Config.Vertical = VerticalMath.Build(t, sc.Config.Sources, sc.Config.Vertical);
+        var (gw, gh) = GameSize(sc);
+        sc.Config.Vertical = VerticalMath.Build(t, sc.Config.Sources, sc.Config.Vertical, gw > 0 && gh > 0 ? (double)gw / gh : null);
         foreach (var s in sc.Sources)
         {
             s.VConfig = sc.Config.Vertical.Get(s.Config.Id);
