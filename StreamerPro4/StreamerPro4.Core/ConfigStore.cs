@@ -48,13 +48,11 @@ public sealed class ConfigStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // sin copia: empieza de fábrica
     }
 
-    /// <summary>Copia ajustes y escenas de una carpeta a otra solo si la otra no tiene ninguno de los dos.</summary>
+    /// <summary>Copia ajustes y escenas de una carpeta a otra: solo el que falte, sin pisar nada.</summary>
     public static void Seed(string from, string to)
     {
-        string[] files = { SettingsFile, ScenesFile };
-        if (files.Any(f => File.Exists(Path.Combine(to, f)))) return;
         System.IO.Directory.CreateDirectory(to);
-        foreach (var f in files.Where(f => File.Exists(Path.Combine(from, f))))
+        foreach (var f in new[] { SettingsFile, ScenesFile }.Where(f => File.Exists(Path.Combine(from, f)) && !File.Exists(Path.Combine(to, f))))
             File.Copy(Path.Combine(from, f), Path.Combine(to, f));
     }
 

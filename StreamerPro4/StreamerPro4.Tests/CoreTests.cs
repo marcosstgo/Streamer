@@ -136,8 +136,10 @@ public class SettingsTests
         ConfigStore.Seed(real.Path, test.Path);
         Assert.Equal("escenas 1", File.ReadAllText(Path.Combine(test.Path, ConfigStore.ScenesFile)));
         File.WriteAllText(Path.Combine(real.Path, ConfigStore.ScenesFile), "escenas 2");
+        File.WriteAllText(Path.Combine(real.Path, ConfigStore.SettingsFile), "ajustes"); // el que falta sí se trae
         ConfigStore.Seed(real.Path, test.Path);
         Assert.Equal("escenas 1", File.ReadAllText(Path.Combine(test.Path, ConfigStore.ScenesFile)));
+        Assert.Equal("ajustes", File.ReadAllText(Path.Combine(test.Path, ConfigStore.SettingsFile)));
         Assert.Equal("escenas 2", File.ReadAllText(Path.Combine(real.Path, ConfigStore.ScenesFile)));
     }
 
