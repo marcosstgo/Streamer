@@ -70,14 +70,16 @@ public partial class MainWindow
     internal (int Gap, double Y) GapAt(double y)
     {
         double bottom = 0;
+        int next = 0; // debajo de la última que se ve (en una lista larga, las de afuera no existen todavía)
         for (int i = 0; i < ListaFuentes.Items.Count; i++)
         {
             if (ListaFuentes.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem it) continue;
             double top = it.TranslatePoint(default, ListaFuentes).Y;
             if (y < top + it.ActualHeight / 2) return (i, top);
             bottom = top + it.ActualHeight;
+            next = i + 1;
         }
-        return (ListaFuentes.Items.Count, bottom);
+        return (next, bottom);
     }
 
     void ScrollNearEdge(double y)

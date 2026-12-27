@@ -96,6 +96,12 @@ public sealed partial class AutoTest
             await Task.Delay(700);
             if (_vm.AddTo != AddTarget.Both) _failures.Add("fuentes: el menú no abre en «Los dos»");
             ShotPopup(_window.SourceMenu, "95b-menu-sale-en.png");
+            // Tocar los botones de verdad cambia a dónde entra, y el menú sigue abierto.
+            var picks = Radios(_window.MenuFuentes).ToList();
+            var got = new List<AddTarget>();
+            foreach (var b in picks) { b.IsChecked = true; got.Add(_vm.AddTo); }
+            r["botones_sale_en"] = string.Join(", ", got);
+            if (!got.SequenceEqual(new[] { AddTarget.Both, AddTarget.Horizontal, AddTarget.Vertical }) || !_window.MenuFuentes.IsOpen) _failures.Add("fuentes: los botones de «Sale en» no hacen caso: " + r["botones_sale_en"]);
             _window.MenuFuentes.IsOpen = false;
 
             // El sonido: el video solo en el vertical se sigue oyendo; apagado entero, no
@@ -132,6 +138,16 @@ public sealed partial class AutoTest
         }
         catch (Exception ex) { AppLog.Error("Autotest fuentes", ex); _failures.Add("fuentes: excepción: " + ex.Message); }
         finally { _window.SelectFormat(keep); await Task.Delay(600); }
+
+        static IEnumerable<System.Windows.Controls.RadioButton> Radios(DependencyObject o)
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(o); i++)
+            {
+                var c = System.Windows.Media.VisualTreeHelper.GetChild(o, i);
+                if (c is System.Windows.Controls.RadioButton b) yield return b;
+                foreach (var inner in Radios(c)) yield return inner;
+            }
+        }
 
         // Pasa por los mismos manejadores que el ratón: DragOver (la raya) y Drop en la altura de ese hueco.
         void Drop(SourceVM s, int gap)
