@@ -195,6 +195,19 @@ public partial class StudioViewModel
         AppLog.Info($"Diagnóstico del codificador guardado: {d.FilePath} ({d.Samples} muestras)");
     }
 
+    /// <summary>
+    /// Lo mismo, para el botón de Ajustes: si las pruebas de OBS todavía corren (hasta 10 s al empezar), se esperan sin
+    /// trabar la ventana (antes la app entera, vista previa incluida, se quedaba congelada mientras tanto).
+    /// </summary>
+    public async Task StopDiagnosticsAsync()
+    {
+        var d = Diagnostics;
+        if (d == null || !d.IsRunning) return;
+        if (!d.HardwareTests.IsCompleted) await Task.WhenAny(d.HardwareTests, Task.Delay(12000));
+        // Mientras se esperaba pudo cerrarse la app (ya lo terminó) o empezar otro: entonces no se toca.
+        if (ReferenceEquals(Diagnostics, d)) StopDiagnostics();
+    }
+
     /// <summary>Una muestra (cada 5 s con el diagnóstico prendido). Fuera del hilo de la interfaz lo que es lento.</summary>
     async Task SampleDiagnosticsAsync(RenderStats render)
     {
