@@ -472,7 +472,7 @@ public partial class SettingsWindow : Window
             VerticalDestinations.Instagram => L.T("s.aj.v.nota.instagram"),
             VerticalDestinations.Custom => L.T("s.aj.v.nota.custom"),
             VerticalDestinations.Record => L.T("s.aj.v.nota.grabar"),
-            _ => L.T("s.aj.v.nota.corillo"),
+            _ => L.T(Canal.Text.Trim().Length > 0 ? "s.aj.v.nota.corillo" : "s.aj.v.nota.corillo.falta"),
         };
         if (before == null || before.Id != d.Id)
         {

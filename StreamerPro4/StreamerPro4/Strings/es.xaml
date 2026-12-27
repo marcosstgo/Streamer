@@ -289,9 +289,9 @@
     <sys:String x:Key="s.mezcla.gpu">Leer con la tarjeta</sys:String>
     <sys:String x:Key="s.mezcla.gpu.ayuda">Usar la tarjeta para leer el video. Ayuda con videos grandes (más de 1080p). Si la tarjeta no puede, se lee con el CPU como siempre.</sys:String>
     <sys:String x:Key="s.act.gpu.auto">«{0}» es de {1}×{2}: se lee con la tarjeta (se apaga en el mezclador)</sys:String>
-    <sys:String x:Key="s.menu.imagen.desc">PNG, JPG, GIF o WebP</sys:String>
+    <sys:String x:Key="s.menu.imagen.desc">PNG, JPG, GIF, WebP o WEBM</sys:String>
     <sys:String x:Key="s.menu.imagen.ayuda">Un PNG transparente de 1920×1080 sirve de capa encima de todo (marco, logo). Se ajusta al lienzo.</sys:String>
-    <sys:String x:Key="s.imagen.filtro">Imágenes|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp|Todos los archivos|*.*</sys:String>
+    <sys:String x:Key="s.imagen.filtro">Imágenes y animaciones|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.apng;*.webm;*.mov|Todos los archivos|*.*</sys:String>
     <sys:String x:Key="s.imagen.titulo">Imagen · un PNG transparente de 1920×1080 sirve de capa encima</sys:String>
     <sys:String x:Key="s.aj.plataforma">Plataforma</sys:String>
     <sys:String x:Key="s.aj.servidor.fijo">Servidor: {0}</sys:String>
@@ -705,4 +705,14 @@
     <sys:String x:Key="s.recorte.sinimagen">Esta fuente todavía no da imagen. Abre el juego y espera a que se vea en la vista previa.</sys:String>
     <sys:String x:Key="s.recorte.sinvertical">El mapa va en el vertical: primero escoge «Horizontal + Vertical» o «Vertical» arriba de la vista previa.</sys:String>
     <sys:String x:Key="s.recorte.sinjuego">Primero agrega el juego (o la pantalla) a la escena; de ahí se saca el mapa.</sys:String>
+    <!-- Vertical sin configurar: el horizontal sale igual -->
+    <sys:String x:Key="s.v.estado.falta">SIN CONFIGURAR</sys:String>
+    <sys:String x:Key="s.v.error.sinconfigurar">Sales solo con el horizontal. {0}</sys:String>
+    <sys:String x:Key="s.v.error.corillo">El vertical está puesto a Corillo y le falta tu canal o tu clave de Corillo. En Ajustes → Vertical escoge otro destino o «No transmitir (solo grabar)».</sys:String>
+    <sys:String x:Key="s.aj.v.nota.corillo.falta">Corillo usa tu canal y tu clave de Corillo, y todavía no los has puesto (se escriben arriba, con Corillo escogido como plataforma). Si no transmites en Corillo, escoge otro destino o «No transmitir (solo grabar)».</sys:String>
+    <sys:String x:Key="s.imagen.preparando">Preparando la animación…</sys:String>
+    <sys:String x:Key="s.imagen.noseabre">No se pudo abrir esa animación WebP. Pide el archivo en WEBM, que se abre directo.</sys:String>
+    <sys:String x:Key="s.juego.ocupado">Otro programa ya está capturando el juego de «{0}» y solo puede uno a la vez. Cierra ese programa (o quita el juego allí) y aquí entra solo.</sys:String>
+    <sys:String x:Key="s.juego.ocupado.programa">El juego de «{0}» ya lo tiene otro programa y solo puede uno a la vez. Está abierto: {1}. Ciérralo (o quita el juego allí) y aquí entra solo.</sys:String>
+    <sys:String x:Key="s.juego.ocupado.fuente">El juego de «{0}» ya lo captura tu fuente «{1}» y solo puede una a la vez. Deja una sola.</sys:String>
 </ResourceDictionary>

@@ -216,7 +216,7 @@ public partial class MainWindow
             VerticalLiveState.Live => "B.Vivo",
             VerticalLiveState.Connecting or VerticalLiveState.Reconnecting => "B.Aviso",
             VerticalLiveState.Failed => "B.Vivo",
-            _ => "B.Texto3",
+            _ => _vm.VerticalNotSetUp ? "B.Aviso" : "B.Texto3",
         });
         // En «Vertical» la tarjeta del horizontal no sale; en las otras, la del horizontal dice su lienzo.
         TituloDestinoH.Text = _vm.Format == OutputFormat.Both ? $"{L.T("s.formato.horizontal")} · {_vm.PlatformText}" : _vm.PlatformText;

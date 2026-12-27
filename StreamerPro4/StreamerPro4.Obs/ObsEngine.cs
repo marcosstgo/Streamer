@@ -308,6 +308,28 @@ public sealed unsafe class ObsEngine : IDisposable
         }
     });
 
+    /// <summary>Lee una imagen (PNG, JPG, WebP fijo…) a la memoria, RGBA con alfa directo. null si no se pudo.</summary>
+    public static (int W, int H, byte[] Rgba)? ReadImage(string path)
+    {
+        int format = 0, space = 0; uint cx = 0, cy = 0;
+        byte* data;
+        fixed (byte* p = System.Text.Encoding.UTF8.GetBytes(path + "\0")) data = gs_create_texture_file_data3(p, 0, &format, &cx, &cy, &space);
+        if (data == null) return null;
+        try
+        {
+            if (format is not (GS_RGBA or GS_BGRX or GS_BGRA) || cx == 0 || cy == 0) return null;
+            var px = new byte[cx * cy * 4];
+            Marshal.Copy((IntPtr)data, px, 0, px.Length);
+            for (int i = 0; i < px.Length; i += 4)
+            {
+                if (format != GS_RGBA) (px[i], px[i + 2]) = (px[i + 2], px[i]);
+                if (format == GS_BGRX) px[i + 3] = 255;
+            }
+            return ((int)cx, (int)cy, px);
+        }
+        finally { bfree(data); }
+    }
+
     /// <summary>
     /// Una foto chiquita de una fuente (p. ej. 96 px de ancho), <b>sin</b> los filtros que se pasan (color y estilo): para
     /// las miniaturas de la galería de LUTs. Los filtros se apagan y se vuelven a prender dentro del candado de gráficos,

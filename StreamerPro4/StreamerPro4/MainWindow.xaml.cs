@@ -326,7 +326,7 @@ public partial class MainWindow : Window
                 Title = L.T(image ? "s.imagen.titulo" : "s.tipo.media"),
             };
             if (dlg.ShowDialog(this) != true) return null;
-            _vm.AddSource(FileSource(kind, dlg.FileName));
+            _ = AddFileAsync(kind, dlg.FileName);
             return null;
         }
         if (kind == SourceKind.Music)
@@ -341,17 +341,73 @@ public partial class MainWindow : Window
         return null;
     }
 
-    /// <summary>Fuente de un archivo: video («local_file») o imagen («file»; image_source de OBS, con transparencia).</summary>
-    public static SourceConfig FileSource(SourceKind kind, string path) => new()
+    /// <summary>Pone un archivo en la escena. Un WebP animado se convierte antes (OBS no lo sabe leer).</summary>
+    public async Task<SourceConfig?> AddFileAsync(SourceKind kind, string path)
     {
-        Kind = kind,
-        Name = System.IO.Path.GetFileNameWithoutExtension(path),
-        Settings =
+        var cfg = FileSource(kind, path);
+        if (AnimatedWebp.IsAnimated(path))
         {
-            [kind == SourceKind.Image ? "file" : "local_file"] = path,
-            ["label"] = System.IO.Path.GetFileName(path),
-        },
-    };
+            _vm.Banner = L.T("s.imagen.preparando");
+            try
+            {
+                cfg = FileSource(SourceKind.Image, await Task.Run(() => ConvertWebp(path)));
+                cfg.Name = System.IO.Path.GetFileNameWithoutExtension(path);
+                cfg.Settings["label"] = System.IO.Path.GetFileName(path);
+                _vm.Banner = null;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("No se pudo convertir un WebP animado", ex);
+                _vm.Banner = L.T("s.imagen.noseabre");
+                return null;
+            }
+        }
+        _vm.AddSource(cfg);
+        return cfg;
+    }
+
+    /// <summary>El PNG animado de un WebP, en la carpeta de datos (una vez por archivo).</summary>
+    string ConvertWebp(string path)
+    {
+        byte[] data = System.IO.File.ReadAllBytes(path);
+        string dir = System.IO.Path.Combine(_vm.Store.Directory, "animaciones");
+        System.IO.Directory.CreateDirectory(dir);
+        string id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data))[..16].ToLowerInvariant();
+        string dest = System.IO.Path.Combine(dir, id + ".apng");
+        if (System.IO.File.Exists(dest)) return dest;
+        string tmp = System.IO.Path.Combine(dir, id + ".cuadro.webp"), part = dest + ".parte";
+        try
+        {
+            using (var o = System.IO.File.Create(part))
+                AnimatedWebp.WriteApng(AnimatedWebp.Parse(data), still => { System.IO.File.WriteAllBytes(tmp, still); return Obs.ObsEngine.ReadImage(tmp); }, o);
+            System.IO.File.Move(part, dest, true);
+        }
+        finally { System.IO.File.Delete(tmp); System.IO.File.Delete(part); }
+        AppLog.Info($"WebP animado convertido: {System.IO.Path.GetFileName(path)}, {new System.IO.FileInfo(dest).Length / 1024} KB");
+        return dest;
+    }
+
+    /// <summary>
+    /// Fuente de un archivo: video («local_file») o imagen («file»; image_source de OBS, con transparencia). Una animación
+    /// (WEBM, MOV…) puesta desde «Imagen» va con la fuente de video, en bucle: como imagen se quedaría congelada.
+    /// </summary>
+    public static SourceConfig FileSource(SourceKind kind, string path)
+    {
+        bool animation = kind == SourceKind.Image && Overlays.IsAnimation(path);
+        if (animation) kind = SourceKind.Media;
+        var c = new SourceConfig
+        {
+            Kind = kind,
+            Name = System.IO.Path.GetFileNameWithoutExtension(path),
+            Settings =
+            {
+                [kind == SourceKind.Image ? "file" : "local_file"] = path,
+                ["label"] = System.IO.Path.GetFileName(path),
+            },
+        };
+        if (animation) c.Settings[Overlays.Key] = "true";
+        return c;
+    }
 
     void FuenteQuitar_Click(object s, RoutedEventArgs e)
     {

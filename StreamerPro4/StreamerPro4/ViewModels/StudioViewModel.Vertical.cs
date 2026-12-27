@@ -519,7 +519,7 @@ public sealed partial class StudioViewModel
     /// <summary>La cámara a la que se le puede pegar esta imagen como marco (null = no aplica).</summary>
     public SourceVM? FrameHost(SourceVM s)
     {
-        if (s.Config.Kind != SourceKind.Image || s.VConfig == null || SelectedScene is not { } sc) return null;
+        if (!Overlays.Is(s.Config) || s.VConfig == null || SelectedScene is not { } sc) return null;
         var cam = VerticalMath.FindCamera(sc.Config.Sources);
         return cam == null ? null : sc.Sources.FirstOrDefault(x => x.Config == cam && x != s && x.VConfig != null);
     }
@@ -628,7 +628,10 @@ public sealed partial class StudioViewModel
     /// <summary>El punto EN VIVO de cada vista previa.</summary>
     public bool HorizontalIsLive => IsLive && Format.HasHorizontal();
     public bool VerticalIsLive => Format == OutputFormat.Vertical ? IsLive : VerticalState == VerticalLiveState.Live;
-    public bool VerticalCanRetry => Format == OutputFormat.Both && IsLive && VerticalState == VerticalLiveState.Failed;
+    public bool VerticalCanRetry => Format == OutputFormat.Both && IsLive
+        && (VerticalState == VerticalLiveState.Failed || VerticalState == VerticalLiveState.Off && Recording.StreamsVertical(Settings, Format));
+    /// <summary>Al destino del vertical le falta la clave, el canal o el servidor: se dice antes de salir, no «LISTO».</summary>
+    public bool VerticalNotSetUp => Recording.StreamsVertical(Settings, Format) && BuildVerticalRequest(out _) == null;
 
     public string VerticalStatusText => Format == OutputFormat.Vertical ? StatusText
         : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T(_recV.Paused ? "s.rec.pausa" : "s.v.grabando") : L.T("s.v.sintransmitir"))
@@ -638,7 +641,7 @@ public sealed partial class StudioViewModel
         VerticalLiveState.Live => L.T("s.estado.envivo"),
         VerticalLiveState.Reconnecting => L.T("s.estado.reconectando"),
         VerticalLiveState.Failed => L.T("s.v.estado.fallo"),
-        _ => L.T("s.estado.listo"),
+        _ => L.T(VerticalNotSetUp ? "s.v.estado.falta" : "s.estado.listo"),
     };
 
     string _vKbpsText = "0";
@@ -693,7 +696,7 @@ public sealed partial class StudioViewModel
         string name = d.Id == VerticalDestinations.Custom ? L.T("s.destino.personalizado") : d.Name;
         if (!StreamTarget.IsValidServer(server)) { error = L.F("s.v.error.servidor", name); return null; }
         string key = VerticalKey();
-        if (d.Id == VerticalDestinations.Corillo && string.IsNullOrWhiteSpace(channel)) { error = L.T("s.error.faltaclave"); return null; }
+        if (d.Id == VerticalDestinations.Corillo && (string.IsNullOrWhiteSpace(channel) || string.IsNullOrWhiteSpace(key))) { error = L.T("s.v.error.corillo"); return null; }
         if (string.IsNullOrWhiteSpace(key) && d.NeedsKey) { error = L.F("s.v.error.clave", name); return null; }
         AppLog.Redactor.AddSecret(key);
         var (srv, streamKey) = StreamTarget.Build(server, channel, key);
@@ -746,7 +749,8 @@ public sealed partial class StudioViewModel
     {
         if (!VerticalCanRetry) return;
         var req = BuildVerticalRequest(out var error);
-        if (req == null) { AddActivity(error!, "warn"); return; }
+        if (req == null) { Banner = error; AddActivity(error!, "warn"); return; }
+        Banner = null;
         await StartVerticalAlongsideAsync(req);
     }
 

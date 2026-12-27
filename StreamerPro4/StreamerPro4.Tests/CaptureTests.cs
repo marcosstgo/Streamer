@@ -167,6 +167,24 @@ public class CaptureTests
     }
 
     [Fact]
+    public void Game_taken_by_another_program_warns_once_and_recovers()
+    {
+        var w = new GameHookWatch();
+        Assert.Equal(GameHookWatch.Event.Busy, GameHookWatch.Parse(Line("init_pipe: failed to start pipe"))!.Value.What);
+        Assert.False(w.Note(Src, GameHookWatch.Event.Attempt, T0, "cod.exe"));
+        Assert.False(w.Note(Src, GameHookWatch.Event.Busy, T0));
+        Assert.False(w.Note(Src, GameHookWatch.Event.Busy, T0.AddSeconds(4)));
+        Assert.True(w.Note(Src, GameHookWatch.Event.Busy, T0.AddSeconds(6)));
+        Assert.False(w.Note(Src, GameHookWatch.Event.Busy, T0.AddSeconds(8)));
+        Assert.Null(w.OtherHooked(Src)); // lo tiene un programa de afuera
+        w.Note("Otra [aaaaaa]", GameHookWatch.Event.Attempt, T0, "COD.exe");
+        w.Note("Otra [aaaaaa]", GameHookWatch.Event.Hooked, T0);
+        Assert.Equal("Otra [aaaaaa]", w.OtherHooked(Src));
+        w.Note("Otra [aaaaaa]", GameHookWatch.Event.Stopped, T0);
+        Assert.Null(w.OtherHooked(Src));
+    }
+
+    [Fact]
     public void Attempts_without_not_loaded_do_not_start_the_clock()
     {
         // Sin la línea «hook not loaded yet» no hay prueba de anti-trampas (p. ej. una lista negra o el juego suspendido).

@@ -864,8 +864,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Engine == null || EngineState != EngineState.Ready || LiveState != LiveState.Idle) return false;
         Banner = null;
         _pendingExtras.Clear();
-        // El vertical se revisa antes de salir: si le falta algo se dice ahora (no a mitad de la transmisión).
+        // El vertical se revisa antes de salir. En «Horizontal + Vertical», si le falta algo sale el horizontal y se avisa
+        // (quien solo configuró Twitch no se queda sin transmitir por el vertical); en «Vertical» no hay otra cosa que salga.
         StreamRequest? vreq = null;
+        string? verror = null;
         if (Format == OutputFormat.Vertical && Recording.VerticalRecordsOnly(Settings))
         {
             Banner = L.T("s.v.error.solograbar");
@@ -875,8 +877,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (Format.HasVertical() && _vCanvas == null && !ApplyFormat()) return false;
         if (Recording.StreamsVertical(Settings, Format))
         {
-            vreq = BuildVerticalRequest(out var verror);
-            if (vreq == null)
+            vreq = BuildVerticalRequest(out verror);
+            if (vreq == null && Format == OutputFormat.Vertical)
             {
                 Banner = verror;
                 AddActivity(verror!, "warn");
@@ -925,6 +927,12 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (_mainRow != null) _mainRow.State = DestinationState.Connecting;
         bool started = await StartPrimaryAsync(req, DestinationText, vreq);
         if (!started) { _pendingExtras.Clear(); BuildIdleRows(); }
+        else if (verror != null)
+        {
+            Banner = L.F("s.v.error.sinconfigurar", verror);
+            AddActivity(Banner, "warn");
+            AppLog.Warn($"Sale solo el horizontal: al vertical le falta algo ({Settings.VerticalPlatform})");
+        }
         return started;
     }
 

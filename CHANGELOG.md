@@ -11,6 +11,15 @@
 - **Mapa del juego en el vertical**: se escoge un pedazo del juego con un marco (rectángulo, cuadrado, vertical o círculo) y
   se pone aparte donde quieras. Sirve también para la vida, las balas o el marcador. No captura el juego dos veces.
 
+### Arreglado
+- **El vertical sin configurar ya no tranca la transmisión**: con «Horizontal + Vertical», si al vertical le falta el canal o
+  la clave (por ejemplo, configuraste Twitch y el vertical se quedó en Corillo), sale el horizontal y te avisa. Antes de
+  salir, el vertical dice «SIN CONFIGURAR». Se puede arreglar en vivo y darle a «Reintentar».
+- **Animaciones con transparencia**: desde «Imagen» se puede poner un WEBM y se mueve (antes salía congelado), y los WebP
+  animados ya se ven (antes no salía nada).
+- **Juego que no se veía y después sí**: solo un programa a la vez puede capturar un juego. Si lo tiene otro (OBS, por
+  ejemplo), ahora la app lo dice y dice cuál está abierto; al cerrarlo entra solo. Antes quedaba en negro sin explicación.
+
 ## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
 
 ### Nuevo

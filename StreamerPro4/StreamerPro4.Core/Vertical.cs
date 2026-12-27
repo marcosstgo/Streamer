@@ -141,7 +141,7 @@ public static class VerticalMath
         // más arriba en la lista (la que tapa a las otras). Las imágenes (capas con transparencia) solo si no hay otra.
         var visible = candidates.Where(s => s.Visible).ToList();
         if (visible.Count > 0) candidates = visible;
-        var real = candidates.Where(s => s.Kind != SourceKind.Image).ToList();
+        var real = candidates.Where(s => !Overlays.Is(s)).ToList();
         if (real.Count > 0) candidates = real;
         static double Area(SourceConfig s) => s.Transform == null ? 1.0 : s.Transform.W * s.Transform.H;
         double best = candidates.Max(Area);

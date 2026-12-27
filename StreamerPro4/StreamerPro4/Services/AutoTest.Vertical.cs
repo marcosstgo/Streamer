@@ -101,7 +101,128 @@ public sealed partial class AutoTest
         CameraDefaults.Apply(cfg, 1280, 720);
         _vm.AddSource(cfg);
         await Task.Delay(2000);
+        await CheckOverlays();
+        await CheckBusyGame();
         await CheckVertical();
+        await CheckVerticalNotSetUp();
+    }
+
+    /// <summary>
+    /// «Otro programa ya tiene el juego» (informes SP4-52VC y SP4-JYA4, cod.exe): se toma el canal del gancho de una ventana
+    /// propia, se pone como Juego y tiene que avisar; al soltarlo, la app sigue sola sin tocar nada.
+    /// </summary>
+    async Task CheckBusyGame()
+    {
+        var r = new Dictionary<string, object>();
+        _result["juego_ocupado"] = r;
+        using var form = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",
+            "-NoProfile -Command \"Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'SP4 juego de prueba'; $f.Width = 640; $f.Height = 400; [void]$f.ShowDialog()\"")
+            { CreateNoWindow = true, UseShellExecute = false })!;
+        string? log = null;
+        void Line(Obs.ObsLogLevel _, string t) { if (t.StartsWith("[game-capture: 'Ocupado")) log = t; }
+        SourceVM? src = null;
+        try
+        {
+            string? window = null;
+            for (int i = 0; i < 40 && window == null; i++)
+            {
+                await Task.Delay(250);
+                window = Obs.ObsCatalog.Windows(_vm.Engine!, true).FirstOrDefault(w => w.Title.Contains("SP4 juego de prueba"))?.Id;
+            }
+            if (window == null) { _failures.Add("juego ocupado: no salió la ventana de prueba"); return; }
+            var cfg = new SourceConfig { Kind = SourceKind.Game, Name = "Ocupado", Settings = { ["window"] = window } };
+            Obs.ObsEngine.Log += Line;
+            using (new System.IO.Pipes.NamedPipeServerStream("CaptureHook_Pipe" + form.Id, System.IO.Pipes.PipeDirection.InOut, 1))
+            {
+                _vm.AddSource(cfg);
+                src = _vm.Sources.FirstOrDefault(x => x.Config == cfg);
+                for (int i = 0; i < 40 && !_vm.GameHookNoticeVisible; i++) await Task.Delay(250);
+                r["linea"] = log ?? "";
+                r["aviso"] = _vm.GameHookNoticeVisible ? _vm.GameHookNoticeText : "";
+                if (!_vm.GameHookNoticeVisible) _failures.Add("juego ocupado: no avisó");
+                await Task.Delay(300);
+                if (Screenshot.Capture(new System.Windows.Interop.WindowInteropHelper(_window).Handle) is { } shot) Screenshot.SavePng(shot, Path.Combine(_o.OutDir, "58-juego-ocupado.png"));
+            }
+            await Task.Delay(5000);
+            r["al_soltarlo"] = log ?? "";
+            if (log == null || log.Contains("init_pipe")) _failures.Add("juego ocupado: al soltarlo no volvió a intentar");
+        }
+        finally
+        {
+            Obs.ObsEngine.Log -= Line;
+            if (src != null) _vm.RemoveSource(src);
+            _vm.CloseGameHookNotice();
+            try { form.Kill(); } catch (InvalidOperationException) { }
+        }
+    }
+
+    /// <summary>
+    /// Cada archivo de --capas, puesto desde «Imagen»: un rectángulo naranja en el centro y transparente alrededor. Las
+    /// que se llaman «animada…» además se tienen que mover.
+    /// </summary>
+    async Task CheckOverlays()
+    {
+        if (string.IsNullOrEmpty(_o.OverlayDir)) return;
+        var r = new Dictionary<string, object>();
+        _result["capas"] = r;
+        foreach (string path in Directory.GetFiles(_o.OverlayDir).OrderBy(p => p))
+        {
+            string name = Path.GetFileName(path);
+            var cfg = await _window.AddFileAsync(SourceKind.Image, path);
+            if (cfg == null) { _failures.Add($"capas: «{name}» no se pudo abrir"); continue; }
+            await Task.Delay(1000);
+            var s = _vm.Sources.FirstOrDefault(x => x.Config == cfg);
+            var a = s?.Obs == null ? null : _vm.Engine!.GrabSource(s.Obs, 640);
+            await Task.Delay(230);
+            var b = s?.Obs == null ? null : _vm.Engine!.GrabSource(s.Obs, 640);
+            if (a is { } g && b is { } h && g.Rgba.Length == h.Rgba.Length)
+            {
+                // Transparente: en el lienzo, la orilla de la capa enseña el cielo del video de abajo (no negro).
+                var sky = CanvasShot.Grab(_vm.Engine!)?.At(_vm.Settings.Width * 0.6, _vm.Settings.Height * 0.08) ?? (0, 0, 0);
+                if (name.StartsWith("animada-vp9")) CanvasShot.Grab(_vm.Engine!)?.Save(Path.Combine(_o.OutDir, "59-capa-webm.png"));
+                if (name == "animada.webp") CanvasShot.Grab(_vm.Engine!)?.Save(Path.Combine(_o.OutDir, "59b-capa-webp.png"));
+                // El color se mira en el lienzo (lo que sale al aire): la foto de un video de 12 bits sale en luz lineal.
+                var mid = CanvasShot.Grab(_vm.Engine!)?.At(_vm.Settings.Width * 0.5, _vm.Settings.Height * 0.65) ?? (0, 0, 0);
+                int moved = 0;
+                for (int i = 0; i < g.Rgba.Length; i += 4) if (Math.Abs(g.Rgba[i] - h.Rgba[i]) > 60) moved++;
+                bool center = mid.R > 200 && mid.G is > 95 and < 185 && mid.B < 90, clear = sky.B > 100;
+                r[name] = new { tipo = cfg.Kind.ToString(), tamano = $"{s!.Obs!.BaseWidth}x{s.Obs.BaseHeight}", centro = $"{mid.R},{mid.G},{mid.B}", debajo = $"{sky.R},{sky.G},{sky.B}", se_mueve = moved };
+                if (!center) _failures.Add($"capas: «{name}» no se ve");
+                if (!clear) _failures.Add($"capas: «{name}» perdió la transparencia");
+                if (name.StartsWith("animada") && moved < 50) _failures.Add($"capas: «{name}» no se mueve");
+            }
+            else { r[name] = new { tipo = cfg.Kind.ToString(), tamano = "nada" }; _failures.Add($"capas: «{name}» no se ve"); }
+            if (s != null) _vm.RemoveSource(s);
+        }
+    }
+
+    /// <summary>
+    /// Quien configuró solo su plataforma y dejó el vertical en Corillo sin canal ni clave: el horizontal sale y se avisa.
+    /// (Con --server a un servidor RTMP de esta misma PC.)
+    /// </summary>
+    async Task CheckVerticalNotSetUp()
+    {
+        _window.SelectFormat(OutputFormat.Both);
+        await Task.Delay(1000);
+        string before = _vm.VerticalStatusText;
+        Shot("70-vertical-sin-configurar.png");
+        bool started = await _vm.StartLiveAsync();
+        for (int i = 0; i < 20 && _vm.LiveState == LiveState.Connecting; i++) await Task.Delay(500);
+        await Task.Delay(1500);
+        _result["vertical_sin_configurar"] = new { antes = before, salio = started, en_vivo = _vm.IsLive, vertical = _vm.VerticalState.ToString(), aviso = _vm.Banner ?? "", reintentar = _vm.VerticalCanRetry };
+        Shot("71-solo-horizontal-con-aviso.png");
+        if (before != L.T("s.v.estado.falta")) _failures.Add($"vertical sin configurar: dice «{before}»");
+        if (!started || !_vm.IsLive) _failures.Add("vertical sin configurar: el horizontal no salió en vivo");
+        if (_vm.VerticalState != VerticalLiveState.Off || string.IsNullOrEmpty(_vm.Banner)) _failures.Add("vertical sin configurar: no avisó");
+        if (!_vm.VerticalCanRetry) _failures.Add("vertical sin configurar: no ofrece «Reintentar»");
+        await _vm.StopLiveAsync();
+        // Solo «Vertical»: ahí sí se detiene y dice qué falta (no hay otra cosa que salga).
+        _window.SelectFormat(OutputFormat.Vertical);
+        await Task.Delay(1000);
+        if (await _vm.StartLiveAsync()) { _failures.Add("«Vertical» sin configurar: salió en vivo"); await _vm.StopLiveAsync(); }
+        else if (string.IsNullOrEmpty(_vm.Banner)) _failures.Add("«Vertical» sin configurar: no dijo qué falta");
+        _window.SelectFormat(OutputFormat.Horizontal);
+        await Task.Delay(500);
     }
 
     /// <summary>El cuadro a mano: la línea entre franjas, un lado, moverlo sin teclas y «Verla entera» / «Llenar».</summary>

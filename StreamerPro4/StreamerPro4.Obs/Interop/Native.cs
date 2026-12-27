@@ -404,6 +404,8 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool gs_framebuffer_srgb_enabled();
     [DllImport(Lib)] public static extern void gs_enable_framebuffer_srgb([MarshalAs(UnmanagedType.U1)] bool enable);
     [DllImport(Lib)] public static extern void gs_reset_blend_state();
+    /// <summary>Lee una imagen a la memoria (FFmpeg). alphaMode 0 = alfa directo. Se suelta con bfree.</summary>
+    [DllImport(Lib)] public static extern byte* gs_create_texture_file_data3(byte* file, int alphaMode, int* format, uint* cx, uint* cy, int* space);
 
     // --- Registro: base_set_log_handler(handler, param). El mensaje llega como printf + va_list. ---
     [DllImport(Lib)] public static extern void base_set_log_handler(delegate* unmanaged[Cdecl]<int, byte*, IntPtr, IntPtr, void> handler, IntPtr param);

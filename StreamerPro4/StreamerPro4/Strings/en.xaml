@@ -289,9 +289,9 @@
     <sys:String x:Key="s.mezcla.gpu">Decode on GPU</sys:String>
     <sys:String x:Key="s.mezcla.gpu.ayuda">Use the graphics card to read the video. Helps with big videos (over 1080p). If the card can’t, the CPU reads it as usual.</sys:String>
     <sys:String x:Key="s.act.gpu.auto">“{0}” is {1}×{2}: decoded on the GPU (turn it off in the mixer)</sys:String>
-    <sys:String x:Key="s.menu.imagen.desc">PNG, JPG, GIF or WebP</sys:String>
+    <sys:String x:Key="s.menu.imagen.desc">PNG, JPG, GIF, WebP or WEBM</sys:String>
     <sys:String x:Key="s.menu.imagen.ayuda">A transparent 1920×1080 PNG works as an overlay on top of everything (frame, logo). It is fitted to the canvas.</sys:String>
-    <sys:String x:Key="s.imagen.filtro">Images|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp|All files|*.*</sys:String>
+    <sys:String x:Key="s.imagen.filtro">Images and animations|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.apng;*.webm;*.mov|All files|*.*</sys:String>
     <sys:String x:Key="s.imagen.titulo">Image · a transparent 1920×1080 PNG works as an overlay</sys:String>
     <sys:String x:Key="s.aj.plataforma">Platform</sys:String>
     <sys:String x:Key="s.aj.servidor.fijo">Server: {0}</sys:String>
@@ -705,4 +705,14 @@
     <sys:String x:Key="s.recorte.sinimagen">This source has no picture yet. Open the game and wait until it shows in the preview.</sys:String>
     <sys:String x:Key="s.recorte.sinvertical">The map goes in the vertical: first choose «Horizontal + Vertical» or «Vertical» above the preview.</sys:String>
     <sys:String x:Key="s.recorte.sinjuego">First add the game (or the screen) to the scene; the map is taken from it.</sys:String>
+    <!-- Vertical sin configurar: el horizontal sale igual -->
+    <sys:String x:Key="s.v.estado.falta">NOT SET UP</sys:String>
+    <sys:String x:Key="s.v.error.sinconfigurar">Only the horizontal is going out. {0}</sys:String>
+    <sys:String x:Key="s.v.error.corillo">The vertical is set to Corillo and your Corillo channel or key is missing. In Settings → Vertical choose another destination or “Don't stream (record only)”.</sys:String>
+    <sys:String x:Key="s.aj.v.nota.corillo.falta">Corillo uses your Corillo channel and key, and they are not set yet (type them above, with Corillo as the platform). If you don't stream on Corillo, choose another destination or “Don't stream (record only)”.</sys:String>
+    <sys:String x:Key="s.imagen.preparando">Preparing the animation…</sys:String>
+    <sys:String x:Key="s.imagen.noseabre">That WebP animation could not be opened. Ask for the file as WEBM, which opens directly.</sys:String>
+    <sys:String x:Key="s.juego.ocupado">Another program is already capturing the game in “{0}”, and only one can at a time. Close that program (or remove the game there) and it will start here by itself.</sys:String>
+    <sys:String x:Key="s.juego.ocupado.programa">Another program already has the game in “{0}”, and only one can at a time. Open now: {1}. Close it (or remove the game there) and it will start here by itself.</sys:String>
+    <sys:String x:Key="s.juego.ocupado.fuente">Your source “{1}” is already capturing the game in “{0}”, and only one can at a time. Keep just one.</sys:String>
 </ResourceDictionary>

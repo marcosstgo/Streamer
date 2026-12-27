@@ -101,16 +101,30 @@ public static class MonitorCapture
 public sealed class GameHookWatch
 {
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// «init_pipe: failed to start pipe»: el canal del gancho es único por juego (ipc-util, CreateNamedPipe con 1 instancia) y
+    /// ya lo tiene otro programa con el gancho de OBS, u otra fuente. libobs reintenta solo cada 2 s: al soltarlo, entra.
+    /// </summary>
+    public static readonly TimeSpan BusyPatience = TimeSpan.FromSeconds(5);
+
+    /// <summary>Programas conocidos que capturan juegos con el gancho de OBS (nombre del proceso → nombre para la gente).</summary>
+    public static readonly IReadOnlyDictionary<string, string> KnownCapturers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["obs64"] = "OBS Studio", ["obs32"] = "OBS Studio",
+        ["Streamlabs OBS"] = "Streamlabs", ["Streamlabs Desktop"] = "Streamlabs",
+        ["TikTok LIVE Studio"] = "TikTok LIVE Studio",
+        ["StreamerPro4"] = "Streamer Pro",
+    };
 
     const string Prefix = "[game-capture: '";
 
     /// <summary>Qué dijo game_capture (lo que importa aquí).</summary>
-    public enum Event { None, Attempt, NotLoaded, Hooked, Stopped }
+    public enum Event { None, Attempt, NotLoaded, Hooked, Stopped, Busy }
 
-    sealed class State { public DateTime? FirstNotLoaded; public string? Exe; }
+    sealed class State { public DateTime? FirstNotLoaded, FirstBusy; public string? Exe; public bool Hooked; }
 
     readonly Dictionary<string, State> _bySource = new();
-    readonly HashSet<string> _warned = new();
+    readonly HashSet<string> _warned = new(), _warnedBusy = new();
     readonly object _gate = new();
 
     /// <summary>
@@ -128,6 +142,7 @@ public sealed class GameHookWatch
         string source = line[Prefix.Length..end];
         string msg = line[(end + 3)..];
         if (msg.StartsWith("hook not loaded yet", StringComparison.Ordinal)) return (source, Event.NotLoaded, null);
+        if (msg.StartsWith("init_pipe: failed to start pipe", StringComparison.Ordinal)) return (source, Event.Busy, null);
         const string attempt = "attempting to hook process: ", attemptFull = "attempting to hook fullscreen process: ";
         if (msg.StartsWith(attempt, StringComparison.Ordinal)) return (source, Event.Attempt, msg[attempt.Length..].Trim());
         if (msg.StartsWith(attemptFull, StringComparison.Ordinal)) return (source, Event.Attempt, msg[attemptFull.Length..].Trim());
@@ -150,8 +165,13 @@ public sealed class GameHookWatch
             {
                 case Event.Hooked:
                 case Event.Stopped:
-                    st.FirstNotLoaded = null;
+                    st.FirstNotLoaded = st.FirstBusy = null;
+                    st.Hooked = what == Event.Hooked;
                     return false;
+                case Event.Busy:
+                    st.FirstNotLoaded = null;
+                    st.FirstBusy ??= now;
+                    return now - st.FirstBusy.Value >= BusyPatience && _warnedBusy.Add(source);
                 case Event.NotLoaded:
                 case Event.Attempt:
                     // El reloj arranca SOLO con el primer «hook not loaded yet»; después, cada intento nuevo (cada 2–4 s) sin haber
@@ -168,6 +188,16 @@ public sealed class GameHookWatch
 
     /// <summary>El .exe que game_capture dijo que intentaba enganchar (para la fuente Ventana de reemplazo).</summary>
     public string? ExeOf(string source) { lock (_gate) return _bySource.TryGetValue(source, out var st) ? st.Exe : null; }
+
+    /// <summary>Otra fuente de aquí que ya tiene enganchado ese juego (null = lo tiene un programa de afuera).</summary>
+    public string? OtherHooked(string source)
+    {
+        lock (_gate)
+        {
+            string? exe = _bySource.TryGetValue(source, out var st) ? st.Exe : null;
+            return exe == null ? null : _bySource.FirstOrDefault(p => p.Key != source && p.Value.Hooked && string.Equals(p.Value.Exe, exe, StringComparison.OrdinalIgnoreCase)).Key;
+        }
+    }
 
     public bool Warned(string source) { lock (_gate) return _warned.Contains(source); }
 

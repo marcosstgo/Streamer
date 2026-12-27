@@ -53,17 +53,23 @@ public partial class StudioViewModel
     void OnObsLogForHooks(ObsLogLevel level, string text)
     {
         if (GameHookWatch.Parse(text) is not { } ev || ev.What == GameHookWatch.Event.None) return;
-        if (!_hookWatch.Note(ev.Source, ev.What, DateTime.Now, ev.Exe)) return;
-        void Show() => ShowGameHookNotice(ev.Source);
+        bool warn = _hookWatch.Note(ev.Source, ev.What, DateTime.Now, ev.Exe);
+        if (!warn && ev.What != GameHookWatch.Event.Hooked) return;
+        void Show()
+        {
+            if (warn) ShowGameHookNotice(ev.Source, ev.What == GameHookWatch.Event.Busy);
+            else if (_hookNoticeSource != null && LibobsName(_hookNoticeSource) == ev.Source) CloseGameHookNotice(); // ya entró
+        }
         if (System.Windows.Application.Current?.Dispatcher is { } d) d.BeginInvoke(Show); else Show();
     }
 
     SourceVM? _hookNoticeSource;
     bool _hookNotice;
+    string? _hookBusyText; // el juego lo tiene otro programa (o fuente); null = no engancha (anti-trampas)
 
     /// <summary>El aviso de arriba con «Cambiar a Ventana» (no es una ventana: no roba el foco del juego).</summary>
     public bool GameHookNoticeVisible { get => _hookNotice; private set { if (Set(ref _hookNotice, value)) Raise(nameof(GameHookNoticeText)); } }
-    public string GameHookNoticeText => L.F("s.juego.aviso", _hookNoticeSource?.Config.Name ?? "");
+    public string GameHookNoticeText => _hookBusyText ?? L.F("s.juego.aviso", _hookNoticeSource?.Config.Name ?? "");
     /// <summary>«Cambiar a Ventana» solo si se sabe qué ventana (o .exe) capturar.</summary>
     public bool GameHookCanReplace => _hookNoticeSource != null &&
         GameHookWatch.WindowFor(_hookNoticeSource.Config, _hookWatch.ExeOf(LibobsName(_hookNoticeSource))) != null;
@@ -77,21 +83,38 @@ public partial class StudioViewModel
     /// <summary>Fuentes Juego avisadas en esta sesión (para el autotest).</summary>
     public List<string> GameHookWarnings { get; } = new();
 
-    void ShowGameHookNotice(string internalName)
+    /// <summary>Quién puede tener el juego: otra fuente de aquí o los programas conocidos que estén abiertos.</summary>
+    string BusyText(string internalName, string name)
+    {
+        if (_hookWatch.OtherHooked(internalName) is { } mine)
+        {
+            string other = Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => LibobsName(s) == mine)?.Config.Name ?? mine;
+            return L.F("s.juego.ocupado.fuente", name, other);
+        }
+        var open = new List<string>();
+        foreach (var p in System.Diagnostics.Process.GetProcesses())
+            using (p)
+                if (p.Id != Environment.ProcessId && GameHookWatch.KnownCapturers.TryGetValue(p.ProcessName, out var app) && !open.Contains(app)) open.Add(app);
+        return open.Count > 0 ? L.F("s.juego.ocupado.programa", name, string.Join(", ", open)) : L.F("s.juego.ocupado", name);
+    }
+
+    void ShowGameHookNotice(string internalName, bool busy)
     {
         var src = Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Kind == SourceKind.Game && LibobsName(s) == internalName);
         if (src == null) return; // se quitó mientras tanto
         _hookNoticeSource = src;
         GameHookWarnings.Add(src.Config.Name);
-        AppLog.Warn($"Juego «{src.Config.Name}»: el gancho no cargó en {GameHookWatch.Patience.TotalSeconds:0} s (libobs repite «hook not loaded yet»; " +
+        _hookBusyText = busy ? BusyText(internalName, src.Config.Name) : null;
+        if (busy) AppLog.Warn($"Juego ocupado (exe: {_hookWatch.ExeOf(internalName) ?? "?"}): {_hookBusyText}");
+        else AppLog.Warn($"Juego «{src.Config.Name}»: el gancho no cargó en {GameHookWatch.Patience.TotalSeconds:0} s (libobs repite «hook not loaded yet»; " +
                     $"suele ser el anti-trampas). Aviso con «Cambiar a Ventana» (exe: {_hookWatch.ExeOf(internalName) ?? "?"})");
-        AddActivity(L.F("s.juego.aviso.corto", src.Config.Name), "warn");
+        AddActivity(_hookBusyText ?? L.F("s.juego.aviso.corto", src.Config.Name), "warn");
         Raise(nameof(GameHookNoticeText));
         Raise(nameof(GameHookCanReplace));
         GameHookNoticeVisible = true;
     }
 
-    public void CloseGameHookNotice() { GameHookNoticeVisible = false; _hookNoticeSource = null; }
+    public void CloseGameHookNotice() { GameHookNoticeVisible = false; _hookNoticeSource = null; _hookBusyText = null; }
 
     /// <summary>«Cambiar a Ventana» del aviso.</summary>
     public bool ReplaceGameFromNotice()
