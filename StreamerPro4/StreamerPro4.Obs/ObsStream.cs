@@ -83,7 +83,7 @@ public sealed unsafe class ObsStream : IDisposable
 
     public ObsStream(ObsEngine engine) { _engine = engine; }
 
-    public bool IsActive => _output != IntPtr.Zero && obs_output_active(_output);
+    public bool IsActive => GetStats().Active;
 
     /// <summary>
     /// Arranca la transmisión. Si el codificador de la tarjeta (NVIDIA, AMD o Intel) no arranca, prueba una vez con x264,
@@ -245,7 +245,7 @@ public sealed unsafe class ObsStream : IDisposable
     }
 
     /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>
-    public string? ReadLastError() => _output == IntPtr.Zero ? LastError : _engine.Invoke(() => Str(obs_output_get_last_error(_output)) ?? LastError);
+    public string? ReadLastError() => _engine.Invoke(() => _output == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(_output)) ?? LastError);
 
     /// <summary>Para la transmisión y espera (hasta 6 s) a que libobs vacíe y cierre.</summary>
     public void Stop() => _engine.InvokeIfAlive(StopCore);
