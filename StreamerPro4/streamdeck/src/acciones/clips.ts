@@ -26,6 +26,11 @@ export class Clips extends AccionSP4<Ajustes> {
 			await a.setState(0);
 			return a.setTitle(this.textoSinConexion());
 		}
+		// Un SP4 de antes (sin «destinos» en el estado) solo tiene el ajuste: se pinta como «Clips sí / no».
+		if (!e.destinos) {
+			await a.setState(e.clips_prendidos ? 1 : 0);
+			return a.setTitle(!e.clips_prendidos ? "CLIPS\napagados" : e.clips ? "CLIPS\nlistos" : "CLIPS\nprendidos");
+		}
 		await a.setState(e.clips ? 1 : 0);
 		return a.setTitle(e.clips ? "REPLAY\nlisto" : "REPLAY\napagado");
 	}
