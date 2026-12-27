@@ -53,6 +53,29 @@ public class BorderTests
     }
 
     [Fact]
+    public void Los_numeros_del_efecto_son_los_del_nucleo()
+    {
+        Assert.Equal(BorderAnims.Voice, BorderAnims.All[BorderMotion.Voice]);
+        Assert.Equal(BorderAnims.Neon, BorderAnims.All[BorderMotion.Neon]);
+        Assert.Equal(BorderAnims.None, BorderAnims.All[BorderMotion.Still.Kind]);
+        Assert.Equal(9, BorderAnims.All.Distinct().Count());
+    }
+
+    [Fact]
+    public void El_neon_parpadea_poco_y_nunca_se_apaga()
+    {
+        int dips = 0; bool low = false;
+        for (double t = 0; t < 12; t += 0.01) // 6 s a velocidad normal (el tiempo corre a 2 por segundo)
+        {
+            double l = BorderMotion.NeonLevel(t);
+            Assert.InRange(l, 0.15, 1);
+            if (l < 0.6 && !low) dips++;
+            low = l < 0.6;
+        }
+        Assert.Equal(3, dips);
+    }
+
+    [Fact]
     public void Las_paletas_son_colores_de_verdad()
     {
         foreach (var p in new[] { AuroraPalettes.Classic, AuroraPalettes.Corillo, AuroraPalettes.Own })

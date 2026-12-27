@@ -41,9 +41,12 @@ public static class StyleShapes
 /// <summary>Cómo se mueve el borde.</summary>
 public static class BorderAnims
 {
-    public const string None = "no", Aurora = "aurora", Light = "luz", TwoColors = "colores", Voice = "voz";
+    public const string None = "no", Aurora = "aurora", Light = "luz", TwoColors = "colores", Voice = "voz",
+        Fire = "fuego", Neon = "neon", Rainbow = "arcoiris", Electric = "electrico";
     /// <summary>En orden: el índice es el número que recibe el efecto de la tarjeta de video.</summary>
-    public static readonly string[] All = { None, Aurora, Light, TwoColors, Voice };
+    public static readonly string[] All = { None, Aurora, Light, TwoColors, Voice, Fire, Neon, Rainbow, Electric };
+    /// <summary>El fuego y el arcoíris traen sus colores: el color del borde no los cambia.</summary>
+    public static bool UsesColor(string anim) => anim is not (Fire or Rainbow);
 }
 
 public static class AuroraPalettes
@@ -99,7 +102,8 @@ public sealed class SourceStyle
     public double GlowFraction => IsAnimated ? MaxGlowFraction * Math.Clamp(AnimGlow, 0, 1) : 0;
 
     /// <summary>Los tres colores que usa la animación escogida.</summary>
-    public (string A, string B, string C) AnimPalette() => BorderAnim != BorderAnims.Aurora ? (BorderColor, BorderColor2, BorderColor)
+    public (string A, string B, string C) AnimPalette() => BorderAnim == BorderAnims.Fire ? ("#D61A00", "#FF7A00", "#FFE48A")
+        : BorderAnim != BorderAnims.Aurora ? (BorderColor, BorderColor2, BorderColor)
         : AuroraColors switch
         {
             AuroraPalettes.Corillo => (CorilloOrange, "#FF2D8A", "#8B3DFF"),

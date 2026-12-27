@@ -100,7 +100,12 @@ public partial class MainWindow
     /// <summary>Estilo actual de la fuente (sin estilo = «Limpia»).</summary>
     SourceStyle CurrentStyle(SourceVM s) => _vm.ActiveStyle(s)?.Clone() ?? SourceStyle.Preset(SourceStyle.PresetClean);
 
-    void PanelEstilo_Opened(object? sender, EventArgs e) => SyncStylePanel();
+    void PanelEstilo_Opened(object? sender, EventArgs e)
+    {
+        // Con un borde animado el panel no cabe en una pantalla de 1080: se desplaza por dentro.
+        DesplazarEstilo.MaxHeight = Math.Max(300, SystemParameters.WorkArea.Height - 48);
+        SyncStylePanel();
+    }
 
     /// <summary>Pone los controles como está el estilo de la fuente (sin disparar cambios).</summary>
     void SyncStylePanel()
@@ -208,6 +213,9 @@ public partial class MainWindow
         FilaColor2.Visibility = If(st.BorderAnim == BorderAnims.TwoColors || aurora && st.AuroraColors == AuroraPalettes.Own);
         FilaVelocidad.Visibility = If(st.BorderAnim is not (BorderAnims.None or BorderAnims.Voice)); // la voz lleva su ritmo
         FilaResplandor.Visibility = If(st.BorderAnim != BorderAnims.None);
+        bool usesColor = BorderAnims.UsesColor(st.BorderAnim);
+        Colores.Visibility = If(usesColor);
+        if (!usesColor) SelectorColor.Visibility = Visibility.Collapsed;
         TextoVelocidad.Text = $"{st.AnimSpeed:0.0}×";
         TextoResplandor.Text = $"{st.AnimGlow * 100:0} %";
     }

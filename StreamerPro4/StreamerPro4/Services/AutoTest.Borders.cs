@@ -22,6 +22,9 @@ public sealed partial class AutoTest
         var gray = new SourceConfig { Kind = SourceKind.Color, Name = "Cámara gris de prueba", Settings = { ["color"] = "4286611584" } }; // #808080
         CameraDefaults.Apply(gray, cw, ch);
         ObsStyleFilter.VoiceForTest = -100;
+        int gpuErrors = 0;
+        void Line(ObsLogLevel level, string t) { if (level == ObsLogLevel.Error) Interlocked.Increment(ref gpuErrors); }
+        ObsEngine.Log += Line;
         try
         {
             _vm.AddSource(bg);
@@ -57,6 +60,13 @@ public sealed partial class AutoTest
                 var b = Read(shot);
                 shot.Save(Path.Combine(_o.OutDir, $"97-borde-{anim}.png"));
                 double ring = Diff(a.Ring, b.Ring), glow = Diff(a.Glow, b.Glow);
+                // El neón casi siempre está fijo: se espera su bajón (cada 6 s).
+                for (int i = 0; anim == BorderAnims.Neon && ring <= 3 && i < 90; i++)
+                {
+                    await Task.Delay(40);
+                    var c = Read(Grab());
+                    (ring, glow) = (Diff(a.Ring, c.Ring), Diff(a.Glow, c.Glow));
+                }
                 r[anim] = new { cambia_borde = Math.Round(ring, 1), cambia_resplandor = Math.Round(glow, 1), luz_resplandor = Math.Round(Light(b.Glow), 1), centro = Rgb(b.Center), lejos = Rgb(b.Far) };
                 bool moves = anim != BorderAnims.None;
                 if (moves != ring > 3) _failures.Add($"bordes: {anim}: el borde cambió {ring:0.0} (se esperaba {(moves ? "que se moviera" : "quieto")})");
@@ -78,6 +88,10 @@ public sealed partial class AutoTest
                 ("aurora-corillo-cuadrada", s => { s.Shape = StyleShapes.Square; s.AuroraColors = AuroraPalettes.Corillo; }),
                 ("luz-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Light; }),
                 ("colores-cuadrada", s => { s.Shape = StyleShapes.Square; s.BorderAnim = BorderAnims.TwoColors; }),
+                ("fuego-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Fire; }),
+                ("neon-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Neon; s.BorderColor = "#FF4FD8"; }),
+                ("arcoiris-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Rainbow; }),
+                ("electrico-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Electric; s.BorderColor = "#22D3EE"; }),
                 ("voz-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Voice; }),
             })
             {
@@ -88,14 +102,15 @@ public sealed partial class AutoTest
                 Grab().Save(Path.Combine(_o.OutDir, $"97b-{name}.png"));
             }
 
-            // Costo: aurora (la más pesada) contra el mismo borde quieto, tres rondas.
-            var still = new List<double>(); var moving = new List<double>();
+            // Costo: fuego y electricidad (los más pesados) contra el mismo borde quieto, tres rondas.
+            var still = new List<double>(); var fire = new List<double>(); var bolts = new List<double>();
             for (int i = 0; i < 3; i++)
             {
                 _vm.SetStyle(cam, Style(BorderAnims.None)); await Task.Delay(500); still.Add(await FrameMedianMs(6));
-                _vm.SetStyle(cam, Style(BorderAnims.Aurora)); await Task.Delay(500); moving.Add(await FrameMedianMs(6));
+                _vm.SetStyle(cam, Style(BorderAnims.Fire)); await Task.Delay(500); fire.Add(await FrameMedianMs(6));
+                _vm.SetStyle(cam, Style(BorderAnims.Electric)); await Task.Delay(500); bolts.Add(await FrameMedianMs(6));
             }
-            r["cuadro_ms"] = new { quieto = still, aurora = moving };
+            r["cuadro_ms"] = new { quieto = still, fuego = fire, electricidad = bolts };
             if (ObsStyleFilter.EffectFailed) _failures.Add("bordes: el efecto no compiló");
 
             // El panel, por los controles de verdad.
@@ -111,9 +126,12 @@ public sealed partial class AutoTest
                 ShotPopup(_window.PanelEstilo.Child, $"98-panel-{anim}.png");
             }
             _window.BotonEstilo.IsChecked = false;
+            r["errores_de_la_tarjeta"] = gpuErrors;
+            if (gpuErrors > 0) _failures.Add($"bordes: libobs dio {gpuErrors} errores al dibujar");
         }
         finally
         {
+            ObsEngine.Log -= Line;
             ObsStyleFilter.VoiceForTest = double.NaN;
             foreach (var id in new[] { gray.Id, bg.Id }) if (Find(id) is { } s) _vm.RemoveSource(s);
             foreach (var s in hidden) s.Visible = true;

@@ -350,6 +350,10 @@
     <sys:String x:Key="s.estilo.anim.colores">Two colors</sys:String>
     <sys:String x:Key="s.estilo.anim.voz">Your voice</sys:String>
     <sys:String x:Key="s.estilo.anim.voz.ayuda">Glows when you talk into the mixer microphone</sys:String>
+    <sys:String x:Key="s.estilo.anim.fuego">Fire</sys:String>
+    <sys:String x:Key="s.estilo.anim.neon">Neon</sys:String>
+    <sys:String x:Key="s.estilo.anim.arcoiris">Rainbow</sys:String>
+    <sys:String x:Key="s.estilo.anim.electrico">Electric</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta">Aurora colors</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta.clasica">Classic</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta.propia">My colors</sys:String>

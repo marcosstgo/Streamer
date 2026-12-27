@@ -705,6 +705,7 @@
                                     <Popup x:Name="PanelEstilo" IsOpen="{Binding IsChecked, ElementName=BotonEstilo}" PlacementTarget="{Binding ElementName=BotonEstilo}"
                                            Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Opened="PanelEstilo_Opened">
                                         <Border Width="380" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
+                                            <ScrollViewer x:Name="DesplazarEstilo" VerticalScrollBarVisibility="Auto">
                                             <StackPanel>
                                                 <TextBlock Text="{DynamicResource s.estilo}" FontWeight="SemiBold" FontSize="14"/>
                                                 <TextBlock Text="{DynamicResource s.estilo.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,12"/>
@@ -833,6 +834,10 @@
                                                             <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="luz" Content="{DynamicResource s.estilo.anim.luz}" ToolTip="{DynamicResource s.estilo.anim.luz.ayuda}" Checked="Forma_Checked"/>
                                                             <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="colores" Content="{DynamicResource s.estilo.anim.colores}" Checked="Forma_Checked"/>
                                                             <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="voz" Content="{DynamicResource s.estilo.anim.voz}" ToolTip="{DynamicResource s.estilo.anim.voz.ayuda}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="fuego" Content="{DynamicResource s.estilo.anim.fuego}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="neon" Content="{DynamicResource s.estilo.anim.neon}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="arcoiris" Content="{DynamicResource s.estilo.anim.arcoiris}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="electrico" Content="{DynamicResource s.estilo.anim.electrico}" Checked="Forma_Checked"/>
                                                         </UniformGrid>
                                                     </Border>
                                                     <StackPanel x:Name="FilaAurora" Margin="0,10,0,0">
@@ -888,6 +893,7 @@
                                                     </Border>
                                                 </StackPanel>
                                             </StackPanel>
+                                            </ScrollViewer>
                                         </Border>
                                     </Popup>
                                     <!-- Color: LUT y ajustes rápidos (apagado = sin filtro) -->
