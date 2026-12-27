@@ -34,6 +34,15 @@ public class TlsTurnTests
     }
 
     [Fact]
+    public async Task When_the_holder_is_stuck_only_one_waiter_takes_over_at_a_time()
+    {
+        var t = new TlsTurn(TimeSpan.FromMilliseconds(400));
+        t.Take(Never);                       // nunca lo suelta
+        var at = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() => { t.Take(Never); return Environment.TickCount64; })));
+        Assert.True(Math.Abs(at[0] - at[1]) >= 300, $"las dos salieron casi juntas ({Math.Abs(at[0] - at[1])} ms)");
+    }
+
+    [Fact]
     public async Task Cancelled_wait_returns_zero_and_does_not_take_the_turn()
     {
         var t = new TlsTurn(TimeSpan.FromSeconds(20));

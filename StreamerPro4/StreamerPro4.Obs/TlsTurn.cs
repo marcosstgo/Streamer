@@ -3,27 +3,28 @@ namespace StreamerPro4.Obs;
 /// <summary>
 /// Un turno para conectar por RTMPS. Cuando dos salidas (el horizontal y el vertical) hacían el saludo TLS a la vez dentro
 /// de libobs, a veces una o las dos fallaban («TLS_Connect failed: -0x6e») y se caía a RTMP sin cifrar.
-/// Quien tiene el turno lo suelta al conectar, al fallar o al parar. Nadie espera más de <paramref name="maxWait"/>: pasado
-/// ese tiempo se le quita al anterior (un servidor que no contesta no puede dejar a las demás sin salir).
+/// Quien tiene el turno lo suelta al conectar, al fallar o al parar. Nadie lo tiene más de <paramref name="maxWait"/>: pasado
+/// ese tiempo se lo lleva UNA de las que esperan, y las demás cuentan de nuevo (un servidor que no contesta no puede dejar a las demás sin salir).
 /// </summary>
 public sealed class TlsTurn(TimeSpan maxWait)
 {
     readonly object _lock = new();
-    long _holder, _last;
+    long _holder, _last, _since;
 
     /// <summary>Espera el turno y devuelve su número; 0 si <paramref name="cancelled"/> dijo que ya no hace falta.</summary>
     public long Take(Func<bool> cancelled)
     {
-        long deadline = Environment.TickCount64 + (long)maxWait.TotalMilliseconds;
         lock (_lock)
         {
             while (_holder != 0 && !cancelled())
             {
-                long left = deadline - Environment.TickCount64;
+                long left = _since + (long)maxWait.TotalMilliseconds - Environment.TickCount64;
                 if (left <= 0) break;
                 Monitor.Wait(_lock, (int)Math.Min(left, 50));
             }
-            return cancelled() ? 0 : _holder = ++_last;
+            if (cancelled()) return 0;
+            _since = Environment.TickCount64;
+            return _holder = ++_last;
         }
     }
 
