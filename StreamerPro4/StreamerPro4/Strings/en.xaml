@@ -616,7 +616,8 @@
     <sys:String x:Key="s.aj.sd.instalar.ayuda">The plugin comes with Streamer Pro. This button opens it in the Elgato app, turns on the control below and copies the token so you can paste it in the plugin. After updating Streamer Pro, press it again.</sys:String>
     <sys:String x:Key="s.aj.sd.instalar.listo">Confirm the installation in the Stream Deck app. Token copied: paste it in the plugin and press “Save” here.</sys:String>
     <sys:String x:Key="s.aj.sd.instalar.sin.copiar">Confirm the installation in the Stream Deck app. Then copy the token below, paste it in the plugin and press “Save” here.</sys:String>
-    <sys:String x:Key="s.aj.sd.instalar.error">Could not open the plugin. Install the Elgato Stream Deck app first (7.1 or newer) and press the button again.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.falta">The Elgato Stream Deck app is not on this PC. If you do not use a Stream Deck, you do not need any of this. If you do, install its app (7.1 or newer) from elgato.com and press the button again.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.error">Could not open the plugin. Open the Stream Deck app and press the button again.</sys:String>
     <sys:String x:Key="s.aj.sd.permitir">Allow control from Stream Deck and other button panels</sys:String>
     <sys:String x:Key="s.aj.sd.permitir.ayuda">Off by default. Only this PC (127.0.0.1) and with the token: neither the network nor a web page can connect.</sys:String>
     <sys:String x:Key="s.aj.sd.puerto">Port</sys:String>

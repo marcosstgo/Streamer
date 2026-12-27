@@ -543,6 +543,7 @@ public partial class SettingsWindow : Window
     {
         var s = _vm.Settings;
         PluginPanel.Visibility = File.Exists(PluginFile) ? Visibility.Visible : Visibility.Collapsed; // un build local puede no traerlo
+        if (!HasStreamDeckApp) PluginEstado.Text = L.T("s.aj.sd.instalar.falta");
         ControlRemoto.IsChecked = s.RemoteControl;
         ControlPuerto.Text = s.RemoteControlPort.ToString();
         string saved = SecretProtector.Unprotect(s.ProtectedRemoteToken);
@@ -567,9 +568,17 @@ public partial class SettingsWindow : Window
     /// <summary>El plugin de Stream Deck que viene en el paquete (lo compila el CI; ver StreamerPro4.csproj).</summary>
     static string PluginFile => Path.Combine(AppContext.BaseDirectory, "complementos", "live.corillo.streamerpro.streamDeckPlugin");
 
+    static bool HasStreamDeckApp => FileAssociation.HasProgram(".streamDeckPlugin");
+
     /// <summary>Lo abre como con doble clic: el programa de Elgato pregunta y lo instala. Deja listo el control y el token.</summary>
     void InstalarPlugin_Click(object sender, RoutedEventArgs e)
     {
+        if (!HasStreamDeckApp)
+        {
+            AppLog.Info("Plugin de Stream Deck: esta PC no tiene el programa de Elgato; no se abre nada");
+            PluginEstado.Text = L.T("s.aj.sd.instalar.falta");
+            return;
+        }
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PluginFile) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException)
         {
