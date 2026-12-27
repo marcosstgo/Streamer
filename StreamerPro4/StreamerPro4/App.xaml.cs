@@ -31,6 +31,8 @@ public partial class App : Application
             return;
         }
 
+        // Copia de prueba sin --data-dir: carpeta propia, para que la app de todos los días no se cruce con sus escenas.
+        if (Updater.TestBranch != null && options.DataDir == null) ConfigStore.UseTestFolder();
         string dataDir = options.DataDir ?? ConfigStore.DefaultDirectory();
         AppLog.Open(options.AnyAutoTest ? options.OutDir : dataDir);
         AppLog.Info($"Streamer Pro 4 {Updater.CurrentVersion} arrancando desde {Updater.InstallDir} (Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} núcleos){(options.AutoTest ? " — AUTOTEST" : options.AutoTestReopen ? " — AUTOTEST (REABRIR)" : options.AutoTestUpdate ? " — AUTOTEST DE ACTUALIZACIÓN" : "")}");

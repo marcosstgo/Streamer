@@ -612,6 +612,10 @@
     <!-- Control local: Stream Deck y botoneras (docs/stream-deck.md) -->
     <sys:String x:Key="s.aj.sd.titulo">Stream Deck y botoneras</sys:String>
     <sys:String x:Key="s.aj.sd.sub">Controla Streamer Pro con el plugin de Stream Deck (también el Virtual Stream Deck): salir en vivo, grabar, clips, marcadores, escenas, micrófono y volúmenes, con los botones mostrando el estado.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar">Instalar en mi Stream Deck</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.ayuda">El plugin viene con Streamer Pro. Este botón lo abre en el programa de Elgato, prende el control de abajo y copia el token para pegarlo en el plugin. Después de actualizar Streamer Pro, tócalo otra vez.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.listo">Confirma la instalación en el programa de Stream Deck. Token copiado: pégalo en el plugin y aquí toca «Guardar».</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.error">No se pudo abrir el plugin. Instala primero el programa Stream Deck de Elgato (7.1 o más nuevo) y vuelve a tocar el botón.</sys:String>
     <sys:String x:Key="s.aj.sd.permitir">Permitir control desde Stream Deck y otras botoneras</sys:String>
     <sys:String x:Key="s.aj.sd.permitir.ayuda">Apagado de fábrica. Solo esta PC (127.0.0.1) y con el token: ni la red ni una página web pueden conectarse.</sys:String>
     <sys:String x:Key="s.aj.sd.puerto">Puerto</sys:String>
@@ -780,6 +784,7 @@
     <sys:String x:Key="s.informe.preguntar">La última vez Streamer Pro se cerró de forma inesperada (versión {0}, abierto el {1}). ¿Nos envías el informe? Antes de enviarlo puedes ver lo que lleva.</sys:String>
     <sys:String x:Key="s.informe.preguntar.si">Sí, ver el informe</sys:String>
     <sys:String x:Key="s.informe.preguntar.no">No</sys:String>
+    <sys:String x:Key="s.informe.saltado">Esta versión no reconoció esto y lo saltó; lo demás quedó igual y se guardó una copia completa: {0}</sys:String>
     <sys:String x:Key="s.informe.danado">Un archivo de ajustes estaba dañado y se usó lo de fábrica (se guardó una copia .danado): {0}</sys:String>
     <sys:String x:Key="s.informe.modulos">Faltan partes de OBS en la carpeta de la app: {0}. Vuelve a descomprimir Streamer Pro 4.</sys:String>
     <!-- Vertical: el cuadro libre y el recorte del juego -->

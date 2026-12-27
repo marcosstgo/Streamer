@@ -1,5 +1,20 @@
 # Changelog
 
+## [v4.0.0-beta.12] - sin publicar (Streamer Pro 4, beta)
+
+### Nuevo
+- **El plugin de Stream Deck viene incluido**: Ajustes → Stream Deck y botoneras → «Instalar en mi Stream Deck». Lo abre en el
+  programa de Elgato, prende el control y copia el token. Ya no hay que bajarlo aparte (sigue suelto en el release).
+
+### Arreglado
+- **Abrir una versión distinta ya no borra tus escenas**: si el archivo trae algo que esta versión no conoce, salta solo eso, lo
+  dice y conserva lo demás. Antes, una sola fuente desconocida (el mapa del juego de la beta 11 abierto con la beta 10)
+  cambiaba todas las escenas por las de fábrica. Protege de esta versión en adelante: la beta 11 y las anteriores siguen igual.
+- Las copias de seguridad de un archivo que no se entiende llevan fecha y no se pisan (`escenas.json.danado-AAAAMMDD-HHMMSS`).
+- Las copias de prueba guardan en su propia carpeta (`%APPDATA%\StreamerPro4-prueba`), con una copia de tus ajustes la primera vez.
+- El aviso «va con x264» ya no sale dos veces cuando la conexión cifrada falla y se reintenta.
+- La galería de LUTs ya no despierta la interfaz 66 veces por segundo mientras está abierta.
+
 ## [v4.0.0-beta.11] - 2026-12-27 (Streamer Pro 4, beta)
 
 ### Nuevo

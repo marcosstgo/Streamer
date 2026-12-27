@@ -70,6 +70,14 @@ public sealed partial class StudioViewModel
                 AppLog.Error($"Archivo dañado, se usó lo de fábrica (copia en .danado): {d}");
                 AddActivity(L.F("s.informe.danado", d), "error");
             }
+        lock (Store.Skipped)
+            if (Store.Skipped.Count > 0)
+            {
+                string what = string.Join(", ", Store.Skipped);
+                AppLog.Warn($"Esta versión no entendió esto y lo saltó (copia completa en .danado-fecha): {what}");
+                AddActivity(L.F("s.informe.saltado", what), "warn");
+                Banner = L.F("s.informe.saltado", what);
+            }
         if (Engine == null) return;
         var missing = EssentialModules.Where(m => !Engine.LoadedModules.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
         if (missing.Count > 0)

@@ -612,6 +612,10 @@
     <!-- Control local: Stream Deck y botoneras (docs/stream-deck.md) -->
     <sys:String x:Key="s.aj.sd.titulo">Stream Deck and button panels</sys:String>
     <sys:String x:Key="s.aj.sd.sub">Control Streamer Pro with the Stream Deck plugin (Virtual Stream Deck too): go live, record, clips, markers, scenes, mic and volumes, with keys showing the state.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar">Install on my Stream Deck</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.ayuda">The plugin comes with Streamer Pro. This button opens it in the Elgato app, turns on the control below and copies the token so you can paste it in the plugin. After updating Streamer Pro, press it again.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.listo">Confirm the installation in the Stream Deck app. Token copied: paste it in the plugin and press “Save” here.</sys:String>
+    <sys:String x:Key="s.aj.sd.instalar.error">Could not open the plugin. Install the Elgato Stream Deck app first (7.1 or newer) and press the button again.</sys:String>
     <sys:String x:Key="s.aj.sd.permitir">Allow control from Stream Deck and other button panels</sys:String>
     <sys:String x:Key="s.aj.sd.permitir.ayuda">Off by default. Only this PC (127.0.0.1) and with the token: neither the network nor a web page can connect.</sys:String>
     <sys:String x:Key="s.aj.sd.puerto">Port</sys:String>
@@ -780,6 +784,7 @@
     <sys:String x:Key="s.informe.preguntar">Last time Streamer Pro closed unexpectedly (version {0}, opened {1}). Will you send us the report? You can see what it contains before sending.</sys:String>
     <sys:String x:Key="s.informe.preguntar.si">Yes, show the report</sys:String>
     <sys:String x:Key="s.informe.preguntar.no">No</sys:String>
+    <sys:String x:Key="s.informe.saltado">This version did not recognize this and skipped it; everything else was kept and a full copy was saved: {0}</sys:String>
     <sys:String x:Key="s.informe.danado">A settings file was damaged and the defaults were used (a .danado copy was kept): {0}</sys:String>
     <sys:String x:Key="s.informe.modulos">Parts of OBS are missing from the app folder: {0}. Unzip Streamer Pro 4 again.</sys:String>
     <!-- Vertical: el cuadro libre y el recorte del juego -->

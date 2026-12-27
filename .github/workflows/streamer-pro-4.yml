@@ -17,7 +17,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # El plugin de Stream Deck que viaja dentro del paquete (complementos\; Ajustes → «Instalar en mi Stream Deck»).
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: StreamerPro4/streamdeck
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # las etiquetas v4* para la versión del plugin (tools/version.mjs)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: StreamerPro4/streamdeck/package-lock.json
+      - name: Compilar, validar y empaquetar
+        run: |
+          npm ci
+          npm run build
+          v=$(node tools/version.mjs)
+          npx streamdeck validate live.corillo.streamerpro.sdPlugin --no-update-check
+          npm run empaquetar
+          dentro=$(node tools/version.mjs --revisar dist/*.streamDeckPlugin)
+          [ "$dentro" = "$v" ] || { echo "El paquete dice $dentro y se puso $v"; exit 1; }
+          echo "Plugin de Stream Deck incluido: \`$dentro\`" >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-stream-deck
+          path: StreamerPro4/streamdeck/dist/live.corillo.streamerpro.streamDeckPlugin
+          if-no-files-found: error
+
   sp4:
+    needs: plugin
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -71,6 +104,12 @@ jobs:
           }
           Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -File | Select-Object -First 15 | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
 
+      - name: Traer el plugin de Stream Deck (StreamerPro4.csproj lo mete en complementos\)
+        uses: actions/download-artifact@v4
+        with:
+          name: plugin-stream-deck
+          path: StreamerPro4/streamdeck/dist
+
       - name: Publicar Streamer Pro 4 (autocontenido, junto a obs\)
         id: publish
         shell: pwsh
@@ -97,6 +136,7 @@ jobs:
           $luts = @(Get-ChildItem "$env:PKG\luts" -Filter *.cube -ErrorAction SilentlyContinue)
           Write-Host "LUTs en el paquete: $($luts.Count) ($([math]::Round(($luts | Measure-Object Length -Sum).Sum / 1MB, 1)) MB)"
           if ($luts.Count -ne 10) { Write-Host "FALTAN LUTs en el paquete"; exit 1 }
+          if (-not (Test-Path "$env:PKG\complementos\live.corillo.streamerpro.streamDeckPlugin")) { Write-Host "FALTA el plugin de Stream Deck en el paquete"; exit 1 }
           $mb = (Get-ChildItem $env:PKG -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
           Write-Host ("Paquete: {0:N1} MB" -f $mb)
           "Paquete StreamerPro4-pc: $([math]::Round($mb,1)) MB sin comprimir" >> $env:GITHUB_STEP_SUMMARY
@@ -500,7 +540,8 @@ jobs:
           $inst = 'C:\Prueba SP4\Streamer Pro 4'
           Copy-Item $env:PKG $inst -Recurse
           'del usuario' | Out-File "$inst\mis notas.txt" -Encoding utf8
-          $datos = "$env:APPDATA\StreamerPro4"
+          # Las copias de prueba (sin etiqueta v4*) usan su propia carpeta: ConfigStore.UseTestFolder.
+          $datos = "$env:APPDATA\$(if ("${{ github.ref }}".StartsWith('refs/tags/v4')) { 'StreamerPro4' } else { 'StreamerPro4-prueba' })"
           New-Item -ItemType Directory -Force $datos | Out-Null
           'no tocar' | Out-File "$datos\centinela.txt" -Encoding utf8
           function Huella($dir) { (Get-ChildItem $dir -Recurse -File | Where-Object { $_.FullName -notmatch '\\sp4-anterior' } | ForEach-Object { '{0}|{1}' -f $_.FullName.Substring($dir.Length), $_.Length } | Sort-Object) -join "`n" }
@@ -618,5 +659,6 @@ jobs:
 
           Código: rama streamer-pro-4. Licencia GPL-3.0; incluye partes de OBS Studio (GPL-2.0-or-later).
           "@
-          gh release create $tag $zip "$zip.sha256" --prerelease --title "Streamer Pro 4 — beta ($tag)" --notes $notas
+          # El plugin va dentro del zip y también suelto, para quien solo quiere ponerlo al día.
+          gh release create $tag $zip "$zip.sha256" StreamerPro4/streamdeck/dist/live.corillo.streamerpro.streamDeckPlugin --prerelease --title "Streamer Pro 4 — beta ($tag)" --notes $notas
 

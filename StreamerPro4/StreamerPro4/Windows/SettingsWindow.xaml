@@ -322,6 +322,10 @@
                         <TextBlock Text="{DynamicResource s.aj.sd.titulo}" Style="{StaticResource T.Seccion}"/>
                     </StackPanel>
                     <TextBlock Text="{DynamicResource s.aj.sd.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <StackPanel x:Name="PluginPanel" Margin="0,0,0,14">
+                        <Button x:Name="InstalarPlugin" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.aj.sd.instalar}" HorizontalAlignment="Left" Padding="14,7" Click="InstalarPlugin_Click"/>
+                        <TextBlock x:Name="PluginEstado" Text="{DynamicResource s.aj.sd.instalar.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
+                    </StackPanel>
                     <CheckBox x:Name="ControlRemoto" Style="{StaticResource Interruptor}" Checked="ControlRemoto_Changed" Unchecked="ControlRemoto_Changed">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource s.aj.sd.permitir}" FontWeight="Medium"/>

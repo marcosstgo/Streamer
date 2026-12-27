@@ -68,7 +68,77 @@ public class SettingsTests
         File.WriteAllText(store.SettingsPath, "{ esto no es json");
         var s = store.LoadSettings();
         Assert.Equal(1920, s.Width);
-        Assert.True(File.Exists(store.SettingsPath + ".danado"));
+        Assert.Single(Directory.GetFiles(dir.Path, "ajustes.json.danado-*"));
+        Assert.Single(store.Damaged);
+    }
+
+    /// <summary>27-dic-2026: la beta 10 abrió escenas de una versión más nueva (con «Crop») y las cambió todas por las de fábrica.</summary>
+    [Fact]
+    public void Scenes_from_a_newer_version_lose_only_the_unknown_source()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        string original = """
+            {"Scenes":[{"Name":"Juego","Sources":[
+              {"Kind":"Camera","Name":"Cámara","Volume":0.5},
+              {"Kind":"Holograma","Name":"Algo nuevo"},
+              {"Kind":"Game","Name":"Juego","Volume":"mucho"}]},
+             {"Name":"Pausa","Sources":[{"Kind":"Image","Name":"Fondo"}]}],
+             "CurrentScene":"Pausa","Audio":[{"Kind":"Telepatía","Name":"Otro"},{"Kind":"AudioInput","Name":"Micrófono"}]}
+            """;
+        File.WriteAllText(store.ScenesPath, original);
+        var c = store.LoadScenes()!;
+        Assert.Equal(new[] { "Cámara", "Juego" }, c.Scenes[0].Sources.Select(s => s.Name));
+        Assert.Equal(0.5, c.Scenes[0].Sources[0].Volume);
+        Assert.Equal(1.0, c.Scenes[0].Sources[1].Volume); // el valor malo queda en lo de fábrica; la fuente sigue
+        Assert.Equal(SourceKind.Image, c.Scenes[1].Sources.Single().Kind);
+        Assert.Equal("Pausa", c.CurrentScene);
+        Assert.Equal("Micrófono", c.Audio.Single().Name);
+        Assert.Contains("Algo nuevo (Holograma)", store.Skipped);
+        Assert.Contains("Otro (Telepatía)", store.Skipped);
+        Assert.Equal(3, store.Skipped.Count);
+        Assert.Empty(store.Damaged);
+        Assert.Equal(original, File.ReadAllText(Directory.GetFiles(dir.Path, "escenas.json.danado-*").Single()));
+    }
+
+    [Fact]
+    public void Settings_from_a_newer_version_keep_the_rest_even_with_odd_dictionary_keys()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        File.WriteAllText(store.SettingsPath, """{"Width":1280,"Height":720,"Fps":{"nuevo":1},"ProtectedKeys":{"mi.sitio":5,"twitch":"abc"}}""");
+        var s = store.LoadSettings();
+        Assert.Equal(1280, s.Width);
+        Assert.Equal("abc", s.ProtectedKeys["twitch"]);
+        Assert.Equal(2, store.Skipped.Count);
+        Assert.Empty(store.Damaged);
+    }
+
+    [Fact]
+    public void Set_aside_copies_never_overwrite_each_other_nor_repeat()
+    {
+        using var dir = new TempDir();
+        foreach (var text in new[] { "{ malo 1", "{ malo 1", "{ malo 2" })
+        {
+            var store = new ConfigStore(dir.Path);
+            File.WriteAllText(store.ScenesPath, text);
+            Assert.Null(store.LoadScenes());
+        }
+        Assert.Equal(new[] { "{ malo 1", "{ malo 2" }, Directory.GetFiles(dir.Path, "escenas.json.danado-*").Select(File.ReadAllText).Order());
+    }
+
+    [Fact]
+    public void Test_copy_starts_with_a_copy_and_never_overwrites_its_own()
+    {
+        using var real = new TempDir();
+        using var test = new TempDir();
+        File.WriteAllText(Path.Combine(real.Path, ConfigStore.ScenesFile), "escenas 1");
+        ConfigStore.Seed(real.Path, test.Path);
+        Assert.Equal("escenas 1", File.ReadAllText(Path.Combine(test.Path, ConfigStore.ScenesFile)));
+        File.WriteAllText(Path.Combine(real.Path, ConfigStore.ScenesFile), "escenas 2");
+        ConfigStore.Seed(real.Path, test.Path);
+        Assert.Equal("escenas 1", File.ReadAllText(Path.Combine(test.Path, ConfigStore.ScenesFile)));
+        Assert.Equal("escenas 2", File.ReadAllText(Path.Combine(real.Path, ConfigStore.ScenesFile)));
     }
 
     [Fact]

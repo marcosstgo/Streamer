@@ -23,7 +23,10 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 
 ## Instalar el plugin
 
-1. Baja `live.corillo.streamerpro.streamDeckPlugin` del release de GitHub de la beta (desde la beta 7 va junto al zip;
+1. Desde la beta 12 viene incluido (`complementos\` junto al .exe): Ajustes → **Stream Deck y botoneras** → «Instalar en mi
+   Stream Deck». Lo abre en el programa de Elgato, prende el control y copia el token; falta pegarlo en el plugin y «Guardar».
+   Después de actualizar SP4 se toca otra vez para poner el plugin al día.
+   También se puede bajar `live.corillo.streamerpro.streamDeckPlugin` del release de GitHub (desde la beta 7 va junto al zip;
    o el artefacto **streamer-pro-streamdeck-plugin** del CI «Stream Deck (SP4)») y ábrelo con doble clic: Stream Deck lo instala. Requiere **Stream Deck 7.1 o más nuevo** en Windows 10/11.
    Stream Deck solo instala encima un plugin con versión **mayor** (con la misma, el doble clic no hace nada). Por eso
    `tools/version.mjs` la pone sola en cada build, monótona igual que la app: la etiqueta `v4.0.0-beta.B` → `4.0.B.0`; la
