@@ -94,6 +94,7 @@ public sealed partial class StudioViewModel
         ActiveCanvas = Format == OutputFormat.Vertical ? CanvasKind.Vertical : Format == OutputFormat.Horizontal ? CanvasKind.Horizontal : ActiveCanvas;
         Raise(nameof(Format)); Raise(nameof(ShowsHorizontal)); Raise(nameof(ShowsVertical)); Raise(nameof(ShowsBoth));
         Raise(nameof(VerticalCanvasExists));
+        foreach (var s in Scenes.SelectMany(sc => sc.Sources)) { ApplyShown(s); s.RaiseShown(); }
         RaiseMultiTexts();
         RaiseVerticalTexts();
         AppLog.Info($"Formato: {OutputFormats.ToId(Format)} (lienzo vertical {(_vCanvas != null ? "sí" : "no")}{(_vCanvas?.MixesAudio == true ? ", mezcla el audio" : "")}) en {sw.ElapsedMilliseconds} ms");
@@ -194,6 +195,7 @@ public sealed partial class StudioViewModel
             s.VItem = vs.Add(mirror, fit: false);
             ApplyVLayout(s);
         }
+        foreach (var s in sc.Sources) { ApplyShown(s); s.RaiseShown(); }
         sc.VObs = vs;
         if (sc == SelectedScene) _vCanvas.SetProgram(vs);
         foreach (var (s, item, mirror, style) in old)
@@ -520,11 +522,7 @@ public sealed partial class StudioViewModel
     /// <summary>Que se vea o no en el vertical (aparte del horizontal).</summary>
     public void SetVerticalVisible(SourceVM s, bool visible)
     {
-        if (s.VConfig == null || s.VConfig.Visible == visible) return;
-        s.VConfig.Visible = visible;
-        s.VItem?.SetVisible(s.Config.Visible && visible);
-        Save();
-        LayoutChanged?.Invoke();
+        s.InVertical = visible;
     }
 
     public void SetVerticalFill(SourceVM s, bool fill)

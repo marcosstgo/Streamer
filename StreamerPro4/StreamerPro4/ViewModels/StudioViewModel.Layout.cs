@@ -39,6 +39,12 @@ public sealed partial class StudioViewModel
         var (cw, ch) = ObsEngine.Canvas;
         var size = SourceSize(s);
         _laidOutSize[s.Config.Id] = size;
+        if (s.Parked)
+        {
+            RemoveStyle(s.Config.Id); // no se ve: que tampoco gaste
+            s.Item.SetBox(-64, -64, 16, 16, stretch: false);
+            return;
+        }
         var style = s.Config.Style is { IsActive: true } st ? st : null;
         // «Limpia» acercada: el recorte del elemento (gratis, sin filtro). Con forma, el zoom va en el filtro: sin recorte.
         var crop = CleanZoomCrop(s.Config.Style, style, size);
@@ -127,6 +133,20 @@ public sealed partial class StudioViewModel
 
     /// <summary>Se avisa cuando cambia la posición, el tamaño o el estilo de la fuente escogida (para los botones).</summary>
     public event Action? LayoutChanged;
+    internal void NotifyLayout() => LayoutChanged?.Invoke();
+
+    /// <summary>
+    /// Pone en libobs dónde se ve la fuente. El audio es uno solo para los dos formatos y sale de la escena horizontal: si
+    /// una fuente con sonido queda solo en el vertical, en el horizontal sigue puesta pero fuera del cuadro; escondida,
+    /// libobs la callaría en los dos.
+    /// </summary>
+    internal void ApplyShown(SourceVM s)
+    {
+        bool park = Format == OutputFormat.Both && !s.InHorizontal && s.InVertical && s.CanHorizontal && s.Obs?.HasAudio == true;
+        if (park != s.Parked) { s.Parked = park; ApplyLayout(s); }
+        s.Item?.SetVisible(s.InHorizontal || park);
+        s.VItem?.SetVisible(s.InVertical);
+    }
 
     /// <summary>
     /// Mueve o cambia el tamaño de una fuente a <paramref name="visible"/> (lo que se ve, píxeles del lienzo).
@@ -254,7 +274,7 @@ public sealed partial class StudioViewModel
     {
         foreach (var s in SelectedScene?.Sources ?? new())
         {
-            if (!s.Config.Visible || s.Obs == null || !IsVisual(s.Config) || GameCrop.Is(s.Config)) continue;
+            if (!s.InHorizontal || s.Obs == null || !IsVisual(s.Config)) continue;
             var (w, h) = SourceSize(s);
             if (w <= 0 || h <= 0) continue;
             if (VisibleRect(s).Contains(x, y)) return s;

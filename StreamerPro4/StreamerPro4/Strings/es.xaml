@@ -35,6 +35,15 @@
     <sys:String x:Key="s.fuentes">FUENTES</sys:String>
     <sys:String x:Key="s.fuente.agregar">Agregar fuente</sys:String>
     <sys:String x:Key="s.fuente.ninguna">Esta escena está vacía. Agrega una pantalla, una ventana o un juego.</sys:String>
+    <sys:String x:Key="s.saleen">Sale en</sys:String>
+    <sys:String x:Key="s.saleen.ambos">Los dos</sys:String>
+    <sys:String x:Key="s.saleen.h">Solo horizontal</sys:String>
+    <sys:String x:Key="s.saleen.v">Solo vertical</sys:String>
+    <sys:String x:Key="s.saleen.ambos.tip">En el horizontal y en el vertical. Si es grande, en el vertical entra chica para no tapar el juego.</sys:String>
+    <sys:String x:Key="s.saleen.h.tip">Se ve solo en el horizontal</sys:String>
+    <sys:String x:Key="s.saleen.v.tip">Se ve solo en el vertical</sys:String>
+    <sys:String x:Key="s.fuente.enh">Horizontal: mostrar u ocultar</sys:String>
+    <sys:String x:Key="s.fuente.env">Vertical: mostrar u ocultar</sys:String>
     <sys:String x:Key="s.fuente.visible">Mostrar u ocultar</sys:String>
     <sys:String x:Key="s.fuente.sinimagen">sin imagen</sys:String>
     <sys:String x:Key="s.fuente.nocreada">no se pudo crear</sys:String>

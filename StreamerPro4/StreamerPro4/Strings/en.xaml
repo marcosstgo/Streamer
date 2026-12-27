@@ -35,6 +35,15 @@
     <sys:String x:Key="s.fuentes">SOURCES</sys:String>
     <sys:String x:Key="s.fuente.agregar">Add source</sys:String>
     <sys:String x:Key="s.fuente.ninguna">This scene is empty. Add a screen, a window or a game.</sys:String>
+    <sys:String x:Key="s.saleen">Show on</sys:String>
+    <sys:String x:Key="s.saleen.ambos">Both</sys:String>
+    <sys:String x:Key="s.saleen.h">Horizontal only</sys:String>
+    <sys:String x:Key="s.saleen.v">Vertical only</sys:String>
+    <sys:String x:Key="s.saleen.ambos.tip">On the horizontal and the vertical. If it is big, it goes in small on the vertical so it does not cover the game.</sys:String>
+    <sys:String x:Key="s.saleen.h.tip">Shows only on the horizontal</sys:String>
+    <sys:String x:Key="s.saleen.v.tip">Shows only on the vertical</sys:String>
+    <sys:String x:Key="s.fuente.enh">Horizontal: show or hide</sys:String>
+    <sys:String x:Key="s.fuente.env">Vertical: show or hide</sys:String>
     <sys:String x:Key="s.fuente.visible">Show or hide</sys:String>
     <sys:String x:Key="s.fuente.sinimagen">no image</sys:String>
     <sys:String x:Key="s.fuente.nocreada">could not be created</sys:String>

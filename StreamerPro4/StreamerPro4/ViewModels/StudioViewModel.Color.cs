@@ -181,7 +181,7 @@ public sealed partial class StudioViewModel
         var g = Engine.GrabSource(s.Obs, width, off);
         if (g is { } f && !IsBlack(f.Rgba)) { LastThumbnailPath = "fuente"; return g; }
         // Plan B: sin filtros de color, lo que sale en el lienzo es la fuente tal cual: se recorta de ahí.
-        if (!HasColorFilters(s.Config.Id) && s.Config.Visible && s.Item != null && Engine.GrabCanvas() is { } c)
+        if (!HasColorFilters(s.Config.Id) && s.InHorizontal && s.Item != null && Engine.GrabCanvas() is { } c)
         {
             var v = VisibleRect(s);
             var crop = Downscale(c.W, c.H, c.Rgba, v, width);

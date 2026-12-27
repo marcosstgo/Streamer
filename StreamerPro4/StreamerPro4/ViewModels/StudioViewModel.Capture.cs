@@ -143,7 +143,7 @@ public partial class StudioViewModel
         foreach (var c in crops) DisposeSource(c);
         DisposeSource(game);
         _hookWatch.Forget(internalName);
-        var vm = new SourceVM(r.Value.New, Save);
+        var vm = new SourceVM(r.Value.New, Save, this);
         CreateInScene(scene, vm);
         scene.Sources[idx] = vm;
         // libobs: lo nuevo entra encima; se baja a su lugar (0 = fondo, la lista va de arriba hacia abajo).

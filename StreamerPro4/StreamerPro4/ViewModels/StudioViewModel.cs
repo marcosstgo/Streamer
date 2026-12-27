@@ -293,7 +293,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         var vm = new SceneVM(cfg) { Obs = ObsScene.Create(Engine!, cfg.Name) };
         // La lista va de arriba hacia abajo; libobs pone encima lo último que se agrega: se agrega al revés.
-        var items = cfg.Sources.Select(c => new SourceVM(c, Save)).ToList();
+        var items = cfg.Sources.Select(c => new SourceVM(c, Save, this)).ToList();
         foreach (var it in items) vm.Sources.Add(it);
         for (int i = items.Count - 1; i >= 0; i--) if (!GameCrop.Is(items[i].Config)) CreateInScene(vm, items[i]);
         CreateCrops(vm, items.Where(s => GameCrop.Is(s.Config))); // después: necesitan la fuente de donde salen
@@ -318,7 +318,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         else src.Obs = GameCrop.Is(src.Config) ? CreateCrop(scene, src.Config) : SourceFactory.Create(Engine!, src.Config);
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
-        if (!src.Config.Visible || GameCrop.Is(src.Config)) src.Item?.SetVisible(false);
+        if (!src.InHorizontal) src.Item?.SetVisible(false);
         if (src.Config.Color?.IsActive == true) ApplyColor(src); // antes que el estilo: LUT → ajustes → estilo
         if (src.Config.Transform != null || src.Config.Style?.IsActive == true) ApplyLayout(src);
         // El audio de la cámara (si trae micrófono) no entra a la mezcla: el micrófono va por «Micrófono» en el mezclador.
@@ -448,7 +448,31 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     /// <summary>Agrega una fuente: las de audio van al mezclador global; las de imagen, encima en la escena actual.</summary>
     /// <param name="into">La escena donde se pidió (si tardó en prepararse y ya se está en otra). null = la escogida.</param>
-    public void AddSource(SourceConfig cfg, SceneVM? into = null)
+    AddTarget _addTo;
+    /// <summary>«Sale en» del menú Agregar fuente: a qué formato entra lo próximo que se añada.</summary>
+    public AddTarget AddTo
+    {
+        get => _addTo;
+        set { _addTo = value; Raise(); Raise(nameof(AddToBoth)); Raise(nameof(AddToHorizontal)); Raise(nameof(AddToVertical)); }
+    }
+    public bool AddToBoth { get => AddTo == AddTarget.Both; set { if (value) AddTo = AddTarget.Both; } }
+    public bool AddToHorizontal { get => AddTo == AddTarget.Horizontal; set { if (value) AddTo = AddTarget.Horizontal; } }
+    public bool AddToVertical { get => AddTo == AddTarget.Vertical; set { if (value) AddTo = AddTarget.Vertical; } }
+
+    /// <summary>Lo que se escogió en «Sale en», puesto antes de armar la escena vertical (que no salga ni un cuadro donde no va).</summary>
+    void PlaceNewIn(SceneVM scene, SourceConfig cfg, AddTarget to)
+    {
+        if (_vCanvas == null || GameCrop.Is(cfg) || EnsureLayout(scene).Get(cfg.Id) is not { } item) return;
+        if (to == AddTarget.Horizontal) { item.Visible = false; return; }
+        if (item.Visible) return;
+        // Lo grande que taparía el juego: se pidió en el vertical, así que sale, pero chico.
+        item.Visible = true;
+        item.Fill = false;
+        item.Transform = SourceCanvases.SmallSpot();
+    }
+
+    /// <param name="to">Con «Horizontal + Vertical», a cuál entra. null = sin escoger: lo grande empieza escondido en el vertical.</param>
+    public void AddSource(SourceConfig cfg, SceneVM? into = null, AddTarget? to = null)
     {
         if (Engine == null) return;
         AudioDefaults.ApplyFactory(cfg); // fuente nueva: niveles de fábrica (las guardadas no se tocan)
@@ -471,11 +495,14 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         }
         var scene = into ?? SelectedScene;
         if (scene == null || !Scenes.Contains(scene)) return; // la borraron mientras tanto
-        var vm = new SourceVM(cfg, Save);
+        var vm = new SourceVM(cfg, Save, this);
         scene.Config.Sources.Insert(0, cfg);
+        if (to == AddTarget.Vertical && _vCanvas != null && !GameCrop.Is(cfg)) cfg.HorizontalVisible = false;
         CreateInScene(scene, vm);
         scene.Sources.Insert(0, vm);
+        if (to is { } target) PlaceNewIn(scene, cfg, target);
         VerticalSourcesChanged(scene);
+        if (to == AddTarget.Vertical && ShowsBoth) ActiveCanvas = CanvasKind.Vertical;
         if (scene == SelectedScene) SelectedSource = vm;
         // Video nuevo: cuando FFmpeg lo abra se sabe su tamaño; si pasa de 1080p se lee con la tarjeta.
         if (cfg.Kind == SourceKind.Media && !VideoKeys.IsPlaylist(cfg) && !cfg.Settings.ContainsKey("hw_decode")) _hwProbe[cfg.Id] = 0;
@@ -486,7 +513,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         AddActivity(L.F("s.act.fuentenueva", cfg.Name), "info");
         // Lo grande que entra con el sitio del juego ya ocupado empieza escondido en el vertical (no tapa lo que había):
         // decirlo, porque si no parece que el video no abrió en el vertical.
-        if (_vCanvas != null && vm.VConfig is { Visible: false }) AddActivity(L.F("s.act.vescondida", cfg.Name), "warn");
+        if (to == null && _vCanvas != null && vm.VConfig is { Visible: false }) AddActivity(L.F("s.act.vescondida", cfg.Name), "warn");
         MaybeShowMonitorHint(cfg);
     }
 
@@ -531,16 +558,20 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>-1 sube (queda encima), +1 baja.</summary>
-    public void MoveSource(SourceVM src, int delta)
+    public void MoveSource(SourceVM src, int delta) => MoveSourceTo(src, (SelectedScene?.Sources.IndexOf(src) ?? -1) + delta);
+
+    /// <summary>La pone en ese puesto de la lista (0 = encima de todo).</summary>
+    public void MoveSourceTo(SourceVM src, int j)
     {
         var scene = SelectedScene;
         if (scene == null) return;
-        int i = scene.Sources.IndexOf(src), j = i + delta;
-        if (i < 0 || j < 0 || j >= scene.Sources.Count) return;
+        int i = scene.Sources.IndexOf(src);
+        if (i < 0 || i == j || j < 0 || j >= scene.Sources.Count) return;
         scene.Sources.Move(i, j);
         scene.Config.Sources.RemoveAt(i);
         scene.Config.Sources.Insert(j, src.Config);
-        src.Item?.Move(delta < 0 ? +1 : -1);
+        // libobs cuenta desde el fondo, y solo las que se pudieron crear.
+        src.Item?.SetOrderPosition(scene.Sources.Skip(j + 1).Count(s => s.Item != null));
         VerticalSourcesChanged(scene);
         Save();
     }
@@ -745,7 +776,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         // Cada lienzo con su visibilidad: en «Vertical» solo cuenta lo visible en el vertical, y al revés.
         bool h = Format.HasHorizontal(), v = Format.HasVertical();
         var captured = Scenes.Where(s => s.IsProgram).SelectMany(s => s.Sources)
-            .Where(x => x.Config.Visible && (h || (v && (x.VConfig?.Visible ?? true))))
+            .Where(x => (h && x.InHorizontal) || (v && x.Config.Visible && (x.VConfig?.Visible ?? true)))
             .Select(x => x.Config)
             .Where(c => c.Kind == SourceKind.Monitor && c.Settings.TryGetValue("monitor_id", out var id) && id != "")
             .Select(c => c.Settings["monitor_id"]).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();

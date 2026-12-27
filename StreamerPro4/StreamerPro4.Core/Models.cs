@@ -250,6 +250,8 @@ public sealed class SourceConfig
     public SourceKind Kind { get; set; }
     public string Name { get; set; } = "";
     public bool Visible { get; set; } = true;
+    /// <summary>Sale en el horizontal (además tiene que estar prendida). Falta en escenas viejas = sí. El vertical: <see cref="VerticalItem.Visible"/>.</summary>
+    public bool HorizontalVisible { get; set; } = true;
     /// <summary>Volumen lineal (1 = 0 dB).</summary>
     public double Volume { get; set; } = 1.0;
     public bool Muted { get; set; }

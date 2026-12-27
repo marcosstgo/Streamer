@@ -3,6 +3,10 @@
 ## Sin publicar (Streamer Pro 4)
 
 ### Nuevo
+- **Escoge dónde sale cada fuente**: con «Horizontal + Vertical», al agregarla escoges «Los dos», «Solo horizontal» o «Solo
+  vertical», y en la lista cada una tiene dos iconitos para prenderla o apagarla en cada formato. El sonido no cambia: es
+  uno solo para los dos. Lo grande ya no entra escondido en el vertical: entra chico, abajo.
+- **Arrastra las fuentes** en la lista para cambiar cuál va encima; una raya dice dónde cae. Las flechas siguen.
 - **REPLAY** al lado de GRABAR: tiene siempre listos los últimos segundos de lo que juegas, sin transmitir ni grabar. Una
   tecla (la escoges tú) guarda el horizontal y el vertical a la vez, de 15 segundos a 5 minutos, y sale «Clip guardado» con
   «Ver» y «Abrir carpeta». Parar la grabación ya no vacía lo que tenía guardado.

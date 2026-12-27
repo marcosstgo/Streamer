@@ -314,7 +314,7 @@ public partial class MainWindow : Window
         {
             // «Un archivo» (como siempre) o «Una carpeta (lista)».
             var v = new MusicWindow(video: true) { Owner = this };
-            if (v.ShowDialog() == true && v.Result != null) _vm.AddSource(v.Result);
+            if (v.ShowDialog() == true && v.Result != null) _vm.AddSource(v.Result, to: ChosenTarget);
             return null;
         }
         if (kind is SourceKind.Media or SourceKind.Image)
@@ -326,7 +326,7 @@ public partial class MainWindow : Window
                 Title = L.T(image ? "s.imagen.titulo" : "s.tipo.media"),
             };
             if (dlg.ShowDialog(this) != true) return null;
-            _ = AddFileAsync(kind, dlg.FileName);
+            _ = AddFileAsync(kind, dlg.FileName, ChosenTarget);
             return null;
         }
         if (kind == SourceKind.Music)
@@ -337,12 +337,12 @@ public partial class MainWindow : Window
         }
         var w = new AddSourceWindow(_vm.Engine, kind, console, _vm.Settings.Fps) { Owner = this };
         if (!modal) { w.Show(); return w; }
-        if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result);
+        if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result, to: ChosenTarget);
         return null;
     }
 
     /// <summary>Pone un archivo en la escena. Un WebP animado se convierte antes (OBS no lo sabe leer).</summary>
-    public async Task<SourceConfig?> AddFileAsync(SourceKind kind, string path)
+    public async Task<SourceConfig?> AddFileAsync(SourceKind kind, string path, AddTarget? to = null)
     {
         var cfg = FileSource(kind, path);
         var scene = _vm.SelectedScene; // convertir tarda: si cambia de escena, entra en la que lo pidió
@@ -364,7 +364,7 @@ public partial class MainWindow : Window
                 return null;
             }
         }
-        _vm.AddSource(cfg, scene);
+        _vm.AddSource(cfg, scene, to);
         return cfg;
     }
 

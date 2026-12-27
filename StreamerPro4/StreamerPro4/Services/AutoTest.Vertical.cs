@@ -130,8 +130,10 @@ public sealed partial class AutoTest
         CameraDefaults.Apply(cfg, 1280, 720);
         _vm.AddSource(cfg);
         await Task.Delay(2000);
-        await CheckReplay();
+        if (!_o.SourcesOnly) await CheckReplay();
         if (_o.ReplayOnly) return;
+        await CheckSourceCanvases();
+        if (_o.SourcesOnly) return;
         await CheckOverlays();
         await CheckBusyGame();
         await CheckVertical();

@@ -54,5 +54,5 @@ sealed class HorizontalEditor : ICanvasEditor
     public (double Min, double Max) BeginSide(SourceVM s, int side, bool link) => (double.NegativeInfinity, double.PositiveInfinity);
     public void SetSideRect(SourceVM s, LayoutRect visible, bool final) { }
     public double ContentAspect(SourceVM s) => 0;
-    public bool Shows(SourceVM s) => s.Config.Visible && s.Obs != null && !s.Config.IsAudioOnly && !GameCrop.Is(s.Config);
+    public bool Shows(SourceVM s) => s.InHorizontal && s.Obs != null && !s.Config.IsAudioOnly;
 }

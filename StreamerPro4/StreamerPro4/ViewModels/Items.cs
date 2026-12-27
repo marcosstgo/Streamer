@@ -65,8 +65,9 @@ public sealed class SourceVM : ObservableObject
     /// <summary>Lista de videos (una carpeta): el reproductor vive con la fuente, no con la tarjeta del mezclador.</summary>
     public MusicPlayer? Player { get; set; }
     readonly Action _changed;
+    readonly StudioViewModel? _studio;
 
-    public SourceVM(SourceConfig config, Action changed) { Config = config; _changed = changed; }
+    public SourceVM(SourceConfig config, Action changed, StudioViewModel? studio = null) { Config = config; _changed = changed; _studio = studio; }
 
     public string Glyph => Glyphs.For(Config.Kind);
     public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
@@ -77,21 +78,61 @@ public sealed class SourceVM : ObservableObject
         set { if (Config.Name != value) { Config.Name = value; Raise(); _changed(); } }
     }
 
+    OutputFormat Format => _studio?.Format ?? OutputFormat.Horizontal;
+
+    /// <summary>El ojo: se ve en algún lienzo del formato de ahora.</summary>
     public bool Visible
     {
-        get => Config.Visible;
+        get => Format switch
+        {
+            OutputFormat.Vertical => Config.Visible && (VConfig?.Visible ?? true),
+            OutputFormat.Both => VConfig == null ? Config.Visible : InHorizontal || InVertical,
+            _ => Config.Visible && (Config.HorizontalVisible || !CanHorizontal),
+        };
         set
         {
-            if (Config.Visible == value) return;
+            if (Visible == value) return;
             Config.Visible = value;
-            Item?.SetVisible(value && !GameCrop.Is(Config)); // un recorte del juego solo sale en el vertical
-            VItem?.SetVisible(value && (VConfig?.Visible ?? true));
-            Raise(); Raise(nameof(VisibleGlyph));
-            _changed();
+            // Prenderla con el ojo siempre la enseña: si no salía en ningún lienzo de este formato, sale en los que hay.
+            if (value && !Visible)
+            {
+                if (Format.HasHorizontal()) Config.HorizontalVisible = true;
+                if (Format.HasVertical() && VConfig != null) VConfig.Visible = true;
+            }
+            ShownChanged();
         }
     }
 
-    public string VisibleGlyph => Config.Visible ? Glyphs.Eye : Glyphs.EyeOff;
+    /// <summary>Un recorte del juego (el mapa) solo sale en el vertical.</summary>
+    public bool CanHorizontal => !GameCrop.Is(Config);
+
+    public bool InHorizontal { get => Config.Visible && Config.HorizontalVisible && CanHorizontal; set => SetIn(horizontal: true, value); }
+    public bool InVertical { get => Config.Visible && VConfig is { Visible: true }; set => SetIn(horizontal: false, value); }
+
+    void SetIn(bool horizontal, bool show)
+    {
+        if ((horizontal ? InHorizontal : InVertical) == show || (horizontal ? !CanHorizontal : VConfig == null)) return;
+        var (on, h, v) = SourceCanvases.Set(Config.Visible, Config.HorizontalVisible && CanHorizontal, VConfig?.Visible ?? false, horizontal, show);
+        Config.Visible = on;
+        if (CanHorizontal) Config.HorizontalVisible = h;
+        if (VConfig != null) VConfig.Visible = v;
+        ShownChanged();
+    }
+
+    void ShownChanged()
+    {
+        _studio?.ApplyShown(this);
+        RaiseShown();
+        _changed();
+        _studio?.NotifyLayout();
+    }
+
+    public void RaiseShown() { Raise(nameof(Visible)); Raise(nameof(VisibleGlyph)); Raise(nameof(InHorizontal)); Raise(nameof(InVertical)); }
+
+    /// <summary>Solo sale en el vertical pero suena: en el horizontal está puesta fuera del cuadro (ver ApplyShown).</summary>
+    public bool Parked { get; set; }
+
+    public string VisibleGlyph => Visible ? Glyphs.Eye : Glyphs.EyeOff;
 
     string _detail = "";
     /// <summary>Tamaño real que da la captura (o «sin imagen»).</summary>

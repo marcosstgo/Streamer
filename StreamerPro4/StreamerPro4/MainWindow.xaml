@@ -20,6 +20,7 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
+        <c:FalseToVisibleConverter x:Key="BoolVisNo"/>
         <c:ZeroToVisibleConverter x:Key="CeroVisible"/>
 
         <!-- Plantilla de un elemento de la lista de escenas -->
@@ -63,8 +64,19 @@
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </StackPanel>
+                <!-- Un formato: el ojo. «Horizontal + Vertical»: uno por lienzo. -->
                 <ToggleButton Grid.Column="2" Style="{StaticResource IconoAlternar}" IsChecked="{Binding Visible}" Content="{Binding VisibleGlyph}"
-                              ToolTip="{DynamicResource s.fuente.visible}"/>
+                              ToolTip="{DynamicResource s.fuente.visible}"
+                              Visibility="{Binding DataContext.ShowsBoth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVisNo}}"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                            Visibility="{Binding DataContext.ShowsBoth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}">
+                    <ToggleButton Style="{StaticResource IconoLienzo}" IsChecked="{Binding InHorizontal}" ToolTip="{DynamicResource s.fuente.enh}" Visibility="{Binding CanHorizontal, Converter={StaticResource BoolVis}}">
+                        <Border Width="16" Height="10" CornerRadius="2" BorderThickness="1.4" BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                    </ToggleButton>
+                    <ToggleButton Style="{StaticResource IconoLienzo}" IsChecked="{Binding InVertical}" ToolTip="{DynamicResource s.fuente.env}">
+                        <Border Width="8" Height="14" CornerRadius="2" BorderThickness="1.4" BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                    </ToggleButton>
+                </StackPanel>
             </Grid>
         </DataTemplate>
 
@@ -413,7 +425,30 @@
                                     <TextBlock Text="{DynamicResource s.fuente.agregar}"/>
                                 </StackPanel>
                                 <Button.ContextMenu>
-                                    <ContextMenu x:Name="MenuFuentes" Placement="Top">
+                                    <ContextMenu x:Name="MenuFuentes" Placement="Top" Opened="MenuFuentes_Opened">
+                                        <!-- A qué formato entra lo que se añada. Es un Separator (no un MenuItem) para que tocarlo no cierre el menú. -->
+                                        <Separator Focusable="False" Visibility="{Binding ShowsBoth, Converter={StaticResource BoolVis}}">
+                                            <Separator.Template>
+                                                <ControlTemplate TargetType="Separator">
+                                                    <StackPanel Margin="8,4,8,8">
+                                                        <TextBlock Text="{DynamicResource s.saleen}" FontSize="11" Foreground="{StaticResource B.Texto3}" Margin="2,0,0,4"/>
+                                                        <Border Background="{StaticResource B.Tarjeta}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="9" Padding="1" HorizontalAlignment="Left">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="saleen" IsChecked="{Binding AddToBoth, Mode=TwoWay}" ToolTip="{DynamicResource s.saleen.ambos.tip}">
+                                                                <StackPanel Orientation="Horizontal"><Border Width="15" Height="9" CornerRadius="2" BorderThickness="1.2" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,2,0"/><Border Width="6" Height="11" CornerRadius="1.5" BorderThickness="1.2" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="{DynamicResource s.saleen.ambos}"/></StackPanel>
+                                                            </RadioButton>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="saleen" IsChecked="{Binding AddToHorizontal, Mode=TwoWay}" ToolTip="{DynamicResource s.saleen.h.tip}">
+                                                                <StackPanel Orientation="Horizontal"><Border Width="15" Height="9" CornerRadius="2" BorderThickness="1.2" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="{DynamicResource s.saleen.h}"/></StackPanel>
+                                                            </RadioButton>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="saleen" IsChecked="{Binding AddToVertical, Mode=TwoWay}" ToolTip="{DynamicResource s.saleen.v.tip}">
+                                                                <StackPanel Orientation="Horizontal"><Border Width="6" Height="11" CornerRadius="1.5" BorderThickness="1.2" BorderBrush="{StaticResource B.AcentoClaro}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="{DynamicResource s.saleen.v}"/></StackPanel>
+                                                            </RadioButton>
+                                                        </StackPanel>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </ControlTemplate>
+                                            </Separator.Template>
+                                        </Separator>
                                         <MenuItem Header="{DynamicResource s.tipo.monitor}" InputGestureText="{DynamicResource s.menu.pantalla.desc}" Tag="Monitor" Click="MenuFuente_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE7F4;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
@@ -455,7 +490,12 @@
                             </Button>
                             <Grid>
                                 <ListBox x:Name="ListaFuentes" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}"
-                                         ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource, Mode=TwoWay}" ItemTemplate="{StaticResource PlantillaFuente}"/>
+                                         ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource, Mode=TwoWay}" ItemTemplate="{StaticResource PlantillaFuente}"
+                                         AllowDrop="True" PreviewMouseLeftButtonDown="ListaFuentes_PreviewMouseLeftButtonDown" PreviewMouseMove="ListaFuentes_PreviewMouseMove"
+                                         DragOver="ListaFuentes_DragOver" DragLeave="ListaFuentes_DragLeave" Drop="ListaFuentes_Drop"/>
+                                <!-- Arrastrando una fuente: dónde va a caer -->
+                                <Border x:Name="RayaSoltar" Height="3" CornerRadius="1.5" Background="{StaticResource B.AcentoClaro}" VerticalAlignment="Top"
+                                        IsHitTestVisible="False" Visibility="Collapsed"/>
                                 <TextBlock x:Name="SinFuentes" Text="{DynamicResource s.fuente.ninguna}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap"
                                            TextAlignment="Center" VerticalAlignment="Center" Margin="20" Visibility="Collapsed"/>
                             </Grid>

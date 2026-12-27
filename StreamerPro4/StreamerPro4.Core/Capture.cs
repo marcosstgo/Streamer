@@ -232,6 +232,7 @@ public sealed class GameHookWatch
             Kind = SourceKind.Window,
             Name = game.Name,
             Visible = game.Visible,
+            HorizontalVisible = game.HorizontalVisible,
             Volume = game.Volume,
             Muted = game.Muted,
             Transform = game.Transform,
