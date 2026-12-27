@@ -349,7 +349,7 @@ public sealed unsafe class ObsRecorder : IDisposable
             obs_output_get_total_frames(o), obs_output_get_frames_dropped(o));
     });
 
-    public string? ReadLastError(bool clips = false) => _engine.Invoke(() =>
+    public string? ReadLastError(bool clips = false) => (clips ? _replay : _record) == IntPtr.Zero ? LastError : _engine.Invoke(() =>
     {
         IntPtr o = clips ? _replay : _record; // en el hilo del motor: nadie la suelta mientras se lee
         return o == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(o)) ?? LastError;

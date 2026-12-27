@@ -245,7 +245,7 @@ public sealed unsafe class ObsStream : IDisposable
     }
 
     /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>
-    public string? ReadLastError() => _engine.Invoke(() => _output == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(_output)) ?? LastError);
+    public string? ReadLastError() => _output == IntPtr.Zero ? LastError : _engine.Invoke(() => _output == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(_output)) ?? LastError);
 
     /// <summary>Para la transmisión y espera (hasta 6 s) a que libobs vacíe y cierre.</summary>
     public void Stop() => _engine.InvokeIfAlive(StopCore);
