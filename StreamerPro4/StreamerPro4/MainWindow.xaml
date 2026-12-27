@@ -838,6 +838,8 @@
                                                             <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="neon" Content="{DynamicResource s.estilo.anim.neon}" Checked="Forma_Checked"/>
                                                             <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="arcoiris" Content="{DynamicResource s.estilo.anim.arcoiris}" Checked="Forma_Checked"/>
                                                             <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="electrico" Content="{DynamicResource s.estilo.anim.electrico}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="combate" Content="{DynamicResource s.estilo.anim.combate}" ToolTip="{DynamicResource s.estilo.anim.combate.ayuda}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="nocturno" Content="{DynamicResource s.estilo.anim.nocturno}" ToolTip="{DynamicResource s.estilo.anim.nocturno.ayuda}" Checked="Forma_Checked"/>
                                                         </UniformGrid>
                                                     </Border>
                                                     <StackPanel x:Name="FilaAurora" Margin="0,10,0,0">

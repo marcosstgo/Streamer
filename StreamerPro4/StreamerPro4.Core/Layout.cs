@@ -42,11 +42,12 @@ public static class StyleShapes
 public static class BorderAnims
 {
     public const string None = "no", Aurora = "aurora", Light = "luz", TwoColors = "colores", Voice = "voz",
-        Fire = "fuego", Neon = "neon", Rainbow = "arcoiris", Electric = "electrico";
+        Fire = "fuego", Neon = "neon", Rainbow = "arcoiris", Electric = "electrico",
+        Combat = "combate", Night = "nocturno";
     /// <summary>En orden: el índice es el número que recibe el efecto de la tarjeta de video.</summary>
-    public static readonly string[] All = { None, Aurora, Light, TwoColors, Voice, Fire, Neon, Rainbow, Electric };
-    /// <summary>El fuego y el arcoíris traen sus colores: el color del borde no los cambia.</summary>
-    public static bool UsesColor(string anim) => anim is not (Fire or Rainbow);
+    public static readonly string[] All = { None, Aurora, Light, TwoColors, Voice, Fire, Neon, Rainbow, Electric, Combat, Night };
+    /// <summary>Los que traen sus propios colores: el color del borde no los cambia.</summary>
+    public static bool UsesColor(string anim) => anim is not (Fire or Rainbow or Combat or Night);
 }
 
 public static class AuroraPalettes
@@ -103,6 +104,8 @@ public sealed class SourceStyle
 
     /// <summary>Los tres colores que usa la animación escogida.</summary>
     public (string A, string B, string C) AnimPalette() => BorderAnim == BorderAnims.Fire ? ("#D61A00", "#FF7A00", "#FFE48A")
+        : BorderAnim == BorderAnims.Combat ? ("#FF6A1A", "#8CC4E8", "#FFC46B")
+        : BorderAnim == BorderAnims.Night ? ("#43FF64", "#0B6B2C", "#DDFFD6")
         : BorderAnim != BorderAnims.Aurora ? (BorderColor, BorderColor2, BorderColor)
         : AuroraColors switch
         {

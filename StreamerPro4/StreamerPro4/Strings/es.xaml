@@ -354,6 +354,10 @@
     <sys:String x:Key="s.estilo.anim.neon">Neón</sys:String>
     <sys:String x:Key="s.estilo.anim.arcoiris">Arcoíris</sys:String>
     <sys:String x:Key="s.estilo.anim.electrico">Electricidad</sys:String>
+    <sys:String x:Key="s.estilo.anim.combate">Combate</sys:String>
+    <sys:String x:Key="s.estilo.anim.combate.ayuda">Para Battlefield: marco táctico naranja y acero, con humo y chispas</sys:String>
+    <sys:String x:Key="s.estilo.anim.nocturno">Visión nocturna</sys:String>
+    <sys:String x:Key="s.estilo.anim.nocturno.ayuda">Para Call of Duty: verde, con barrido de radar y esquinas de mira</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta">Colores de la aurora</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta.clasica">Clásica</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta.propia">Mis colores</sys:String>

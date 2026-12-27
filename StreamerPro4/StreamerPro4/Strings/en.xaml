@@ -354,6 +354,10 @@
     <sys:String x:Key="s.estilo.anim.neon">Neon</sys:String>
     <sys:String x:Key="s.estilo.anim.arcoiris">Rainbow</sys:String>
     <sys:String x:Key="s.estilo.anim.electrico">Electric</sys:String>
+    <sys:String x:Key="s.estilo.anim.combate">Combat</sys:String>
+    <sys:String x:Key="s.estilo.anim.combate.ayuda">For Battlefield: orange and steel tactical frame, with smoke and sparks</sys:String>
+    <sys:String x:Key="s.estilo.anim.nocturno">Night vision</sys:String>
+    <sys:String x:Key="s.estilo.anim.nocturno.ayuda">For Call of Duty: green, with a radar sweep and reticle corners</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta">Aurora colors</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta.clasica">Classic</sys:String>
     <sys:String x:Key="s.estilo.anim.paleta.propia">My colors</sys:String>

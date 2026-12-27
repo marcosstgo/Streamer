@@ -92,6 +92,8 @@ public sealed partial class AutoTest
                 ("neon-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Neon; s.BorderColor = "#FF4FD8"; }),
                 ("arcoiris-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Rainbow; }),
                 ("electrico-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Electric; s.BorderColor = "#22D3EE"; }),
+                ("combate-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Combat; }),
+                ("nocturno-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Night; }),
                 ("voz-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Voice; }),
             })
             {
@@ -102,15 +104,15 @@ public sealed partial class AutoTest
                 Grab().Save(Path.Combine(_o.OutDir, $"97b-{name}.png"));
             }
 
-            // Costo: fuego y electricidad (los más pesados) contra el mismo borde quieto, tres rondas.
-            var still = new List<double>(); var fire = new List<double>(); var bolts = new List<double>();
+            // Costo: combate y electricidad (los más pesados) contra el mismo borde quieto, tres rondas.
+            var still = new List<double>(); var combat = new List<double>(); var bolts = new List<double>();
             for (int i = 0; i < 3; i++)
             {
                 _vm.SetStyle(cam, Style(BorderAnims.None)); await Task.Delay(500); still.Add(await FrameMedianMs(6));
-                _vm.SetStyle(cam, Style(BorderAnims.Fire)); await Task.Delay(500); fire.Add(await FrameMedianMs(6));
+                _vm.SetStyle(cam, Style(BorderAnims.Combat)); await Task.Delay(500); combat.Add(await FrameMedianMs(6));
                 _vm.SetStyle(cam, Style(BorderAnims.Electric)); await Task.Delay(500); bolts.Add(await FrameMedianMs(6));
             }
-            r["cuadro_ms"] = new { quieto = still, fuego = fire, electricidad = bolts };
+            r["cuadro_ms"] = new { quieto = still, combate = combat, electricidad = bolts };
             if (ObsStyleFilter.EffectFailed) _failures.Add("bordes: el efecto no compiló");
 
             // El panel, por los controles de verdad.

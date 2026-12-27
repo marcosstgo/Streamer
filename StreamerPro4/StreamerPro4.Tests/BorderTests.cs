@@ -58,7 +58,7 @@ public class BorderTests
         Assert.Equal(BorderAnims.Voice, BorderAnims.All[BorderMotion.Voice]);
         Assert.Equal(BorderAnims.Neon, BorderAnims.All[BorderMotion.Neon]);
         Assert.Equal(BorderAnims.None, BorderAnims.All[BorderMotion.Still.Kind]);
-        Assert.Equal(9, BorderAnims.All.Distinct().Count());
+        Assert.Equal(11, BorderAnims.All.Distinct().Count());
     }
 
     [Fact]

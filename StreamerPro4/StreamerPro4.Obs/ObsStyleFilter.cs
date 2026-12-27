@@ -492,6 +492,17 @@ float noise_at(float2 q, float2 period)
 		lerp(hash_at(i + float2(0.0, 1.0), period), hash_at(i + float2(1.0, 1.0), period), f.x), f.y);
 }
 
+// Chispas: un punto redondo en algunas celdas de una rejilla que sube con el tiempo.
+float ember_at(float u, float r, float cells, float t)
+{
+	float2 q = float2(u * cells, r * cells * 0.055 - t);
+	float2 i = floor(q);
+	float2 period = float2(cells, 64.0);
+	float n = hash_at(i, period);
+	float2 at = float2(0.3 + 0.4 * hash_at(i + float2(7.0, 3.0), period), 0.3 + 0.4 * n);
+	return saturate((0.2 - length(q - i - at)) / 0.1) * step(0.62, n);
+}
+
 // Un rayo: qué tan cerca está d de una línea quebrada que cambia con el tiempo.
 float bolt_at(float u, float d, float cells, float t)
 {
@@ -502,7 +513,8 @@ float bolt_at(float u, float d, float cells, float t)
 
 // Color del borde animado en el punto u de la vuelta y, en a, cuánto tapa el resplandor a la distancia d de la forma
 // (d = 0 en el borde mismo). El resplandor llega a cero antes de acabarse el margen. up: 1 arriba, -1 abajo.
-float4 anim_at(float u, float d, float up)
+// corner: 1 en las esquinas (o las diagonales del círculo), 0 en medio de los lados.
+float4 anim_at(float u, float d, float up, float corner)
 {
 	float th = u * 6.28318531;
 	float3 white = float3(1.0, 1.0, 1.0);
@@ -544,6 +556,38 @@ float4 anim_at(float u, float d, float up)
 		// Arcoíris
 		float3 r = saturate(abs(frac(u - phase.w + 1.0 + float3(0.0, 0.6666667, 0.3333333)) * 6.0 - 3.0) - 1.0);
 		c = r * r;
+	} else if (anim > 9.5) {
+		// Visión nocturna: verde, un barrido de radar, marcas de brújula, esquinas de mira y grano
+		float r = d / max(glow, 0.001);
+		float sweep = light_at(u);
+		float grain = noise_at(float2(u * 160.0, r * 14.0 + floor(flow * 8.0) * 7.0), float2(160.0, 3584.0));
+		float bracket = saturate(1.0 - abs(r - 0.78) / 0.07) * smoothstep(0.62, 0.68, corner);
+		float mark = saturate(1.0 - abs(frac(u * 48.0) - 0.5) / 0.09) * saturate((r - 0.18) / 0.05) * saturate((0.46 - r) / 0.05);
+		float f = saturate(1.0 - r);
+		c = lerp(col_b.rgb, border_col.rgb, saturate(0.35 + sweep + bracket + 0.25 * grain));
+		c = lerp(c, col_c.rgb, saturate(sweep * sweep * 0.8));
+		return float4(c, saturate(bracket + mark * (0.35 + sweep) + f * f * (0.18 + 0.85 * sweep) * (0.7 + 0.5 * grain)) * glow_a);
+	} else if (anim > 8.5) {
+		// Combate: tramos naranja que avanzan sobre acero azul, marco táctico en las esquinas, humo y chispas que suben
+		float r = d / max(glow, 0.001);
+		float run = frac(u * 4.0 - phase.w * 4.0 + 4.0);
+		float hot = saturate(run / 0.55);
+		hot = hot * hot * (1.0 - smoothstep(0.55, 0.6, run));
+		float frame = saturate(1.0 - abs(r - 0.72) / 0.07) * smoothstep(0.6, 0.66, corner);
+		float smoke = noise_at(float2(u * 14.0, r * 1.2 - flow * 0.5), float2(14.0, 32.0)) * noise_at(float2(u * 34.0, r * 2.4 - flow), float2(34.0, 64.0));
+		smoke = smoke * saturate(1.0 - r) * saturate(r * 5.0);
+		float spark = ember_at(u, r, 54.0, flow) + ember_at(u + 0.37, r, 86.0, flow * 2.0);
+		spark = saturate(spark) * saturate((1.0 - r) * 2.5) * (0.7 + 0.3 * up);
+		float f = saturate(1.0 - r * 1.5);
+		c = lerp(col_b.rgb * 0.45, border_col.rgb, hot);
+		c = lerp(c, col_c.rgb, hot * hot * hot * 0.5);
+		if (d <= 0.0)
+			return float4(c, f * f * (0.12 + 0.8 * hot) * glow_a);
+		float a = saturate(f * f * (0.12 + 0.8 * hot) + 0.9 * smoke);
+		c = lerp(c, col_b.rgb * 0.25, saturate(smoke * 2.0) * (1.0 - hot * f));
+		c = lerp(c, col_b.rgb, frame);
+		c = lerp(c, col_c.rgb, spark);
+		return float4(c, saturate(max(max(a, frame), spark)) * glow_a);
 	} else {
 		// Electricidad: dos rayos que saltan alrededor y un halo bajito
 		float b = saturate(bolt_at(u, d, 14.0, flow) + bolt_at(u, d, 22.0, flow * 2.0 + 17.0));
@@ -572,7 +616,7 @@ float4 PSStyle(VertData v_in) : TARGET
 		float bcov = border_w > 0.0 ? saturate(0.5 + (d + border_w) / aa) : 0.0;
 		float3 bcol = border_col.rgb;
 		if (anim > 0.5 && bcov > 0.0)
-			bcol = anim_at(around(p, hs, radius), 0.0, -p.y / hs.y).rgb;
+			bcol = anim_at(around(p, hs, radius), 0.0, -p.y / hs.y, 0.0).rgb;
 		fg = lerp(cam, float4(bcol, 1.0), bcov) * cov;
 		if (fg.a >= 0.999)
 			return fg;
@@ -584,7 +628,8 @@ float4 PSStyle(VertData v_in) : TARGET
 	}
 	if (anim > 0.5 && glow > 0.0 && d < glow) {
 		// El resplandor va encima de la sombra y debajo de la cámara.
-		float4 g = anim_at(around(p, hs, radius), max(d, 0.0), clamp(-p.y / hs.y, -1.0, 1.0));
+		float4 g = anim_at(around(p, hs, radius), max(d, 0.0), clamp(-p.y / hs.y, -1.0, 1.0),
+			min(abs(p.x) / hs.x, abs(p.y) / hs.y));
 		float4 under = float4(g.rgb * g.a, g.a + sh * (1.0 - g.a));
 		return fg + under * (1.0 - fg.a);
 	}

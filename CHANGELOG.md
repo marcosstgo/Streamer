@@ -4,7 +4,7 @@
 
 ### Nuevo
 - **Borde animado para la cámara** (Estilo → Borde): aurora, una luz que da la vuelta, dos colores girando, fuego, neón, arcoíris,
-  electricidad o que brille con tu voz, con colores, velocidad e intensidad. Sale igual en vivo, en la grabación y en los clips. De fábrica el borde sigue quieto.
+  electricidad, combate, visión nocturna o que brille con tu voz, con colores, velocidad e intensidad. Sale igual en vivo, en la grabación y en los clips. De fábrica el borde sigue quieto.
 - **Stream Deck: Replay y destinos**: la tecla «Replay» lo prende sin transmitir ni grabar (antes «Clips sí / no» solo cambiaba el
   ajuste) y «Destino» prende o apaga Corillo, Twitch o el vertical.
 - **El Replay usa el lienzo que haya en pantalla**: en «Vertical» con el formato «Horizontal» ya no se niega a prender.
