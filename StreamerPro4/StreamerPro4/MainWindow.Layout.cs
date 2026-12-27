@@ -123,6 +123,12 @@ public partial class MainWindow
             Suavidad.Value = st.Softness;
             Borde.IsChecked = st.Border;
             Grosor.Value = st.BorderWidth;
+            foreach (var b in Animaciones.Children.OfType<RadioButton>()) b.IsChecked = (string)b.Tag == st.BorderAnim;
+            foreach (var b in PaletasAurora.Children.OfType<RadioButton>()) b.IsChecked = (string)b.Tag == st.AuroraColors;
+            foreach (var b in Colores2.Children.OfType<Button>())
+                Mark(b, string.Equals(b.CommandParameter as string, st.BorderColor2, StringComparison.OrdinalIgnoreCase));
+            VelocidadAnim.Value = st.AnimSpeed;
+            Resplandor.Value = st.AnimGlow;
             bool known = false;
             foreach (var b in Colores.Children.OfType<Button>())
             {
@@ -196,6 +202,14 @@ public partial class MainWindow
         TextoEsquinas.Text = $"{st.Radius * 100:0} %";
         TextoSuavidad.Text = $"{st.Softness * 100:0} %";
         TextoGrosor.Text = $"{st.BorderWidth:0} px";
+        static Visibility If(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        bool aurora = st.BorderAnim == BorderAnims.Aurora;
+        FilaAurora.Visibility = If(aurora);
+        FilaColor2.Visibility = If(st.BorderAnim == BorderAnims.TwoColors || aurora && st.AuroraColors == AuroraPalettes.Own);
+        FilaVelocidad.Visibility = If(st.BorderAnim is not (BorderAnims.None or BorderAnims.Voice)); // la voz lleva su ritmo
+        FilaResplandor.Visibility = If(st.BorderAnim != BorderAnims.None);
+        TextoVelocidad.Text = $"{st.AnimSpeed:0.0}×";
+        TextoResplandor.Text = $"{st.AnimGlow * 100:0} %";
     }
 
     /// <summary>Lo que dicen los controles ahora.</summary>
@@ -208,6 +222,11 @@ public partial class MainWindow
         st.Softness = Suavidad.Value;
         st.Border = Borde.IsChecked == true;
         st.BorderWidth = Grosor.Value;
+        static string? Picked(Panel p) => p.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true)?.Tag as string;
+        st.BorderAnim = Picked(Animaciones) ?? st.BorderAnim;
+        st.AuroraColors = Picked(PaletasAurora) ?? st.AuroraColors;
+        st.AnimSpeed = VelocidadAnim.Value;
+        st.AnimGlow = Resplandor.Value;
         return st;
     }
 
@@ -257,8 +276,8 @@ public partial class MainWindow
         if (sender is not Button { CommandParameter: string id } || VisualSelected is not { } s) return;
         // El acercamiento y el encuadre se quedan al cambiar de estilo.
         var st = SourceStyle.Preset(id).WithFraming(_vm.ActiveStyle(s));
-        // El color y el grosor del borde que ya se habían escogido se respetan (salvo «Con borde Corillo»: es su color).
-        if (id != SourceStyle.PresetCorillo && _vm.ActiveStyle(s) is { } old) { st.BorderColor = old.BorderColor; st.BorderWidth = old.BorderWidth; }
+        // El borde que ya se había escogido (color, grosor, animación) se respeta (salvo «Con borde Corillo»: es su color).
+        if (id != SourceStyle.PresetCorillo && _vm.ActiveStyle(s) is { } old) st.WithBorderOf(old);
         ApplyStyle(st, false);
     }
 
@@ -301,6 +320,14 @@ public partial class MainWindow
             first = false;
             b.Click += Color_Click;
             Colores.Children.Add(b);
+        }
+        Colores2.Children.Clear();
+        foreach (var (hex, name) in BorderPalette.Swatches)
+        {
+            var b = new Button { Style = style, CommandParameter = hex, ToolTip = $"{name} ({hex})", Margin = new Thickness(0, 0, 6, 6),
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)) };
+            b.Click += Color2_Click;
+            Colores2.Children.Add(b);
         }
         _plusSwatch = new Button { Style = (Style)FindResource("MuestraColorMas"), Margin = new Thickness(0, 0, 6, 6), Background = Brushes.Transparent };
         _plusSwatch.SetResourceReference(ToolTipProperty, "s.estilo.color.propio");
@@ -375,8 +402,7 @@ public partial class MainWindow
     {
         if (BorderPalette.Normalize(hex) is not { } n || VisualSelected is not { } s) return;
         var st = StyleFromPanel(s);
-        st.BorderColor = n;
-        st.Border = true;
+        PutColor(st, n);
         ApplyStyle(st, fromSlider: !remember);
         if (remember)
         {
@@ -453,8 +479,23 @@ public partial class MainWindow
     {
         if (sender is not Button { CommandParameter: string hex } || VisualSelected is not { } s) return;
         var st = StyleFromPanel(s);
+        PutColor(st, hex);
+        ApplyStyle(st, false);
+    }
+
+    /// <summary>Escoger un color es querer el borde, y verlo: la aurora pasa a colores propios.</summary>
+    static void PutColor(SourceStyle st, string hex)
+    {
         st.BorderColor = hex;
-        st.Border = true; // escoger un color es querer el borde
+        st.Border = true;
+        if (st.BorderAnim == BorderAnims.Aurora) st.AuroraColors = AuroraPalettes.Own;
+    }
+
+    void Color2_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { CommandParameter: string hex } || VisualSelected is not { } s) return;
+        var st = StyleFromPanel(s);
+        st.BorderColor2 = hex;
         ApplyStyle(st, false);
     }
 }

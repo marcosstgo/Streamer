@@ -109,6 +109,8 @@ internal static unsafe class Native
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_enum_output_types(nuint idx, out IntPtr id);
 
     [DllImport(Lib)] public static extern IntPtr obs_get_video();
+    /// <summary>Hora (ns) del cuadro que se está dibujando.</summary>
+    [DllImport(Lib)] public static extern ulong obs_get_video_frame_time();
     [DllImport(Lib)] public static extern IntPtr obs_get_audio();
     [DllImport(Lib)] public static extern double obs_get_active_fps();
     [DllImport(Lib)] public static extern uint obs_get_lagged_frames();

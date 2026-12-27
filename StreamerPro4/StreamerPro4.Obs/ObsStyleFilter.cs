@@ -23,7 +23,8 @@ public sealed record StyleLook(
     double PadFraction,        // espacio para la sombra, fracción del lado corto (SourceStyle.PadFraction)
     double Zoom = 1,           // acercar dentro de la forma (1..3)
     double FocusX = 0.5,       // qué parte de la fuente va al centro (fracciones de la fuente)
-    double FocusY = 0.5)
+    double FocusY = 0.5,
+    BorderMotion? Motion = null)  // borde animado (null = quieto)
 {
     /// <summary>Píxeles de la fuente por cada lado. La misma cuenta que LayoutMath.PadPixels (hay una prueba).</summary>
     public static uint PadPixels(double fraction, uint minSide) => (uint)Math.Ceiling(fraction * minSide) + 2;
@@ -41,6 +42,31 @@ public sealed record StyleLook(
         double cx = Math.Clamp(fx * sw, w / 2, sw - w / 2), cy = Math.Clamp(fy * sh, h / 2, sh - h / 2);
         return (cx - w / 2, cy - h / 2, z);
     }
+}
+
+/// <summary>
+/// El borde animado. Kind: 1 aurora, 2 luz que da la vuelta, 3 dos colores, 4 reacciona a la voz (BorderAnims.All del
+/// núcleo). GlowFraction: hasta dónde sale el resplandor (fracción del lado corto; cabe en PadFraction).
+/// </summary>
+public sealed record BorderMotion(int Kind, double Speed, double GlowFraction, double Strength,
+    (byte R, byte G, byte B) A, (byte R, byte G, byte B) B, (byte R, byte G, byte B) C)
+{
+    /// <summary>
+    /// Las cuatro fases del efecto, ya dentro de una vuelta: el tiempo crece en double y a la tarjeta le llega siempre un
+    /// número chico (en float, a las horas de transmisión la animación iría a brincos).
+    /// </summary>
+    public static (float X, float Y, float Z, float Turn) Phases(double t)
+    {
+        const double Tau = Math.PI * 2;
+        return ((float)(t * 0.6 % Tau), (float)(t % Tau), (float)(t * 1.35 % Tau), (float)(t * 0.16 % 1));
+    }
+
+    /// <summary>Nivel del micrófono (dB, pico) a 0..1: por debajo de −45 dB no se mueve, hablando normal llega arriba.</summary>
+    public static double VoiceTarget(double db) => double.IsNaN(db) ? 0 : Math.Clamp((db + 45) / 33, 0, 1);
+
+    /// <summary>Sube enseguida y baja suave, igual a 30 que a 60 cuadros por segundo.</summary>
+    public static double Follow(double level, double target, double dt) =>
+        level + (target - level) * (1 - Math.Exp(-dt / (target > level ? 0.04 : 0.28)));
 }
 
 /// <summary>
@@ -63,6 +89,34 @@ public static unsafe class ObsStyleFilter
     {
         public IntPtr Source;
         public volatile StyleLook? Look;
+        // Del borde animado; solo los toca el hilo de gráficos.
+        public ulong LastFrame;
+        public double Time, Voice;
+    }
+
+    /// <summary>
+    /// Medidores de los micrófonos del mezclador, para «Reacciona a tu voz». La interfaz pone una lista nueva y el dibujo
+    /// solo lee su último nivel (ni candados ni llamadas a libobs).
+    /// </summary>
+    public static volatile ObsVolMeter[] VoiceMeters = Array.Empty<ObsVolMeter>();
+    /// <summary>Solo para el autotest: nivel en dB que se usa en vez del micrófono (NaN = el micrófono).</summary>
+    public static double VoiceForTest = double.NaN;
+
+    static void Advance(Instance inst, BorderMotion m)
+    {
+        ulong now = obs_get_video_frame_time();
+        if (now == inst.LastFrame) return; // el mismo cuadro dibujado otra vez (vista previa, los dos lienzos)
+        double dt = inst.LastFrame == 0 || now < inst.LastFrame ? 0 : Math.Min((now - inst.LastFrame) / 1e9, 0.25);
+        inst.LastFrame = now;
+        inst.Time += dt * 2 * m.Speed; // se suma: cambiar la velocidad no hace brincar la animación
+        if (m.Kind != 4) return;
+        double db = VoiceForTest;
+        if (double.IsNaN(db))
+        {
+            db = ObsVolMeter.Silence;
+            foreach (var meter in VoiceMeters) db = Math.Max(db, Math.Max(meter.PeakLeft, meter.PeakRight));
+        }
+        inst.Voice = BorderMotion.Follow(inst.Voice, BorderMotion.VoiceTarget(db), dt);
     }
 
     static readonly ConcurrentDictionary<IntPtr, Instance> Instances = new();
@@ -73,7 +127,8 @@ public static unsafe class ObsStyleFilter
     static int _renders;
 
     // parámetros del efecto (se buscan una vez)
-    static IntPtr _pOut, _pShape, _pSrc, _pCrop, _pZoomInv, _pPad, _pRadius, _pAa, _pBorderW, _pBorderCol, _pShadowA, _pSigma, _pShadowOff, _pBox;
+    static IntPtr _pOut, _pShape, _pSrc, _pCrop, _pZoomInv, _pPad, _pRadius, _pAa, _pBorderW, _pBorderCol, _pShadowA, _pSigma, _pShadowOff, _pBox,
+        _pAnim, _pPhase, _pGlow, _pGlowA, _pVoice, _pColB, _pColC;
 
     /// <summary>Cuántas veces se dibujó el filtro (para el autotest: prueba de que de verdad corre en la tarjeta).</summary>
     public static int Renders => _renders;
@@ -231,7 +286,21 @@ public static unsafe class ObsStyleFilter
             // Un píxel de pantalla de suavizado, sea cual sea la escala: borde liso sin verse borroso.
             gs_effect_set_float(_pAa, (float)(1.0 / scale));
             gs_effect_set_float(_pBorderW, look.Border ? (float)(look.BorderPx / scale) : 0f);
-            v[0] = Lin(look.R); v[1] = Lin(look.G); v[2] = Lin(look.B); v[3] = 1f; gs_effect_set_vec4(_pBorderCol, v);
+            var motion = look.Border ? look.Motion : null;
+            var (cr, cg, cb) = motion?.A ?? (look.R, look.G, look.B);
+            v[0] = Lin(cr); v[1] = Lin(cg); v[2] = Lin(cb); v[3] = 1f; gs_effect_set_vec4(_pBorderCol, v);
+            // libobs borra los valores al terminar cada técnica: quieto también se pone (0 = como siempre).
+            gs_effect_set_float(_pAnim, motion?.Kind ?? 0);
+            if (motion != null)
+            {
+                Advance(inst, motion);
+                (v[0], v[1], v[2], v[3]) = BorderMotion.Phases(inst.Time); gs_effect_set_vec4(_pPhase, v);
+                gs_effect_set_float(_pGlow, (float)(motion.GlowFraction * m));
+                gs_effect_set_float(_pGlowA, (float)motion.Strength);
+                gs_effect_set_float(_pVoice, (float)inst.Voice);
+                v[0] = Lin(motion.B.R); v[1] = Lin(motion.B.G); v[2] = Lin(motion.B.B); v[3] = 1f; gs_effect_set_vec4(_pColB, v);
+                v[0] = Lin(motion.C.R); v[1] = Lin(motion.C.G); v[2] = Lin(motion.C.B); v[3] = 1f; gs_effect_set_vec4(_pColC, v);
+            }
             gs_effect_set_float(_pShadowA, look.Shadow ? 0.6f : 0f);
             double soft = Math.Clamp(look.Softness, 0, 1);
             gs_effect_set_float(_pSigma, (float)Math.Max(0.5, (0.02 + 0.08 * soft) * m));
@@ -273,6 +342,7 @@ public static unsafe class ObsStyleFilter
         _pOut = P("out_size"); _pShape = P("shape_size"); _pSrc = P("src_size"); _pCrop = P("crop_off"); _pZoomInv = P("zoom_inv"); _pPad = P("pad");
         _pRadius = P("radius"); _pAa = P("aa"); _pBorderW = P("border_w"); _pBorderCol = P("border_col");
         _pShadowA = P("shadow_a"); _pSigma = P("shadow_sigma"); _pShadowOff = P("shadow_off"); _pBox = P("box_tap");
+        _pAnim = P("anim"); _pPhase = P("phase"); _pGlow = P("glow"); _pGlowA = P("glow_a"); _pVoice = P("voice"); _pColB = P("col_b"); _pColC = P("col_c");
         _effect = e;
         ObsEngine.Emit(ObsLogLevel.Info, "[estilo] efecto compilado");
         return true;
@@ -299,6 +369,13 @@ uniform float shadow_a;
 uniform float shadow_sigma;
 uniform float2 shadow_off;
 uniform float box_tap;
+uniform float anim;
+uniform float4 phase;
+uniform float glow;
+uniform float glow_a;
+uniform float voice;
+uniform float4 col_b;
+uniform float4 col_c;
 
 sampler_state textureSampler {
 	Filter    = Linear;
@@ -347,6 +424,77 @@ float4 sample_cam(float2 px)
 	return image.SampleLevel(textureSampler, uv, 0.0);
 }
 
+// En qué punto de la vuelta (0..1) queda p, medido por el contorno de la forma: la luz va a la misma velocidad en los
+// lados y en las esquinas, sea círculo o rectángulo.
+float around(float2 p, float2 hs, float r)
+{
+	float2 c = max(hs - float2(r, r), float2(0.0, 0.0));
+	float2 a = abs(p);
+	float2 e = a - c;
+	float arc = r * 1.57079633;
+	float quarter = max(c.x + c.y + arc, 0.001);
+	float s = 0.0;
+	if (e.x > 0.0 && e.y > 0.0)
+		s = c.y + r * atan2(e.y, e.x);
+	else if (e.x > e.y)
+		s = min(a.y, c.y);
+	else
+		s = c.y + arc + c.x - min(a.x, c.x);
+	if (p.x < 0.0) {
+		if (p.y < 0.0)
+			s = 2.0 * quarter + s;
+		else
+			s = 2.0 * quarter - s;
+	} else if (p.y < 0.0) {
+		s = 4.0 * quarter - s;
+	}
+	return s / (4.0 * quarter);
+}
+
+// Cuánto brilla la luz en este punto: la cabeza (con el filo suavizado) y una cola que se apaga.
+float light_at(float u)
+{
+	float k = frac(phase.w - u + 1.0);
+	float t = 1.0 - k;
+	return t * t * t * t * smoothstep(0.0, 0.012, k);
+}
+
+float3 anim_color(float u)
+{
+	float th = u * 6.28318531;
+	if (anim < 1.5) {
+		float w1 = 0.5 + 0.5 * sin(th + phase.x);
+		float w2 = 0.5 + 0.5 * sin(2.0 * th - phase.y);
+		return lerp(lerp(border_col.rgb, col_b.rgb, w1), col_c.rgb, w2 * 0.75);
+	}
+	if (anim < 2.5) {
+		float l = light_at(u);
+		return lerp(border_col.rgb * (0.22 + 0.78 * l), float3(1.0, 1.0, 1.0), l * l * 0.7);
+	}
+	if (anim < 3.5)
+		return lerp(border_col.rgb, col_b.rgb, 0.5 + 0.5 * sin(th - phase.y));
+	return lerp(border_col.rgb * 0.7, lerp(border_col.rgb, float3(1.0, 1.0, 1.0), 0.25), voice);
+}
+
+// El resplandor por fuera de la forma (d > 0): cuánto tapa. Llega a cero antes de acabarse el margen.
+float glow_at(float u, float d)
+{
+	float th = u * 6.28318531;
+	float h = glow;
+	float k = 1.0;
+	if (anim < 1.5) {
+		h = glow * (0.3 + 0.35 * (0.5 + 0.5 * sin(3.0 * th + phase.y)) + 0.35 * (0.5 + 0.5 * sin(5.0 * th - phase.z)));
+		k = 0.75 + 0.25 * sin(2.0 * th - phase.x);
+	} else if (anim < 2.5) {
+		k = light_at(u);
+	} else if (anim > 3.5) {
+		h = glow * (0.25 + 0.75 * voice);
+		k = voice;
+	}
+	float g = saturate(1.0 - d / max(h, 0.001));
+	return g * g * k * glow_a;
+}
+
 float4 PSStyle(VertData v_in) : TARGET
 {
 	float2 px = v_in.uv * out_size;
@@ -361,7 +509,10 @@ float4 PSStyle(VertData v_in) : TARGET
 	if (cov > 0.0) {
 		float4 cam = sample_cam(crop_off + (px - float2(pad, pad)) * zoom_inv);
 		float bcov = border_w > 0.0 ? saturate(0.5 + (d + border_w) / aa) : 0.0;
-		fg = lerp(cam, float4(border_col.rgb, 1.0), bcov) * cov;
+		float3 bcol = border_col.rgb;
+		if (anim > 0.5 && bcov > 0.0)
+			bcol = anim_color(around(p, hs, radius));
+		fg = lerp(cam, float4(bcol, 1.0), bcov) * cov;
 		if (fg.a >= 0.999)
 			return fg;
 	}
@@ -369,6 +520,13 @@ float4 PSStyle(VertData v_in) : TARGET
 	if (shadow_a > 0.0) {
 		float ds = sd_rrect(p - shadow_off, hs, radius);
 		sh = shadow_a * 0.5 * (1.0 - erf_approx(ds / (shadow_sigma * 1.41421356)));
+	}
+	if (anim > 0.5 && d < glow) {
+		// El resplandor va encima de la sombra y debajo de la cámara.
+		float u = around(p, hs, radius);
+		float g = glow_at(u, max(d, 0.0));
+		float4 under = float4(anim_color(u) * g, g + sh * (1.0 - g));
+		return fg + under * (1.0 - fg.a);
 	}
 	return float4(fg.rgb, fg.a + sh * (1.0 - fg.a));
 }

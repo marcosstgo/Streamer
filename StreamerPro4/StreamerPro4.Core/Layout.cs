@@ -38,6 +38,19 @@ public static class StyleShapes
     public const string Square = "square", Rounded = "rounded", Circle = "circle";
 }
 
+/// <summary>Cómo se mueve el borde.</summary>
+public static class BorderAnims
+{
+    public const string None = "no", Aurora = "aurora", Light = "luz", TwoColors = "colores", Voice = "voz";
+    /// <summary>En orden: el índice es el número que recibe el efecto de la tarjeta de video.</summary>
+    public static readonly string[] All = { None, Aurora, Light, TwoColors, Voice };
+}
+
+public static class AuroraPalettes
+{
+    public const string Classic = "clasica", Corillo = "corillo", Own = "propia";
+}
+
 /// <summary>
 /// Estilo de una fuente (la cámara): forma, sombra y borde. Lo dibuja un solo efecto de la tarjeta de video
 /// (filtro «sp4_estilo»). Falta (null) o «Limpia» (cuadrada, sin sombra ni borde) = sin filtro: no cuesta nada.
@@ -60,6 +73,49 @@ public sealed class SourceStyle
     /// <summary>#RRGGBB.</summary>
     public string BorderColor { get; set; } = CorilloOrange;
 
+    // ---- borde animado (falta en un escenas.json viejo = quieto, como siempre)
+
+    public const string SecondDefault = "#A855F7";
+    public const double MinSpeed = 0.2, MaxSpeed = 3, DefaultGlow = 0.6;
+    /// <summary>Hasta dónde llega el resplandor al 100 %, en fracción del lado corto.</summary>
+    public const double MaxGlowFraction = 0.14;
+
+    /// <summary>Uno de <see cref="BorderAnims"/>.</summary>
+    public string BorderAnim { get; set; } = BorderAnims.None;
+    /// <summary>Colores de la aurora: uno de <see cref="AuroraPalettes"/>.</summary>
+    public string AuroraColors { get; set; } = AuroraPalettes.Classic;
+    /// <summary>Segundo color (#RRGGBB) de «Dos colores» y de la aurora con colores propios.</summary>
+    public string BorderColor2 { get; set; } = SecondDefault;
+    /// <summary>1 = normal.</summary>
+    public double AnimSpeed { get; set; } = 1;
+    /// <summary>Intensidad del resplandor hacia afuera, 0..1 (0 = solo el borde).</summary>
+    public double AnimGlow { get; set; } = DefaultGlow;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsAnimated => Border && BorderAnim != BorderAnims.None;
+
+    /// <summary>Cuánto sale el resplandor por fuera de la forma, en fracción del lado corto.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double GlowFraction => IsAnimated ? MaxGlowFraction * Math.Clamp(AnimGlow, 0, 1) : 0;
+
+    /// <summary>Los tres colores que usa la animación escogida.</summary>
+    public (string A, string B, string C) AnimPalette() => BorderAnim != BorderAnims.Aurora ? (BorderColor, BorderColor2, BorderColor)
+        : AuroraColors switch
+        {
+            AuroraPalettes.Corillo => (CorilloOrange, "#FF2D8A", "#8B3DFF"),
+            AuroraPalettes.Own => (BorderColor, BorderColor2, BorderColor),
+            _ => ("#2FF29B", "#22C8F5", "#9B5CFF"),
+        };
+
+    /// <summary>Lleva el borde de <paramref name="from"/> (color, grosor y animación): escoger otra forma no lo pierde.</summary>
+    public SourceStyle WithBorderOf(SourceStyle? from)
+    {
+        if (from == null) return this;
+        BorderColor = from.BorderColor; BorderWidth = from.BorderWidth; BorderAnim = from.BorderAnim; AuroraColors = from.AuroraColors;
+        BorderColor2 = from.BorderColor2; AnimSpeed = from.AnimSpeed; AnimGlow = from.AnimGlow;
+        return this;
+    }
+
     /// <summary>
     /// Acercar dentro de la forma (1 = como siempre, hasta 3). Falta en un escenas.json viejo = 1. Con «Limpia» se hace
     /// con el recorte (crop) del elemento de la escena, gratis; con forma, en el mismo paso del filtro de estilo.
@@ -79,9 +135,10 @@ public sealed class SourceStyle
 
     /// <summary>
     /// Espacio alrededor para que quepa la sombra, en fracción del lado corto: su corrimiento más tres veces su
-    /// desenfoque (más allá es invisible). Sin sombra, nada. Menos espacio = menos píxeles que dibujar.
+    /// desenfoque (más allá es invisible). Sin sombra, nada. Menos espacio = menos píxeles que dibujar. El resplandor
+    /// del borde animado también tiene que caber.
     /// </summary>
-    public double PadFraction => Shadow ? 0.08 + 0.28 * Math.Clamp(Softness, 0, 1) : 0.0;
+    public double PadFraction => Math.Max(Shadow ? 0.08 + 0.28 * Math.Clamp(Softness, 0, 1) : 0.0, GlowFraction);
 
     public SourceStyle Clone() => (SourceStyle)MemberwiseClone();
 
@@ -92,6 +149,11 @@ public sealed class SourceStyle
         Softness = Clamp(Softness, 0, 1, 0.5);
         BorderWidth = Clamp(BorderWidth, MinBorder, MaxBorder, DefaultBorder);
         if (!TryParseColor(BorderColor, out _, out _, out _)) BorderColor = CorilloOrange;
+        if (!TryParseColor(BorderColor2, out _, out _, out _)) BorderColor2 = SecondDefault;
+        if (!BorderAnims.All.Contains(BorderAnim)) BorderAnim = BorderAnims.None;
+        if (AuroraColors is not (AuroraPalettes.Classic or AuroraPalettes.Corillo or AuroraPalettes.Own)) AuroraColors = AuroraPalettes.Classic;
+        AnimSpeed = Clamp(AnimSpeed, MinSpeed, MaxSpeed, 1);
+        AnimGlow = Clamp(AnimGlow, 0, 1, DefaultGlow);
         Zoom = Clamp(Zoom, ZoomMath.Min, ZoomMath.Max, ZoomMath.Min);
         FocusX = Clamp(FocusX, 0, 1, 0.5);
         FocusY = Clamp(FocusY, 0, 1, 0.5);
@@ -135,7 +197,7 @@ public sealed class SourceStyle
         foreach (var id in new[] { PresetClean, PresetRounded, PresetCircle, PresetCorillo })
         {
             var p = Preset(id);
-            if (p.Shape == Shape && p.Shadow == Shadow && p.Border == Border
+            if (p.Shape == Shape && p.Shadow == Shadow && p.Border == Border && !IsAnimated
                 && (Shape != StyleShapes.Rounded || Math.Abs(p.Radius - Radius) < 0.005)
                 && (!Border || string.Equals(p.BorderColor, BorderColor, StringComparison.OrdinalIgnoreCase))) return id;
         }

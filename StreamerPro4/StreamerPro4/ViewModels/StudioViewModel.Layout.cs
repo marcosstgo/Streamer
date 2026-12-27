@@ -86,7 +86,14 @@ public sealed partial class StudioViewModel
     {
         SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
         return new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, borderPx, r, g, b, box.W, box.H, st.PadFraction,
-            st.Zoom, st.FocusX, st.FocusY);
+            st.Zoom, st.FocusX, st.FocusY, st.IsAnimated ? MakeMotion(st) : null);
+    }
+
+    static BorderMotion MakeMotion(SourceStyle st)
+    {
+        static (byte, byte, byte) C(string hex) { SourceStyle.TryParseColor(hex, out byte r, out byte g, out byte b); return (r, g, b); }
+        var (a, b, c) = st.AnimPalette();
+        return new BorderMotion(Array.IndexOf(BorderAnims.All, st.BorderAnim), st.AnimSpeed, st.GlowFraction, 0.55 + 0.4 * st.AnimGlow, C(a), C(b), C(c));
     }
 
     void ApplyStyle(SourceVM s, SourceStyle st, LayoutRect box, int canvasW, int canvasH)
@@ -101,7 +108,7 @@ public sealed partial class StudioViewModel
             return;
         }
         _style[s.Config.Id] = f;
-        AppLog.Info($"Estilo en «{s.Config.Name}»: {st.Shape}, sombra {(st.Shadow ? "sí" : "no")}, borde {(st.Border ? $"{st.BorderWidth:0} px {st.BorderColor}" : "no")}");
+        AppLog.Info($"Estilo en «{s.Config.Name}»: {st.Shape}, sombra {(st.Shadow ? "sí" : "no")}, borde {(st.Border ? $"{st.BorderWidth:0} px {st.BorderColor}, animación {st.BorderAnim}" : "no")}");
     }
 
     void RemoveStyle(string id)
@@ -264,7 +271,7 @@ public sealed partial class StudioViewModel
         if (final)
         {
             Save();
-            AppLog.InfoDebounced("estilo-" + s.Config.Id, $"Estilo de «{s.Config.Name}»: {(style.IsActive ? $"{style.Shape}, radio {style.Radius:0.00}, sombra {(style.Shadow ? $"sí ({style.Softness:0.00})" : "no")}, borde {(style.Border ? $"{style.BorderWidth:0} px {style.BorderColor}" : "no")}" : "limpia")}");
+            AppLog.InfoDebounced("estilo-" + s.Config.Id, $"Estilo de «{s.Config.Name}»: {(style.IsActive ? $"{style.Shape}, radio {style.Radius:0.00}, sombra {(style.Shadow ? $"sí ({style.Softness:0.00})" : "no")}, borde {(style.Border ? $"{style.BorderWidth:0} px {style.BorderColor}, animación {style.BorderAnim}" : "no")}" : "limpia")}");
         }
         LayoutChanged?.Invoke();
     }

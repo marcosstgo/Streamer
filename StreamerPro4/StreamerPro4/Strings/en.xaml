@@ -342,6 +342,20 @@
     <sys:String x:Key="s.estilo.bordeop">Border</sys:String>
     <sys:String x:Key="s.estilo.grosor">Thickness</sys:String>
     <sys:String x:Key="s.estilo.borde.ayuda">Corillo border (orange #FF5A1F)</sys:String>
+    <sys:String x:Key="s.estilo.anim">Border animation</sys:String>
+    <sys:String x:Key="s.estilo.anim.no">Still</sys:String>
+    <sys:String x:Key="s.estilo.anim.aurora">Aurora</sys:String>
+    <sys:String x:Key="s.estilo.anim.luz">Light</sys:String>
+    <sys:String x:Key="s.estilo.anim.luz.ayuda">A light that runs around the border</sys:String>
+    <sys:String x:Key="s.estilo.anim.colores">Two colors</sys:String>
+    <sys:String x:Key="s.estilo.anim.voz">Your voice</sys:String>
+    <sys:String x:Key="s.estilo.anim.voz.ayuda">Glows when you talk into the mixer microphone</sys:String>
+    <sys:String x:Key="s.estilo.anim.paleta">Aurora colors</sys:String>
+    <sys:String x:Key="s.estilo.anim.paleta.clasica">Classic</sys:String>
+    <sys:String x:Key="s.estilo.anim.paleta.propia">My colors</sys:String>
+    <sys:String x:Key="s.estilo.anim.color2">Second color</sys:String>
+    <sys:String x:Key="s.estilo.anim.velocidad">Speed</sys:String>
+    <sys:String x:Key="s.estilo.anim.resplandor">Intensity</sys:String>
     <sys:String x:Key="s.estilo.acercar">Zoom</sys:String>
     <sys:String x:Key="s.estilo.acercar.ayuda">Zoom the camera inside the shape (100 % = as it comes in)</sys:String>
     <sys:String x:Key="s.estilo.encuadre">Framing</sys:String>

@@ -823,6 +823,46 @@
                                                             </StackPanel>
                                                         </StackPanel>
                                                     </Border>
+
+                                                    <!-- Borde animado -->
+                                                    <TextBlock Text="{DynamicResource s.estilo.anim}" Style="{StaticResource T.Tenue}" Margin="0,12,0,4"/>
+                                                    <Border Background="{StaticResource B.Tarjeta}" CornerRadius="9" Padding="1">
+                                                        <UniformGrid x:Name="Animaciones" Columns="3">
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="no" Content="{DynamicResource s.estilo.anim.no}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="aurora" Content="{DynamicResource s.estilo.anim.aurora}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="luz" Content="{DynamicResource s.estilo.anim.luz}" ToolTip="{DynamicResource s.estilo.anim.luz.ayuda}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="colores" Content="{DynamicResource s.estilo.anim.colores}" Checked="Forma_Checked"/>
+                                                            <RadioButton Style="{StaticResource Segmento}" GroupName="anim" Tag="voz" Content="{DynamicResource s.estilo.anim.voz}" ToolTip="{DynamicResource s.estilo.anim.voz.ayuda}" Checked="Forma_Checked"/>
+                                                        </UniformGrid>
+                                                    </Border>
+                                                    <StackPanel x:Name="FilaAurora" Margin="0,10,0,0">
+                                                        <TextBlock Text="{DynamicResource s.estilo.anim.paleta}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
+                                                        <Border Background="{StaticResource B.Tarjeta}" CornerRadius="9" Padding="1">
+                                                            <UniformGrid x:Name="PaletasAurora" Columns="3">
+                                                                <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="clasica" Content="{DynamicResource s.estilo.anim.paleta.clasica}" Checked="Forma_Checked"/>
+                                                                <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="corillo" Content="Corillo" Checked="Forma_Checked"/>
+                                                                <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="propia" Content="{DynamicResource s.estilo.anim.paleta.propia}" Checked="Forma_Checked"/>
+                                                            </UniformGrid>
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <StackPanel x:Name="FilaColor2" Margin="0,10,0,0">
+                                                        <TextBlock Text="{DynamicResource s.estilo.anim.color2}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
+                                                        <WrapPanel x:Name="Colores2" MaxWidth="348" HorizontalAlignment="Left"/>
+                                                    </StackPanel>
+                                                    <StackPanel x:Name="FilaVelocidad">
+                                                        <Grid Margin="0,10,0,2">
+                                                            <TextBlock Text="{DynamicResource s.estilo.anim.velocidad}" Style="{StaticResource T.Tenue}"/>
+                                                            <TextBlock x:Name="TextoVelocidad" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                        </Grid>
+                                                        <Slider x:Name="VelocidadAnim" Style="{StaticResource Deslizador}" Minimum="0.2" Maximum="3" Value="1" SmallChange="0.1" LargeChange="0.5" ValueChanged="EstiloSlider_Changed"/>
+                                                    </StackPanel>
+                                                    <StackPanel x:Name="FilaResplandor">
+                                                        <Grid Margin="0,10,0,2">
+                                                            <TextBlock Text="{DynamicResource s.estilo.anim.resplandor}" Style="{StaticResource T.Tenue}"/>
+                                                            <TextBlock x:Name="TextoResplandor" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                                                        </Grid>
+                                                        <Slider x:Name="Resplandor" Style="{StaticResource Deslizador}" Minimum="0" Maximum="1" Value="0.6" SmallChange="0.05" LargeChange="0.1" ValueChanged="EstiloSlider_Changed"/>
+                                                    </StackPanel>
                                                 </StackPanel>
 
                                                 <!-- Acercar y encuadrar dentro de la forma -->

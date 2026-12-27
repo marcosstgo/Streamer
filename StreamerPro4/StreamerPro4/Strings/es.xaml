@@ -342,6 +342,20 @@
     <sys:String x:Key="s.estilo.bordeop">Borde</sys:String>
     <sys:String x:Key="s.estilo.grosor">Grosor</sys:String>
     <sys:String x:Key="s.estilo.borde.ayuda">Con borde Corillo (naranja #FF5A1F)</sys:String>
+    <sys:String x:Key="s.estilo.anim">Animación del borde</sys:String>
+    <sys:String x:Key="s.estilo.anim.no">Quieto</sys:String>
+    <sys:String x:Key="s.estilo.anim.aurora">Aurora</sys:String>
+    <sys:String x:Key="s.estilo.anim.luz">Luz</sys:String>
+    <sys:String x:Key="s.estilo.anim.luz.ayuda">Una luz que da la vuelta al borde</sys:String>
+    <sys:String x:Key="s.estilo.anim.colores">Dos colores</sys:String>
+    <sys:String x:Key="s.estilo.anim.voz">Con tu voz</sys:String>
+    <sys:String x:Key="s.estilo.anim.voz.ayuda">Brilla cuando hablas por el micrófono del mezclador</sys:String>
+    <sys:String x:Key="s.estilo.anim.paleta">Colores de la aurora</sys:String>
+    <sys:String x:Key="s.estilo.anim.paleta.clasica">Clásica</sys:String>
+    <sys:String x:Key="s.estilo.anim.paleta.propia">Mis colores</sys:String>
+    <sys:String x:Key="s.estilo.anim.color2">Segundo color</sys:String>
+    <sys:String x:Key="s.estilo.anim.velocidad">Velocidad</sys:String>
+    <sys:String x:Key="s.estilo.anim.resplandor">Intensidad</sys:String>
     <sys:String x:Key="s.estilo.acercar">Acercar</sys:String>
     <sys:String x:Key="s.estilo.acercar.ayuda">Acerca la cámara dentro de la forma (100 % = como llega)</sys:String>
     <sys:String x:Key="s.estilo.encuadre">Encuadre</sys:String>

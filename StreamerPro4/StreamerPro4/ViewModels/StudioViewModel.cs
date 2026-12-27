@@ -620,6 +620,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         // Soltar medidores de videos que ya no están en la escena actual.
         foreach (var (id, ch) in _channels.ToList())
             if (!ch.IsGlobal && !wanted.Contains(ch)) { ch.Meter?.Dispose(); _channels.Remove(id); }
+        // El borde que reacciona a la voz oye los micrófonos del mezclador.
+        ObsStyleFilter.VoiceMeters = wanted.Where(c => c.IsMic && c.Meter != null).Select(c => c.Meter!).ToArray();
         // Solo se rehace si cambió (rehacerla de gusto hace que la interfaz pierda lo que estaba escogido).
         if (!wanted.SequenceEqual(Mixer))
         {
