@@ -1402,7 +1402,41 @@
                                         <TextBlock Text="{Binding ReplayButtonText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="BotonClip" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource BotonSecundario}" Padding="10,7" Margin="0,8,0,0"
+                                <!-- Anuncio en pantalla: sale o se quita; al lado, lo que dice -->
+                                <Grid x:Name="FilaAnuncio" Grid.Row="1" Margin="0,8,0,0">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Grid.Column" Value="0"/>
+                                            <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ClipButtonVisible}" Value="True">
+                                                    <Setter Property="Grid.Column" Value="1"/>
+                                                    <Setter Property="Grid.ColumnSpan" Value="1"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BotonAnuncio" Padding="6,7" Margin="8,0,0,0" Click="Anuncio_Click" ToolTip="{DynamicResource s.anuncio.boton.ayuda}" HorizontalContentAlignment="Center">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding AdShowing}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{StaticResource B.AcentoClaro}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource B.AcentoClaro}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <TextBlock Text="{Binding AdButtonText}" FontWeight="SemiBold"/>
+                                    </Button>
+                                    <Button x:Name="BotonAnuncioAjustes" Grid.Column="1" Style="{StaticResource BotonIcono}" Content="&#xE713;" Margin="4,0,0,0"
+                                            Click="AnuncioAjustes_Click" ToolTip="{DynamicResource s.anuncio.titulo}"/>
+                                </Grid>
+                                <Button x:Name="BotonClip" Grid.Row="1" Grid.Column="0" Style="{StaticResource BotonSecundario}" Padding="10,7" Margin="0,8,0,0"
                                         Click="Clip_Click" Content="{DynamicResource s.rec.clip.boton}" ToolTip="{Binding ClipButtonTip}"
                                         Visibility="{Binding ClipButtonVisible, Converter={StaticResource BoolVis}}"/>
                             </Grid>

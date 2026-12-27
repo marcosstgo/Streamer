@@ -44,6 +44,8 @@ export type Estado = {
 	fuentes?: Fuente[];
 	luts?: Lut[];
 	destinos?: Destino[];
+	/** El anuncio está en pantalla. Falta en los SP4 de antes. */
+	anuncio?: boolean;
 };
 
 export type Respuesta = {

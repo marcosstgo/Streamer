@@ -49,6 +49,8 @@ public static class ControlProtocol
         public const string SourceShow = "fuente.mostrar", SourceHide = "fuente.ocultar", SourceToggle = "fuente.alternar";
         /// <summary>Foto del lienzo de programa (horizontal y vertical si hay) en PNG.</summary>
         public const string Screenshot = "captura";
+        /// <summary>El anuncio en pantalla: sale una vez y se va solo; «quitar» lo adelanta. <c>estilo</c> es opcional (AdStyles).</summary>
+        public const string AdShow = "anuncio.mostrar", AdHide = "anuncio.quitar", AdToggle = "anuncio.alternar";
         /// <summary>Pone un LUT en una fuente (<c>fuente</c>, <c>lut</c>: id; "" = quitarlo).</summary>
         public const string Lut = "lut";
 
@@ -57,6 +59,7 @@ public static class ControlProtocol
             State, LiveStart, LiveStop, RecordStart, RecordStop, RecordToggle, Clip, Scene, MicMute, MicUnmute, MicToggle, Volume,
             Marker, MarkerAlias, PauseOn, PauseOff, PauseToggle, ClipsOn, ClipsOff, ClipsToggle,
             SourceShow, SourceHide, SourceToggle, Screenshot, Lut, ReplayOn, ReplayOff, ReplayToggle, DestinationOn, DestinationOff, DestinationToggle,
+            AdShow, AdHide, AdToggle,
         };
     }
 
@@ -135,6 +138,13 @@ public static class ControlProtocol
             case Commands.DestinationOn or Commands.DestinationOff or Commands.DestinationToggle:
                 if (string.IsNullOrWhiteSpace(req.GetString("destino"))) { error = ControlReply.Fail(id, Errors.Param, "Falta «destino» (la plataforma, o «vertical»)."); return null; }
                 break;
+            case Commands.AdShow or Commands.AdToggle:
+                if (obj["estilo"] is { } st && !(req.GetString("estilo") is { } sty && (sty.Length == 0 || AdStyles.All.Contains(sty))))
+                {
+                    error = ControlReply.Fail(id, Errors.Param, $"«estilo» tiene que ser uno de: {string.Join(", ", AdStyles.All)}.");
+                    return null;
+                }
+                break;
             case Commands.LiveStop:
                 if (obj["confirmacion"] is { } k && k.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«confirmacion» tiene que ser texto."); return null; }
                 break;
@@ -191,6 +201,7 @@ public static class ControlProtocol
             ["fuentes"] = Sources(s.Sources),
             ["luts"] = Luts(s.Luts),
             ["destinos"] = Destinations(s.Destinations),
+            ["anuncio"] = s.AdShowing,
         }.ToJsonString();
     }
 
@@ -310,6 +321,8 @@ public sealed record ControlState(
     public IReadOnlyList<ControlSource>? Sources { get; init; }
     public IReadOnlyList<ControlLut>? Luts { get; init; }
     public IReadOnlyList<ControlDestination>? Destinations { get; init; }
+    /// <summary>El anuncio está en pantalla ahora.</summary>
+    public bool AdShowing { get; init; }
 }
 
 /// <summary>Una fuente de una escena, para el botón «Fuente» (visible) y «LUT» (visual = tiene imagen).</summary>

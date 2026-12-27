@@ -45,6 +45,9 @@ const dibujos = {
 	destino: (c) => `
 		<circle cx="24" cy="36" r="4" fill="${c}"/>
 		<path d="M15.5 27.5a12 12 0 0 1 17 0M8.5 19.5a22 22 0 0 1 31 0" stroke="${c}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
+	anuncio: (c) => `
+		<path d="M8 20.5v7a3 3 0 0 0 3 3h5l17 8.5v-30l-17 8.5h-5a3 3 0 0 0-3 3z" stroke="${c}" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
+		<path d="M16.5 31v6.5a3 3 0 0 0 3 3h1a3 3 0 0 0 3-3V34M39 19.5a7 7 0 0 1 0 9" stroke="${c}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
 	captura: (c) => `
 		<path d="M7 16.5a3 3 0 0 1 3-3h6l3-4.5h10l3 4.5h6a3 3 0 0 1 3 3V36a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" stroke="${c}" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
 		<circle cx="24" cy="26" r="7" stroke="${c}" stroke-width="3.2" fill="none"/>`,
@@ -110,6 +113,10 @@ escribir("acciones/clips/icono.svg", iconoLista(dibujos.clip));
 escribir("acciones/destino/tecla.svg", tecla(dibujos.destino, { color: TENUE }));
 escribir("acciones/destino/tecla-prendido.svg", tecla(dibujos.destino, { borde: ACENTO }));
 escribir("acciones/destino/icono.svg", iconoLista(dibujos.destino));
+// Anuncio: en pantalla = borde naranja.
+escribir("acciones/anuncio/tecla.svg", tecla(dibujos.anuncio));
+escribir("acciones/anuncio/tecla-puesto.svg", tecla(dibujos.anuncio, { borde: ACENTO }));
+escribir("acciones/anuncio/icono.svg", iconoLista(dibujos.anuncio));
 // Captura
 escribir("acciones/captura/tecla.svg", tecla(dibujos.captura));
 escribir("acciones/captura/icono.svg", iconoLista(dibujos.captura));
@@ -147,7 +154,7 @@ for (const [nombre, ancho] of [["plugin/icono.png", 256], ["plugin/icono@2x.png"
 	escribir(nombre, png);
 }
 // Vista previa de todas las teclas juntas (solo para revisar; no va en el plugin).
-const previa = ["vivo/tecla", "vivo/tecla-envivo", "grabar/tecla", "grabar/tecla-grabando", "clip/tecla", "marcador/tecla", "marcador/tecla-lista", "marcador/tecla-marcado", "pausa/tecla", "pausa/tecla-pausado", "clips/tecla", "clips/tecla-prendidos", "destino/tecla", "destino/tecla-prendido", "captura/tecla", "fuente/tecla", "fuente/tecla-visible", "lut/tecla", "lut/tecla-puesto", "escena/tecla", "escena/tecla-activa", "mic/tecla", "mic/tecla-silenciado", "volumen/tecla"];
+const previa = ["vivo/tecla", "vivo/tecla-envivo", "grabar/tecla", "grabar/tecla-grabando", "clip/tecla", "marcador/tecla", "marcador/tecla-lista", "marcador/tecla-marcado", "pausa/tecla", "pausa/tecla-pausado", "clips/tecla", "clips/tecla-prendidos", "destino/tecla", "destino/tecla-prendido", "anuncio/tecla", "anuncio/tecla-puesto", "captura/tecla", "fuente/tecla", "fuente/tecla-visible", "lut/tecla", "lut/tecla-puesto", "escena/tecla", "escena/tecla-activa", "mic/tecla", "mic/tecla-silenciado", "volumen/tecla"];
 const { readFileSync } = await import("node:fs");
 const piezas = previa.map((p, i) => {
 	const svg = readFileSync(path.join(raiz, "acciones", p + ".svg"), "utf8").replace(/<\?xml[^>]*>/, "");

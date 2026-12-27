@@ -860,6 +860,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         if (videoChanged && Engine != null && CanEditVideo)
         {
             if (_vCanvas != null) DestroyVertical(); // el vertical va a los mismos fps: se rehace después
+            ClearAd(); RaiseAd();
             if (Engine.ResetVideo(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps)))
             {
                 RelayoutAll(); // lo guardado está en fracciones del lienzo: cada fuente queda en su sitio
@@ -1102,6 +1103,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (_hwProbe.Count > 0) ProbeNewVideos();
             ExpireClipsOffNotice();
             ExpireClipSaved();
+            TickAd(now);
             foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
             if (_stream == null || LiveState == LiveState.Idle) return;
@@ -1242,6 +1244,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         {
             DisposeMarkers();
             DisposeActionKeys();
+            ClearAd();
             StopDiagnostics(closing: true);
             DisposeRecording();
             _stream?.Dispose();

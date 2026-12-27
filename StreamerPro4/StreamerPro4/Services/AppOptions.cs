@@ -44,6 +44,7 @@ public sealed class AppOptions
     public bool ReplayOnly { get; set; }
     /// <summary>--solo-bordes: solo los bordes animados de la cámara.</summary>
     public bool BordersOnly { get; set; }
+    public bool AdOnly { get; set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
     /// <summary>Canal de pruebas de Corillo por RTMPS (como sale la app de fábrica); «rtmp://media.corillo.live/pruebas» también sirve.</summary>
@@ -103,6 +104,7 @@ public sealed class AppOptions
                 case "--solo-vertical": o.VerticalOnly = true; break;
                 case "--solo-destinos": o.VerticalOnly = o.DestinationsOnly = true; break;
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
+                case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
                 case "--solo-bordes": o.VerticalOnly = o.BordersOnly = true; break;
                 case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;

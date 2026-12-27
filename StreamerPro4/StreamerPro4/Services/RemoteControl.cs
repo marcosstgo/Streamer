@@ -132,6 +132,7 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             Sources = _vm.ControlSources(),
             Luts = _vm.ControlLuts(),
             Destinations = _vm.ControlDestinations(),
+            AdShowing = _vm.AdShowing,
         };
     }
 
@@ -186,6 +187,9 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             case ControlProtocol.Commands.SourceToggle: return Source(id, r, s => !s.Visible);
             case ControlProtocol.Commands.Screenshot: return await ScreenshotAsync(id);
             case ControlProtocol.Commands.Lut: return Lut(id, r);
+            case ControlProtocol.Commands.AdShow: return Ad(id, _vm.ShowAd(r.GetString("estilo")));
+            case ControlProtocol.Commands.AdHide: _vm.HideAd(); return ControlReply.Success(id);
+            case ControlProtocol.Commands.AdToggle: return Ad(id, _vm.ToggleAd(r.GetString("estilo")));
         }
         return ControlReply.Fail(id, ControlProtocol.Errors.Unknown, r.Command);
     }
@@ -317,6 +321,9 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             files.Add(new JsonObject { ["lienzo"] = canvas, ["archivo"] = file, ["ancho"] = w, ["alto"] = h, ["ms"] = ms });
         return ControlReply.Success(id, new JsonObject { ["archivos"] = files });
     }
+
+    static ControlReply Ad(JsonNode? id, string? why) =>
+        why == null ? ControlReply.Success(id) : ControlReply.Fail(id, ControlProtocol.Errors.Failed, why);
 
     ControlReply Lut(JsonNode? id, ControlRequest r)
     {

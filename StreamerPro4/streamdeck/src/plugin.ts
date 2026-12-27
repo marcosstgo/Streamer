@@ -3,6 +3,7 @@
  * ../docs/stream-deck.md). Funciona igual en un Stream Deck, el Virtual Stream Deck y Stream Deck +.
  */
 import streamDeck from "@elgato/streamdeck";
+import { Anuncio } from "./acciones/anuncio.js";
 import { Clip } from "./acciones/clip.js";
 import { Destino } from "./acciones/destino.js";
 import { Escena } from "./acciones/escena.js";
@@ -28,6 +29,7 @@ streamDeck.actions.registerAction(new Marcador());
 streamDeck.actions.registerAction(new Pausa());
 streamDeck.actions.registerAction(new Clips());
 streamDeck.actions.registerAction(new Destino());
+streamDeck.actions.registerAction(new Anuncio());
 streamDeck.actions.registerAction(new Fuente());
 streamDeck.actions.registerAction(new Captura());
 streamDeck.actions.registerAction(new LutAccion());

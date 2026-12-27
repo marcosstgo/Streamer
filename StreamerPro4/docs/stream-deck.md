@@ -30,8 +30,8 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
    final `v4.0.0` → `4.0.1999.0` (encima de todas sus betas); una rama después de la última etiqueta (`git describe`) →
    la de esa etiqueta con la corrida al final (después de beta.6: `4.0.6.<corrida>`, entre beta.6 y beta.7); sin
    etiquetas v4, `0.2.<corrida>.0`. Pruebas: `node --test tools/version.test.mjs`. El CI revisa la que lleva el paquete.
-2. En Stream Deck aparece la categoría **Streamer Pro** con 13 acciones: En vivo, Grabar, Clip, Marcador, Pausar grabación,
-   Replay, Destino, Captura, Escena, Micrófono / canal, Volumen, Fuente y LUT.
+2. En Stream Deck aparece la categoría **Streamer Pro** con 14 acciones: En vivo, Grabar, Clip, Marcador, Pausar grabación,
+   Replay, Destino, Anuncio, Captura, Escena, Micrófono / canal, Volumen, Fuente y LUT.
 3. Pon una acción en una tecla, y en su panel de ajustes (Property Inspector) pega el **token** y deja el **puerto** (4466).
    Esos dos son del plugin entero: se ponen una vez. El punto verde dice «Conectado · SP4 4.0.0-…».
 
@@ -44,6 +44,7 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 | **Pausar grabación** | Pausa / reanuda el archivo que se graba ([ver límite](#más-acciones)) | Fondo naranja «EN PAUSA»; «PAUSA (sin grabar)», «PAUSA (no se puede)» si usa el codificador del stream |
 | **Replay** (antes «Clips sí / no») | El botón REPLAY: los últimos segundos listos aunque no se transmita ni se grabe; grabando, no corta el archivo | Gris «apagado»; naranja con borde «listo» |
 | **Destino** | El switch de un destino escogido en el panel (Corillo, Twitch… o el vertical). En vivo no se cambia | Gris «apagado»; naranja con borde «prendido» |
+| **Anuncio** | Saca el [anuncio en pantalla](#más-acciones), que se va solo; si está puesto, lo quita. En el panel se puede escoger otro estilo (Franja, Tarjeta, Logo o Código QR) | «ANUNCIO»; borde naranja y «QUITAR» mientras está en pantalla |
 | **Captura** | Foto del lienzo de programa en PNG (horizontal y vertical si hay) | «✓ PNG» 2 s |
 | **Escena** | Cambia a la escena escogida (lista en el panel) | Naranja cuando es la que sale |
 | **Micrófono / canal** | Silencia / activa el micrófono, o **cualquier canal** escogido en el panel (el mismo UUID y ajuste `canal` de antes: las teclas puestas siguen igual) | Tachado en rojo cuando está silenciado; con otro canal, su nombre |
@@ -92,6 +93,7 @@ Al conectar SP4 manda `{"tipo":"hola","app":"Streamer Pro 4","version":"4.0.0-be
 | `fuente.mostrar` / `fuente.ocultar` / `fuente.alternar` | `fuente` (id o nombre), `escena` (opcional) | Sin `escena`: primero la que sale, luego las demás. `no_encontrado` si no está |
 | `replay.prender` / `replay.apagar` / `replay.alternar` | — | El botón REPLAY: prende el búfer sin transmitir ni grabar, o lo apaga |
 | `destino.prender` / `destino.apagar` / `destino.alternar` | `destino` (id de la lista `destinos`, o `vertical`) | El switch del destino. En vivo: `ocupado` |
+| `anuncio.mostrar` / `anuncio.quitar` / `anuncio.alternar` | `estilo` (opcional, al sacarlo: `franja`, `tarjeta`, `logo` o `qr`) | Saca el anuncio en pantalla o lo despide con su salida. `parametro` si el estilo no existe |
 | `captura` | — | PNG del lienzo horizontal (y del vertical si existe) en la carpeta de grabaciones: «Captura horizontal 2026-12-20 21-30-05.png». Responde `archivos` (`lienzo`, `archivo`, `ancho`, `alto`, `ms`) |
 | `lut` | `fuente` (id o nombre), `lut` (id; `""` = quitarlo), `escena` (opcional) | Solo los LUT de la lista `luts` del estado (los incluidos y los favoritos que existen): la botonera no puede hacer que libobs abra otro archivo (`no_encontrado`). En una fuente sin imagen: `parametro` |
 | `marcador` (o `marker`) | — | Marca el momento. Responde `marcador` (número en la sesión), `hora` («00:12:34»), `segundos` y `archivos` (`tipo`: `transmision`/`horizontal`/`vertical`, `archivo`, `hora`, `segundos`). Sin estar en vivo ni grabando: `nada_que_marcar` |
@@ -120,7 +122,8 @@ Se manda entero cada vez que algo cambia (mientras haya algún cliente se revisa
  "pausado":false,"pausa_posible":true,"clips_prendidos":true,
  "fuentes":[{"id":"…","nombre":"Cámara","escena":"Juego","visible":true,"visual":true,"lut":"incluido:calido"}],
  "luts":[{"id":"incluido:calido","nombre":"Cálido"}],
- "destinos":[{"id":"twitch","nombre":"Twitch","prendido":true},{"id":"vertical","nombre":"Vertical","prendido":false}]}
+ "destinos":[{"id":"twitch","nombre":"Twitch","prendido":true},{"id":"vertical","nombre":"Vertical","prendido":false}],
+ "anuncio":false}
 ```
 
 `vivo`: `inactivo`, `conectando`, `en_vivo`, `reconectando` o `terminando`. `db` es `null` para −∞. `marcadores`: cuántos
@@ -192,6 +195,7 @@ Aprobadas por Marcos el 20-dic. Todas usan lo que ya hace la app, sin una segund
 | Pausar / reanudar grabación | `obs_output_pause` sobre la salida de la grabación (`ObsRecorder.Pause`) | sí, sin asignar de fábrica |
 | Clips sí / no | el mismo ajuste «Clips con tecla» y el plan de grabación (`ApplyRecordPlanAsync`) | sí, sin asignar |
 | Silenciar micrófono / canal | el botón del mezclador (`AudioChannelVM.Muted`) | sí, sin asignar (el primer micrófono; otro canal, desde el Stream Deck) |
+| Anuncio en pantalla | el botón ANUNCIO (`StudioViewModel.ToggleAd`); lo que dice se pone en la rueda del lado | sí, sin asignar |
 | Captura del lienzo | el mismo cuadro que copia el autotest (`GrabCanvas` / `ObsCanvas.Grab`) y PNG de WPF | sí, sin asignar |
 | Mostrar / ocultar fuente | el ojo de la lista de fuentes (`SourceVM.Visible`) | **no**: hay que escoger escena y fuente, y eso se hace en el panel del Stream Deck |
 | LUT de una fuente | la galería (`ApplyLut` / `RemoveLut`) | **no**: hay que escoger fuente y LUT (en el panel del Stream Deck) |

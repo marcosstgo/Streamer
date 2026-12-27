@@ -583,6 +583,7 @@ public partial class SettingsWindow : Window
         (TeclaClips, Hotkeys.Actions.Clips, "s.aj.ac.clips"),
         (TeclaMic, Hotkeys.Actions.Mic, "s.aj.ac.mic"),
         (TeclaCaptura, Hotkeys.Actions.Screenshot, "s.aj.ac.captura"),
+        (TeclaAnuncio, Hotkeys.Actions.Ad, "s.aj.ac.anuncio"),
     };
 
     /// <summary>Autotest: escribe la tecla de una acción como lo haría una persona.</summary>

@@ -368,7 +368,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="{DynamicResource s.aj.ac.pausa}" VerticalAlignment="Center" Margin="0,4,12,4"/>
                         <TextBox Grid.Row="0" Grid.Column="1" x:Name="TeclaPausa" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
@@ -378,6 +378,8 @@
                         <TextBox Grid.Row="2" Grid.Column="1" x:Name="TeclaMic" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
                         <TextBlock Grid.Row="3" Text="{DynamicResource s.aj.ac.captura}" VerticalAlignment="Center" Margin="0,4,12,4"/>
                         <TextBox Grid.Row="3" Grid.Column="1" x:Name="TeclaCaptura" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
+                        <TextBlock Grid.Row="4" Text="{DynamicResource s.aj.ac.anuncio}" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <TextBox Grid.Row="4" Grid.Column="1" x:Name="TeclaAnuncio" Width="200" HorizontalAlignment="Left" MaxLength="24" Margin="0,4,0,4"/>
                     </Grid>
                     <TextBlock Text="{DynamicResource s.aj.ac.ayuda}" Style="{StaticResource Ayuda}" TextWrapping="Wrap"/>
                 </StackPanel>

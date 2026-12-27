@@ -3,6 +3,9 @@
 ## Sin publicar (Streamer Pro 4)
 
 ### Nuevo
+- **Anuncio en pantalla**: tu página, tus redes o un auspiciador, con tu texto, enlace, logo y colores, en cuatro estilos: franja,
+  tarjeta, logo o código QR. Entra, dura unos segundos y se va; sale con el botón ANUNCIO, una tecla, el Stream Deck o solo cada
+  tantos minutos mientras transmites, con sonido o sin él. Se ve en vivo, en la grabación y en los clips, en los dos formatos.
 - **Borde animado para la cámara** (Estilo → Borde): aurora, una luz que da la vuelta, dos colores girando, fuego, neón, arcoíris,
   electricidad, combate, visión nocturna o que brille con tu voz, con colores, velocidad e intensidad. Sale igual en vivo, en la grabación y en los clips. De fábrica el borde sigue quieto.
 - **Stream Deck: Replay y destinos**: la tecla «Replay» lo prende sin transmitir ni grabar (antes «Clips sí / no» solo cambiaba el

@@ -62,6 +62,12 @@ public sealed unsafe class ObsCanvas : IDisposable
         if (_canvas != IntPtr.Zero) obs_canvas_set_channel(_canvas, 0, scene?.SourceHandle ?? IntPtr.Zero);
     });
 
+    /// <summary>Pone (o quita con null) una fuente por encima de la escena, en ese canal de este lienzo.</summary>
+    public void SetOverlay(int channel, ObsSource? source) => _engine.Invoke(() =>
+    {
+        if (_canvas != IntPtr.Zero) obs_canvas_set_channel(_canvas, (uint)channel, source?.Handle ?? IntPtr.Zero);
+    });
+
     /// <summary>El video de este lienzo (para el codificador). Cero si ya no existe.</summary>
     internal IntPtr Video => _canvas == IntPtr.Zero ? IntPtr.Zero : obs_canvas_get_video(_canvas);
 
@@ -87,6 +93,7 @@ public sealed unsafe class ObsCanvas : IDisposable
         _engine.InvokeIfAlive(() =>
         {
             obs_canvas_set_channel(c, 0, IntPtr.Zero);
+            obs_canvas_set_channel(c, ObsOverlay.Channel, IntPtr.Zero);
             obs_canvas_remove(c);
             obs_canvas_release(c);
             ObsEngine.Emit(ObsLogLevel.Info, $"[lienzo] «{Name}» destruido");

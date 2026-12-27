@@ -275,6 +275,9 @@ public partial class StudioViewModel
                 case Hotkeys.Actions.Screenshot:
                     await SaveScreenshotsAsync();
                     break;
+                case Hotkeys.Actions.Ad:
+                    if (ToggleAd() is { } why) AddActivity(why, "warn");
+                    break;
             }
         }
         catch (Exception ex) { AppLog.Error($"tecla de «{action}»", ex); }

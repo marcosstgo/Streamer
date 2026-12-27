@@ -2,9 +2,9 @@
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"UUID": "live.corillo.streamerpro",
 	"Name": "Streamer Pro",
-	"Version": "0.2.0.1",
+	"Version": "0.2.0.2",
 	"Author": "Corillo",
-	"Description": "Controla Streamer Pro 4: salir en vivo, grabar y pausar, clips, marcadores, capturas, escenas, fuentes, LUT, micrófono y volúmenes, con el estado en cada tecla.",
+	"Description": "Controla Streamer Pro 4: salir en vivo, grabar y pausar, clips, anuncio, marcadores, capturas, escenas, fuentes, LUT, micrófono y volúmenes, con el estado en cada tecla.",
 	"URL": "https://github.com/marcosstgo/Streamer",
 	"Category": "Streamer Pro",
 	"CategoryIcon": "imgs/plugin/categoria",
@@ -182,6 +182,30 @@
 				{
 					"Name": "Prendido",
 					"Image": "imgs/acciones/destino/tecla-prendido",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Anuncio",
+			"UUID": "live.corillo.streamerpro.anuncio",
+			"Icon": "imgs/acciones/anuncio/icono",
+			"Tooltip": "Saca tu anuncio en pantalla (se va solo) o lo quita. El estilo se escoge aquí o en SP4.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Fuera",
+					"Image": "imgs/acciones/anuncio/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "En pantalla",
+					"Image": "imgs/acciones/anuncio/tecla-puesto",
 					"TitleAlignment": "bottom",
 					"FontSize": 12
 				}

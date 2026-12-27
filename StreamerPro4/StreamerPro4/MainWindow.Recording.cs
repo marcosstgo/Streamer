@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using StreamerPro4.Core;
 using StreamerPro4.ViewModels;
+using StreamerPro4.Windows;
 
 namespace StreamerPro4;
 
@@ -28,6 +29,17 @@ public partial class MainWindow
     async void Clip_Click(object sender, RoutedEventArgs e) => await _vm.SaveClipAsync();
 
     async void Replay_Click(object sender, RoutedEventArgs e) => await _vm.ToggleReplayAsync();
+
+    void Anuncio_Click(object sender, RoutedEventArgs e) { if (_vm.ToggleAd() is { } why) _vm.AddActivity(why, "warn"); }
+
+    void AnuncioAjustes_Click(object sender, RoutedEventArgs e) => OpenAdSettings();
+
+    public AdWindow OpenAdSettings(bool modal = true)
+    {
+        var w = new AdWindow(_vm) { Owner = this };
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
 
     void VerClip_Click(object sender, RoutedEventArgs e) => _vm.OpenSavedClip(inFolder: false);
 

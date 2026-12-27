@@ -264,6 +264,19 @@ const acciones = {};
 		}
 	} else revisar("hay una fuente con imagen y LUTs", false, `${!!fv} ${luts.length}`);
 
+	// Anuncio: sale, se ve en el estado y se quita; un estilo que no existe no pasa
+	{
+		const malo = await sp4.enviar("anuncio.mostrar", { estilo: "otro" });
+		revisar("anuncio con un estilo que no existe → parametro", !malo.ok && malo.error === "parametro");
+		const sale = await sp4.enviar("anuncio.alternar", { estilo: "tarjeta" });
+		const puesto = (await hasta(() => sp4.estado?.anuncio === true, 3000)) >= 0;
+		revisar("anuncio.alternar → sale y el estado lo dice", sale.ok && !!puesto, JSON.stringify(sale));
+		await esperar(1500);
+		const quita = await sp4.enviar("anuncio.alternar");
+		const fuera = (await hasta(() => sp4.estado?.anuncio === false, 4000)) >= 0;
+		revisar("anuncio.alternar otra vez → se quita", quita.ok && !!fuera, JSON.stringify(quita));
+	}
+
 	// Captura del lienzo: PNG con el tamaño del lienzo
 	{
 		const r = await sp4.enviar("captura");

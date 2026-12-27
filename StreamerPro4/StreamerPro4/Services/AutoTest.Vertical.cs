@@ -130,6 +130,8 @@ public sealed partial class AutoTest
         CameraDefaults.Apply(cfg, 1280, 720);
         _vm.AddSource(cfg);
         await Task.Delay(2000);
+        
+        if (_o.AdOnly) { await CheckAd(); return; }
         if (_o.BordersOnly) { await CheckAnimatedBorders(); return; }
         if (_o.DestinationsOnly) { await CheckDestinationSwitches(); return; }
         if (!_o.SourcesOnly) await CheckReplay();

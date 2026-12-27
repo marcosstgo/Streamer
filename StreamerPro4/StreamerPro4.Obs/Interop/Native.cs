@@ -247,6 +247,9 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void gs_matrix_pop();
     [DllImport(Lib)] public static extern void gs_matrix_identity();
     [DllImport(Lib)] public static extern void gs_matrix_translate3f(float x, float y, float z);
+    [DllImport(Lib)] public static extern void gs_matrix_scale3f(float x, float y, float z);
+    [DllImport(Lib)] public static extern IntPtr gs_texture_create(uint width, uint height, int format, uint levels, byte** data, uint flags);
+    [DllImport(Lib)] public static extern void gs_texture_destroy(IntPtr tex);
     [DllImport(Lib)] public static extern void bfree(void* ptr);
 
     // --- Leer el lienzo (pruebas: píxeles exactos de lo que sale al aire) ---

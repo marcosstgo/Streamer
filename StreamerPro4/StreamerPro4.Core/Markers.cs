@@ -188,8 +188,8 @@ public static class Hotkeys
     /// <summary>Acciones con tecla global opcional (sin asignar de fábrica). La de marcar y la de clips van aparte.</summary>
     public static class Actions
     {
-        public const string Pause = "pausa", Clips = "clips", Mic = "mic", Screenshot = "captura";
-        public static readonly string[] All = { Pause, Clips, Mic, Screenshot };
+        public const string Pause = "pausa", Clips = "clips", Mic = "mic", Screenshot = "captura", Ad = "anuncio";
+        public static readonly string[] All = { Pause, Clips, Mic, Screenshot, Ad };
     }
 
     /// <summary>

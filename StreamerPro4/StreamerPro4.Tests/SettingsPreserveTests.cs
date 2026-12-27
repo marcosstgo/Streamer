@@ -39,6 +39,7 @@ public class SettingsPreserveTests
             ConnectionTestedOn = "2026-12-20", ConnectionHintDay = "2026-12-19",
             LastClipCanvas = Recording.Vertical,
             ReportUrl = "https://informes.ejemplo.com/sp4",
+            Ad = new() { Name = "Mi estudio", Auto = true },
         };
         // Lo que arma SettingsWindow: un AppSettings nuevo con solo sus campos.
         var updated = new AppSettings { Platform = "twitch", Width = 1280, Height = 720 }.KeepOutsideSettingsFrom(current).Normalize();
@@ -69,6 +70,7 @@ public class SettingsPreserveTests
             ConnectionTestedOn = "2026-12-20", ConnectionHintDay = "2026-12-19",
             LastClipCanvas = Recording.Vertical,
             ReportUrl = "https://informes.ejemplo.com/sp4",
+            Ad = new() { Name = "Mi estudio", Auto = true },
         };
         foreach (var name in AppSettings.KeptOutsideSettings)
         {

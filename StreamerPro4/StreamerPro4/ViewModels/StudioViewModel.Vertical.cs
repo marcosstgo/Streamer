@@ -84,6 +84,7 @@ public sealed partial class StudioViewModel
         var sw = Stopwatch.StartNew();
         bool needV = Format.HasVertical();
         bool mix = Format == OutputFormat.Vertical; // si los dos lienzos mezclaran el audio, saldría doble
+        ClearAd(); RaiseAd(); // los lienzos cambian: el anuncio de los de antes no se queda puesto
         if (_vCanvas != null && (!needV || _vCanvas.MixesAudio != mix)) DestroyVertical();
         bool ok = true;
         if (needV && _vCanvas == null) ok = CreateVertical(mix);
@@ -123,6 +124,7 @@ public sealed partial class StudioViewModel
     {
         var c = _vCanvas;
         if (c == null) return;
+        ClearAd(); RaiseAd();
         VerticalTarget.SetCanvas(null); // la vista previa deja de dibujarlo antes de soltarlo
         VerticalTarget.Overlay = null;
         _vStream?.Dispose();
