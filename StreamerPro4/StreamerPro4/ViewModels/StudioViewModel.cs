@@ -1047,7 +1047,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var duration = _liveSince.HasValue ? DateTime.Now - _liveSince.Value : TimeSpan.Zero;
         // Las dos a la vez (TERMINAR para las dos), y los destinos extra.
         var vstop = _vStream != null && VerticalState != VerticalLiveState.Off ? StopVerticalAsync() : Task.CompletedTask;
-        var xstop = _extras.Count > 0 || _pendingExtras.Count > 0 ? StopExtrasAsync() : Task.CompletedTask;
+        var xstop = _extras.Count > 0 || _pendingExtras.Count > 0 || DestinationRows.Count > 0 ? StopExtrasAsync() : Task.CompletedTask;
         await Task.Run(stream.Stop);
         await vstop;
         await xstop;
@@ -1208,7 +1208,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         stream.Stop();
         // Sin la principal se termina la sesión: el vertical aparte también para.
         if (_vStream != null && VerticalState != VerticalLiveState.Off) { _ = StopVerticalAsync(); VerticalState = VerticalLiveState.Off; }
-        if (_extras.Count > 0 || _pendingExtras.Count > 0) _ = StopExtrasAsync();
+        if (_extras.Count > 0 || _pendingExtras.Count > 0 || DestinationRows.Count > 0) _ = StopExtrasAsync();
         _liveSince = null;
         LiveState = LiveState.Idle;
         MusicOnLive(false);

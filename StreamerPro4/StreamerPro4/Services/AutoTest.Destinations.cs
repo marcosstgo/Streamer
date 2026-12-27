@@ -93,6 +93,7 @@ public sealed partial class AutoTest
             if (_vm.Settings.ExtraDestinations[0].Enabled != other) _failures.Add("switches: se dejó cambiar en vivo");
             if (_vm.LiveState != LiveState.Idle) await _vm.StopLiveAsync();
             await Task.Delay(1500);
+            if (_vm.DestinationRows.Any(x => x.State != DestinationState.Off)) _failures.Add($"switches: {what}: al terminar una fila siguió «{string.Join(" · ", _vm.DestinationRows.Select(x => x.StatusText))}»");
         }
     }
 }
