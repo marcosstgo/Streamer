@@ -50,7 +50,7 @@ jobs:
           export MSYS_NO_PATHCONV=1
           openssl ecparam -name prime256v1 -genkey -noout -out ca.key
           openssl req -x509 -new -key ca.key -days 3 -subj "/CN=SP4 prueba raiz" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" -out ca.pem
-          openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nodes -out k.pem
+          openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out k.pem
           openssl req -new -key k.pem -subj "/CN=localhost" -out l.csr
           echo "subjectAltName=DNS:localhost" > ext.txt
           openssl x509 -req -in l.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 3 -extfile ext.txt -out c.pem
