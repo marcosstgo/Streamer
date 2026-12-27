@@ -32,6 +32,8 @@ public sealed class AppOptions
     public bool Control { get; private set; }
     /// <summary>--capas (con --autotest --solo-vertical): carpeta con imágenes y animaciones con transparencia; todas se tienen que ver.</summary>
     public string? OverlayDir { get; private set; }
+    /// <summary>--juego-real juego.exe (con --autotest --solo-vertical): solo captura ese juego abierto durante --seconds y anota qué pasó.</summary>
+    public string? RealGame { get; private set; }
     /// <summary>--solo-vertical (con --autotest): el lienzo vertical, el cuadro a mano y el mapa del juego, sin transmitir ni pedir clave.</summary>
     public bool VerticalOnly { get; private set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
@@ -89,6 +91,7 @@ public sealed class AppOptions
                 case "--red": o.Red = true; break;
                 case "--control": o.Control = true; break;
                 case "--capas": o.OverlayDir = Next(ref i); break;
+                case "--juego-real": o.RealGame = Next(ref i); break;
                 case "--solo-vertical": o.VerticalOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;

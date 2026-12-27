@@ -90,9 +90,38 @@ public sealed partial class AutoTest
         }
     }
 
+    /// <summary>--juego-real: pone el juego como fuente y anota, segundo a segundo, si hay imagen y si salió el aviso.</summary>
+    async Task WatchRealGame(string exe)
+    {
+        var steps = new List<string>();
+        _result["juego_real"] = steps;
+        var window = Obs.ObsCatalog.Windows(_vm.Engine!, true).FirstOrDefault(w => string.Equals(w.Executable, exe, StringComparison.OrdinalIgnoreCase));
+        if (window == null) { _failures.Add($"juego real: «{exe}» no sale en la lista"); return; }
+        var cfg = new SourceConfig { Kind = SourceKind.Game, Name = "Juego real", Settings = { ["window"] = window.Id } };
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        _vm.AddSource(cfg);
+        var src = _vm.Sources.First(x => x.Config == cfg);
+        string last = "";
+        while (t.Elapsed.TotalSeconds < _o.Seconds)
+        {
+            await Task.Delay(250);
+            string now = $"imagen {src.Obs?.Width}x{src.Obs?.Height}" + (_vm.GameHookNoticeVisible ? " · aviso: " + _vm.GameHookNoticeText : "");
+            if (now != last) steps.Add($"{DateTime.Now:HH:mm:ss.f} (+{t.Elapsed.TotalSeconds:0.0} s) {last = now}");
+        }
+        if (!(src.Obs?.Width > 0)) _failures.Add("juego real: terminó sin imagen");
+        if (src.Obs is { } o && _vm.Engine!.GrabSource(o, 960) is { } g)
+        {
+            double sum = 0;
+            for (int i = 0; i < g.Rgba.Length; i += 4) sum += g.Rgba[i] + g.Rgba[i + 1] + g.Rgba[i + 2];
+            steps.Add($"brillo promedio {sum / (g.Rgba.Length / 4 * 3):0.0}");
+        }
+        _vm.RemoveSource(src);
+    }
+
     /// <summary>--solo-vertical: para probar en una PC sin salir en vivo (una «cámara» de video y el video de «juego»).</summary>
     async Task CheckVerticalOnly()
     {
+        if (_o.RealGame != null) { await WatchRealGame(_o.RealGame); return; }
         var cfg = new SourceConfig
         {
             Kind = SourceKind.Media, Name = AutoTestNames.Camera, Muted = true,
