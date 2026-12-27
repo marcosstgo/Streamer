@@ -1023,7 +1023,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _lastBytes = 0;
         _lastBytesAt = _clock.Elapsed.TotalSeconds;
         LastTotals = null;
-        if (alongside != null) await StartVerticalAlongsideAsync(alongside);
+        if (alongside != null)
+        {
+            int session = _liveSession;
+            await StartVerticalAlongsideAsync(alongside);
+            // Se terminó mientras el vertical esperaba su turno: la parada ya se encarga de la grabación.
+            if (session != _liveSession || LiveState is LiveState.Idle or LiveState.Stopping) return true;
+        }
         // Grabar al salir en vivo / el vertical «solo grabar» / clips: después de la transmisión, para reusar su
         // codificador. Si la grabación falla, la transmisión sigue.
         await ApplyRecordPlanAsync();

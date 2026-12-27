@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dos salidas RTMPS a la vez contra un servidor local (servidor.py). Ver .github/workflows/tls-doble.yml -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\StreamerPro4.Obs\StreamerPro4.Obs.csproj" />
+  </ItemGroup>
+</Project>

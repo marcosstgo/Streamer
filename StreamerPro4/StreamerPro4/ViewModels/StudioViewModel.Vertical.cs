@@ -754,6 +754,7 @@ public sealed partial class StudioViewModel
         AppLog.Info($"Vertical: saliendo a {VerticalDestinationText}");
         var stream = _vStream;
         bool ok = await Task.Run(() => stream.Start(req));
+        if (!ok && stream.Cancelled) { AppLog.Info("Vertical: se paró antes de conectar"); return; }
         if (!ok)
         {
             VerticalState = VerticalLiveState.Failed;

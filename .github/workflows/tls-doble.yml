@@ -1,0 +1,58 @@
+name: TLS doble (SP4)
+# Dos salidas RTMPS a la vez (horizontal y vertical) contra un servidor local, sin y con el turno de TlsTurn.
+# «no» es solo la comparación (enseña el fallo de libobs y no rompe la corrida); «si» tiene que dar 0 fallas.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'StreamerPro4/StreamerPro4.Obs/**'
+      - 'StreamerPro4/pruebas/tls-doble/**'
+      - '.github/workflows/tls-doble.yml'
+permissions:
+  contents: read
+jobs:
+  tls:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        turno: ['no', 'si']
+        carga: [0, 6]
+    env:
+      OBS_TAG: '33.0.3'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: obs.zip
+          key: obs-win-x64-${{ env.OBS_TAG }}
+      - name: Bajar OBS
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$env:OBS_TAG" -R obsproject/obs-studio -p "OBS-Studio-*-Windows-x64.zip" -O obs.zip
+      - name: Preparar
+        shell: pwsh
+        run: |
+          Expand-Archive obs.zip -DestinationPath C:\obs-completo
+          pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs C:\obs-completo -Destino C:\obs
+          dotnet build StreamerPro4/pruebas/tls-doble/tls-doble.csproj -c Release -o C:\tls
+      - name: Dos salidas a la vez (turno ${{ matrix.turno }}, carga ${{ matrix.carga }})
+        shell: bash
+        run: |
+          cd /c/tls
+          export MSYS_NO_PATHCONV=1
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout k.pem -out c.pem -days 3 -subj "/CN=localhost"
+          python "$(cygpath -m "$GITHUB_WORKSPACE")/StreamerPro4/pruebas/tls-doble/servidor.py" 19371 2 & S=$!
+          sleep 2
+          set +e
+          ./tls-doble.exe 'C:/obs' 19371 150 ${{ matrix.turno }} ${{ matrix.carga }} > salida.txt 2>&1; C=$?
+          kill $S
+          grep -a RESULTADO salida.txt || tail -40 salida.txt
+          exit $C

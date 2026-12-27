@@ -70,6 +70,14 @@ public sealed unsafe class ObsStream : IDisposable
     int _dropMs = 2000;
     GCHandle _self;
 
+    static readonly TlsTurn Turn = new(TimeSpan.FromSeconds(4));
+    /// <summary>Un solo saludo RTMPS a la vez entre todas las salidas. Solo la prueba «tls-doble» lo apaga, para comparar.</summary>
+    public static bool OneTlsAtATime { get; set; } = true;
+    long _turn;
+    int _stops;
+    /// <summary>El último Start no salió porque se pidió parar mientras esperaba su turno (no es una falla).</summary>
+    public bool Cancelled { get; private set; }
+
     /// <summary>Avisos de libobs (llegan desde sus hilos); la interfaz los saca con TryDequeue.</summary>
     public ConcurrentQueue<StreamEvent> Events { get; } = new();
     public string EncoderId { get; private set; } = "";
@@ -89,9 +97,8 @@ public sealed unsafe class ObsStream : IDisposable
     /// Arranca la transmisión. Si el codificador de la tarjeta (NVIDIA, AMD o Intel) no arranca, prueba una vez con x264,
     /// solo para esta salida (<see cref="FellBack"/> y <see cref="FallbackReason"/> dicen qué pasó).
     /// </summary>
-    public bool Start(StreamRequest req) => _engine.Invoke(() =>
+    public bool Start(StreamRequest req) => InTurn(req, () =>
     {
-        StopCore();
         FellBack = false;
         FallbackReason = null;
         var chain = EncoderChoice.Chain(_engine.EncoderTypes, req.EncoderPreference, req.ForceEncoderId);
@@ -106,6 +113,39 @@ public sealed unsafe class ObsStream : IDisposable
         }
         return false;
     });
+
+    /// <summary>
+    /// Para lo que hubiera y corre <paramref name="start"/> en el hilo del motor. Si va por RTMPS espera antes su turno (fuera
+    /// del hilo del motor, que sigue atendiendo a las demás salidas) y lo suelta al conectar, al fallar o al parar.
+    /// </summary>
+    bool InTurn(StreamRequest req, Func<bool> start)
+    {
+        int stops = Volatile.Read(ref _stops);
+        bool Stopped() => Volatile.Read(ref _stops) != stops;
+        long turn = 0;
+        if (OneTlsAtATime && !_engine.IsOnEngineThread && req.Server.StartsWith("rtmps://", StringComparison.OrdinalIgnoreCase))
+        {
+            ReleaseTurn(); // el de su propio intento anterior: no se espera a sí misma
+            turn = Turn.Take(Stopped);
+        }
+        try
+        {
+            return _engine.Invoke(() =>
+            {
+                Cancelled = Stopped();
+                if (Cancelled) { Turn.Release(turn); LastError = "se paró antes de conectar"; return false; }
+                StopCore();
+                Interlocked.Exchange(ref _turn, turn);
+                bool ok = false;
+                try { ok = start(); }
+                finally { if (!ok) ReleaseTurn(); }
+                return ok;
+            });
+        }
+        catch { Turn.Release(turn); throw; }
+    }
+
+    void ReleaseTurn() => Turn.Release(Interlocked.Exchange(ref _turn, 0));
 
     bool StartCore(StreamRequest req, string encoderId)
     {
@@ -139,9 +179,8 @@ public sealed unsafe class ObsStream : IDisposable
     /// que si la otra salida para, esta sigue. No hay respaldo a x264 aquí: el codificador es del grupo y lo cambia la
     /// principal; si falla en vivo, esta salida se para con −8 y se vuelve a enganchar al nuevo.
     /// </summary>
-    public bool StartShared(StreamRequest req, ObsStream source) => _engine.Invoke(() =>
+    public bool StartShared(StreamRequest req, ObsStream source) => InTurn(req, () =>
     {
-        StopCore();
         FellBack = false;
         FallbackReason = null;
         LastError = null;
@@ -248,10 +287,15 @@ public sealed unsafe class ObsStream : IDisposable
     public string? ReadLastError() => _output == IntPtr.Zero ? LastError : _engine.Invoke(() => _output == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(_output)) ?? LastError);
 
     /// <summary>Para la transmisión y espera (hasta 6 s) a que libobs vacíe y cierre.</summary>
-    public void Stop() => _engine.InvokeIfAlive(StopCore);
+    public void Stop()
+    {
+        Interlocked.Increment(ref _stops); // un Start que esté esperando su turno ya no arranca
+        _engine.InvokeIfAlive(StopCore);
+    }
 
     void StopCore()
     {
+        ReleaseTurn();
         if (_output != IntPtr.Zero)
         {
             // También si aún está conectando: obs_output_stop no hace daño si no está activa.
@@ -290,7 +334,9 @@ public sealed unsafe class ObsStream : IDisposable
     {
         try
         {
-            if (GCHandle.FromIntPtr(param).Target is ObsStream s) s.Events.Enqueue(new StreamEvent(kind, code, DateTime.Now));
+            if (GCHandle.FromIntPtr(param).Target is not ObsStream s) return;
+            if (kind is StreamEventKind.Started or StreamEventKind.Stopped) s.ReleaseTurn(); // conectó o falló: que siga la otra
+            s.Events.Enqueue(new StreamEvent(kind, code, DateTime.Now));
         }
         catch { }
     }
