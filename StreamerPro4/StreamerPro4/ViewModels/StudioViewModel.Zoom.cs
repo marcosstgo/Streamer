@@ -152,7 +152,8 @@ public sealed partial class StudioViewModel
         _zoomSave.Start();
     }
 
-    void FlushZoomSave()
+    /// <summary>Guarda ya el último acercamiento (si hay uno esperando). También al cerrar la app.</summary>
+    public void FlushZoomSave()
     {
         _zoomSave?.Stop();
         if (_zoomPending is not { } p) return;

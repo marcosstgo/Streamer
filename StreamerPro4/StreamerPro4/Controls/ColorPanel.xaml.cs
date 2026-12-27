@@ -124,7 +124,8 @@ public partial class ColorPanel : UserControl
         _save.Start();
     }
 
-    void FlushSave()
+    /// <summary>Guarda ya el último cambio de un deslizador (si hay uno esperando). También al cerrar la app.</summary>
+    public void FlushSave()
     {
         _save?.Stop();
         if (_saveTarget is { } t && _vm != null) _vm.SetColor(t, t.Config.Color, final: true);
