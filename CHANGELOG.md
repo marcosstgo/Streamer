@@ -3,6 +3,9 @@
 ## Sin publicar (Streamer Pro 4)
 
 ### Nuevo
+- **Stream Deck: Replay y destinos**: la tecla «Replay» lo prende sin transmitir ni grabar (antes «Clips sí / no» solo cambiaba el
+  ajuste) y «Destino» prende o apaga Corillo, Twitch o el vertical.
+- **El Replay usa el lienzo que haya en pantalla**: en «Vertical» con el formato «Horizontal» ya no se niega a prender.
 - **El audio dice qué aparato es**: al agregarlo toma su nombre («SteelSeries Sonar - Stream») y en el mezclador sale debajo del
   nombre en los que ya estaban.
 - **Un switch por destino**: apaga Corillo, Twitch o el vertical sin borrarlo ni volver a poner la clave, desde la tarjeta de

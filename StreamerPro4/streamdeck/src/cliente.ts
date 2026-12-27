@@ -12,6 +12,8 @@ export type Canal = { id: string; nombre: string; db: number | null; silenciado:
 /** Una fuente de una escena (la misma fuente puede estar en varias escenas: cada una es un renglón). */
 export type Fuente = { id: string; nombre: string; escena: string; visible: boolean; visual: boolean; lut: string | null };
 export type Lut = { id: string; nombre: string };
+/** Un destino con su switch: la plataforma o «vertical». */
+export type Destino = { id: string; nombre: string; prendido: boolean };
 
 /** Lo que SP4 empuja cada vez que algo cambia. */
 export type Estado = {
@@ -41,6 +43,7 @@ export type Estado = {
 	clips_prendidos?: boolean;
 	fuentes?: Fuente[];
 	luts?: Lut[];
+	destinos?: Destino[];
 };
 
 export type Respuesta = {

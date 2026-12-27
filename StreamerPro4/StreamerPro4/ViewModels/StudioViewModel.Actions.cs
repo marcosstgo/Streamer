@@ -98,9 +98,7 @@ public partial class StudioViewModel
         {
             string want = Recording.NormalizeClipCanvas(Settings.LastClipCanvas);
             if (want == Recording.Off) want = Recording.Both; // lo que tenga el formato
-            if (want == Recording.Vertical && !Format.HasVertical()) want = Recording.Horizontal;
-            if (want == Recording.Horizontal && !Format.HasHorizontal()) want = Recording.Vertical;
-            Settings.ClipCanvas = want;
+            Settings.ClipCanvas = want; // si el formato no lo tiene, Recording.ClipsFrom usa el que haya
             _recFailed.RemoveWhere(f => f.Clips);
         }
         else
@@ -110,8 +108,9 @@ public partial class StudioViewModel
             _replayArmed = false;
         }
         SaveAppSettings();
-        AddActivity(on ? L.F("s.ac.clips.si", Settings.ClipCanvas == Recording.Both ? L.T("s.replay.losdos") : CanvasName(Settings.ClipCanvas == Recording.Vertical)) : L.T("s.ac.clips.no"), "info");
-        AppLog.Info($"Clips {(on ? "prendidos (" + Settings.ClipCanvas + ")" : "apagados")} desde la botonera o la tecla");
+        string from = Recording.ClipsFrom(Settings, Format);
+        AddActivity(on ? L.F("s.ac.clips.si", from == Recording.Both ? L.T("s.replay.losdos") : CanvasName(from == Recording.Vertical)) : L.T("s.ac.clips.no"), "info");
+        AppLog.Info($"Clips {(on ? "prendidos (" + from + ")" : "apagados")} desde la botonera o la tecla");
         await ApplyRecordPlanAsync();
         RaiseSettingsTexts();
         ExpireClipsOffNotice();

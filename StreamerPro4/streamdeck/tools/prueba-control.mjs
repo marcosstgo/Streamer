@@ -292,6 +292,34 @@ const acciones = {};
 		revisar("clips.prender → clips_prendidos true", r2.ok && (await hasta(() => sp4.estado?.clips_prendidos === true, 3000)) >= 0);
 	}
 
+	// REPLAY sin transmitir ni grabar: prende, guarda un clip y se apaga
+	{
+		const r1 = await sp4.enviar("replay.prender");
+		revisar("replay.prender sin grabar → el búfer corre", r1.ok && (await hasta(() => sp4.estado?.clips === true, 8000)) >= 0 && sp4.estado?.grabando === false, r1.mensaje ?? "");
+		revisar("replay.prender otra vez → ya", (await sp4.enviar("replay.prender")).ya === true);
+		await esperar(5000);
+		const antes = sp4.estado?.clips_guardados ?? 0;
+		const rc = await sp4.enviar("clip");
+		revisar("clip con el replay (sin grabar) → guardado", rc.ok && (await hasta(() => (sp4.estado?.clips_guardados ?? 0) > antes, 10000)) >= 0, rc.mensaje ?? "");
+		const r2 = await sp4.enviar("replay.alternar");
+		revisar("replay.alternar → apagado", r2.ok && (await hasta(() => sp4.estado?.clips === false, 8000)) >= 0);
+		await sp4.enviar("clips.prender"); // como estaba, para lo que sigue
+	}
+
+	// Destinos: cada switch se apaga y se vuelve a prender
+	{
+		const lista = sp4.estado?.destinos ?? [];
+		revisar("el estado trae los destinos", lista.length >= 1 && lista.every((d) => d.id && d.nombre && typeof d.prendido === "boolean"), JSON.stringify(lista));
+		const ver = (id) => sp4.estado?.destinos?.find((d) => d.id === id)?.prendido;
+		for (const d of lista) {
+			const r1 = await sp4.enviar("destino.alternar", { destino: d.id });
+			const cambio = r1.ok && (await hasta(() => ver(d.id) === !d.prendido, 3000)) >= 0;
+			const r2 = await sp4.enviar(d.prendido ? "destino.prender" : "destino.apagar", { destino: d.id });
+			revisar(`destino ${d.id}: cambia y vuelve`, cambio && r2.ok && (await hasta(() => ver(d.id) === d.prendido, 3000)) >= 0);
+		}
+		revisar("destino que no existe → no_encontrado", (await sp4.enviar("destino.apagar", { destino: "zzz" })).error === "no_encontrado");
+	}
+
 	// Grabar con pausa y clips sí/no a mitad: la grabación no se corta y los marcadores descuentan la pausa
 	{
 		const r0 = await sp4.enviar("grabar.iniciar");
@@ -347,6 +375,8 @@ if (!sinVivo) {
 		const lv = leerMarcadores(tv?.archivo);
 		revisar("el archivo de la transmisión tiene el renglón", lv?.length === 1 && lv[0].s === Math.floor(tv.segundos), JSON.stringify(lv?.map((l) => l.texto)));
 		marcadores.transmision = { archivo: tv?.archivo, renglones: lv?.map((l) => l.texto) ?? null };
+		const de = await sp4.enviar("destino.alternar", { destino: sp4.estado?.destinos?.[0]?.id });
+		revisar("en vivo los destinos no se tocan → ocupado", !de.ok && de.error === "ocupado");
 		const p1 = await sp4.enviar("vivo.terminar");
 		revisar("TERMINAR sin confirmar no termina (pide confirmación)", !p1.ok && p1.error === "confirmar" && typeof p1.confirmacion === "string");
 		await esperar(1500);

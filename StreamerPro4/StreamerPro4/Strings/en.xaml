@@ -492,7 +492,7 @@
     <sys:String x:Key="s.aj.rec.envivo">Start recording when going live</sys:String>
     <sys:String x:Key="s.aj.rec.clips">Replay (clips)</sys:String>
     <sys:String x:Key="s.aj.rec.clips.no">Off</sys:String>
-    <sys:String x:Key="s.aj.rec.clips.ayuda">While you stream, record or have REPLAY on, {0} (or the «Save clip» button) saves the last seconds as an MP4. «Both» makes two files: vertical for TikTok, Reels or Shorts and horizontal for YouTube. The longer it is, the more memory it uses. To change anything here, turn REPLAY off first.</sys:String>
+    <sys:String x:Key="s.aj.rec.clips.ayuda">While you stream, record or have REPLAY on, {0} (or the «Save clip» button) saves the last seconds as an MP4. «Both» makes two files: vertical for TikTok, Reels or Shorts and horizontal for YouTube. If the format has a single canvas, that one is used. The longer it is, the more memory it uses. To change anything here, turn REPLAY off first.</sys:String>
     <sys:String x:Key="s.aj.rec.segundos">Save the last</sys:String>
     <sys:String x:Key="s.aj.rec.segundos.item">{0} seconds</sys:String>
     <sys:String x:Key="s.aj.rec.carpeta">Folder</sys:String>
@@ -656,6 +656,8 @@
     <sys:String x:Key="s.ac.mic.no">Microphone on.</sys:String>
     <sys:String x:Key="s.ac.error.tecla">Another program has the {0} key: use the Stream Deck button or change it in Settings.</sys:String>
     <sys:String x:Key="s.sd.fuente.nohay">There is no source «{0}».</sys:String>
+    <sys:String x:Key="s.sd.destino.nohay">There is no destination «{0}».</sys:String>
+    <sys:String x:Key="s.sd.destino.envivo">Destinations are changed before going live.</sys:String>
     <sys:String x:Key="s.sd.lut.sinimagen">«{0}» has no image: it cannot take a LUT.</sys:String>
     <sys:String x:Key="s.sd.lut.nohay">There is no LUT «{0}» among the included ones or the favorites.</sys:String>
     <sys:String x:Key="s.aj.ac.titulo">Other keys (none by default)</sys:String>

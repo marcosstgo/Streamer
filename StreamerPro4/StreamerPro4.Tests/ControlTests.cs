@@ -91,6 +91,7 @@ public class ControlProtocolTests
                 ControlProtocol.Commands.Volume => ",\"canal\":\"Micrófono\",\"paso_db\":-2.5",
                 ControlProtocol.Commands.SourceShow or ControlProtocol.Commands.SourceHide or ControlProtocol.Commands.SourceToggle => ",\"fuente\":\"Cámara\"",
                 ControlProtocol.Commands.Lut => ",\"fuente\":\"Cámara\",\"lut\":\"\"",
+                ControlProtocol.Commands.DestinationOn or ControlProtocol.Commands.DestinationOff or ControlProtocol.Commands.DestinationToggle => ",\"destino\":\"twitch\"",
                 _ => "",
             };
             var r = P($"{{\"id\":\"a1\",\"comando\":\"{c}\"{extra}}}", out var err);
@@ -151,6 +152,26 @@ public class ControlProtocolTests
         Assert.True(o.ContainsKey("mic_silenciado"));
         Assert.Null(o["mic_silenciado"]);
         Assert.False((bool)o["en_vivo"]!);
+    }
+
+    [Fact]
+    public void Replay_y_destinos()
+    {
+        foreach (var c in new[] { "replay.prender", "replay.apagar", "replay.alternar" })
+            Assert.NotNull(ControlProtocol.Parse($"{{\"comando\":\"{c}\"}}", out _));
+        foreach (var c in new[] { "destino.prender", "destino.apagar", "destino.alternar" })
+        {
+            Assert.Null(ControlProtocol.Parse($"{{\"comando\":\"{c}\"}}", out var e));
+            Assert.Equal("parametro", e!.Error);
+            Assert.Equal("twitch", ControlProtocol.Parse($"{{\"comando\":\"{c}\",\"destino\":\"twitch\"}}", out _)!.GetString("destino"));
+        }
+        var s = new ControlState(true, LiveStates.Idle, false, false, false, 0, null, Array.Empty<string>(), Array.Empty<ControlChannel>(), 0, 0, 0)
+        { Destinations = new[] { new ControlDestination("twitch", "Twitch", true), new ControlDestination("vertical", "Vertical", false) } };
+        var d = JsonNode.Parse(ControlProtocol.StateJson(s))!["destinos"]!.AsArray();
+        Assert.Equal(2, d.Count);
+        Assert.Equal("twitch", (string?)d[0]!["id"]);
+        Assert.True((bool)d[0]!["prendido"]!);
+        Assert.False((bool)d[1]!["prendido"]!);
     }
 
     [Fact]

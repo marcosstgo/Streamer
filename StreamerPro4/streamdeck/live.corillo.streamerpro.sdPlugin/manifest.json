@@ -140,24 +140,48 @@
 			]
 		},
 		{
-			"Name": "Clips sí / no",
+			"Name": "Replay",
 			"UUID": "live.corillo.streamerpro.clips",
 			"Icon": "imgs/acciones/clips/icono",
-			"Tooltip": "Prende o apaga los clips (el búfer de los últimos segundos) sin cortar la grabación.",
+			"Tooltip": "Prende o apaga el Replay: tiene listos los últimos segundos, también sin transmitir ni grabar.",
 			"Controllers": [
 				"Keypad"
 			],
 			"DisableAutomaticStates": true,
 			"States": [
 				{
-					"Name": "Apagados",
+					"Name": "Apagado",
 					"Image": "imgs/acciones/clips/tecla",
 					"TitleAlignment": "bottom",
 					"FontSize": 12
 				},
 				{
-					"Name": "Prendidos",
+					"Name": "Listo",
 					"Image": "imgs/acciones/clips/tecla-prendidos",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			]
+		},
+		{
+			"Name": "Destino",
+			"UUID": "live.corillo.streamerpro.destino",
+			"Icon": "imgs/acciones/destino/icono",
+			"Tooltip": "Prende o apaga un destino: Corillo, Twitch… o el vertical (antes de salir en vivo).",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Apagado",
+					"Image": "imgs/acciones/destino/tecla",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				},
+				{
+					"Name": "Prendido",
+					"Image": "imgs/acciones/destino/tecla-prendido",
 					"TitleAlignment": "bottom",
 					"FontSize": 12
 				}

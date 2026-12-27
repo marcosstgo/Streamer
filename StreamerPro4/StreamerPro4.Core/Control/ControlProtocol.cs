@@ -41,6 +41,10 @@ public static class ControlProtocol
         public const string MarkerAlias = "marker";
         public const string PauseOn = "grabar.pausar", PauseOff = "grabar.reanudar", PauseToggle = "grabar.pausa";
         public const string ClipsOn = "clips.prender", ClipsOff = "clips.apagar", ClipsToggle = "clips.alternar";
+        /// <summary>El botón REPLAY: el búfer corre aunque no se transmita ni se grabe (clips.* solo cambia el ajuste).</summary>
+        public const string ReplayOn = "replay.prender", ReplayOff = "replay.apagar", ReplayToggle = "replay.alternar";
+        /// <summary>El switch de un destino: <c>destino</c> (id de la plataforma, o «vertical»). En vivo no se tocan.</summary>
+        public const string DestinationOn = "destino.prender", DestinationOff = "destino.apagar", DestinationToggle = "destino.alternar";
         /// <summary>Mostrar u ocultar una fuente: <c>fuente</c> (id o nombre) y <c>escena</c> (opcional; si no, la que sale).</summary>
         public const string SourceShow = "fuente.mostrar", SourceHide = "fuente.ocultar", SourceToggle = "fuente.alternar";
         /// <summary>Foto del lienzo de programa (horizontal y vertical si hay) en PNG.</summary>
@@ -52,7 +56,7 @@ public static class ControlProtocol
         {
             State, LiveStart, LiveStop, RecordStart, RecordStop, RecordToggle, Clip, Scene, MicMute, MicUnmute, MicToggle, Volume,
             Marker, MarkerAlias, PauseOn, PauseOff, PauseToggle, ClipsOn, ClipsOff, ClipsToggle,
-            SourceShow, SourceHide, SourceToggle, Screenshot, Lut,
+            SourceShow, SourceHide, SourceToggle, Screenshot, Lut, ReplayOn, ReplayOff, ReplayToggle, DestinationOn, DestinationOff, DestinationToggle,
         };
     }
 
@@ -128,6 +132,9 @@ public static class ControlProtocol
                 if (string.IsNullOrWhiteSpace(req.GetString("fuente"))) { error = ControlReply.Fail(id, Errors.Param, "Falta «fuente» (id o nombre)."); return null; }
                 if (req.GetString("lut") == null) { error = ControlReply.Fail(id, Errors.Param, "Falta «lut» (el id de un LUT, o \"\" para quitarlo)."); return null; }
                 break;
+            case Commands.DestinationOn or Commands.DestinationOff or Commands.DestinationToggle:
+                if (string.IsNullOrWhiteSpace(req.GetString("destino"))) { error = ControlReply.Fail(id, Errors.Param, "Falta «destino» (la plataforma, o «vertical»)."); return null; }
+                break;
             case Commands.LiveStop:
                 if (obj["confirmacion"] is { } k && k.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«confirmacion» tiene que ser texto."); return null; }
                 break;
@@ -183,6 +190,7 @@ public static class ControlProtocol
             ["clips_prendidos"] = s.ClipsEnabled,
             ["fuentes"] = Sources(s.Sources),
             ["luts"] = Luts(s.Luts),
+            ["destinos"] = Destinations(s.Destinations),
         }.ToJsonString();
     }
 
@@ -191,6 +199,13 @@ public static class ControlProtocol
         var a = new JsonArray();
         foreach (var f in list ?? Array.Empty<ControlSource>())
             a.Add(new JsonObject { ["id"] = f.Id, ["nombre"] = f.Name, ["escena"] = f.Scene, ["visible"] = f.Visible, ["visual"] = f.Visual, ["lut"] = f.Lut });
+        return a;
+    }
+
+    static JsonArray Destinations(IReadOnlyList<ControlDestination>? list)
+    {
+        var a = new JsonArray();
+        foreach (var d in list ?? Array.Empty<ControlDestination>()) a.Add(new JsonObject { ["id"] = d.Id, ["nombre"] = d.Name, ["prendido"] = d.On });
         return a;
     }
 
@@ -294,6 +309,7 @@ public sealed record ControlState(
     public bool ClipsEnabled { get; init; }
     public IReadOnlyList<ControlSource>? Sources { get; init; }
     public IReadOnlyList<ControlLut>? Luts { get; init; }
+    public IReadOnlyList<ControlDestination>? Destinations { get; init; }
 }
 
 /// <summary>Una fuente de una escena, para el botón «Fuente» (visible) y «LUT» (visual = tiene imagen).</summary>
@@ -301,5 +317,11 @@ public sealed record ControlSource(string Id, string Name, string Scene, bool Vi
 
 /// <summary>Un LUT que se puede escoger desde la botonera (los incluidos y los favoritos de la galería).</summary>
 public sealed record ControlLut(string Id, string Name);
+
+/// <summary>Un destino con su switch: la plataforma (id) o «vertical».</summary>
+public sealed record ControlDestination(string Id, string Name, bool On)
+{
+    public const string Vertical = "vertical";
+}
 
 public sealed record ControlChannel(string Id, string Name, double? Db, bool Muted, bool IsMic);

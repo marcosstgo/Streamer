@@ -5,14 +5,17 @@ import { AccionSP4 } from "./base.js";
 type Ajustes = Record<string, never>;
 
 /**
- * CLIPS SÍ / NO: prende o apaga «Clips con tecla» (el búfer de los últimos segundos). Si ya se graba, el búfer se
- * prende o apaga sin cortar la grabación. «listos» = el búfer está corriendo (en vivo o grabando).
+ * REPLAY: lo mismo que el botón de SP4. Tiene listos los últimos segundos aunque no se transmita ni se grabe; si ya se
+ * graba, se prende o se apaga sin cortar la grabación. El UUID es el de «Clips sí / no»: las teclas puestas siguen igual.
  */
 @action({ UUID: "live.corillo.streamerpro.clips" })
 export class Clips extends AccionSP4<Ajustes> {
 	override async onKeyDown(ev: KeyDownEvent<Ajustes>): Promise<void> {
 		if (!sp4.conectado) return ev.action.showAlert();
-		await this.resultado(ev.action, await sp4.enviar("clips.alternar"));
+		let r = await sp4.enviar("replay.alternar");
+		// Un SP4 de antes no conoce «replay»: queda como «Clips sí / no».
+		if (!r.ok && r.error === "comando_desconocido") r = await sp4.enviar("clips.alternar");
+		await this.resultado(ev.action, r);
 		this.pintarTodas();
 	}
 
@@ -23,8 +26,7 @@ export class Clips extends AccionSP4<Ajustes> {
 			await a.setState(0);
 			return a.setTitle(this.textoSinConexion());
 		}
-		await a.setState(e.clips_prendidos ? 1 : 0);
-		if (!e.clips_prendidos) return a.setTitle("CLIPS\napagados");
-		return a.setTitle(e.clips ? "CLIPS\nlistos" : "CLIPS\nprendidos");
+		await a.setState(e.clips ? 1 : 0);
+		return a.setTitle(e.clips ? "REPLAY\nlisto" : "REPLAY\napagado");
 	}
 }

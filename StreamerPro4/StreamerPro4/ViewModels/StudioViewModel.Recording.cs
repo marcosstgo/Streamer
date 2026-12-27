@@ -99,16 +99,10 @@ public partial class StudioViewModel
     {
         if (Engine == null || EngineState != EngineState.Ready || _applyingRecord) return;
         if (ClipsOn) { await SetClipsEnabledAsync(false); return; }
-        if (Recording.MissingClipCanvas(Settings, Format) is { } missing)
-        {
-            Banner = missing == Recording.Vertical ? L.T("s.rec.falta.vertical") : L.T("s.rec.falta.horizontal");
-            AddActivity(Banner, "warn");
-            return;
-        }
         _replayArmed = true;
         if (!ClipsEnabled) await SetClipsEnabledAsync(true);
         else { _recFailed.RemoveWhere(f => f.Clips); await ApplyRecordPlanAsync(); }
-        AppLog.Info($"REPLAY {(ClipsOn ? "prendido" : "no arrancó")} ({Settings.ClipCanvas}, {Settings.ClipSeconds} s)");
+        AppLog.Info($"REPLAY {(ClipsOn ? "prendido" : "no arrancó")} ({Recording.ClipsFrom(Settings, Format)}, {Settings.ClipSeconds} s)");
     }
 
     /// <summary>

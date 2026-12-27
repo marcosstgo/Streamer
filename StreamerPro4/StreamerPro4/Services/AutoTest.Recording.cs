@@ -229,6 +229,26 @@ public sealed partial class AutoTest
             await Task.Delay(500);
             var left = (await Task.Run(_vm.Engine!.LiveEncoderNames)).Where(e => e.Contains("grabar")).ToList();
             if (_vm.ClipsOn || left.Count > 0 || _vm.ClipKeyActive != null) _failures.Add("replay: al apagarlo quedó algo prendido");
+            // El caso de Marcos: Replay en «Vertical» y formato «Horizontal» (y al revés): usa el lienzo que hay y el ajuste no cambia.
+            foreach (var (chosen, format, vertical) in new[] { (Recording.Vertical, OutputFormat.Horizontal, false), (Recording.Horizontal, OutputFormat.Vertical, true) })
+            {
+                _window.SelectFormat(format);
+                await Task.Delay(1000);
+                s.ClipCanvas = chosen;
+                _vm.Banner = null;
+                await _vm.ToggleReplayAsync();
+                var one = (await Task.Run(_vm.Engine!.LiveEncoderNames)).Where(e => e.Contains("grabar")).ToList();
+                await Task.Delay(7000);
+                int had = _vm.LastClipFiles.Count;
+                await _vm.SaveClipAsync();
+                for (int i = 0; i < 20 && _vm.LastClipFiles.Count == had; i++) await Task.Delay(250);
+                var files = _vm.LastClipFiles.Skip(had).Select(Path.GetFileName).ToList();
+                r[$"{chosen}_en_{format}"] = $"prendido {_vm.ClipsOn}, {string.Join(", ", one)}, clips {string.Join(", ", files)}, ajuste {s.ClipCanvas}, aviso «{_vm.Banner}»";
+                if (!_vm.ClipsOn || files.Count != 1 || files[0]!.Contains("ertical") != vertical || s.ClipCanvas != chosen || !string.IsNullOrEmpty(_vm.Banner))
+                    _failures.Add($"replay: {chosen} en {format}: {r[$"{chosen}_en_{format}"]}");
+                if (_vm.ClipsOn) await _vm.ToggleReplayAsync();
+                await Task.Delay(500);
+            }
         }
         catch (Exception ex) { AppLog.Error("Autotest replay", ex); _failures.Add("replay: excepción: " + ex.Message); }
         finally

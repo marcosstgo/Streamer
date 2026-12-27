@@ -114,7 +114,8 @@ public class RecordingTests
         Assert.False(live.ClipsHorizontal);
         Assert.False(live.RecordVertical); // clips sin grabación larga
         Assert.True(live.NeedsVertical);
-        Assert.False(Recording.Plan(s, OutputFormat.Horizontal, true, false).ClipsVertical);
+        // El formato no tiene vertical: los clips salen del que hay.
+        Assert.Equal(new RecordPlan(false, false, true, false), Recording.Plan(s, OutputFormat.Horizontal, true, false));
     }
 
     [Theory]
@@ -132,6 +133,25 @@ public class RecordingTests
         Assert.Equal(expected, S(x => x.ClipSeconds = given).ClipSeconds);
     }
 
+    [Theory]
+    [InlineData(Recording.Vertical, OutputFormat.Horizontal, Recording.Horizontal)]
+    [InlineData(Recording.Horizontal, OutputFormat.Vertical, Recording.Vertical)]
+    [InlineData(Recording.Both, OutputFormat.Horizontal, Recording.Horizontal)]
+    [InlineData(Recording.Both, OutputFormat.Vertical, Recording.Vertical)]
+    [InlineData(Recording.Vertical, OutputFormat.Both, Recording.Vertical)]
+    [InlineData(Recording.Horizontal, OutputFormat.Both, Recording.Horizontal)]
+    [InlineData(Recording.Both, OutputFormat.Both, Recording.Both)]
+    [InlineData(Recording.Off, OutputFormat.Horizontal, Recording.Off)]
+    [InlineData(Recording.Off, OutputFormat.Vertical, Recording.Off)]
+    public void Replay_UsaElLienzoQueHaya(string chosen, OutputFormat f, string from)
+    {
+        var s = S(x => x.ClipCanvas = chosen);
+        Assert.Equal(from, Recording.ClipsFrom(s, f));
+        Assert.Equal(new RecordPlan(false, false, from is Recording.Horizontal or Recording.Both, from is Recording.Vertical or Recording.Both),
+            Recording.Plan(s, f, false, false, replay: true));
+        Assert.Equal(chosen, s.ClipCanvas);
+    }
+
     [Fact]
     public void Replay_SinTransmitirNiGrabar_LosDosLienzos()
     {
@@ -141,8 +161,6 @@ public class RecordingTests
         Assert.Equal(new RecordPlan(false, false, true, false), Recording.Plan(s, OutputFormat.Horizontal, false, false, replay: true));
         // Con los clips apagados el botón no graba nada por su cuenta.
         Assert.Equal(RecordPlan.None, Recording.Plan(S(), OutputFormat.Both, false, false, replay: true));
-        Assert.Null(Recording.MissingClipCanvas(s, OutputFormat.Horizontal));
-        Assert.Equal(Recording.Vertical, Recording.MissingClipCanvas(S(x => x.ClipCanvas = Recording.Vertical), OutputFormat.Horizontal));
         Assert.Equal("90 s", Recording.LengthText(90));
         Assert.Equal("5 min", Recording.LengthText(300));
     }

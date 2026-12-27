@@ -118,16 +118,20 @@ public static class Recording
         bool recH = rec && h && what is Horizontal or Both;
         bool recV = (rec && v && what is Vertical or Both) || (live && v && VerticalRecordsOnly(s));
         bool session = live || recordButton || replay;
-        string clips = NormalizeClipCanvas(s.ClipCanvas);
+        string clips = ClipsFrom(s, f);
         return new RecordPlan(recH, recV, session && h && (clips is Horizontal or Both), session && v && (clips is Vertical or Both));
     }
 
-    /// <summary>El lienzo de los clips que este formato no tiene (REPLAY no guardaría nada); con «los dos» basta uno.</summary>
-    public static string? MissingClipCanvas(AppSettings s, OutputFormat f) => NormalizeClipCanvas(s.ClipCanvas) switch
+    /// <summary>
+    /// De dónde salen los clips con este formato: el lienzo escogido y, si el formato no lo tiene, el que haya en pantalla
+    /// (el replay nunca se niega por eso). El ajuste no cambia: al volver a «Horizontal + Vertical» sale lo escogido.
+    /// </summary>
+    public static string ClipsFrom(AppSettings s, OutputFormat f) => NormalizeClipCanvas(s.ClipCanvas) switch
     {
-        Vertical when !f.HasVertical() => Vertical,
-        Horizontal when !f.HasHorizontal() => Horizontal,
-        _ => null,
+        Off => Off,
+        _ when !f.HasVertical() => Horizontal,
+        _ when !f.HasHorizontal() => Vertical,
+        var c => c,
     };
 
     /// <summary>Lo que se pidió grabar y este formato no tiene (para avisarlo): «vertical» en «Horizontal», etc.</summary>

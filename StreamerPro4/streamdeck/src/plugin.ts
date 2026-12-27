@@ -4,6 +4,7 @@
  */
 import streamDeck from "@elgato/streamdeck";
 import { Clip } from "./acciones/clip.js";
+import { Destino } from "./acciones/destino.js";
 import { Escena } from "./acciones/escena.js";
 import { Grabar } from "./acciones/grabar.js";
 import { Captura } from "./acciones/captura.js";
@@ -26,6 +27,7 @@ streamDeck.actions.registerAction(new Clip());
 streamDeck.actions.registerAction(new Marcador());
 streamDeck.actions.registerAction(new Pausa());
 streamDeck.actions.registerAction(new Clips());
+streamDeck.actions.registerAction(new Destino());
 streamDeck.actions.registerAction(new Fuente());
 streamDeck.actions.registerAction(new Captura());
 streamDeck.actions.registerAction(new LutAccion());

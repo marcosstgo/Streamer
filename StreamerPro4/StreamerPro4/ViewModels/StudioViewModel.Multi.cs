@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using StreamerPro4.Core;
+using StreamerPro4.Core.Control;
 using StreamerPro4.Obs;
 using StreamerPro4.Services;
 
@@ -130,6 +131,15 @@ public partial class StudioViewModel
             }
             RaiseVerticalTexts();
         }
+    }
+
+    /// <summary>Los destinos con su switch, para la botonera (los del horizontal en el orden de Ajustes, y el vertical).</summary>
+    public IReadOnlyList<ControlDestination> ControlDestinations()
+    {
+        var list = new List<ControlDestination> { new(Settings.Platform!, DestName(new ExtraDestination { Platform = Settings.Platform! }), Settings.PlatformEnabled) };
+        list.AddRange(Settings.ExtraDestinations.Select(d => new ControlDestination(d.Platform, DestName(d), d.Enabled)));
+        if (VerticalHasSwitch) list.Add(new(ControlDestination.Vertical, "Vertical", Settings.VerticalEnabled));
+        return list;
     }
 
     string ExtraKey(string platformId)

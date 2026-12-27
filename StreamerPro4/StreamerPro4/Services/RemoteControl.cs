@@ -131,6 +131,7 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             ClipsEnabled = _vm.ClipsEnabled,
             Sources = _vm.ControlSources(),
             Luts = _vm.ControlLuts(),
+            Destinations = _vm.ControlDestinations(),
         };
     }
 
@@ -174,6 +175,12 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             case ControlProtocol.Commands.ClipsOn: return await ClipsAsync(id, true);
             case ControlProtocol.Commands.ClipsOff: return await ClipsAsync(id, false);
             case ControlProtocol.Commands.ClipsToggle: return await ClipsAsync(id, !_vm.ClipsEnabled);
+            case ControlProtocol.Commands.ReplayOn: return await ReplayAsync(id, true);
+            case ControlProtocol.Commands.ReplayOff: return await ReplayAsync(id, false);
+            case ControlProtocol.Commands.ReplayToggle: return await ReplayAsync(id, !_vm.ClipsOn);
+            case ControlProtocol.Commands.DestinationOn: return Destination(id, r, _ => true);
+            case ControlProtocol.Commands.DestinationOff: return Destination(id, r, _ => false);
+            case ControlProtocol.Commands.DestinationToggle: return Destination(id, r, d => !d.On);
             case ControlProtocol.Commands.SourceShow: return Source(id, r, _ => true);
             case ControlProtocol.Commands.SourceHide: return Source(id, r, _ => false);
             case ControlProtocol.Commands.SourceToggle: return Source(id, r, s => !s.Visible);
@@ -266,6 +273,30 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
         if (_vm.ClipsEnabled == on) return ControlReply.Success(id, new JsonObject { ["ya"] = true, ["clips_prendidos"] = on });
         if (!await _vm.SetClipsEnabledAsync(on)) return ControlReply.Fail(id, ControlProtocol.Errors.Busy, L.T("s.ac.clips.ocupado"));
         return ControlReply.Success(id, new JsonObject { ["clips_prendidos"] = _vm.ClipsEnabled, ["clips"] = _vm.ClipsOn });
+    }
+
+    /// <summary>REPLAY: lo mismo que el botón. Apagarlo sin que corra apaga el ajuste (tampoco habrá clips en el próximo directo).</summary>
+    async Task<ControlReply> ReplayAsync(JsonNode? id, bool on)
+    {
+        if (_vm.ClipsOn == on && (on || !_vm.ClipsEnabled)) return ControlReply.Success(id, new JsonObject { ["ya"] = true, ["clips"] = on });
+        if (!on) { if (!await _vm.SetClipsEnabledAsync(false)) return ControlReply.Fail(id, ControlProtocol.Errors.Busy, L.T("s.ac.clips.ocupado")); }
+        else await _vm.ToggleReplayAsync();
+        if (_vm.ClipsOn != on) return ControlReply.Fail(id, ControlProtocol.Errors.Failed, _vm.Banner ?? L.T("s.ac.clips.ocupado"));
+        return ControlReply.Success(id, new JsonObject { ["clips"] = _vm.ClipsOn });
+    }
+
+    /// <summary>El switch de un destino (tarjeta de Transmisión). En vivo no se toca, igual que en la app.</summary>
+    ControlReply Destination(JsonNode? id, ControlRequest r, Func<ControlDestination, bool> want)
+    {
+        string name = r.GetString("destino")!.Trim();
+        var all = _vm.ControlDestinations();
+        var d = all.FirstOrDefault(x => string.Equals(x.Id, name, StringComparison.OrdinalIgnoreCase))
+             ?? all.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.CurrentCultureIgnoreCase));
+        if (d == null) return ControlReply.Fail(id, ControlProtocol.Errors.NotFound, L.F("s.sd.destino.nohay", name));
+        if (!_vm.CanSwitchDestinations) return ControlReply.Fail(id, ControlProtocol.Errors.Busy, L.T("s.sd.destino.envivo"));
+        bool on = want(d);
+        if (d.Id == ControlDestination.Vertical) _vm.VerticalOn = on; else _vm.SetDestinationOn(d.Id, on);
+        return ControlReply.Success(id, new JsonObject { ["destino"] = d.Id, ["nombre"] = d.Name, ["prendido"] = on });
     }
 
     ControlReply Source(JsonNode? id, ControlRequest r, Func<SourceVM, bool> visible)
