@@ -10,7 +10,10 @@ public sealed class DestinationRow : ObservableObject
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
+    /// <summary>La que hace de principal en esta salida (pone el codificador).</summary>
     public bool IsMain { get; init; }
+    /// <summary>Su switch.</summary>
+    public bool On { get; init; } = true;
 
     DestinationState _state = DestinationState.Off;
     public DestinationState State
@@ -35,7 +38,7 @@ public sealed class DestinationRow : ObservableObject
         DestinationState.Live => L.T("s.multi.envivo"),
         DestinationState.Reconnecting => L.T("s.multi.reconectando"),
         DestinationState.Failed => string.IsNullOrWhiteSpace(Detail) ? L.T("s.multi.caido") : L.F("s.multi.caido.por", Detail),
-        _ => L.T("s.multi.listo"),
+        _ => L.T(On ? "s.multi.listo" : "s.multi.apagado"),
     };
     /// <summary>live, warn, error u off: el color del punto.</summary>
     public string Kind => State switch
@@ -87,7 +90,53 @@ public partial class StudioViewModel
     public ObservableCollection<DestinationRow> DestinationRows { get; } = new();
 
     /// <summary>Hay destinos extra para el horizontal (en Ajustes) y el formato tiene horizontal.</summary>
-    public bool HasExtraDestinations => Settings.ExtraDestinations.Count > 0 && Format.HasHorizontal();
+    public bool HasExtraDestinations => (Settings.ExtraDestinations.Count > 0 || !Settings.PlatformEnabled) && Format.HasHorizontal();
+
+    /// <summary>La que hace de principal con los switches como están (null = todo apagado).</summary>
+    public AppSettings? HorizontalMain => MultiDestinations.Live(Settings)?.Main;
+
+    /// <summary>Los switches se tocan sin estar en vivo.</summary>
+    public bool CanSwitchDestinations => LiveState == LiveState.Idle;
+
+    /// <summary>El switch de un destino del horizontal (tarjeta de Transmisión). La clave y lo demás se quedan.</summary>
+    public void SetDestinationOn(string platformId, bool on)
+    {
+        if (CanSwitchDestinations)
+        {
+            if (platformId == Settings.Platform) Settings.PlatformEnabled = on;
+            else if (Settings.ExtraDestinations.FirstOrDefault(d => d.Platform == platformId) is { } d) d.Enabled = on;
+            Store.SaveSettings(Settings);
+            Banner = null;
+            AppLog.Info($"Destino {platformId}: {(on ? "prendido" : "apagado")}");
+        }
+        RaiseSettingsTexts();
+        RaiseMultiTexts();
+    }
+
+    /// <summary>El vertical tiene un sitio a donde transmitir (con «solo grabar» no hay nada que apagar).</summary>
+    public bool VerticalHasSwitch => !Recording.VerticalRecordsOnly(Settings);
+
+    public bool VerticalOn
+    {
+        get => Settings.VerticalEnabled;
+        set
+        {
+            if (CanSwitchDestinations && value != Settings.VerticalEnabled)
+            {
+                Settings.VerticalEnabled = value;
+                Store.SaveSettings(Settings);
+                Banner = null;
+                AppLog.Info($"Destino del vertical: {(value ? "prendido" : "apagado")}");
+            }
+            RaiseVerticalTexts();
+        }
+    }
+
+    string ExtraKey(string platformId)
+    {
+        if (KeyOverrideExtras != null && KeyOverrideExtras.TryGetValue(platformId, out var k)) return k;
+        return OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(platformId)) : "";
+    }
 
     string _uploadText = "";
     /// <summary>«Subida total 12.3 Mbps» mientras salen varios destinos.</summary>
@@ -109,10 +158,15 @@ public partial class StudioViewModel
         DestinationRows.Clear();
         _mainRow = null;
         if (!HasExtraDestinations) return;
-        _mainRow = new DestinationRow { Id = "main", Name = PlatformText, IsMain = true };
-        DestinationRows.Add(_mainRow);
-        foreach (var d in Settings.ExtraDestinations)
-            DestinationRows.Add(new DestinationRow { Id = d.Platform, Name = DestName(d) });
+        // En el orden de Ajustes, también las apagadas (con su switch).
+        string? main = HorizontalMain?.Platform;
+        var all = Settings.ExtraDestinations.Prepend(new ExtraDestination { Platform = Settings.Platform!, Enabled = Settings.PlatformEnabled });
+        foreach (var d in all)
+        {
+            var row = new DestinationRow { Id = d.Platform, Name = DestName(d), IsMain = d.Enabled && d.Platform == main, On = d.Enabled };
+            if (row.IsMain) _mainRow = row;
+            DestinationRows.Add(row);
+        }
     }
 
     static string DestName(ExtraDestination d) => d.Platform == Platforms.Custom ? L.T("s.destino.personalizado") : MultiDestinations.Name(d);
@@ -125,12 +179,11 @@ public partial class StudioViewModel
     {
         error = null;
         _pendingExtras.Clear();
-        if (!HasExtraDestinations || main.Canvas != null) return true;
+        if (main.Canvas != null || !Format.HasHorizontal() || MultiDestinations.Live(Settings) is not { } plan) return true;
         int i = 2;
-        foreach (var d in Settings.ExtraDestinations)
+        foreach (var d in plan.Extras)
         {
-            string key = OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(d.Platform)) : "";
-            if (KeyOverrideExtras != null && KeyOverrideExtras.TryGetValue(d.Platform, out var k)) key = k;
+            string key = ExtraKey(d.Platform);
             string? missing = MultiDestinations.Missing(d, key.Length > 0);
             if (missing != null)
             {

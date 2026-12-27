@@ -380,6 +380,14 @@
     <sys:String x:Key="s.multi.reconectando">Reconectando · los demás siguen</sys:String>
     <sys:String x:Key="s.multi.caido">No conectó</sys:String>
     <sys:String x:Key="s.multi.caido.por">Se cayó: {0}</sys:String>
+    <sys:String x:Key="s.multi.apagado">Apagado</sys:String>
+    <sys:String x:Key="s.multi.ninguno">Ningún destino prendido</sys:String>
+    <sys:String x:Key="s.multi.switch">Prendido: sale por aquí. Apagado: no sale, y su clave se queda guardada.</sys:String>
+    <sys:String x:Key="s.multi.todoapagado">Todos los destinos están apagados. Prende uno para salir en vivo.</sys:String>
+    <sys:String x:Key="s.multi.todoapagado.ambos">Todos los destinos del horizontal están apagados. Prende uno, o usa el formato «Vertical» para salir solo por ahí.</sys:String>
+    <sys:String x:Key="s.multi.vapagado">El destino del vertical está apagado. Préndelo en Transmisión para salir en vivo.</sys:String>
+    <sys:String x:Key="s.aj.saliraqui">Salir por aquí</sys:String>
+    <sys:String x:Key="s.aj.v.salir">Transmitir el vertical</sys:String>
     <sys:String x:Key="s.multi.listo">Listo</sys:String>
     <sys:String x:Key="s.multi.subida">Subida total {0} Mbps</sys:String>
     <sys:String x:Key="s.multi.reintentar">Reintentar</sys:String>

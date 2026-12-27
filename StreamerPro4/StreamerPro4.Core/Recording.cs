@@ -101,7 +101,7 @@ public static class Recording
     public static bool VerticalRecordsOnly(AppSettings s) => VerticalDestinations.Get(s.VerticalPlatform).Id == VerticalDestinations.Record;
 
     /// <summary>El vertical sale a una plataforma con este formato.</summary>
-    public static bool StreamsVertical(AppSettings s, OutputFormat f) => f.HasVertical() && !VerticalRecordsOnly(s);
+    public static bool StreamsVertical(AppSettings s, OutputFormat f) => f.HasVertical() && !VerticalRecordsOnly(s) && s.VerticalEnabled;
 
     /// <summary>
     /// Qué se graba. Solo se graba un lienzo que existe en el formato (en «Horizontal» no hay vertical: costo cero).

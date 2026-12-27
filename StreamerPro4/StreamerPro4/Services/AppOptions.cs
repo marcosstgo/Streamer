@@ -36,6 +36,8 @@ public sealed class AppOptions
     public string? RealGame { get; private set; }
     /// <summary>--solo-vertical (con --autotest): el lienzo vertical, el cuadro a mano y el mapa del juego, sin transmitir ni pedir clave.</summary>
     public bool VerticalOnly { get; private set; }
+    /// <summary>Solo pruebas: nada más los switches de los destinos.</summary>
+    public bool DestinationsOnly { get; set; }
     /// <summary>Solo pruebas: nada más en qué formato sale cada fuente y el orden.</summary>
     public bool SourcesOnly { get; set; }
     /// <summary>Solo pruebas: nada más REPLAY.</summary>
@@ -97,6 +99,7 @@ public sealed class AppOptions
                 case "--capas": o.OverlayDir = Next(ref i); break;
                 case "--juego-real": o.RealGame = Next(ref i); break;
                 case "--solo-vertical": o.VerticalOnly = true; break;
+                case "--solo-destinos": o.VerticalOnly = o.DestinationsOnly = true; break;
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
                 case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;

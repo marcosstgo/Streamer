@@ -248,6 +248,11 @@ public partial class MainWindow
     async void ReintentarVertical_Click(object sender, RoutedEventArgs e) => await _vm.RetryVerticalAsync();
 
     /// <summary>«Reintentar» de un destino caído (varias plataformas a la vez).</summary>
+    void DestinoOn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Primitives.ToggleButton { DataContext: ViewModels.DestinationRow row } b) _vm.SetDestinationOn(row.Id, b.IsChecked == true);
+    }
+
     void ReintentarDestino_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ViewModels.DestinationRow row) _vm.RetryDestination(row);

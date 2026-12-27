@@ -13,7 +13,10 @@ public sealed class ExtraDestination
     /// <summary>Canal (Corillo y Personalizado arman «canal?secret=clave»).</summary>
     public string? Channel { get; set; }
 
-    public ExtraDestination Clone() => new() { Platform = Platform, Server = Server, Channel = Channel };
+    /// <summary>Su switch: apagado no sale, pero se queda en la lista con su clave.</summary>
+    public bool Enabled { get; set; } = true;
+
+    public ExtraDestination Clone() => new() { Platform = Platform, Server = Server, Channel = Channel, Enabled = Enabled };
 }
 
 /// <summary>Cómo va un destino en vivo (la tarjeta de cada uno en Transmisión).</summary>
@@ -68,10 +71,24 @@ public static class MultiDestinations
                 // Corillo solo acepta servidores de corillo.live (y el RTMP de siempre pasa a RTMPS).
                 Server = p.Id == Platforms.Corillo && server != null ? StreamTarget.UpgradeCorillo(server) : server,
                 Channel = p.UsesChannel ? channel : null,
+                Enabled = d.Enabled,
             });
             if (result.Count == MaxExtras) break;
         }
         return result;
+    }
+
+    /// <summary>
+    /// A dónde sale el horizontal con los switches como están: la que hace de principal (la de arriba si está prendida; si no, la
+    /// primera prendida de la lista, que pone el codificador) y las demás. null = todo apagado: no se sale.
+    /// </summary>
+    public static (AppSettings Main, List<ExtraDestination> Extras)? Live(AppSettings s)
+    {
+        var on = s.ExtraDestinations.Where(d => d.Enabled).ToList();
+        if (s.PlatformEnabled) return (new AppSettings { Platform = s.Platform, ServerUrl = s.ServerUrl, Channel = s.Channel }, on);
+        if (on.Count == 0) return null;
+        var (server, channel) = Resolve(on[0]);
+        return (new AppSettings { Platform = on[0].Platform, ServerUrl = server, Channel = channel }, on.Skip(1).ToList());
     }
 
     /// <summary>Servidor y canal de un destino extra (las mismas reglas que la principal: <see cref="Platforms.ServerFor"/>).</summary>

@@ -16,6 +16,8 @@ public sealed class AppSettings
     /// (corillo.live → Corillo; otro → Personalizado), así todo sigue saliendo igual que antes.
     /// </summary>
     public string? Platform { get; set; }
+    /// <summary>El switch de la plataforma de arriba: apagada no sale (su clave se queda). Falta en ajustes viejos = prendida.</summary>
+    public bool PlatformEnabled { get; set; } = true;
     public string ServerUrl { get; set; } = CorilloServer;
     public string Channel { get; set; } = "";
     /// <summary>
@@ -77,6 +79,8 @@ public sealed class AppSettings
     public string Format { get; set; } = OutputFormats.Horizontal;
     /// <summary>Destino del vertical (<see cref="VerticalDestinations"/>): uno a la vez. De fábrica, Corillo (el canal con «_v»).</summary>
     public string VerticalPlatform { get; set; } = VerticalDestinations.Corillo;
+    /// <summary>El switch del destino vertical: apagado, el vertical no se transmite (se puede grabar igual).</summary>
+    public bool VerticalEnabled { get; set; } = true;
     /// <summary>Servidor pegado por destino (TikTok y Personalizado), para no tener que pegarlo otra vez.</summary>
     public Dictionary<string, string> VerticalServers { get; set; } = new();
     /// <summary>Bitrate del vertical (1080×1920): 4500 kbps de fábrica (lo que piden TikTok y Corillo).</summary>
@@ -152,6 +156,7 @@ public sealed class AppSettings
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(ClipHotkey), nameof(RecordFolder),
         nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),
         nameof(MarkerHotkey), nameof(ActionHotkeys), nameof(ExtraDestinations),
+        nameof(PlatformEnabled), nameof(VerticalEnabled),
     };
 
     /// <summary>Lo que se cambia fuera de Ajustes (vista previa, formato, galería de LUTs, colores de borde, consejos, ventana).</summary>

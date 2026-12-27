@@ -76,6 +76,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (value == LiveState.Idle) UpdateMarkers();
             Raise(nameof(IsLive)); Raise(nameof(IsBusy)); Raise(nameof(CanEditVideo)); Raise(nameof(StatusText)); Raise(nameof(LiveButtonText));
             Raise(nameof(HorizontalIsLive)); Raise(nameof(VerticalIsLive)); Raise(nameof(VerticalStatusText)); Raise(nameof(VerticalCanRetry));
+            Raise(nameof(CanSwitchDestinations));
         }
     }
     public bool IsLive => LiveState is LiveState.Live or LiveState.Reconnecting;
@@ -124,11 +125,17 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     /// <summary>Dirección completa sin la clave («rtmp://media.corillo.live/live/marcos»): registro y tooltip.</summary>
     public string DestinationText
     {
-        get { var (server, channel) = Platforms.Resolve(Settings); return StreamTarget.Describe(server, channel); }
+        get
+        {
+            if (HorizontalMain is not { } m) return L.T("s.multi.ninguno");
+            var (server, channel) = Platforms.Resolve(m);
+            return StreamTarget.Describe(server, channel);
+        }
     }
     /// <summary>Lo que cabe en la tarjeta: el canal en Corillo («katatonia»), el servidor corto en las demás.</summary>
-    public string DestinationShort => Platforms.ShortText(Settings);
-    public string PlatformText => Platforms.Get(Settings.Platform) is { } p && p.Id != Platforms.Custom ? p.Name : L.T("s.destino.personalizado");
+    public string DestinationShort => HorizontalMain is { } m ? Platforms.ShortText(m) : L.T("s.multi.ninguno");
+    public string PlatformText => HorizontalMain is not { } m ? L.T("s.multi.apagado")
+        : Platforms.Get(m.Platform) is { } p && p.Id != Platforms.Custom ? p.Name : L.T("s.destino.personalizado");
     public string CanvasText => $"{Settings.Width}×{Settings.Height}  ·  {Settings.Fps} fps  ·  {Settings.BitrateKbps} kbps";
     public string EngineText => EngineState switch
     {
@@ -801,8 +808,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     // ================================================================ ajustes
 
-    /// <summary>La clave de la plataforma escogida (nunca la de otra).</summary>
-    public string CurrentKey() => KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(Settings.Platform)) : "");
+    /// <summary>La clave de la plataforma que hace de principal (nunca la de otra).</summary>
+    public string CurrentKey() => HorizontalMain is { } m && m.Platform != Settings.Platform ? ExtraKey(m.Platform!) : KeyOverride ?? (OperatingSystem.IsWindows() ? SecretProtector.Unprotect(Settings.GetProtectedKey(Settings.Platform)) : "");
 
     /// <summary>Guarda los ajustes nuevos. Si cambió el lienzo o los fps, reinicia el video de libobs y reajusta las fuentes.</summary>
     public void ApplySettings(AppSettings updated, string? newKey, string? newVerticalKey = null, IReadOnlyDictionary<string, string>? newExtraKeys = null)
@@ -867,7 +874,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         ApplyClipKeySettings();
         ApplyActionKeySettings();
         SettingsApplied?.Invoke();
-        AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}; destinos extra: {(Settings.ExtraDestinations.Count == 0 ? "ninguno" : string.Join(", ", Settings.ExtraDestinations.Select(d => d.Platform)))}");
+        AppLog.Info($"Ajustes guardados: vertical a {Settings.VerticalPlatform} ({VerticalDestinationText}) {Settings.VerticalBitrateKbps} kbps, clave del vertical {(Settings.GetVerticalProtectedKey().Length > 0 ? "sí (cifrada)" : "no")}; plataforma {Settings.Platform}, {Settings.Width}x{Settings.Height}@{Settings.Fps}, {Settings.BitrateKbps} kbps, codificador {Settings.Encoder}, destino {DestinationText}, clave de {Settings.Platform} {(Settings.HasKey(Settings.Platform) ? "sí (cifrada)" : "no")}, plataformas con clave: {string.Join(", ", Settings.ProtectedKeys.Keys.OrderBy(k => k))}; destinos extra: {(Settings.ExtraDestinations.Count == 0 ? "ninguno" : string.Join(", ", Settings.ExtraDestinations.Select(d => d.Platform + (d.Enabled ? "" : " (apagado)"))))}{(Settings.PlatformEnabled ? "" : "; la de arriba apagada")}{(Settings.VerticalEnabled ? "" : "; vertical apagado")}");
     }
 
     void RaiseSettingsTexts()
@@ -907,6 +914,12 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             AddActivity(Banner, "warn");
             return false;
         }
+        if (Format == OutputFormat.Vertical && !Settings.VerticalEnabled)
+        {
+            Banner = L.T("s.multi.vapagado");
+            AddActivity(Banner, "warn");
+            return false;
+        }
         if (Format.HasVertical() && _vCanvas == null && !ApplyFormat()) return false;
         if (Recording.StreamsVertical(Settings, Format))
         {
@@ -920,10 +933,18 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             }
         }
         if (Format == OutputFormat.Vertical) return await StartPrimaryAsync(vreq!, VerticalDestinationText, null);
+        // Los switches: lo apagado no sale. Con todo apagado no se transmite nada (nunca se prende algo por su cuenta).
+        if (HorizontalMain is not { } main)
+        {
+            Banner = L.T(Format == OutputFormat.Both ? "s.multi.todoapagado.ambos" : "s.multi.todoapagado");
+            AddActivity(Banner, "warn");
+            AppLog.Warn("No se sale en vivo: todos los destinos del horizontal están apagados");
+            return false;
+        }
         string key = CurrentKey();
-        var (target, channel) = Platforms.Resolve(Settings);
+        var (target, channel) = Platforms.Resolve(main);
         if (!StreamTarget.IsValidServer(target)) { Banner = L.T("s.error.servidor"); return false; }
-        var platform = Platforms.Get(Settings.Platform) ?? Platforms.Detect(Settings.ServerUrl);
+        var platform = Platforms.Get(main.Platform) ?? Platforms.Detect(main.ServerUrl);
         if (platform.Id == Platforms.Corillo && string.IsNullOrWhiteSpace(channel)) { Banner = L.T("s.error.faltaclave"); return false; }
         // Sin clave para esta plataforma no se sale (nunca se usa la de otra). Personalizado con canal puede no llevarla.
         if (string.IsNullOrWhiteSpace(key) && !(platform.Id == Platforms.Custom && !string.IsNullOrWhiteSpace(channel)))

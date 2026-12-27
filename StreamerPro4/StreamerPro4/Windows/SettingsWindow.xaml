@@ -47,7 +47,10 @@
             <!-- Destino -->
             <Border Style="{StaticResource Tarjeta}" Padding="18,16">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource s.aj.destino}" Style="{StaticResource T.Seccion}" Margin="0,0,0,14"/>
+                    <Grid Margin="0,0,0,14">
+                        <TextBlock Text="{DynamicResource s.aj.destino}" Style="{StaticResource T.Seccion}" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="PrincipalOn" Style="{StaticResource Interruptor}" Content="{DynamicResource s.aj.saliraqui}" HorizontalAlignment="Right" Click="PrincipalOn_Click"/>
+                    </Grid>
                     <TextBlock Text="{DynamicResource s.aj.plataforma}" Style="{StaticResource Etiqueta}"/>
                     <ComboBox x:Name="Plataforma" SelectionChanged="Plataforma_Changed">
                         <ComboBox.ItemTemplate>
@@ -100,6 +103,7 @@
                     </Grid>
                     <TextBlock Text="{DynamicResource s.aj.multi.sub}" Style="{StaticResource Ayuda}" Margin="0,0,0,10"/>
                     <StackPanel x:Name="ListaDestinos"/>
+                    <TextBlock x:Name="AvisoTodoApagado" Text="{DynamicResource s.multi.todoapagado}" Style="{StaticResource Ayuda}" Foreground="{StaticResource B.Aviso}" Visibility="Collapsed"/>
                     <Button x:Name="AgregarDestino" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.aj.multi.agregar}" Padding="14,6" HorizontalAlignment="Left" Margin="0,4,0,0" Click="AgregarDestino_Click"/>
                     <TextBlock x:Name="MaxDestinos" Text="{DynamicResource s.aj.multi.max}" Style="{StaticResource Ayuda}" Visibility="Collapsed"/>
                     <Border x:Name="PanelNuevoDestino" Visibility="Collapsed" Background="#0F131C" CornerRadius="10" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="14,12" Margin="0,8,0,0">
@@ -202,7 +206,8 @@
                         </StackPanel>
                         <TextBlock x:Name="VFormatoActual" Style="{StaticResource T.Tenue}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="{DynamicResource s.aj.v.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <TextBlock Text="{DynamicResource s.aj.v.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <CheckBox x:Name="VerticalOn" Style="{StaticResource Interruptor}" Content="{DynamicResource s.aj.v.salir}" Margin="0,0,0,14"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>

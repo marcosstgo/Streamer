@@ -3,6 +3,8 @@
 ## Sin publicar (Streamer Pro 4)
 
 ### Nuevo
+- **Un switch por destino**: apaga Corillo, Twitch o el vertical sin borrarlo ni volver a poner la clave, desde la tarjeta de
+  Transmisión o en Ajustes. Lo apagado no sale; con todo apagado, la app no sale en vivo y lo dice.
 - **Escoge dónde sale cada fuente**: con «Horizontal + Vertical», al agregarla escoges «Los dos», «Solo horizontal» o «Solo
   vertical», y en la lista cada una tiene dos iconitos para prenderla o apagarla en cada formato. El sonido no cambia: es
   uno solo para los dos. Lo grande ya no entra escondido en el vertical: entra chico, abajo.

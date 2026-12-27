@@ -31,8 +31,9 @@ public partial class MainWindow
         }
         if (ask.ShowDialog() != true) return false;
 
-        var platform = Platforms.Get(s.Platform) ?? Platforms.Detect(s.ServerUrl);
-        var (server, channel) = Platforms.Resolve(s);
+        var main = _vm.HorizontalMain ?? s;
+        var platform = Platforms.Get(main.Platform) ?? Platforms.Detect(main.ServerUrl);
+        var (server, channel) = Platforms.Resolve(main);
         var w = new ConnectionTestWindow(_vm, platform, server, channel, _vm.CurrentKey(), s.BitrateKbps) { Owner = this };
         if (w.ShowDialog() == true && w.RecommendedKbps is int rec)
         {

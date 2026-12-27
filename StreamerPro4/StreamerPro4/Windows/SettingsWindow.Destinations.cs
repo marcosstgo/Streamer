@@ -22,6 +22,8 @@ public partial class SettingsWindow
         _extras = _vm.Settings.ExtraDestinations.Select(d => d.Clone()).ToList();
         bool idle = _vm.LiveState == ViewModels.LiveState.Idle;
         SeccionDestinos.IsEnabled = idle;
+        PrincipalOn.IsChecked = _vm.Settings.PlatformEnabled;
+        PrincipalOn.IsEnabled = idle;
         AvisoDestinosVivo.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
         Bitrate.TextChanged += (_, _) => RefreshDestinations();
         RefreshDestinations();
@@ -49,6 +51,7 @@ public partial class SettingsWindow
             var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var card = new Border
             {
                 Background = (Brush)FindResource("B.Elevado"), CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8),
@@ -63,14 +66,23 @@ public partial class SettingsWindow
                 Foreground = key ? (Brush)FindResource("B.Texto3") : (Brush)FindResource("B.Aviso"),
             });
             card.Child = text;
+            card.Opacity = d.Enabled ? 1 : 0.5;
             row.Children.Add(card);
+            var sw = new CheckBox
+            {
+                Style = (Style)FindResource("Interruptor"), IsChecked = d.Enabled, ToolTip = L.T("s.multi.switch"),
+                Margin = new Thickness(10, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center,
+            };
+            sw.Click += (_, _) => { d.Enabled = sw.IsChecked == true; RefreshDestinations(); };
+            Grid.SetColumn(sw, 1);
+            row.Children.Add(sw);
             var quitar = new Button
             {
                 Content = L.T("s.aj.multi.quitar"), Style = (Style)FindResource("BotonSecundario"), Padding = new Thickness(12, 5, 12, 5),
                 Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Tag = d.Platform,
             };
             quitar.Click += QuitarDestino_Click;
-            Grid.SetColumn(quitar, 1);
+            Grid.SetColumn(quitar, 2);
             row.Children.Add(quitar);
             ListaDestinos.Children.Add(row);
         }
@@ -79,15 +91,18 @@ public partial class SettingsWindow
         AgregarDestino.Visibility = full || PanelNuevoDestino.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         MaxDestinos.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
 
-        int n = 1 + _extras.Count;
+        var on = _extras.Where(d => d.Enabled).ToList();
+        bool mainOn = PrincipalOn.IsChecked == true;
+        int n = (mainOn ? 1 : 0) + on.Count;
+        AvisoTodoApagado.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
         int.TryParse(Bitrate.Text.Trim(), out int kbps);
-        if (_extras.Count > 0 && kbps > 0)
+        if (n > 1 && kbps > 0)
         {
             double mbps = MultiDestinations.UploadKbps(kbps, _vm.Settings.AudioBitrateKbps, n) / 1000.0;
             AvisoSubida.Text = L.F("s.aj.multi.subida", n, kbps, mbps.ToString("0.0", CultureInfo.InvariantCulture));
             AvisoSubida.Visibility = Visibility.Visible;
             // El bitrate es uno para todos: se avisa si pasa del que recomienda algún destino (Twitch pide hasta 6000).
-            var strict = _extras.Select(d => Platforms.Get(d.Platform)).Append(Platforms.Get(main))
+            var strict = on.Select(d => Platforms.Get(d.Platform)).Append(mainOn ? Platforms.Get(main) : null)
                 .Where(p => p is { MaxKbps: > 0 } && kbps > p.MaxKbps).OrderBy(p => p!.MaxKbps).FirstOrDefault();
             AvisoBitrateMulti.Text = strict == null ? "" : L.F("s.aj.multi.bitrate", strict.Name, strict.MaxKbps, kbps);
             AvisoBitrateMulti.Visibility = strict == null ? Visibility.Collapsed : Visibility.Visible;
@@ -98,6 +113,8 @@ public partial class SettingsWindow
             AvisoBitrateMulti.Visibility = Visibility.Collapsed;
         }
     }
+
+    void PrincipalOn_Click(object sender, RoutedEventArgs e) => RefreshDestinations();
 
     void QuitarDestino_Click(object sender, RoutedEventArgs e)
     {

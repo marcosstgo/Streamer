@@ -1191,7 +1191,10 @@
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="*"/>
                                                             <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
+                                                        <CheckBox Grid.Column="4" Style="{StaticResource Interruptor}" IsChecked="{Binding On, Mode=OneWay}" Click="DestinoOn_Click"
+                                                                  IsEnabled="{Binding DataContext.CanSwitchDestinations, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{DynamicResource s.multi.switch}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                         <Ellipse x:Name="Punto" Width="7" Height="7" Fill="{StaticResource B.Texto3}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                         <TextBlock Grid.Column="2" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}">
@@ -1231,7 +1234,11 @@
                                         </StackPanel>
                                         <TextBlock Text="{Binding VerticalDestinationShort}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis" ToolTip="{Binding VerticalDestinationText}"/>
                                     </StackPanel>
-                                    <Button Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE70F;" Click="AjustesVertical_Click" ToolTip="{DynamicResource s.v.ajustes}"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                        <CheckBox x:Name="SwitchVertical" Style="{StaticResource Interruptor}" IsChecked="{Binding VerticalOn}" IsEnabled="{Binding CanSwitchDestinations}"
+                                                  ToolTip="{DynamicResource s.multi.switch}" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="{Binding VerticalHasSwitch, Converter={StaticResource BoolVis}}"/>
+                                        <Button Style="{StaticResource BotonIcono}" Content="&#xE70F;" Click="AjustesVertical_Click" ToolTip="{DynamicResource s.v.ajustes}"/>
+                                    </StackPanel>
                                 </Grid>
                                 <!-- Estado del vertical cuando sale junto al horizontal (cada uno por su lado) -->
                                 <Border x:Name="EstadoVertical" Background="#141925" CornerRadius="8" Padding="10,7" Margin="0,9,0,0"

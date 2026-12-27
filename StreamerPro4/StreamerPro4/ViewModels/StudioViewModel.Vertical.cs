@@ -658,6 +658,7 @@ public sealed partial class StudioViewModel
 
     public string VerticalStatusText => Format == OutputFormat.Vertical ? StatusText
         : Recording.VerticalRecordsOnly(Settings) ? (_recV?.FilePath != null ? L.T(_recV.Paused ? "s.rec.pausa" : "s.v.grabando") : L.T("s.v.sintransmitir"))
+        : !Settings.VerticalEnabled ? L.T("s.multi.apagado").ToUpperInvariant()
         : VerticalState switch
     {
         VerticalLiveState.Connecting => L.T("s.estado.conectando"),
@@ -693,7 +694,7 @@ public sealed partial class StudioViewModel
     {
         Raise(nameof(VerticalPlatformText)); Raise(nameof(VerticalDestinationShort)); Raise(nameof(VerticalDestinationText));
         Raise(nameof(VerticalCanvasText)); Raise(nameof(VerticalStatusText)); Raise(nameof(VerticalIsLive)); Raise(nameof(HorizontalIsLive));
-        Raise(nameof(VerticalCanRetry));
+        Raise(nameof(VerticalCanRetry)); Raise(nameof(VerticalOn)); Raise(nameof(VerticalHasSwitch));
     }
 
     /// <summary>La clave del destino vertical. Corillo: la misma del canal. Nunca la de otro destino.</summary>

@@ -341,6 +341,8 @@ public partial class SettingsWindow : Window
         string? newVKey = string.IsNullOrEmpty(VClave.Password) ? (_vBorrarClave ? "" : null) : VClave.Password;
         // Varias plataformas: la lista y las claves nuevas de cada destino (se cifran en ApplySettings).
         updated.ExtraDestinations = _extras.Select(d => d.Clone()).ToList();
+        updated.PlatformEnabled = PrincipalOn.IsChecked == true;
+        updated.VerticalEnabled = VerticalOn.IsChecked == true;
         _vm.ApplySettings(updated, newKey, newVKey, _extraKeys);
         _extraKeys.Clear();
         Clave.Clear();
@@ -440,6 +442,8 @@ public partial class SettingsWindow : Window
         })).ToList();
         SelectVerticalDestination(s.VerticalPlatform);
         VBitrate.Text = s.VerticalBitrateKbps.ToString();
+        VerticalOn.IsChecked = s.VerticalEnabled;
+        VerticalOn.IsEnabled = _vm.CanSwitchDestinations;
         VFormatoActual.Text = L.F("s.aj.v.formato", StudioViewModel.FormatName(s.OutputFormat));
         if (focus) Loaded += (_, _) => SeccionVertical.BringIntoView();
     }

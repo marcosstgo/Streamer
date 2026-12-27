@@ -380,6 +380,14 @@
     <sys:String x:Key="s.multi.reconectando">Reconnecting · the others keep going</sys:String>
     <sys:String x:Key="s.multi.caido">Didn't connect</sys:String>
     <sys:String x:Key="s.multi.caido.por">Dropped: {0}</sys:String>
+    <sys:String x:Key="s.multi.apagado">Off</sys:String>
+    <sys:String x:Key="s.multi.ninguno">No destination is on</sys:String>
+    <sys:String x:Key="s.multi.switch">On: it streams here. Off: it does not, and its key stays saved.</sys:String>
+    <sys:String x:Key="s.multi.todoapagado">All destinations are off. Turn one on to go live.</sys:String>
+    <sys:String x:Key="s.multi.todoapagado.ambos">All horizontal destinations are off. Turn one on, or use the “Vertical” format to stream only there.</sys:String>
+    <sys:String x:Key="s.multi.vapagado">The vertical destination is off. Turn it on in Stream to go live.</sys:String>
+    <sys:String x:Key="s.aj.saliraqui">Stream here</sys:String>
+    <sys:String x:Key="s.aj.v.salir">Stream the vertical</sys:String>
     <sys:String x:Key="s.multi.listo">Ready</sys:String>
     <sys:String x:Key="s.multi.subida">Total upload {0} Mbps</sys:String>
     <sys:String x:Key="s.multi.reintentar">Retry</sys:String>
