@@ -19,17 +19,31 @@ public partial class StudioViewModel
     /// <summary>Cuándo sale el próximo solo (segundos de _clock); 0 = no hay cuenta.</summary>
     double _adNext;
 
+    /// <summary>El último guardado que salió: de ahí siguen los turnos.</summary>
+    string? _adLast;
+
     public bool AdShowing => _adClock != null;
+    /// <summary>Cuál de los guardados está en pantalla (null si ninguno o si es una prueba).</summary>
+    public string? AdShowingId { get; private set; }
     public string AdButtonText => L.T(AdShowing ? "s.anuncio.boton.quitar" : "s.anuncio.boton");
 
+    /// <summary>Saca uno de los guardados (sin <paramref name="id"/>, al que le toca). null si salió, o el motivo.</summary>
+    public string? ShowSavedAd(string? id = null, string? style = null)
+    {
+        var ad = id == null ? Settings.Ads.Next(_adLast) : Settings.Ads.Find(id);
+        if (ad == null) return L.T("s.anuncio.falta.ninguno");
+        if (ShowAd(ad, style) is { } why) return why;
+        _adLast = AdShowingId = ad.Id;
+        return null;
+    }
+
     /// <summary>
-    /// Lo pone en pantalla una vez (se va solo). <paramref name="style"/> null = el escogido. Devuelve null si salió o el
+    /// Pone ese anuncio en pantalla una vez (se va solo). <paramref name="style"/> null = el suyo. Devuelve null si salió o el
     /// motivo en español.
     /// </summary>
-    public string? ShowAd(string? style = null, AdSettings? trial = null)
+    public string? ShowAd(AdSettings ad, string? style = null)
     {
         if (Engine == null || EngineState != EngineState.Ready) return L.T("s.estado.arrancando");
-        var ad = trial ?? Settings.Ad;
         style = string.IsNullOrEmpty(style) ? ad.Style : AdStyles.Normalize(style);
         if (!ad.CanShow(style)) return L.T(style == AdStyles.Qr ? "s.anuncio.falta.enlace" : "s.anuncio.falta.texto");
         ClearAd();
@@ -92,10 +106,10 @@ public partial class StudioViewModel
         else if (left > 0) c.Skip(left);
     }
 
-    /// <summary>El botón, la tecla y el Stream Deck: sale o, si está en pantalla, se va.</summary>
-    public string? ToggleAd(string? style = null)
+    /// <summary>El botón, la tecla y el Stream Deck: sale o, si está en pantalla, se va. Pidiendo otro distinto, cambia a ese.</summary>
+    public string? ToggleAd(string? id = null, string? style = null)
     {
-        if (!AdShowing) return ShowAd(style);
+        if (!AdShowing || (id != null && id != AdShowingId)) return ShowSavedAd(id, style);
         HideAd();
         return null;
     }
@@ -114,6 +128,7 @@ public partial class StudioViewModel
     {
         _adTimer?.Stop();
         _adClock = null;
+        AdShowingId = null;
         foreach (var o in _ads) o.Dispose();
         _ads.Clear();
         if (_adSound != null)
@@ -129,22 +144,23 @@ public partial class StudioViewModel
     /// <summary>Cada segundo: en vivo y con «sale solo», cuenta desde que se salió en vivo (o desde el último).</summary>
     void TickAd(double now)
     {
-        if (!Settings.Ad.Auto || LiveState is not (LiveState.Live or LiveState.Reconnecting)) { _adNext = 0; return; }
-        double every = Settings.Ad.EveryMinutes * 60.0 * AdMinuteForTest;
+        if (!Settings.Ads.Auto || LiveState is not (LiveState.Live or LiveState.Reconnecting)) { _adNext = 0; return; }
+        double every = Settings.Ads.EveryMinutes * 60.0 * AdMinuteForTest;
         if (_adNext <= 0 || _adNext > now + every) { _adNext = now + every; return; }
         if (now < _adNext) return;
         _adNext = now + every;
         if (AdShowing || LiveState != LiveState.Live) return;
-        if (ShowAd() is { } why) AddActivity(why, "warn");
+        if (Settings.Ads.Next(_adLast) != null && ShowSavedAd() is { } why) AddActivity(why, "warn");
     }
 
     /// <summary>Solo para el autotest: cuánto dura un minuto.</summary>
     public double AdMinuteForTest { get; set; } = 1;
 
-    public void SaveAd(AdSettings ad)
+    public void SaveAds(AdBook ads)
     {
-        Settings.Ad = ad.Normalize();
-        _adNext = 0;
+        // Cambiar un texto a mitad de directo no vuelve a empezar la cuenta; cambiar cada cuánto, sí.
+        if (ads.EveryMinutes != Settings.Ads.EveryMinutes || ads.Auto != Settings.Ads.Auto) _adNext = 0;
+        Settings.Ads = ads.Normalize();
         SaveAppSettings();
         RaiseAd();
     }

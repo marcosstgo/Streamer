@@ -21,7 +21,7 @@ public sealed partial class AutoTest
         int gpuErrors = 0;
         void Line(ObsLogLevel level, string t) { if (level == ObsLogLevel.Error) Interlocked.Increment(ref gpuErrors); }
         ObsEngine.Log += Line;
-        var oldAd = _vm.Settings.Ad;
+        var oldAds = _vm.Settings.Ads.Copy();
         try
         {
             if (!_vm.SetFormat(OutputFormat.Both)) _failures.Add("anuncio: no se pudo poner «Horizontal + Vertical»");
@@ -50,7 +50,7 @@ public sealed partial class AutoTest
             foreach (var style in AdStyles.All)
             {
                 var ad = new AdSettings { Style = style, Seconds = 6, Sound = false }.Normalize();
-                if (_vm.ShowAd(trial: ad) is { } why) { _failures.Add($"anuncio: {style}: no salió ({why})"); continue; }
+                if (_vm.ShowAd(ad) is { } why) { _failures.Add($"anuncio: {style}: no salió ({why})"); continue; }
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 var seen = new List<string>();
                 double midH = 0, midV = 0;
@@ -77,25 +77,25 @@ public sealed partial class AutoTest
             r["cuadro_ms"] = new { sin_anuncio = idle, con = costs, despues = await FrameMedianMs(5) };
 
             // Se despide al pedirlo (con su salida), y de una vez si apenas entraba.
-            _vm.ShowAd(trial: new AdSettings { Seconds = 20, Sound = false });
+            _vm.ShowAd(new AdSettings { Seconds = 20, Sound = false });
             await Task.Delay(2200);
             _vm.HideAd();
             await Task.Delay(1600);
             if (_vm.AdShowing) _failures.Add("anuncio: «quitar» no lo despidió");
-            _vm.ShowAd(trial: new AdSettings { Seconds = 20, Sound = false });
+            _vm.ShowAd(new AdSettings { Seconds = 20, Sound = false });
             await Task.Delay(400);
             _vm.HideAd();
             if (_vm.AdShowing) _failures.Add("anuncio: «quitar» recién entrado no lo quitó");
             // Uno encima de otro: queda solo el último.
-            _vm.ShowAd(trial: new AdSettings { Seconds = 20, Sound = false });
-            _vm.ShowAd(trial: new AdSettings { Seconds = 20, Sound = false, Style = AdStyles.Card });
+            _vm.ShowAd(new AdSettings { Seconds = 20, Sound = false });
+            _vm.ShowAd(new AdSettings { Seconds = 20, Sound = false, Style = AdStyles.Card });
             await Task.Delay(700);
             if (ObsOverlay.Count != 2) _failures.Add($"anuncio: dos seguidos dejaron {ObsOverlay.Count} capas (se esperaban 2, una por lienzo)");
             // Cambiar el formato con uno puesto: se quita y no se rompe nada.
             _vm.SetFormat(OutputFormat.Vertical);
             await Task.Delay(500);
             if (_vm.AdShowing) _failures.Add("anuncio: siguió puesto al cambiar el formato");
-            if (_vm.ShowAd(trial: new AdSettings { Seconds = 5, Sound = false }) is { } w2) _failures.Add("anuncio: no salió en «Vertical»: " + w2);
+            if (_vm.ShowAd(new AdSettings { Seconds = 5, Sound = false }) is { } w2) _failures.Add("anuncio: no salió en «Vertical»: " + w2);
             await Task.Delay(700);
             if (ObsOverlay.Count != 1) _failures.Add($"anuncio: en «Vertical» hay {ObsOverlay.Count} capas");
             // En «Vertical» el sonido va por el mismo camino que el micrófono: se graba para medirlo (lo mide quien corre la prueba).
@@ -105,7 +105,7 @@ public sealed partial class AutoTest
             _vm.Settings.RecordFolder = folder;
             await _vm.ToggleRecordAsync();
             await Task.Delay(1500);
-            _vm.ShowAd(trial: new AdSettings { Seconds = 5, Sound = true });
+            _vm.ShowAd(new AdSettings { Seconds = 5, Sound = true });
             await Task.Delay(3000);
             await _vm.ToggleRecordAsync();
             await Task.Delay(1500);
@@ -116,7 +116,7 @@ public sealed partial class AutoTest
             _vm.SetFormat(OutputFormat.Horizontal);
             await Task.Delay(500);
             // Sin texto o sin enlace, lo dice y no sale.
-            if (_vm.ShowAd(trial: new AdSettings { Style = AdStyles.Qr, Link = "" }) == null) _failures.Add("anuncio: salió un código QR sin enlace");
+            if (_vm.ShowAd(new AdSettings { Style = AdStyles.Qr, Link = "" }) == null) _failures.Add("anuncio: salió un código QR sin enlace");
 
             // La ventana, por los controles de verdad.
             var win = _window.OpenAdSettings(modal: false);
@@ -126,28 +126,53 @@ public sealed partial class AutoTest
                 win.FreezeAt(3);
                 await Screenshot.SaveSettledAsync(win, Path.Combine(_o.OutDir, $"99-ventana-{style}.png"));
             }
-            win.Nombre.Text = "Mi estudio de fotografía y video";
+            // Dos más: uno nuevo (que salta de una vez en el turno) y una copia fuera de los turnos.
+            win.Add();
+            win.Nombre.Text = "Mi estudio de fotografía y video"; win.Texto.Text = "Bodas, quinceañeros y eventos"; win.Enlace.Text = "ejemplo.com";
+            win.UseStyle(AdStyles.Card);
+            win.FreezeAt(3);
+            win.BotonDuplicar.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            win.Nombre.Text = "Auspiciador"; win.EnTurno.IsChecked = false;
+            win.Pick(((System.Windows.Controls.RadioButton)win.Lista.Children[1]).Tag as AdSettings ?? throw new InvalidOperationException("la lista"));
+            await Task.Delay(400);
+            if (win.Nombre.Text != "Mi estudio de fotografía y video") _failures.Add($"anuncio: al escoger otro, la ventana dejó «{win.Nombre.Text}»");
+            await Screenshot.SaveSettledAsync(win, Path.Combine(_o.OutDir, "99-ventana-varios.png"));
             win.Save();
             win.Close();
-            if (_vm.Store.LoadSettings().Ad is not { Style: AdStyles.Qr, Name: "Mi estudio de fotografía y video" }) _failures.Add("anuncio: «Guardar» no guardó");
+            var saved = _vm.Store.LoadSettings().Ads.Items;
+            r["guardados"] = saved.Select(a => $"{a.Label} · {a.Style}{(a.InTurn ? "" : " (fuera)")}").ToList();
+            if (saved is not [{ Style: AdStyles.Qr }, { Style: AdStyles.Card, Name: "Mi estudio de fotografía y video", InTurn: true }, { Style: AdStyles.Card, Name: "Auspiciador", InTurn: false }])
+                _failures.Add("anuncio: «Guardar» no guardó los tres: " + string.Join(" | ", (List<string>)r["guardados"]));
+
+            // Por turnos con el botón; el de fuera solo si se pide; pedir otro con uno puesto cambia a ese.
+            var turns = new List<string>();
+            for (int i = 0; i < 3; i++) { _vm.ToggleAd(); turns.Add(_vm.AdShowingId ?? "-"); await Task.Delay(300); _vm.HideAd(); }
+            if (!turns.SequenceEqual(new[] { saved[0].Id, saved[1].Id, saved[0].Id })) _failures.Add("anuncio: los turnos salieron mal: " + string.Join(", ", turns));
+            _vm.ToggleAd(saved[2].Id);
+            if (_vm.AdShowingId != saved[2].Id) _failures.Add("anuncio: pedir uno por su id no sacó ese");
+            _vm.ToggleAd(saved[1].Id);
+            if (_vm.AdShowingId != saved[1].Id) _failures.Add("anuncio: pedir otro con uno puesto no cambió a ese");
+            _vm.ToggleAd(saved[1].Id);
+            if (_vm.AdShowing) _failures.Add("anuncio: pedir el mismo no lo quitó");
 
             // En vivo: sale solo y con sonido (un «minuto» de 7 segundos: el anuncio, de 5, cabe entero). El receptor guarda el video para mirarlo.
-            _vm.SaveAd(new AdSettings { Auto = true, EveryMinutes = 1, Seconds = 5, Sound = true });
+            _vm.SaveAds(new AdBook { Auto = true, EveryMinutes = 1, Items = { new() { Seconds = 5 }, new() { Seconds = 5, Style = AdStyles.Card } } });
             _vm.AdMinuteForTest = 7 / 60.0;
             if (!await _vm.StartLiveAsync()) _failures.Add("anuncio: no salió en vivo para probar el automático");
             else
             {
                 for (int i = 0; i < 100 && !_vm.IsLive; i++) await Task.Delay(100);
-                int shows = 0; bool was = false;
+                int shows = 0; bool was = false; var who = new HashSet<string>();
                 for (int i = 0; i < 170; i++)
                 {
-                    if (_vm.AdShowing && !was) shows++;
+                    if (_vm.AdShowing && !was) { shows++; who.Add(_vm.AdShowingId ?? "-"); }
                     was = _vm.AdShowing;
                     if (i == 95) await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "99-estudio-anuncio.png"));
                     await Task.Delay(100);
                 }
                 r["salidas_solo"] = shows;
                 if (shows < 2) _failures.Add($"anuncio: en vivo salió solo {shows} veces (se esperaban 2 o más)");
+                if (who.Count < 2) _failures.Add("anuncio: en vivo no se turnaron");
                 await _vm.StopLiveAsync();
                 for (int i = 0; i < 60 && _vm.LiveState != LiveState.Idle; i++) await Task.Delay(100);
             }
@@ -159,7 +184,7 @@ public sealed partial class AutoTest
         {
             ObsEngine.Log -= Line;
             _vm.AdMinuteForTest = 1;
-            _vm.SaveAd(oldAd);
+            _vm.SaveAds(oldAds);
             if (Find(bg.Id) is { } s) _vm.RemoveSource(s);
         }
     }

@@ -39,6 +39,7 @@
 			<div class="fila"><label for="fuente">Fuente</label><select id="fuente"></select></div>
 		</div>
 		<div id="sec-anuncio" hidden>
+			<div class="fila"><label for="anuncio">Anuncio</label><select id="anuncio"></select></div>
 			<div class="fila"><label for="estilo">Estilo</label><select id="estilo"></select></div>
 			<div class="ayuda">El texto, el enlace, el logo y los colores se ponen en Streamer Pro: la rueda al lado de ANUNCIO.</div>
 		</div>
@@ -115,7 +116,9 @@
 			const opciones = [];
 			for (const f of lista) { if (vistas.has(f.id)) continue; vistas.add(f.id); opciones.push({ valor: f.id, texto: f.nombre + (ajustes.escena ? "" : " · " + f.escena) }); }
 			llenar($("fuente"), opciones, ajustes.fuente, "— Escoge una fuente —");
-			llenar($("estilo"), [["franja", "Franja"], ["tarjeta", "Tarjeta"], ["logo", "Logo"], ["qr", "Código QR"]].map(([valor, texto]) => ({ valor, texto })), ajustes.estilo, "El escogido en Streamer Pro");
+			llenar($("estilo"), [["franja", "Franja"], ["tarjeta", "Tarjeta"], ["logo", "Logo"], ["qr", "Código QR"]].map(([valor, texto]) => ({ valor, texto })), ajustes.estilo, "El del anuncio");
+			const ESTILOS = { franja: "Franja", tarjeta: "Tarjeta", logo: "Logo", qr: "Código QR" };
+			llenar($("anuncio"), ((info && info.anuncios) || []).map((a) => ({ valor: a.id, texto: (a.nombre || "(sin nombre)") + " · " + (ESTILOS[a.estilo] || a.estilo) })), ajustes.anuncio, "El que toca (se turnan)");
 			llenar($("destino"), ((info && info.destinos) || []).map((d) => ({ valor: d.id, texto: d.nombre })), ajustes.destino, "— Escoge un destino —");
 			llenar($("lut"), ((info && info.luts) || []).map((l) => ({ valor: l.id, texto: l.nombre })), ajustes.lut, "Sin LUT (quitarlo)");
 		}
@@ -138,6 +141,7 @@
 		$("escena").addEventListener("change", (e) => { ajustes.escena = e.target.value || undefined; guardarAjustes(); });
 		$("fescena").addEventListener("change", (e) => { ajustes.escena = e.target.value || undefined; guardarAjustes(); pintar(); });
 		$("fuente").addEventListener("change", (e) => { ajustes.fuente = e.target.value || undefined; guardarAjustes(); });
+		$("anuncio").addEventListener("change", (e) => { ajustes.anuncio = e.target.value || undefined; guardarAjustes(); });
 		$("estilo").addEventListener("change", (e) => { ajustes.estilo = e.target.value || undefined; guardarAjustes(); });
 		$("destino").addEventListener("change", (e) => { ajustes.destino = e.target.value || undefined; guardarAjustes(); });
 		$("lut").addEventListener("change", (e) => { ajustes.lut = e.target.value || undefined; guardarAjustes(); });

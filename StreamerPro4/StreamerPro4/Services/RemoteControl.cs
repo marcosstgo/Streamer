@@ -133,6 +133,8 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             Luts = _vm.ControlLuts(),
             Destinations = _vm.ControlDestinations(),
             AdShowing = _vm.AdShowing,
+            AdId = _vm.AdShowingId,
+            Ads = _vm.Settings.Ads.Items.Select(a => new ControlAd(a.Id, a.Label, a.Style)).ToList(),
         };
     }
 
@@ -187,9 +189,9 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
             case ControlProtocol.Commands.SourceToggle: return Source(id, r, s => !s.Visible);
             case ControlProtocol.Commands.Screenshot: return await ScreenshotAsync(id);
             case ControlProtocol.Commands.Lut: return Lut(id, r);
-            case ControlProtocol.Commands.AdShow: return Ad(id, _vm.ShowAd(r.GetString("estilo")));
+            case ControlProtocol.Commands.AdShow: return Ad(id, r, _vm.ShowSavedAd);
             case ControlProtocol.Commands.AdHide: _vm.HideAd(); return ControlReply.Success(id);
-            case ControlProtocol.Commands.AdToggle: return Ad(id, _vm.ToggleAd(r.GetString("estilo")));
+            case ControlProtocol.Commands.AdToggle: return Ad(id, r, _vm.ToggleAd);
         }
         return ControlReply.Fail(id, ControlProtocol.Errors.Unknown, r.Command);
     }
@@ -322,8 +324,13 @@ public sealed class RemoteControl : IControlHandler, IAsyncDisposable
         return ControlReply.Success(id, new JsonObject { ["archivos"] = files });
     }
 
-    static ControlReply Ad(JsonNode? id, string? why) =>
-        why == null ? ControlReply.Success(id) : ControlReply.Fail(id, ControlProtocol.Errors.Failed, why);
+    ControlReply Ad(JsonNode? id, ControlRequest r, Func<string?, string?, string?> act)
+    {
+        string? which = r.GetString("anuncio");
+        if (string.IsNullOrWhiteSpace(which)) which = null;
+        if (which != null && _vm.Settings.Ads.Find(which) == null) return ControlReply.Fail(id, ControlProtocol.Errors.NotFound, "Ese anuncio ya no está guardado.");
+        return act(which, r.GetString("estilo")) is { } why ? ControlReply.Fail(id, ControlProtocol.Errors.Failed, why) : ControlReply.Success(id);
+    }
 
     ControlReply Lut(JsonNode? id, ControlRequest r)
     {

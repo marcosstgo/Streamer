@@ -46,6 +46,9 @@ export type Estado = {
 	destinos?: Destino[];
 	/** El anuncio está en pantalla. Falta en los SP4 de antes. */
 	anuncio?: boolean;
+	/** Cuál (null si ninguno o si es una prueba). */
+	anuncio_id?: string | null;
+	anuncios?: { id: string; nombre: string; estilo: string }[];
 };
 
 export type Respuesta = {

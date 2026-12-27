@@ -44,7 +44,7 @@ Debajo dice «Escuchando en 127.0.0.1:4466 · conectados: N».
 | **Pausar grabación** | Pausa / reanuda el archivo que se graba ([ver límite](#más-acciones)) | Fondo naranja «EN PAUSA»; «PAUSA (sin grabar)», «PAUSA (no se puede)» si usa el codificador del stream |
 | **Replay** (antes «Clips sí / no») | El botón REPLAY: los últimos segundos listos aunque no se transmita ni se grabe; grabando, no corta el archivo | Gris «apagado»; naranja con borde «listo» |
 | **Destino** | El switch de un destino escogido en el panel (Corillo, Twitch… o el vertical). En vivo no se cambia | Gris «apagado»; naranja con borde «prendido» |
-| **Anuncio** | Saca el [anuncio en pantalla](#más-acciones), que se va solo; si está puesto, lo quita. En el panel se puede escoger otro estilo (Franja, Tarjeta, Logo o Código QR) | «ANUNCIO»; borde naranja y «QUITAR» mientras está en pantalla |
+| **Anuncio** | Saca el [anuncio](#más-acciones) que toca (se turnan), o uno fijo escogido en el panel, y se va solo; si está puesto, lo quita. También se puede escoger otro estilo | «ANUNCIO» o el nombre del fijo; borde naranja y «QUITAR» mientras está en pantalla |
 | **Captura** | Foto del lienzo de programa en PNG (horizontal y vertical si hay) | «✓ PNG» 2 s |
 | **Escena** | Cambia a la escena escogida (lista en el panel) | Naranja cuando es la que sale |
 | **Micrófono / canal** | Silencia / activa el micrófono, o **cualquier canal** escogido en el panel (el mismo UUID y ajuste `canal` de antes: las teclas puestas siguen igual) | Tachado en rojo cuando está silenciado; con otro canal, su nombre |
@@ -93,7 +93,7 @@ Al conectar SP4 manda `{"tipo":"hola","app":"Streamer Pro 4","version":"4.0.0-be
 | `fuente.mostrar` / `fuente.ocultar` / `fuente.alternar` | `fuente` (id o nombre), `escena` (opcional) | Sin `escena`: primero la que sale, luego las demás. `no_encontrado` si no está |
 | `replay.prender` / `replay.apagar` / `replay.alternar` | — | El botón REPLAY: prende el búfer sin transmitir ni grabar, o lo apaga |
 | `destino.prender` / `destino.apagar` / `destino.alternar` | `destino` (id de la lista `destinos`, o `vertical`) | El switch del destino. En vivo: `ocupado` |
-| `anuncio.mostrar` / `anuncio.quitar` / `anuncio.alternar` | `estilo` (opcional, al sacarlo: `franja`, `tarjeta`, `logo` o `qr`) | Saca el anuncio en pantalla o lo despide con su salida. `parametro` si el estilo no existe |
+| `anuncio.mostrar` / `anuncio.quitar` / `anuncio.alternar` | Al sacarlo, opcionales: `anuncio` (id de la lista `anuncios`; sin él, el que toca) y `estilo` (`franja`, `tarjeta`, `logo` o `qr`) | Saca el anuncio o lo despide con su salida. Con otro puesto, `alternar` cambia al que se pide. `no_encontrado` si ese anuncio ya no está |
 | `captura` | — | PNG del lienzo horizontal (y del vertical si existe) en la carpeta de grabaciones: «Captura horizontal 2026-12-20 21-30-05.png». Responde `archivos` (`lienzo`, `archivo`, `ancho`, `alto`, `ms`) |
 | `lut` | `fuente` (id o nombre), `lut` (id; `""` = quitarlo), `escena` (opcional) | Solo los LUT de la lista `luts` del estado (los incluidos y los favoritos que existen): la botonera no puede hacer que libobs abra otro archivo (`no_encontrado`). En una fuente sin imagen: `parametro` |
 | `marcador` (o `marker`) | — | Marca el momento. Responde `marcador` (número en la sesión), `hora` («00:12:34»), `segundos` y `archivos` (`tipo`: `transmision`/`horizontal`/`vertical`, `archivo`, `hora`, `segundos`). Sin estar en vivo ni grabando: `nada_que_marcar` |
@@ -123,7 +123,7 @@ Se manda entero cada vez que algo cambia (mientras haya algún cliente se revisa
  "fuentes":[{"id":"…","nombre":"Cámara","escena":"Juego","visible":true,"visual":true,"lut":"incluido:calido"}],
  "luts":[{"id":"incluido:calido","nombre":"Cálido"}],
  "destinos":[{"id":"twitch","nombre":"Twitch","prendido":true},{"id":"vertical","nombre":"Vertical","prendido":false}],
- "anuncio":false}
+ "anuncio":false,"anuncio_id":null,"anuncios":[{"id":"ab12cd34","nombre":"Mi estudio","estilo":"franja"}]}
 ```
 
 `vivo`: `inactivo`, `conectando`, `en_vivo`, `reconectando` o `terminando`. `db` es `null` para −∞. `marcadores`: cuántos

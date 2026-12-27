@@ -17,7 +17,9 @@ namespace StreamerPro4.Windows;
 public partial class AdWindow : Window
 {
     readonly StudioViewModel _vm;
-    readonly AdSettings _ad;
+    readonly AdBook _book;
+    AdSettings _ad;
+    readonly List<Action> _colors = new(); // ponen las muestras según el anuncio escogido
     readonly AdPreview _preview = new();
     readonly DispatcherTimer _rebuild = new() { Interval = TimeSpan.FromMilliseconds(180) };
     bool _loading = true;
@@ -26,24 +28,113 @@ public partial class AdWindow : Window
     {
         InitializeComponent();
         _vm = vm;
-        _ad = vm.Settings.Ad.Copy();
+        _book = vm.Settings.Ads.Copy();
+        _ad = _book.Items[0];
+        MaxHeight = SystemParameters.WorkArea.Height - 16; // en una pantalla chica, lo del medio se desliza
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         Vista.Children.Add(_preview);
         _rebuild.Tick += (_, _) => { _rebuild.Stop(); Rebuild(restart: false); };
         Closed += (_, _) => { _rebuild.Stop(); _preview.Stop(); };
 
-        foreach (RadioButton b in Estilos.Children) b.IsChecked = (string)b.Tag == _ad.Style;
-        foreach (RadioButton b in Sitios.Children) b.IsChecked = (string)b.Tag == _ad.Place;
-        Nombre.Text = _ad.Name; Texto.Text = _ad.Text; Enlace.Text = _ad.Link; TituloQr.Text = _ad.QrTitle;
-        Minutos.Text = _ad.EveryMinutes.ToString();
-        Solo.IsChecked = _ad.Auto; Sonido.IsChecked = _ad.Sound;
-        Segundos.Value = _ad.Seconds;
+        Minutos.Text = _book.EveryMinutes.ToString();
+        Solo.IsChecked = _book.Auto;
         Swatches(ColoresAcento, () => _ad.Accent, c => _ad.Accent = c, AdSettings.DefaultAccent, "#FF2D55", "#FFD23F", "#FFFFFF", "#22D3EE", "#FF4FD8", "#2FD39A", "#3B82F6", "#A855F7");
         Swatches(ColoresFondo, () => _ad.Back, c => _ad.Back = c, AdSettings.DefaultBack, "#0B0E14", "#FFFFFF", "#3B1D6E", "#7A1022", "#0F5C4C", "#FF6A3D", "#FF2D55", "#3B82F6");
         if (vm.Format == OutputFormat.Vertical) VerV.IsChecked = true;
+        Edit(_ad);
+    }
+
+    // ================================================================ la lista
+
+    /// <summary>Trae ese anuncio a los controles (lo escrito en el de antes ya quedó en la copia).</summary>
+    void Edit(AdSettings ad)
+    {
+        _rebuild.Stop();
+        _loading = true;
+        _ad = ad;
+        foreach (RadioButton b in Estilos.Children) b.IsChecked = (string)b.Tag == ad.Style;
+        foreach (RadioButton b in Sitios.Children) b.IsChecked = (string)b.Tag == ad.Place;
+        Nombre.Text = ad.Name; Texto.Text = ad.Text; Enlace.Text = ad.Link; TituloQr.Text = ad.QrTitle;
+        Sonido.IsChecked = ad.Sound; EnTurno.IsChecked = ad.InTurn;
+        Segundos.Value = ad.Seconds;
+        SegundosTexto.Text = L.F("s.anuncio.segundos", ad.Seconds);
+        foreach (var show in _colors) show();
         _loading = false;
+        FillList();
         Rebuild(restart: true);
     }
+
+    void FillList()
+    {
+        Lista.Children.Clear();
+        foreach (var ad in _book.Items)
+        {
+            var b = new RadioButton { Style = (Style)FindResource("Pastilla"), GroupName = "guardados", Tag = ad, IsChecked = ad == _ad, Margin = new Thickness(0, 0, 6, 6) };
+            b.Checked += (_, _) => Pick(ad);
+            Lista.Children.Add(b);
+        }
+        if (_book.Items.Count < AdBook.Max)
+        {
+            var add = new Button { Style = (Style)FindResource("BotonSecundario"), Content = "+  " + L.T("s.anuncio.nuevo"), Margin = new Thickness(0, 0, 6, 6) };
+            add.Click += (_, _) => Add();
+            Lista.Children.Add(add);
+        }
+        int i = _book.Items.IndexOf(_ad);
+        BotonAntes.IsEnabled = i > 0;
+        BotonDespues.IsEnabled = i < _book.Items.Count - 1;
+        BotonDuplicar.IsEnabled = _book.Items.Count < AdBook.Max;
+        BotonBorrar.IsEnabled = _book.Items.Count > 1;
+        NameList();
+    }
+
+    void NameList()
+    {
+        foreach (var b in Lista.Children.OfType<RadioButton>())
+        {
+            var ad = (AdSettings)b.Tag;
+            string name = ad.Label.Length > 22 ? ad.Label[..21].TrimEnd() + "…" : ad.Label.Length > 0 ? ad.Label : L.T("s.anuncio.sinnombre");
+            b.Content = name + "  ·  " + L.T("s.anuncio." + ad.Style);
+            b.Opacity = ad.InTurn ? 1 : 0.6;
+        }
+    }
+
+    /// <summary>Escoge uno de los guardados para cambiarlo.</summary>
+    public void Pick(AdSettings ad) { if (ad == _ad) return; Read(); Edit(ad); }
+
+    public void Add() => Insert(new AdSettings { Name = L.T("s.anuncio.nuevo.nombre"), Text = "", Link = "", QrTitle = "" });
+
+    void Insert(AdSettings ad)
+    {
+        if (_book.Items.Count >= AdBook.Max) return;
+        Read();
+        ad.Id = AdBook.NewId();
+        _book.Items.Insert(_book.Items.IndexOf(_ad) + 1, ad);
+        Edit(ad);
+        Nombre.Focus(); Nombre.SelectAll();
+    }
+
+    void Duplicar_Click(object sender, RoutedEventArgs e) => Insert(Read().Copy());
+
+    void Borrar_Click(object sender, RoutedEventArgs e)
+    {
+        if (_book.Items.Count < 2) return;
+        int i = _book.Items.IndexOf(_ad);
+        _book.Items.RemoveAt(i);
+        Edit(_book.Items[Math.Min(i, _book.Items.Count - 1)]);
+    }
+
+    void Mover_Click(object sender, RoutedEventArgs e)
+    {
+        int i = _book.Items.IndexOf(_ad), to = i + int.Parse((string)((Button)sender).Tag);
+        if (to < 0 || to >= _book.Items.Count) return;
+        _book.Items.RemoveAt(i);
+        _book.Items.Insert(to, _ad);
+        FillList();
+    }
+
+    void EnTurno_Click(object sender, RoutedEventArgs e) { Read(); NameList(); }
+
+    // ================================================================ el escogido
 
     /// <summary>Unos colores listos (el de fábrica primero) y uno propio con su #RRGGBB.</summary>
     void Swatches(WrapPanel to, Func<string> get, Action<string> set, params string[] ready)
@@ -61,10 +152,11 @@ public partial class AdWindow : Window
         hex.TextChanged += (_, _) =>
         {
             if (BorderPalette.Normalize(hex.Text) is not { } c) return;
+            if (_loading) return;
             set(c); Mark(); Changed();
         };
         to.Children.Add(hex);
-        Mark();
+        _colors.Add(() => { hex.Text = get(); Mark(); });
     }
 
     void Texto_Changed(object sender, TextChangedEventArgs e) => Changed();
@@ -89,15 +181,15 @@ public partial class AdWindow : Window
         _ad.Style = (string)(Estilos.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true)?.Tag ?? AdStyles.Strip);
         _ad.Place = (string)(Sitios.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true)?.Tag ?? AdPlaces.BottomLeft);
         _ad.Name = Nombre.Text; _ad.Text = Texto.Text; _ad.Link = Enlace.Text; _ad.QrTitle = TituloQr.Text;
-        _ad.Auto = Solo.IsChecked == true; _ad.Sound = Sonido.IsChecked == true;
+        _ad.Sound = Sonido.IsChecked == true; _ad.InTurn = EnTurno.IsChecked == true;
         _ad.Seconds = (int)Segundos.Value;
-        if (int.TryParse(Minutos.Text, out int m)) _ad.EveryMinutes = m;
         return _ad.Normalize();
     }
 
     void Rebuild(bool restart)
     {
         var ad = Read().Copy();
+        NameList();
         // Solo lo que usa el estilo escogido.
         static Visibility Show(bool v) => v ? Visibility.Visible : Visibility.Collapsed;
         PanelNombre.Visibility = Show(ad.Style != AdStyles.Qr);
@@ -142,13 +234,19 @@ public partial class AdWindow : Window
     /// <summary>Autotest: deja la vista previa quieta en ese segundo.</summary>
     public void FreezeAt(double seconds) => _preview.Freeze(seconds);
 
-    void Probar_Click(object sender, RoutedEventArgs e) => Aviso.Text = _vm.ShowAd(trial: Read().Copy()) ?? "";
+    void Probar_Click(object sender, RoutedEventArgs e) => Aviso.Text = _vm.ShowAd(Read().Copy()) ?? "";
 
     void Cancelar_Click(object sender, RoutedEventArgs e) => Close();
 
     void Guardar_Click(object sender, RoutedEventArgs e) { Save(); Close(); }
 
-    public void Save() => _vm.SaveAd(Read().Copy());
+    public void Save()
+    {
+        Read();
+        _book.Auto = Solo.IsChecked == true;
+        if (int.TryParse(Minutos.Text, out int m)) _book.EveryMinutes = m;
+        _vm.SaveAds(_book.Copy());
+    }
 }
 
 /// <summary>El anuncio sobre un juego de mentira, corriendo una y otra vez.</summary>

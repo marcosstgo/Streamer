@@ -49,7 +49,7 @@ public static class ControlProtocol
         public const string SourceShow = "fuente.mostrar", SourceHide = "fuente.ocultar", SourceToggle = "fuente.alternar";
         /// <summary>Foto del lienzo de programa (horizontal y vertical si hay) en PNG.</summary>
         public const string Screenshot = "captura";
-        /// <summary>El anuncio en pantalla: sale una vez y se va solo; «quitar» lo adelanta. <c>estilo</c> es opcional (AdStyles).</summary>
+        /// <summary>El anuncio en pantalla: sale una vez y se va solo; «quitar» lo adelanta. <c>anuncio</c> (id; sin él, el que toca) y <c>estilo</c> (AdStyles) son opcionales.</summary>
         public const string AdShow = "anuncio.mostrar", AdHide = "anuncio.quitar", AdToggle = "anuncio.alternar";
         /// <summary>Pone un LUT en una fuente (<c>fuente</c>, <c>lut</c>: id; "" = quitarlo).</summary>
         public const string Lut = "lut";
@@ -144,6 +144,7 @@ public static class ControlProtocol
                     error = ControlReply.Fail(id, Errors.Param, $"«estilo» tiene que ser uno de: {string.Join(", ", AdStyles.All)}.");
                     return null;
                 }
+                if (obj["anuncio"] is { } which && which.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«anuncio» tiene que ser texto (el id de uno de la lista «anuncios»)."); return null; }
                 break;
             case Commands.LiveStop:
                 if (obj["confirmacion"] is { } k && k.GetValueKind() != JsonValueKind.String) { error = ControlReply.Fail(id, Errors.Param, "«confirmacion» tiene que ser texto."); return null; }
@@ -202,6 +203,8 @@ public static class ControlProtocol
             ["luts"] = Luts(s.Luts),
             ["destinos"] = Destinations(s.Destinations),
             ["anuncio"] = s.AdShowing,
+            ["anuncio_id"] = s.AdId,
+            ["anuncios"] = Ads(s.Ads),
         }.ToJsonString();
     }
 
@@ -210,6 +213,13 @@ public static class ControlProtocol
         var a = new JsonArray();
         foreach (var f in list ?? Array.Empty<ControlSource>())
             a.Add(new JsonObject { ["id"] = f.Id, ["nombre"] = f.Name, ["escena"] = f.Scene, ["visible"] = f.Visible, ["visual"] = f.Visual, ["lut"] = f.Lut });
+        return a;
+    }
+
+    static JsonArray Ads(IReadOnlyList<ControlAd>? list)
+    {
+        var a = new JsonArray();
+        foreach (var d in list ?? Array.Empty<ControlAd>()) a.Add(new JsonObject { ["id"] = d.Id, ["nombre"] = d.Name, ["estilo"] = d.Style });
         return a;
     }
 
@@ -323,7 +333,13 @@ public sealed record ControlState(
     public IReadOnlyList<ControlDestination>? Destinations { get; init; }
     /// <summary>El anuncio está en pantalla ahora.</summary>
     public bool AdShowing { get; init; }
+    /// <summary>Cuál (null si no hay o si es una prueba sin guardar).</summary>
+    public string? AdId { get; init; }
+    public IReadOnlyList<ControlAd>? Ads { get; init; }
 }
+
+/// <summary>Un anuncio guardado, para escogerlo en la tecla «Anuncio».</summary>
+public sealed record ControlAd(string Id, string Name, string Style);
 
 /// <summary>Una fuente de una escena, para el botón «Fuente» (visible) y «LUT» (visual = tiene imagen).</summary>
 public sealed record ControlSource(string Id, string Name, string Scene, bool Visible, bool Visual, string? Lut);

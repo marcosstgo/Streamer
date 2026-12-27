@@ -135,7 +135,9 @@ public sealed class AppSettings
     public Dictionary<string, string> ActionHotkeys { get; set; } = new();
 
     /// <summary>El anuncio en pantalla. Falta en ajustes viejos = el de fábrica, que nunca sale solo.</summary>
-    public AdSettings Ad { get; set; } = new();
+    public AdBook Ads { get; set; } = new();
+    /// <summary>Solo para leer los ajustes de cuando había un anuncio nada más: pasa a <see cref="Ads"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public AdSettings? Ad { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public OutputFormat OutputFormat { get => OutputFormats.Parse(Format); set => Format = OutputFormats.ToId(value); }
@@ -167,7 +169,7 @@ public sealed class AppSettings
     {
         nameof(PreviewEnabled), nameof(Format), nameof(MonitorHintShown), nameof(LutFolder), nameof(LutFavorites), nameof(LastLut),
         nameof(RecentBorderColors), nameof(Window), nameof(ConnectionTestedOn), nameof(ConnectionHintDay), nameof(LastClipCanvas),
-        nameof(ReportUrl), nameof(Ad),
+        nameof(ReportUrl), nameof(Ads),
     };
 
     /// <summary>
@@ -218,7 +220,9 @@ public sealed class AppSettings
         ProtectedRemoteToken ??= "";
         MarkerHotkey = Hotkeys.NormalizeMarker(MarkerHotkey);
         ActionHotkeys = Hotkeys.NormalizeActions(ActionHotkeys);
-        Ad = (Ad ?? new()).Normalize();
+        if (Ad is { } one && Ads is not { Items.Count: > 0 }) Ads = AdBook.From(one);
+        Ad = null;
+        Ads = (Ads ?? new()).Normalize();
         Platform = Platforms.Get(Platform)?.Id ?? Platforms.Detect(ServerUrl).Id;
         // Corillo guardado con su RTMP de siempre («rtmp://media.corillo.live/live», «/» al final, el viejo corillo.live):
         // pasa al RTMPS. Otro servidor de Corillo (pruebas) y las demás plataformas (Personalizado incluido) no cambian.

@@ -144,19 +144,67 @@ public class AdTests
     [Fact]
     public void Defaults_never_show_by_themselves_and_old_settings_load()
     {
-        var s = JsonSerializer.Deserialize<AppSettings>("{}")!.Normalize();
-        Assert.False(s.Ad.Auto);
-        Assert.Equal(AdStyles.Strip, s.Ad.Style);
-        Assert.All(AdStyles.All, x => Assert.True(s.Ad.CanShow(x)));
-        Assert.NotNull(JsonSerializer.Deserialize<AppSettings>("{\"Ad\":null}")!.Normalize().Ad);
+        foreach (var json in new[] { "{}", "{\"Ads\":null}", "{\"Ads\":{\"Items\":null}}", "{\"Ads\":{\"Items\":[null]}}", "{\"Ad\":null}" })
+        {
+            var s = JsonSerializer.Deserialize<AppSettings>(json)!.Normalize();
+            Assert.False(s.Ads.Auto);
+            var a = Assert.Single(s.Ads.Items);
+            Assert.Equal(AdStyles.Strip, a.Style);
+            Assert.All(AdStyles.All, x => Assert.True(a.CanShow(x)));
+        }
+    }
+
+    [Fact]
+    public void The_single_ad_of_before_becomes_the_first_of_the_list()
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>("""{"Ad":{"Style":"qr","Name":"Mi estudio","Link":"ejemplo.com","Auto":true,"EveryMinutes":7,"Seconds":12}}""")!.Normalize();
+        Assert.Equal((true, 7), (s.Ads.Auto, s.Ads.EveryMinutes));
+        var a = Assert.Single(s.Ads.Items);
+        Assert.Equal((AdStyles.Qr, "Mi estudio", "ejemplo.com", 12, true), (a.Style, a.Name, a.Link, a.Seconds, a.InTurn));
+        // Guardado y vuelto a abrir queda igual, sin lo viejo.
+        string json = JsonSerializer.Serialize(s);
+        Assert.DoesNotContain("\"Ad\":", json);
+        var again = JsonSerializer.Deserialize<AppSettings>(json)!.Normalize();
+        Assert.Equal((a.Id, true, 7), (again.Ads.Items[0].Id, again.Ads.Auto, again.Ads.EveryMinutes));
+    }
+
+    static AdBook Book(params string[] ids) => new AdBook { Items = ids.Select(i => new AdSettings { Id = i }).ToList() }.Normalize();
+
+    [Fact]
+    public void Turns_go_around_and_skip_the_ones_that_cannot()
+    {
+        var b = Book("a", "b", "c", "d");
+        b.Items[1].InTurn = false;
+        b.Items[2].Style = AdStyles.Qr; b.Items[2].Link = "";
+        Assert.Equal("a", b.Next(null)!.Id);
+        Assert.Equal("d", b.Next("a")!.Id);
+        Assert.Equal("d", b.Next("b")!.Id);
+        Assert.Equal("a", b.Next("d")!.Id);
+        Assert.Equal("a", b.Next("ya no está")!.Id);
+        Assert.Equal("a", Book("a").Next("a")!.Id);
+        foreach (var x in b.Items) x.InTurn = false;
+        Assert.Null(b.Next(null));
+    }
+
+    [Fact]
+    public void Book_keeps_unique_ids_and_a_limit()
+    {
+        var b = Book("a", "a", "", "b");
+        Assert.Equal(4, b.Items.Select(x => x.Id).Distinct().Count());
+        Assert.Equal(("a", "b"), (b.Items[0].Id, b.Items[3].Id));
+        Assert.Equal(AdBook.Max, Book(Enumerable.Range(0, 30).Select(i => $"x{i}").ToArray()).Items.Count);
+        var copy = b.Copy();
+        copy.Items[0].Name = "otro";
+        Assert.NotEqual("otro", b.Items[0].Name);
+        Assert.Equal((1, 120), (new AdBook { EveryMinutes = 0 }.Normalize().EveryMinutes, new AdBook { EveryMinutes = 999 }.Normalize().EveryMinutes));
     }
 
     [Fact]
     public void Bad_values_are_fixed()
     {
-        var a = new AdSettings { Style = "x", Place = null!, Name = "  Mi \n estudio  ", Text = new string('z', 300), Link = null!, Accent = "rojo", Back = null!, Seconds = 900, EveryMinutes = 0, LogoPath = " " }.Normalize();
+        var a = new AdSettings { Style = "x", Place = null!, Name = "  Mi \n estudio  ", Text = new string('z', 300), Link = null!, Accent = "rojo", Back = null!, Seconds = 900, LogoPath = " " }.Normalize();
         Assert.Equal((AdStyles.Strip, AdPlaces.BottomLeft, "Mi estudio", AdSettings.MaxText, ""), (a.Style, a.Place, a.Name, a.Text.Length, a.Link));
-        Assert.Equal((AdSettings.DefaultAccent, AdSettings.DefaultBack, 30, 1), (a.Accent, a.Back, a.Seconds, a.EveryMinutes));
+        Assert.Equal((AdSettings.DefaultAccent, AdSettings.DefaultBack, 30), (a.Accent, a.Back, a.Seconds));
         Assert.Null(a.LogoPath);
         Assert.False(a.CanShow(AdStyles.Qr));
     }
@@ -179,5 +227,7 @@ public class AdTests
         Assert.Null(ControlProtocol.Parse("""{"comando":"anuncio.mostrar","estilo":"otro"}""", out var e));
         Assert.Equal(ControlProtocol.Errors.Param, e!.Error);
         Assert.Null(ControlProtocol.Parse("""{"comando":"anuncio.mostrar","estilo":3}""", out _));
+        Assert.Equal("ab12", ControlProtocol.Parse("""{"comando":"anuncio.alternar","anuncio":"ab12"}""", out _)!.GetString("anuncio"));
+        Assert.Null(ControlProtocol.Parse("""{"comando":"anuncio.alternar","anuncio":7}""", out _));
     }
 }

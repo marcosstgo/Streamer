@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace StreamerPro4.Core;
 
 /// <summary>Los estilos del anuncio en pantalla.</summary>
@@ -18,13 +20,15 @@ public static class AdPlaces
     public static bool Right(string s) => s is TopRight or BottomRight;
 }
 
-/// <summary>Lo que dice el anuncio y cuándo sale. De fábrica anuncia Streamer Pro y nunca sale solo.</summary>
+/// <summary>Un anuncio: lo que dice y cómo se ve. De fábrica anuncia Streamer Pro.</summary>
 public sealed class AdSettings
 {
     public const string DefaultName = "Streamer Pro", DefaultText = "Transmite gratis a Twitch y Corillo",
         DefaultLink = "corillo.live/streamer-pro", DefaultQrTitle = "Pruébalo gratis", DefaultAccent = "#FF6A3D", DefaultBack = "#0B1B4F";
     public const int MaxName = 40, MaxText = 80, MaxLink = 200;
 
+    /// <summary>No cambia nunca: por él lo busca la tecla del Stream Deck.</summary>
+    public string Id { get; set; } = "";
     public string Style { get; set; } = AdStyles.Strip;
     public string Name { get; set; } = DefaultName;
     public string Text { get; set; } = DefaultText;
@@ -37,10 +41,12 @@ public sealed class AdSettings
     public string Place { get; set; } = AdPlaces.BottomLeft;
     /// <summary>Segundos en pantalla, con la entrada y la salida.</summary>
     public int Seconds { get; set; } = 8;
-    /// <summary>Que salga solo mientras se transmite.</summary>
-    public bool Auto { get; set; }
-    public int EveryMinutes { get; set; } = 15;
     public bool Sound { get; set; } = true;
+    /// <summary>Entra en los turnos (el botón y la salida automática). Apagado, solo sale desde su tecla del Stream Deck o al probarlo.</summary>
+    public bool InTurn { get; set; } = true;
+    /// <summary>Solo para leer los ajustes de cuando había un anuncio nada más; ahora van en <see cref="AdBook"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Auto { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? EveryMinutes { get; set; }
 
     public AdSettings Normalize()
     {
@@ -51,9 +57,11 @@ public sealed class AdSettings
         Accent = SourceStyle.TryParseColor(Accent, out _, out _, out _) ? Accent : DefaultAccent;
         Back = SourceStyle.TryParseColor(Back, out _, out _, out _) ? Back : DefaultBack;
         Seconds = Math.Clamp(Seconds, 5, 30);
-        EveryMinutes = Math.Clamp(EveryMinutes, 1, 120);
         return this;
     }
+
+    /// <summary>Con qué nombre sale en las listas (el código QR no enseña el nombre: ahí manda su título).</summary>
+    [JsonIgnore] public string Label => (Style == AdStyles.Qr ? new[] { QrTitle, ShownLink(Link) } : new[] { Name, Text, ShownLink(Link) }).FirstOrDefault(s => s.Length > 0) ?? "";
 
     public AdSettings Copy() => (AdSettings)MemberwiseClone();
 
@@ -84,6 +92,52 @@ public sealed class AdSettings
         AdStyles.Card => Name.Length > 0 || Text.Length > 0,
         _ => Name.Length > 0 || Text.Length > 0 || Link.Length > 0,
     };
+}
+
+/// <summary>Los anuncios guardados y cuándo salen solos. Siempre hay por lo menos uno.</summary>
+public sealed class AdBook
+{
+    public const int Max = 10;
+    public List<AdSettings> Items { get; set; } = new();
+    /// <summary>Que salgan solos, por turnos, mientras se transmite.</summary>
+    public bool Auto { get; set; }
+    public int EveryMinutes { get; set; } = 15;
+
+    public AdBook Normalize()
+    {
+        Items = (Items ?? new()).Where(a => a != null).Take(Max).ToList();
+        if (Items.Count == 0) Items.Add(new());
+        var ids = new HashSet<string>();
+        foreach (var a in Items)
+        {
+            a.Normalize();
+            if (string.IsNullOrWhiteSpace(a.Id) || !ids.Add(a.Id)) ids.Add(a.Id = NewId());
+            a.Auto = null; a.EveryMinutes = null;
+        }
+        EveryMinutes = Math.Clamp(EveryMinutes, 1, 120);
+        return this;
+    }
+
+    public static string NewId() => Guid.NewGuid().ToString("N")[..8];
+
+    public AdBook Copy() => new() { Items = Items.Select(a => a.Copy()).ToList(), Auto = Auto, EveryMinutes = EveryMinutes };
+
+    /// <summary>El de los ajustes de cuando había uno solo.</summary>
+    public static AdBook From(AdSettings old) => new() { Items = { old }, Auto = old.Auto ?? false, EveryMinutes = old.EveryMinutes ?? 15 };
+
+    public AdSettings? Find(string? id) => Items.FirstOrDefault(a => a.Id == id);
+
+    /// <summary>
+    /// A cuál le toca después de <paramref name="lastId"/>: el siguiente que esté en los turnos y tenga con qué salir, y vuelta a
+    /// empezar. null si no hay ninguno.
+    /// </summary>
+    public AdSettings? Next(string? lastId)
+    {
+        int last = Items.FindIndex(a => a.Id == lastId);
+        for (int i = 1; i <= Items.Count; i++)
+            if (Items[(last + i) % Items.Count] is { InTurn: true } a && a.CanShow(a.Style)) return a;
+        return null;
+    }
 }
 
 /// <summary>Los pedazos con que se arma el anuncio. Cada uno es una imagen ya dibujada; la animación solo los mueve.</summary>

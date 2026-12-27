@@ -2,7 +2,7 @@
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"UUID": "live.corillo.streamerpro",
 	"Name": "Streamer Pro",
-	"Version": "0.2.0.2",
+	"Version": "0.2.0.3",
 	"Author": "Corillo",
 	"Description": "Controla Streamer Pro 4: salir en vivo, grabar y pausar, clips, anuncio, marcadores, capturas, escenas, fuentes, LUT, micrófono y volúmenes, con el estado en cada tecla.",
 	"URL": "https://github.com/marcosstgo/Streamer",
@@ -191,7 +191,7 @@
 			"Name": "Anuncio",
 			"UUID": "live.corillo.streamerpro.anuncio",
 			"Icon": "imgs/acciones/anuncio/icono",
-			"Tooltip": "Saca tu anuncio en pantalla (se va solo) o lo quita. El estilo se escoge aquí o en SP4.",
+			"Tooltip": "Saca el anuncio que toca, o uno fijo, y se va solo. Con él puesto, lo quita.",
 			"Controllers": [
 				"Keypad"
 			],

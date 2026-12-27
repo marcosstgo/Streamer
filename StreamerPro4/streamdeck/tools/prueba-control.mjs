@@ -275,6 +275,13 @@ const acciones = {};
 		const quita = await sp4.enviar("anuncio.alternar");
 		const fuera = (await hasta(() => sp4.estado?.anuncio === false, 4000)) >= 0;
 		revisar("anuncio.alternar otra vez → se quita", quita.ok && !!fuera, JSON.stringify(quita));
+		const uno = sp4.estado?.anuncios?.[0];
+		const porId = await sp4.enviar("anuncio.mostrar", { anuncio: uno?.id });
+		const ese = (await hasta(() => sp4.estado?.anuncio_id === uno?.id, 3000)) >= 0;
+		revisar("anuncio.mostrar uno de la lista → el estado dice cuál", !!uno && porId.ok && ese, JSON.stringify(uno));
+		await sp4.enviar("anuncio.quitar");
+		const nadie = await sp4.enviar("anuncio.mostrar", { anuncio: "no-existe" });
+		revisar("anuncio que ya no está → no_encontrado", !nadie.ok && nadie.error === "no_encontrado");
 	}
 
 	// Captura del lienzo: PNG con el tamaño del lienzo
