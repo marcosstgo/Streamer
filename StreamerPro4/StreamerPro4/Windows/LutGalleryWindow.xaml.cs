@@ -187,7 +187,8 @@ public partial class LutGalleryWindow : Window
         _visibleTimer.Tick += (_, _) => { _visibleTimer.Stop(); UpdateVisible(); };
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
         _searchTimer.Tick += (_, _) => { _searchTimer.Stop(); ApplySearch(); };
-        // Mide si el hilo de la interfaz se traba (el mayor salto entre dos ticks de 15 ms).
+        // Mide si el hilo de la interfaz se traba (el mayor salto entre dos ticks de 15 ms). Solo en el autotest, que es
+        // quien lee MaxStallMs: en uso normal despertaría la interfaz ~66 veces por segundo, con la galería abierta, para nada.
         _stallTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
         _stallTimer.Tick += (_, _) =>
         {
@@ -214,7 +215,7 @@ public partial class LutGalleryWindow : Window
     async Task BuildAsync()
     {
         _lastTick = DateTime.UtcNow;
-        _stallTimer.Start();
+        if (_vm.Options.StudioAutoTest) _stallTimer.Start();
         Lista.ApplyTemplate();
         _sv = Lista.Template.FindName("Desplazar", Lista) as ScrollViewer;
         if (_sv != null) _sv.ScrollChanged += (_, _) => ScheduleVisible();
