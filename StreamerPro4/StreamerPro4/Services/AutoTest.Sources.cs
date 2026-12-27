@@ -135,6 +135,30 @@ public sealed partial class AutoTest
             r["solo_horizontal_formato"] = $"sale {shows}, ojo {red.Visible}";
             if (shows || red.Visible) _failures.Add("fuentes: lo de «solo vertical» salió en el formato Horizontal");
             _vm.RemoveSource(red);
+        
+            // Audio: el nombre sigue al aparato escogido, y lo que la persona escribe no se toca.
+            var aw = new Windows.AddSourceWindow(_vm.Engine!, SourceKind.AudioOutput) { Owner = _window };
+            aw.Show();
+            for (int i = 0; i < 20 && aw.Opciones.Items.Count == 0; i++) await Task.Delay(250);
+            if (aw.Opciones.Items.Count > 1)
+            {
+                aw.Opciones.SelectedItem = aw.Opciones.Items.Cast<Windows.AddSourceWindow.Option>().FirstOrDefault(o => o.Value == "default");
+                if (aw.Opciones.SelectedItem != null && aw.Nombre.Text != L.T("s.tipo.audiooutput")) _failures.Add("fuentes: el audio predeterminado tomó el nombre " + aw.Nombre.Text);
+                aw.Opciones.SelectedIndex = aw.Opciones.Items.Count - 1;
+                string picked = ((Windows.AddSourceWindow.Option)aw.Opciones.SelectedItem).Title, named = aw.Nombre.Text;
+                aw.Nombre.Text = "Mi audio";
+                aw.Opciones.SelectedIndex = 1;
+                r["nombre_audio"] = $"{picked} → {named}; escrito a mano: {aw.Nombre.Text}";
+                if (named != AudioNames.Short(picked) || aw.Nombre.Text != "Mi audio") _failures.Add("fuentes: el nombre del audio no siguió al aparato: " + r["nombre_audio"]);
+                var old = new SourceConfig { Kind = SourceKind.AudioOutput, Name = "Audio del sistema", Muted = true, Settings = { ["device_id"] = ((Windows.AddSourceWindow.Option)aw.Opciones.SelectedItem).Value, ["label"] = "SteelSeries Sonar - Stream (SteelSeries Sonar Virtual Audio Device)" } };
+                _vm.AddSource(old);
+                await Task.Delay(500);
+                var row = _vm.Mixer.FirstOrDefault(c => c.Config == old);
+                if (row?.DeviceLine != "SteelSeries Sonar - Stream") _failures.Add("fuentes: el mezclador no dice el aparato");
+                Shot("95d-mezclador-aparato.png");
+                if (row != null) _vm.RemoveAudio(row);
+            }
+            aw.Close();
         }
         catch (Exception ex) { AppLog.Error("Autotest fuentes", ex); _failures.Add("fuentes: excepción: " + ex.Message); }
         finally { _window.SelectFormat(keep); await Task.Delay(600); }

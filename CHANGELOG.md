@@ -3,6 +3,8 @@
 ## Sin publicar (Streamer Pro 4)
 
 ### Nuevo
+- **El audio dice qué aparato es**: al agregarlo toma su nombre («SteelSeries Sonar - Stream») y en el mezclador sale debajo del
+  nombre en los que ya estaban.
 - **Un switch por destino**: apaga Corillo, Twitch o el vertical sin borrarlo ni volver a poner la clave, desde la tarjeta de
   Transmisión o en Ajustes. Lo apagado no sale; con todo apagado, la app no sale en vivo y lo dice.
 - **Escoge dónde sale cada fuente**: con «Horizontal + Vertical», al agregarla escoges «Los dos», «Solo horizontal» o «Solo

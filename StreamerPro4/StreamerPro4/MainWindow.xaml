@@ -100,8 +100,11 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Texto2}" FontSize="14" Margin="0,0,9,0"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding DeviceText}"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTip="{Binding DeviceText}">
+                            <TextBlock Text="{Binding Name}" FontWeight="Medium" TextWrapping="Wrap" MaxHeight="38" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding DeviceLine}" Style="{StaticResource T.Tenue}" FontSize="11.5" TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasDeviceLine, Converter={StaticResource BoolVis}}"/>
+                        </StackPanel>
                         <ToggleButton Grid.Column="2" IsChecked="{Binding Muted}" ToolTip="{DynamicResource s.mezcla.silenciar}">
                             <ToggleButton.Style>
                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource IconoAlternar}">

@@ -16,6 +16,8 @@ public partial class AddSourceWindow : Window
     readonly bool _console;
     readonly int _canvasFps;
     public SourceConfig? Result { get; private set; }
+    /// <summary>El último nombre que puso la ventana: si la persona escribió otro, no se toca.</summary>
+    string _autoName = "";
 
     /// <summary>
     /// <paramref name="console"/>: «Consola / capturadora» (una cámara que va a pantalla completa con su audio, mantener
@@ -34,7 +36,7 @@ public partial class AddSourceWindow : Window
         Titulo.Text = L.T("s.agregar.titulo." + k);
         Subtitulo.Text = L.T("s.agregar.sub." + k);
         EtiquetaLista.Text = L.T("s.agregar.lista." + k);
-        Nombre.Text = L.T("s.tipo." + k);
+        Nombre.Text = _autoName = L.T("s.tipo." + k);
         Loaded += async (_, _) => await LoadAsync();
         if (kind == SourceKind.Camera)
         {
@@ -105,6 +107,12 @@ public partial class AddSourceWindow : Window
     /// <summary>Cámara escogida: sus resoluciones y cuadros por segundo reales (se leen sin abrir la cámara).</summary>
     async void Opciones_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
+        if (_kind is SourceKind.AudioOutput or SourceKind.AudioInput && Opciones.SelectedItem is Option a && Nombre.Text == _autoName)
+        {
+            // El nombre dice qué aparato es (con el predeterminado de Windows, el de siempre).
+            string device = AudioNames.Short(a.Title, a.Value);
+            Nombre.Text = _autoName = device.Length > 0 ? device : L.T("s.tipo." + _kind.ToString().ToLowerInvariant());
+        }
         if (_kind != SourceKind.Camera) return;
         if (Opciones.SelectedItem is not Option o) { PanelCamara.CancelLoad(); BotonAgregar.IsEnabled = false; return; }
         // Agregar espera a que el panel sea de este aparato (y, en consola, con su audio y «Mantener activa» puestos).

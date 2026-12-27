@@ -191,6 +191,11 @@ public sealed class AudioChannelVM : ObservableObject
             _changed();
         }
     }
+    /// <summary>El aparato, debajo del nombre («SteelSeries Sonar - Stream»); "" si el nombre ya lo dice o es el predeterminado.</summary>
+    public string DeviceLine =>
+        Config.Kind is SourceKind.AudioOutput or SourceKind.AudioInput && AudioNames.Short(Config.Settings.GetValueOrDefault("label"), Config.Settings.GetValueOrDefault("device_id")) is { Length: > 0 } d
+        && !Config.Name.Contains(d, StringComparison.OrdinalIgnoreCase) ? d : "";
+    public bool HasDeviceLine => DeviceLine.Length > 0;
     /// <summary>Audio global (escritorio/micrófono) o de una fuente de la escena (video).</summary>
     public bool IsGlobal { get; }
 
