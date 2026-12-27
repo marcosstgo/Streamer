@@ -48,11 +48,17 @@ jobs:
         run: |
           cd /c/tls
           export MSYS_NO_PATHCONV=1
-          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout k.pem -out c.pem -days 3 -subj "/CN=localhost"
+          openssl ecparam -name prime256v1 -genkey -noout -out ca.key
+          openssl req -x509 -new -key ca.key -days 3 -subj "/CN=SP4 prueba raiz" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" -out ca.pem
+          openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nodes -out k.pem
+          openssl req -new -key k.pem -subj "/CN=localhost" -out l.csr
+          echo "subjectAltName=DNS:localhost" > ext.txt
+          openssl x509 -req -in l.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 3 -extfile ext.txt -out c.pem
+          certutil -addstore -f Root ca.pem   # solo en esta máquina de GitHub, que se borra al terminar
           python "$(cygpath -m "$GITHUB_WORKSPACE")/StreamerPro4/pruebas/tls-doble/servidor.py" 19371 2 & S=$!
           sleep 2
           set +e
           ./tls-doble.exe 'C:/obs' 19371 150 ${{ matrix.turno }} ${{ matrix.carga }} > salida.txt 2>&1; C=$?
           kill $S
-          grep -a RESULTADO salida.txt || tail -40 salida.txt
+          echo "saludos completos en el servidor: $(cat saludos.txt)"; grep -a RESULTADO salida.txt || tail -40 salida.txt
           exit $C

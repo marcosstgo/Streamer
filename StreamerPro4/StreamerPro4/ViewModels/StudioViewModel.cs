@@ -1008,6 +1008,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         AppLog.Info($"Saliendo en vivo a {destination} ({(req.Canvas == null ? $"{Settings.Width}x{Settings.Height}" : $"vertical {req.Canvas.Width}x{req.Canvas.Height}")}, clave {(req.StreamKey.Contains("secret=") || req.StreamKey.Length > 0 ? "sí" : "no")})");
         var stream = _stream;
         bool ok = await Task.Run(() => stream.Start(req));
+        if (!ok && stream.Cancelled) { AppLog.Info("Se paró antes de conectar"); return false; } // la parada pone el estado
         if (!ok)
         {
             LiveState = LiveState.Idle;

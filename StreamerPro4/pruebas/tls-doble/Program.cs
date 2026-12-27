@@ -1,6 +1,7 @@
 // tls-doble <carpeta obs> <puerto> <segundos> <turno si|no> <hilos de carga>
-// Arranca el horizontal y el vertical a la vez por RTMPS, muchas veces. El certificado es de prueba, así que un saludo TLS
-// bueno termina en «Cert verify failed»; el fallo que se busca es «TLS_Connect failed». Sale con 1 si hubo alguno con turno.
+// Arranca el horizontal y el vertical a la vez por RTMPS, muchas veces. El certificado tiene que ser de una raíz que
+// Windows acepte (la instala el flujo en la máquina desechable de GitHub): si no, el saludo se corta a la mitad y no se prueba
+// nada (sale con 2). El fallo que se busca es «TLS_Connect failed». Sale con 1 si hubo alguno con turno.
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using StreamerPro4.Obs;
@@ -45,8 +46,8 @@ while (DateTime.UtcNow < end)
     WaitEnd(h); WaitEnd(v);
     pairs++;
 }
-int bad = seen.Where(x => x.Key != "Cert verify failed").Sum(x => x.Value);
+int bad = seen.Sum(x => x.Value);
 Console.WriteLine($"RESULTADO turno={args[3]} carga={load}: {pairs} salidas dobles, {bad} fallas · {string.Join(" · ", seen.OrderBy(x => x.Key).Select(x => $"{x.Key} x{x.Value}"))}");
 Console.Out.Flush();
-bool reached = seen.ContainsKey("Cert verify failed");
+bool reached = !seen.ContainsKey("Cert verify failed");
 Environment.Exit(!reached ? 2 : ObsStream.OneTlsAtATime && bad > 0 ? 1 : 0);

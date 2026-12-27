@@ -125,7 +125,8 @@ public sealed unsafe class ObsStream : IDisposable
         long turn = 0;
         if (OneTlsAtATime && !_engine.IsOnEngineThread && req.Server.StartsWith("rtmps://", StringComparison.OrdinalIgnoreCase))
         {
-            ReleaseTurn(); // el de su propio intento anterior: no se espera a sí misma
+            // Si su intento anterior sigue conectando, se para primero (y ahí suelta el turno): no se espera a sí misma.
+            if (Interlocked.Read(ref _turn) != 0) _engine.Invoke(StopCore);
             turn = Turn.Take(Stopped);
         }
         try
