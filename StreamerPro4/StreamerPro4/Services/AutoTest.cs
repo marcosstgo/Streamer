@@ -59,8 +59,8 @@ public sealed partial class AutoTest
         int code = 1;
         try
         {
-            // Vigilante: si algo se cuelga, salir con error igual.
-            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 600)).ContinueWith(_ =>
+            // Vigilante: si algo se cuelga, salir con error igual. La corrida completa del CI ya pasa de 12 minutos.
+            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 900)).ContinueWith(_ =>
             {
                 AppLog.Error("Autotest: se acabó el tiempo");
                 Environment.Exit(21);
