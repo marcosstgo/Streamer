@@ -521,7 +521,7 @@ float4 PSStyle(VertData v_in) : TARGET
 		float ds = sd_rrect(p - shadow_off, hs, radius);
 		sh = shadow_a * 0.5 * (1.0 - erf_approx(ds / (shadow_sigma * 1.41421356)));
 	}
-	if (anim > 0.5 && d < glow) {
+	if (anim > 0.5 && glow > 0.0 && d < glow) {
 		// El resplandor va encima de la sombra y debajo de la cámara.
 		float u = around(p, hs, radius);
 		float g = glow_at(u, max(d, 0.0));
