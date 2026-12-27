@@ -26,7 +26,8 @@ public sealed class OverlayClock
         long start = Interlocked.CompareExchange(ref _start, (long)frame, 0);
         return start == 0 ? 0 : Math.Max(0, ((long)frame - start + Interlocked.Read(ref _skip)) / 1e9);
     }
-    public double Elapsed { get; internal set; }
+    public double Elapsed { get => Volatile.Read(ref _elapsed); internal set => Volatile.Write(ref _elapsed, value); }
+    double _elapsed;
     /// <summary>Adelanta la animación (para que se despida antes).</summary>
     public void Skip(double seconds) => Interlocked.Add(ref _skip, (long)(seconds * 1e9));
 }

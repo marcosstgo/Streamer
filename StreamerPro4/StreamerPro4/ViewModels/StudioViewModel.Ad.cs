@@ -46,7 +46,7 @@ public partial class StudioViewModel
             }
             if (Format.HasHorizontal()) Put(null, ObsEngine.Canvas.W, ObsEngine.Canvas.H);
             if (_vCanvas is { } vc) Put(vc, vc.Width, vc.Height);
-            if (_ads.Count == 0) return L.T("s.anuncio.nosale");
+            if (_ads.Count == 0) { RaiseAd(); return L.T("s.anuncio.nosale"); } // si había otro, ya se quitó
             if (logoFailed) AddActivity(L.T("s.anuncio.sinlogo"), "warn");
             _adClock = clock;
             _adSeconds = ad.Seconds;
@@ -60,6 +60,7 @@ public partial class StudioViewModel
         {
             AppLog.Error("anuncio en pantalla", ex);
             ClearAd();
+            RaiseAd();
             return L.T("s.anuncio.nosale");
         }
         RaiseAd();

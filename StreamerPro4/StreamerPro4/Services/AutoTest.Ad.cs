@@ -98,6 +98,21 @@ public sealed partial class AutoTest
             if (_vm.ShowAd(trial: new AdSettings { Seconds = 5, Sound = false }) is { } w2) _failures.Add("anuncio: no salió en «Vertical»: " + w2);
             await Task.Delay(700);
             if (ObsOverlay.Count != 1) _failures.Add($"anuncio: en «Vertical» hay {ObsOverlay.Count} capas");
+            // En «Vertical» el sonido va por el mismo camino que el micrófono: se graba para medirlo (lo mide quien corre la prueba).
+            _vm.HideAd();
+            string? keepFolder = _vm.Settings.RecordFolder;
+            string folder = Path.Combine(_o.OutDir, "grabaciones");
+            _vm.Settings.RecordFolder = folder;
+            await _vm.ToggleRecordAsync();
+            await Task.Delay(1500);
+            _vm.ShowAd(trial: new AdSettings { Seconds = 5, Sound = true });
+            await Task.Delay(3000);
+            await _vm.ToggleRecordAsync();
+            await Task.Delay(1500);
+            _vm.Settings.RecordFolder = keepFolder;
+            r["grabacion_vertical"] = Directory.Exists(folder) ? new DirectoryInfo(folder).GetFiles("*", SearchOption.AllDirectories).OrderByDescending(f => f.LastWriteTime).FirstOrDefault()?.FullName ?? "" : "";
+            if ((string)r["grabacion_vertical"] == "") _failures.Add("anuncio: no se grabó en «Vertical»");
+            _vm.HideAd();
             _vm.SetFormat(OutputFormat.Horizontal);
             await Task.Delay(500);
             // Sin texto o sin enlace, lo dice y no sale.
@@ -116,19 +131,19 @@ public sealed partial class AutoTest
             win.Close();
             if (_vm.Store.LoadSettings().Ad is not { Style: AdStyles.Qr, Name: "Mi estudio de fotografía y video" }) _failures.Add("anuncio: «Guardar» no guardó");
 
-            // En vivo: sale solo y con sonido (un «minuto» de 5 segundos). El receptor guarda el video para mirarlo.
+            // En vivo: sale solo y con sonido (un «minuto» de 7 segundos: el anuncio, de 5, cabe entero). El receptor guarda el video para mirarlo.
             _vm.SaveAd(new AdSettings { Auto = true, EveryMinutes = 1, Seconds = 5, Sound = true });
-            _vm.AdMinuteForTest = 5 / 60.0;
+            _vm.AdMinuteForTest = 7 / 60.0;
             if (!await _vm.StartLiveAsync()) _failures.Add("anuncio: no salió en vivo para probar el automático");
             else
             {
                 for (int i = 0; i < 100 && !_vm.IsLive; i++) await Task.Delay(100);
                 int shows = 0; bool was = false;
-                for (int i = 0; i < 160; i++)
+                for (int i = 0; i < 170; i++)
                 {
                     if (_vm.AdShowing && !was) shows++;
                     was = _vm.AdShowing;
-                    if (i == 70) await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "99-estudio-anuncio.png"));
+                    if (i == 95) await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "99-estudio-anuncio.png"));
                     await Task.Delay(100);
                 }
                 r["salidas_solo"] = shows;
