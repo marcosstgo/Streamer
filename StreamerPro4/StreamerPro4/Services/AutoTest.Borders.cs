@@ -104,6 +104,28 @@ public sealed partial class AutoTest
                 Grab().Save(Path.Combine(_o.OutDir, $"97b-{name}.png"));
             }
 
+            // Una fuente transparente por dentro: el resplandor se queda afuera.
+            var clear = new SourceConfig { Kind = SourceKind.Color, Name = "Transparente de prueba", Settings = { ["color"] = "8421504" } }; // alfa 0
+            CameraDefaults.Apply(clear, cw, ch);
+            cam.Visible = false;
+            _vm.AddSource(clear);
+            await Task.Delay(500);
+            var empty = Find(clear.Id)!;
+            var inside = new Dictionary<string, string>();
+            foreach (var anim in BorderAnims.All.Skip(1))
+            {
+                var st = Style(anim); st.Shadow = false;
+                _vm.SetStyle(empty, st);
+                await Task.Delay(250);
+                var v = _vm.VisibleRect(empty);
+                var c = Grab().At(v.CenterX + v.W * 0.2, v.CenterY);
+                inside[anim] = Rgb(c);
+                if (Math.Abs(c.R - 32) + Math.Abs(c.G - 32) + Math.Abs(c.B - 32) > 6) _failures.Add($"bordes: {anim}: pinta por dentro de lo transparente ({Rgb(c)})");
+            }
+            r["por_dentro_transparente"] = inside;
+            _vm.RemoveSource(empty);
+            cam.Visible = true;
+
             // Costo: combate y electricidad (los más pesados) contra el mismo borde quieto, tres rondas.
             var still = new List<double>(); var combat = new List<double>(); var bolts = new List<double>();
             for (int i = 0; i < 3; i++)
