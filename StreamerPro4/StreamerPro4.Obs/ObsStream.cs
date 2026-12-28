@@ -120,6 +120,7 @@ public sealed unsafe class ObsStream : IDisposable
     /// </summary>
     bool InTurn(StreamRequest req, Func<bool> start)
     {
+        Cancelled = false;
         int stops = Volatile.Read(ref _stops);
         bool Stopped() => Volatile.Read(ref _stops) != stops;
         long turn = 0;
@@ -296,7 +297,6 @@ public sealed unsafe class ObsStream : IDisposable
 
     void StopCore()
     {
-        ReleaseTurn();
         if (_output != IntPtr.Zero)
         {
             // También si aún está conectando: obs_output_stop no hace daño si no está activa.
@@ -304,6 +304,8 @@ public sealed unsafe class ObsStream : IDisposable
             for (int i = 0; i < 60 && obs_output_active(_output); i++) Thread.Sleep(100);
         }
         ReleaseAll();
+        // Al final: ReleaseAll espera a que la conexión y sus avisos terminen; ya no queda un saludo a medias de esta salida.
+        ReleaseTurn();
     }
 
     // ---- señales: un callback estático por señal; el GCHandle lleva a este objeto ----
