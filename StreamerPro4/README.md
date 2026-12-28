@@ -623,6 +623,9 @@ transmisión y los últimos eventos importantes. Se puede escribir «¿Qué pas�
 **Guardar en un archivo…** o **Enviar**; al enviar sale un código corto (SP4-7K2Q) para decirlo en el Discord.
 **Nada se envía solo**: tras un cierre inesperado, al reabrir pregunta «¿Nos envías el informe?». Antes de salir se
 tachan las claves, el usuario de Windows, las rutas personales, correos e IP. Detalle: [`docs/informes.md`](docs/informes.md).
+Si al cerrar se traba un controlador soltando una fuente o apagando libobs (ya con la grabación y la transmisión
+cerradas), a los 20 s la app anota en `sp4.log` en qué paso se trabó y se cierra a la fuerza; al reabrir cuenta como
+cierre inesperado y ofrece el informe (antes la ventana se quedaba congelada hasta matarla a mano).
 
 ## Cómo está armado
 
