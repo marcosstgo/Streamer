@@ -133,6 +133,9 @@ public sealed class SourceVM : ObservableObject
     /// <summary>Solo sale en el vertical pero suena: en el horizontal está puesta fuera del cuadro (ver ApplyShown).</summary>
     public bool Parked { get; set; }
 
+    /// <summary>El último tamaño con imagen: al apagarse (cámara o juego fuera de su escena) la fuente mide 0×0 un momento.</summary>
+    internal (int W, int H) KnownSize;
+
     public string VisibleGlyph => Visible ? Glyphs.Eye : Glyphs.EyeOff;
 
     string _detail = "";

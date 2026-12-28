@@ -16,8 +16,35 @@ public sealed partial class StudioViewModel
     /// <summary>Tamaño de la fuente con el que se acomodó por última vez (si cambia, p. ej. la cámara arranca, se reacomoda).</summary>
     readonly Dictionary<string, (int W, int H)> _laidOutSize = new();
 
-    /// <summary>Tamaño propio de la fuente (sin el margen del filtro de estilo). 0×0 si todavía no da imagen.</summary>
-    static (int W, int H) SourceSize(SourceVM s) => s.Obs == null ? (0, 0) : (s.Obs.BaseWidth, s.Obs.BaseHeight);
+    /// <summary>
+    /// Tamaño propio de la fuente (sin el margen del filtro de estilo). 0×0 si todavía no ha dado imagen. Si la dio y se
+    /// apagó, el último: acomodarla con 0×0 la dejaba de otro tamaño al volver, hasta la próxima revisión.
+    /// </summary>
+    static (int W, int H) SourceSize(SourceVM s)
+    {
+        if (s.Obs == null) return (0, 0);
+        int w = s.Obs.BaseWidth, h = s.Obs.BaseHeight;
+        if (w > 0 && h > 0) s.KnownSize = (w, h);
+        return s.KnownSize;
+    }
+
+    int _settle;
+
+    /// <summary>Al entrar a una escena: las fuentes que nunca han dado imagen se acomodan en cuanto la den (no al próximo segundo).</summary>
+    async void SettleSizes()
+    {
+        int turn = ++_settle;
+        for (int i = 0; i < 50 && turn == _settle; i++)
+        {
+            await Task.Delay(100);
+            if (Engine == null || turn != _settle || SelectedScene is not { } scene) return;
+            var waiting = scene.Sources.Where(s => s.Obs != null && IsVisual(s.Config) && s.KnownSize.W == 0).ToList();
+            if (waiting.Count == 0) return;
+            if (!waiting.Any(s => SourceSize(s).W > 0)) continue;
+            RelayoutChanged();
+            RelayoutVerticalChanged();
+        }
+    }
 
     static bool IsVisual(SourceConfig c) => !c.IsAudioOnly;
 

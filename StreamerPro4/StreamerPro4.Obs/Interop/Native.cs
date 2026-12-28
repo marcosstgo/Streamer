@@ -135,6 +135,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_source_release(IntPtr source);
     [DllImport(Lib)] public static extern void obs_source_remove(IntPtr source);
     [DllImport(Lib)] public static extern void obs_source_inc_showing(IntPtr source);
+    [DllImport(Lib)] public static extern void obs_source_output_video(IntPtr source, IntPtr frame);
     [DllImport(Lib)] public static extern void obs_source_dec_showing(IntPtr source);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.I1)] public static extern bool obs_source_showing(IntPtr source);
     [DllImport(Lib)] public static extern uint obs_source_get_width(IntPtr source);

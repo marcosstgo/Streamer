@@ -65,6 +65,9 @@ public sealed class ObsSource : IDisposable
 
     public bool IsAlive => Handle != IntPtr.Zero;
 
+    /// <summary>La deja sin imagen (0×0), como una cámara que se apaga. Solo pruebas.</summary>
+    public void ClearImage() => _engine.Invoke(() => { if (Handle != IntPtr.Zero) obs_source_output_video(Handle, IntPtr.Zero); });
+
     bool _held;
 
     /// <summary>¿libobs cree que se está viendo en algún sitio?</summary>

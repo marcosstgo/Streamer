@@ -133,6 +133,21 @@ public sealed partial class AutoTest
             _vm.SelectedScene = second;
             await Task.Delay(300);
 
+            // ---- 3d. Se queda sin imagen un momento (0×0): al volver tiene que estar del mismo tamaño y en el mismo sitio
+            var boxB = b.Item!.GetBox();
+            device.MediaPlayPause(true);
+            await Task.Delay(400);
+            device.ClearImage();
+            await Task.Delay(1500); // más de una vuelta del reloj, que es quien la reacomoda
+            int off = b.Obs!.BaseWidth;
+            var boxOff = b.Item.GetBox();
+            device.MediaPlayPause(false);
+            for (int i = 0; i < 30 && b.Obs.BaseWidth == 0; i++) await Task.Delay(100);
+            r["sin_imagen"] = new { ancho_apagada = off, caja_igual = boxB == boxOff };
+            if (off != 0) Fail("sin imagen: la prueba no la dejó en 0×0");
+            if (boxB != boxOff) Fail($"al quedarse sin imagen cambió de tamaño ({boxB} → {boxOff})");
+            await Task.Delay(1200);
+
             // ---- 4. Cambiar la cámara en una escena la cambia en todas; con su audio, esa va sola y no pierde nada
             var fps60 = new Dictionary<string, string> { [CameraKeys.Resolution] = "1280x720", [CameraKeys.Fps] = "60" };
             _vm.UpdateCamera(a, fps60);

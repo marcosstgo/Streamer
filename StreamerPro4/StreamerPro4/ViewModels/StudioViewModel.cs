@@ -400,6 +400,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         RefreshDetails();
         Save();
         KeepCapturesWarm();
+        SettleSizes();
         AppLog.Info($"Escena en programa: {scene.Name}");
     }
 
