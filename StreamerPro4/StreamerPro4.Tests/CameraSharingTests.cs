@@ -87,4 +87,32 @@ public class CameraSharingTests
         Assert.Equal("1280x720", a.Settings[CameraKeys.Resolution]);
         Assert.False(a.Settings.ContainsKey(CameraKeys.Fps));
     }
+
+    [Fact]
+    public void Un_juego_se_comparte_por_su_ventana()
+    {
+        static SourceConfig Game(string w, string? cursor = null)
+        {
+            var c = new SourceConfig { Kind = SourceKind.Game, Name = "Juego", Settings = { ["window"] = w } };
+            if (cursor != null) c.Settings["cursor"] = cursor;
+            return c;
+        }
+        Assert.Equal(CameraSharing.KeyOf(Game("a:b:bf6.exe")), CameraSharing.KeyOf(Game("a:b:bf6.exe", "false")));
+        Assert.NotEqual(CameraSharing.KeyOf(Game("a:b:bf6.exe")), CameraSharing.KeyOf(Game("a:b:cod.exe")));
+        Assert.NotEqual(CameraSharing.KeyOf(Game("a:b:bf6.exe")), CameraSharing.KeyOf(Game("a:b:bf6.exe", "true")));
+        Assert.Null(CameraSharing.DeviceOf(Game("a:b:bf6.exe"))); // los ajustes de cámara no le aplican
+        Assert.Null(CameraSharing.KeyOf(new SourceConfig { Kind = SourceKind.Window, Settings = { ["window"] = "a:b:bf6.exe" } }));
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false, null, true)]  // se ve
+    [InlineData(false, false, true, false, 5.0, true)]   // acaba de salir de su escena
+    [InlineData(false, false, true, false, 61.0, false)] // ya pasó el minuto
+    [InlineData(false, false, true, false, null, false)] // sin transmitir no se prende antes de usarla
+    [InlineData(false, false, true, true, null, true)]   // en vivo: lista aunque no se haya visto
+    [InlineData(false, false, true, true, 900.0, true)]
+    [InlineData(false, true, true, false, 1.0, false)]   // la apagaron con el ojo
+    [InlineData(false, true, false, true, 1.0, false)]   // apagada en todas
+    public void Cuando_se_mantiene_prendida(bool here, bool hidden, bool elsewhere, bool onAir, double? since, bool on) =>
+        Assert.Equal(on, CameraSharing.KeepWarm(here, hidden, elsewhere, onAir, since));
 }

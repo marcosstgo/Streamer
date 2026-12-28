@@ -122,6 +122,7 @@ public sealed class SourceVM : ObservableObject
     void ShownChanged()
     {
         _studio?.ApplyShown(this);
+        _studio?.KeepCapturesWarm();
         RaiseShown();
         _changed();
         _studio?.NotifyLayout();

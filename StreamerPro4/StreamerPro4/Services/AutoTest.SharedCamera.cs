@@ -26,7 +26,8 @@ public sealed partial class AutoTest
         SceneVM? second = null;
         SourceVM? a = null, b = null;
         int count0 = _vm.SharedCameraCount;
-        SourceFactory.CameraStandIn = c => CameraKeys.Get(c, "video_device_id").StartsWith("prueba:", StringComparison.Ordinal)
+        SceneVM? third = null;
+        SourceFactory.CameraStandIn = c => CameraKeys.Get(c, c.Kind == SourceKind.Game ? "window" : "video_device_id").StartsWith("prueba:", StringComparison.Ordinal)
             ? new SourceConfig { Kind = SourceKind.Media, Name = c.Name, Settings = { ["local_file"] = Path.GetFullPath(video), ["looping"] = "true" } } : null;
         static SourceConfig Cam(string name) => new() { Kind = SourceKind.Camera, Name = name, Settings = { ["video_device_id"] = "prueba:1" } };
         try
@@ -98,6 +99,40 @@ public sealed partial class AutoTest
             _vm.SelectedScene = first; await Task.Delay(500);
             CanvasShot.Grab(eng)?.Save(Path.Combine(_o.OutDir, "45-camara-compartida-a.png"));
 
+            // ---- 3b. Al pasar por una escena sin la cámara sigue prendida (al volver no tarda); apagada con el ojo, se suelta
+            _vm.AddScene();
+            third = _vm.SelectedScene!;
+            await Task.Delay(1500);
+            bool warm = _vm.IsCaptureOn(a);
+            // ---- 3c. El juego: uno solo para las tres escenas, y otro juego aparte
+            SourceConfig Game(string w) => new() { Kind = SourceKind.Game, Name = "Juego " + w, Settings = { ["window"] = "prueba:" + w }, Transform = new SourceTransform { X = 0, Y = 0, W = 0.3, H = 0.3 } };
+            SourceVM? In(string id) => _vm.Scenes.SelectMany(x => x.Sources).FirstOrDefault(x => x.Config.Id == id); // en cualquier escena
+            int before = _vm.SharedCameraCount;
+            var g3 = Game("uno"); _vm.AddSource(g3, third);
+            var gb = Game("uno"); _vm.AddSource(gb, second);
+            var other = Game("dos"); _vm.AddSource(other, third);
+            int games = _vm.SharedCameraCount - before;
+            bool same = ReferenceEquals(_vm.SharedCameraOf(In(g3.Id)!), _vm.SharedCameraOf(In(gb.Id)!)) && !ReferenceEquals(_vm.SharedCameraOf(In(g3.Id)!), _vm.SharedCameraOf(In(other.Id)!));
+            for (int i = 0; i < 30 && (In(g3.Id)?.Obs?.BaseWidth ?? 0) == 0; i++) await Task.Delay(200);
+            int gw = In(gb.Id)?.Obs?.BaseWidth ?? 0;
+            _vm.RemoveScene(third); third = null;
+            _vm.SelectedScene = second; _vm.RemoveSource(In(gb.Id)!);
+            int left = _vm.SharedCameraCount - before;
+            _vm.SelectedScene = first;
+            await Task.Delay(300);
+            a.InHorizontal = false;
+            await Task.Delay(1200);
+            bool eye = !_vm.IsCaptureOn(a);
+            a.InHorizontal = true;
+            await Task.Delay(300);
+            r["prendidas"] = new { sin_ella_en_escena = warm, apagada_con_el_ojo = eye, juegos = games, mismo_juego = same, ancho_juego = gw, juegos_al_quitarlos = left };
+            if (!warm) Fail("se apagó al pasar por una escena sin ella");
+            if (!eye) Fail("apagada con el ojo no se soltó");
+            if (games != 2 || !same || gw == 0) Fail($"juego: {games} capturas para 2 juegos (mismo: {same}, ancho {gw})");
+            if (left != 0) Fail("juego: quedó capturado sin que nadie lo use");
+            _vm.SelectedScene = second;
+            await Task.Delay(300);
+
             // ---- 4. Cambiar la cámara en una escena la cambia en todas; con su audio, esa va sola y no pierde nada
             var fps60 = new Dictionary<string, string> { [CameraKeys.Resolution] = "1280x720", [CameraKeys.Fps] = "60" };
             _vm.UpdateCamera(a, fps60);
@@ -140,6 +175,7 @@ public sealed partial class AutoTest
         catch (Exception ex) { Fail(ex.Message); AppLog.Error("autotest cámara compartida", ex); }
         finally
         {
+            if (third != null) _vm.RemoveScene(third);
             if (second != null) _vm.RemoveScene(second);
             _vm.SelectedScene = first;
             if (a != null && first.Sources.Contains(a)) _vm.RemoveSource(a);

@@ -21,6 +21,28 @@ public static class CameraSharing
     public static string? DeviceOf(SourceConfig c) =>
         c.Kind == SourceKind.Camera && !CameraKeys.Flag(c, CameraKeys.UseAudio) && CameraKeys.Get(c, "video_device_id") is { Length: > 0 } id ? id : null;
 
+    /// <summary>
+    /// Lo que identifica la captura que comparten varias escenas: el aparato de una cámara, o la ventana de un juego (cada
+    /// fuente Juego se engancha por su cuenta, y al cambiar de escena la que entra encuentra el juego ocupado por la que
+    /// sale: unos 2 s en negro). null = la fuente va sola.
+    /// </summary>
+    public static string? KeyOf(SourceConfig c) =>
+        c.Kind == SourceKind.Game ? $"juego|{CameraKeys.Get(c, "window")}|{CameraKeys.Get(c, "cursor", "false")}" : DeviceOf(c);
+
+    /// <summary>Cuánto sigue prendida una captura al salir de su escena, sin estar en vivo ni grabando.</summary>
+    public const double WarmSeconds = 60;
+
+    /// <summary>
+    /// ¿Mantener prendida la captura compartida? En pantalla, sí. En vivo o grabando, también si sale en otra escena (el
+    /// cambio no puede esperar a que arranque). Si no, un minuto después de salir de su escena; apagada con el ojo, no.
+    /// </summary>
+    /// <param name="shownHere">Se ve en la escena actual.</param>
+    /// <param name="hiddenHere">Está en la escena actual, pero apagada.</param>
+    /// <param name="shownElsewhere">Se vería al cambiar a otra escena.</param>
+    /// <param name="sinceSeen">Segundos desde que se vio (null = nunca).</param>
+    public static bool KeepWarm(bool shownHere, bool hiddenHere, bool shownElsewhere, bool onAir, double? sinceSeen) =>
+        shownHere || shownElsewhere && (onAir || !hiddenHere && sinceSeen < WarmSeconds);
+
     /// <summary>Copia los ajustes del aparato. Devuelve si cambió algo.</summary>
     public static bool CopyDevice(SourceConfig from, SourceConfig to)
     {

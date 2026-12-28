@@ -143,10 +143,10 @@ public static class SourceFactory
     /// <summary>Nombre de la fuente en libobs (el que sale en sus líneas de registro, p. ej. «[game-capture: '…']»).</summary>
     public static string InternalName(SourceConfig c) => $"{c.Name} [{c.Id[..Math.Min(6, c.Id.Length)]}]";
 
-    /// <summary>Solo pruebas: una PC sin cámara (el runner) usa otra fuente, p. ej. un video, en lugar del aparato.</summary>
+    /// <summary>Solo pruebas: una PC sin cámara ni juego (el runner) usa otra fuente, p. ej. un video, en su lugar.</summary>
     internal static Func<SourceConfig, SourceConfig?>? CameraStandIn { get; set; }
 
-    static SourceConfig Real(SourceConfig c) => c.Kind == SourceKind.Camera ? CameraStandIn?.Invoke(c) ?? c : c;
+    static SourceConfig Real(SourceConfig c) => c.Kind is SourceKind.Camera or SourceKind.Game ? CameraStandIn?.Invoke(c) ?? c : c;
 
     /// <summary>Los ajustes de una cámara tal como van a libobs.</summary>
     public static ObsSettings CameraSettings(SourceConfig c) => SettingsFor(Real(c));

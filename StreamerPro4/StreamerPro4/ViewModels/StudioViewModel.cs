@@ -324,7 +324,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             player.HwDecodeChanged = () => { if (_channels.TryGetValue(src.Config.Id, out var c)) c.RaiseHwDecode(); };
         }
         else src.Obs = GameCrop.Is(src.Config) ? CreateCrop(scene, src.Config)
-            : src.Config.Kind == SourceKind.Camera ? CreateCamera(src.Config) : SourceFactory.Create(Engine!, src.Config);
+            : src.Config.Kind is SourceKind.Camera or SourceKind.Game ? CreateShared(src.Config) : SourceFactory.Create(Engine!, src.Config);
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
         if (!src.InHorizontal) src.Item?.SetVisible(false);
@@ -399,6 +399,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         RebuildMixer();
         RefreshDetails();
         Save();
+        KeepCapturesWarm();
         AppLog.Info($"Escena en programa: {scene.Name}");
     }
 
@@ -1086,6 +1087,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     async Task TickAsync()
     {
+        if (EngineState == EngineState.Ready) KeepCapturesWarm();
         if (_ticking || Engine == null || EngineState != EngineState.Ready) return;
         _ticking = true;
         try

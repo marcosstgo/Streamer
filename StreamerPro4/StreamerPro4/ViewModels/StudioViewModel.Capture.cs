@@ -76,9 +76,9 @@ public partial class StudioViewModel
 
     /// <summary>
     /// El nombre con que libobs conoce la fuente (el de sus líneas de registro). Es el de cuando se creó: cambiarle el
-    /// nombre en la lista no se lo cambia en libobs.
+    /// nombre en la lista no se lo cambia en libobs. Un juego en varias escenas es una sola captura, con un solo nombre.
     /// </summary>
-    static string LibobsName(SourceVM s) => s.Obs?.Name ?? SourceFactory.InternalName(s.Config);
+    string LibobsName(SourceVM s) => SharedCameraOf(s)?.Name ?? s.Obs?.Name ?? SourceFactory.InternalName(s.Config);
 
     /// <summary>Fuentes Juego avisadas en esta sesión (para el autotest).</summary>
     public List<string> GameHookWarnings { get; } = new();
@@ -100,7 +100,7 @@ public partial class StudioViewModel
 
     void ShowGameHookNotice(string internalName, bool busy)
     {
-        var src = Scenes.SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Kind == SourceKind.Game && LibobsName(s) == internalName);
+        var src = Scenes.OrderBy(sc => sc == SelectedScene ? 0 : 1).SelectMany(s => s.Sources).FirstOrDefault(s => s.Config.Kind == SourceKind.Game && LibobsName(s) == internalName);
         if (src == null) return; // se quitó mientras tanto
         _hookNoticeSource = src;
         GameHookWarnings.Add(src.Config.Name);
@@ -120,7 +120,14 @@ public partial class StudioViewModel
     public bool ReplaceGameFromNotice()
     {
         var src = _hookNoticeSource;
-        bool ok = src != null && ReplaceGameWithWindow(src);
+        bool ok = false;
+        if (src != null)
+        {
+            // El mismo juego en otras escenas tampoco va a enganchar: se cambian todas.
+            string name = LibobsName(src);
+            foreach (var g in Scenes.SelectMany(s => s.Sources).Where(s => s.Config.Kind == SourceKind.Game && LibobsName(s) == name).ToList())
+                ok |= ReplaceGameWithWindow(g);
+        }
         if (ok) CloseGameHookNotice();
         return ok;
     }
@@ -142,7 +149,7 @@ public partial class StudioViewModel
         var crops = CropsOf(scene, game.Config.Id);
         foreach (var c in crops) DisposeSource(c);
         DisposeSource(game);
-        _hookWatch.Forget(internalName);
+        if (!Scenes.SelectMany(s => s.Sources).Any(s => s != game && s.Config.Kind == SourceKind.Game && LibobsName(s) == internalName)) _hookWatch.Forget(internalName);
         var vm = new SourceVM(r.Value.New, Save, this);
         CreateInScene(scene, vm);
         scene.Sources[idx] = vm;

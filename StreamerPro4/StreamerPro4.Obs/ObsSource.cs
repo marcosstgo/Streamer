@@ -65,6 +65,26 @@ public sealed class ObsSource : IDisposable
 
     public bool IsAlive => Handle != IntPtr.Zero;
 
+    bool _held;
+
+    /// <summary>¿libobs cree que se está viendo en algún sitio?</summary>
+    public bool Showing => Handle != IntPtr.Zero && obs_source_showing(Handle);
+
+    /// <summary>
+    /// Mantenerla prendida aunque no esté en pantalla (obs_source_inc_showing): una cámara no se suelta y un juego no se
+    /// desengancha, así vuelven al instante. Se suelta sola al quitarla.
+    /// </summary>
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (Handle == IntPtr.Zero || _held == value) return;
+            _held = value;
+            _engine.Invoke(() => { if (Handle == IntPtr.Zero) return; if (value) obs_source_inc_showing(Handle); else obs_source_dec_showing(Handle); });
+        }
+    }
+
     public void Update(ObsSettings settings) => _engine.Invoke(() =>
     {
         if (Handle == IntPtr.Zero) return;
@@ -248,8 +268,10 @@ public sealed class ObsSource : IDisposable
     public void Dispose()
     {
         var h = Handle;
+        bool held = _held;
         Handle = IntPtr.Zero;
-        if (h != IntPtr.Zero) _engine.InvokeIfAlive(() => obs_source_release(h));
+        _held = false;
+        if (h != IntPtr.Zero) _engine.InvokeIfAlive(() => { if (held) obs_source_dec_showing(h); obs_source_release(h); });
     }
 
     public override string ToString() => $"{Name} ({TypeId})";

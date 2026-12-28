@@ -7,7 +7,8 @@ namespace StreamerPro4.ViewModels;
 /// <summary>
 /// Una sola cámara para todas las escenas. El aparato se abre una vez (una fuente que no está en ninguna escena) y cada
 /// escena lleva un espejo (<see cref="ObsMirror"/>) con su propio estilo, color, recorte y lugar. El espejo le avisa a
-/// libobs que la cámara se está viendo, así que sigue soltándose cuando ninguna escena al aire la usa.
+/// libobs que la cámara se está viendo. Los juegos van igual: un solo enganche para todas las escenas.
+/// Al salir de su escena siguen prendidos un rato (<see cref="KeepCapturesWarm"/>), así al volver no tardan en cargar.
 /// Qué se comparte y qué no: <see cref="CameraSharing"/>.
 /// </summary>
 public sealed partial class StudioViewModel
@@ -19,24 +20,28 @@ public sealed partial class StudioViewModel
         public string Applied = "";
         /// <summary>Id de las fuentes (una por escena) que la usan.</summary>
         public readonly HashSet<string> Users = new();
+        /// <summary>Cuándo se vio por última vez (reloj de la app).</summary>
+        public double? SeenAt;
     }
 
     readonly Dictionary<string, SharedCamera> _cameras = new();
 
     /// <summary>Cámaras abiertas para compartir (para el autotest).</summary>
     internal int SharedCameraCount => _cameras.Count;
-    internal ObsSource? SharedCameraOf(SourceVM s) => CameraSharing.DeviceOf(s.Config) is { } d && _cameras.TryGetValue(d, out var c) ? c.Source : null;
+    internal ObsSource? SharedCameraOf(SourceVM s) => CameraSharing.KeyOf(s.Config) is { } d && _cameras.TryGetValue(d, out var c) ? c.Source : null;
 
     static string SettingsText(SourceConfig c) =>
         string.Join("|", SourceFactory.SettingsFor(c).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"));
 
-    /// <summary>La fuente de esta escena: el espejo de la cámara compartida, o la fuente sola si no se comparte.</summary>
-    ObsSource? CreateCamera(SourceConfig cfg)
+    /// <summary>La fuente de esta escena: el espejo de la cámara o el juego compartido, o la fuente sola si no se comparte.</summary>
+    ObsSource? CreateShared(SourceConfig cfg)
     {
-        if (CameraSharing.DeviceOf(cfg) is not { } device || !ObsMirror.IsRegistered) return SourceFactory.Create(Engine!, cfg);
+        if (CameraSharing.KeyOf(cfg) is not { } device || !ObsMirror.IsRegistered) return SourceFactory.Create(Engine!, cfg);
         if (!_cameras.TryGetValue(device, out var cam))
         {
-            var src = SourceFactory.Create(Engine!, cfg, "aparato " + SourceFactory.InternalName(cfg));
+            // El nombre del juego va primero: por él se reconocen las líneas del gancho en el registro.
+            string own = SourceFactory.InternalName(cfg);
+            var src = SourceFactory.Create(Engine!, cfg, cfg.Kind == SourceKind.Game ? own + " compartido" : "aparato " + own);
             if (src == null) return null;
             src.Muted = true; // su audio no se usa (si se usara, no se compartiría)
             cam = new SharedCamera { Source = src, Applied = SettingsText(cfg) };
@@ -45,7 +50,7 @@ public sealed partial class StudioViewModel
         var mirror = ObsMirror.Create(Engine!, cam.Source, SourceFactory.InternalName(cfg));
         if (mirror != null) cam.Users.Add(cfg.Id);
         else CloseIfUnused(device, cam);
-        AppLog.Info($"Cámara compartida «{cfg.Name}»: {cam.Users.Count} fuente(s) con el mismo aparato{(mirror == null ? " (espejo NO creado)" : "")}");
+        AppLog.Info($"{(cfg.Kind == SourceKind.Game ? "Juego compartido" : "Cámara compartida")} «{cfg.Name}»: {cam.Users.Count} fuente(s) con {(cfg.Kind == SourceKind.Game ? "el mismo juego" : "el mismo aparato")}{(mirror == null ? " (espejo NO creado)" : "")}");
         return mirror;
     }
 
@@ -62,6 +67,29 @@ public sealed partial class StudioViewModel
         _cameras.Remove(device);
         cam.Source.Remove();
     }
+
+    /// <summary>
+    /// La cámara y el juego siguen prendidos al salir de su escena para volver al instante: en vivo o grabando, siempre; si
+    /// no, un minuto. Se llama al cambiar de escena, al prender o apagar una fuente y cada segundo.
+    /// </summary>
+    internal void KeepCapturesWarm()
+    {
+        if (_cameras.Count == 0 || Engine == null) return;
+        double now = _clock.Elapsed.TotalSeconds;
+        bool onAir = LiveState != LiveState.Idle || _recH != null || _recV != null;
+        bool Shown(SourceVM s) => s.InHorizontal || _vCanvas != null && s.InVertical;
+        foreach (var cam in _cameras.Values)
+        {
+            var here = (SelectedScene?.Sources ?? new()).Where(s => cam.Users.Contains(s.Config.Id)).ToList();
+            bool shown = here.Any(Shown);
+            if (shown) cam.SeenAt = now;
+            bool elsewhere = Scenes.Where(sc => sc != SelectedScene).SelectMany(sc => sc.Sources).Any(s => cam.Users.Contains(s.Config.Id) && Shown(s));
+            cam.Source.Held = CameraSharing.KeepWarm(shown, here.Count > 0, elsewhere, onAir, now - cam.SeenAt);
+        }
+    }
+
+    /// <summary>¿La captura compartida de esta fuente está prendida? (autotest)</summary>
+    internal bool IsCaptureOn(SourceVM s) => SharedCameraOf(s)?.Showing == true;
 
     /// <summary>Al cerrar la app (después de las escenas y sus espejos).</summary>
     void DisposeCameras()
