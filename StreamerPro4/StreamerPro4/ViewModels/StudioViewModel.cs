@@ -1255,6 +1255,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _settle++; // que no siga acomodando
         StopHookWatch();
         try
         {

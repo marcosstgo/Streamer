@@ -30,20 +30,24 @@ public sealed partial class StudioViewModel
 
     int _settle;
 
-    /// <summary>Al entrar a una escena: las fuentes que nunca han dado imagen se acomodan en cuanto la den (no al próximo segundo).</summary>
+    /// <summary>
+    /// Al entrar a una escena, 5 s mirando cada 100 ms (no cada segundo): lo que empieza a dar imagen, o vuelve con otra
+    /// medida, se acomoda enseguida. Solo compara tamaños; si nada cambió no toca nada.
+    /// </summary>
     async void SettleSizes()
     {
         int turn = ++_settle;
-        for (int i = 0; i < 50 && turn == _settle; i++)
+        try
         {
-            await Task.Delay(100);
-            if (Engine == null || turn != _settle || SelectedScene is not { } scene) return;
-            var waiting = scene.Sources.Where(s => s.Obs != null && IsVisual(s.Config) && s.KnownSize.W == 0).ToList();
-            if (waiting.Count == 0) return;
-            if (!waiting.Any(s => SourceSize(s).W > 0)) continue;
-            RelayoutChanged();
-            RelayoutVerticalChanged();
+            for (int i = 0; i < 50; i++)
+            {
+                await Task.Delay(100);
+                if (Engine == null || turn != _settle) return; // otra escena, o se está cerrando
+                RelayoutChanged();
+                RelayoutVerticalChanged();
+            }
         }
+        catch (Exception ex) { AppLog.Error("acomodar al entrar a la escena", ex); }
     }
 
     static bool IsVisual(SourceConfig c) => !c.IsAudioOnly;
@@ -309,8 +313,7 @@ public sealed partial class StudioViewModel
         foreach (var s in SelectedScene?.Sources ?? new())
         {
             if (!s.InHorizontal || s.Obs == null || !IsVisual(s.Config)) continue;
-            var (w, h) = SourceSize(s);
-            if (w <= 0 || h <= 0) continue;
+            if (s.Obs.BaseWidth <= 0 || s.Obs.BaseHeight <= 0) continue; // ahora mismo no tiene imagen
             if (VisibleRect(s).Contains(x, y)) return s;
         }
         return null;
