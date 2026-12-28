@@ -4,6 +4,8 @@
 using System.Diagnostics;
 using StreamerPro4.Obs;
 
+if (args[1] == "audio") await Audio.Run(args[0], args[2], args[3], args[4]);
+if (args[1] == "duro") { ObsEngine.Log += (l, m) => { if (l <= ObsLogLevel.Error || m.Contains("leak") || m.Contains("Double")) Console.WriteLine("  libobs: " + m); }; int bad = await Duro.Run(args[0], args[2], args.Length > 3 ? args[3] : null); Console.Out.Flush(); return bad > 0 ? 1 : 0; }
 string obs = args[0], mode = args[1]; int seconds = int.Parse(args[2]); var rnd = new Random(int.Parse(args[3]));
 bool vertical = args[4] == "si"; string rec = args[5], media = args[6];
 int warnings = 0;
@@ -78,3 +80,4 @@ int left = ObsEngine.LiveSourceNames().Count(n => n.StartsWith("sp4-mover"));
 Console.WriteLine($"escenas temporales sin soltar: {left}");
 Console.Out.Flush();
 Environment.Exit(wrong + left > 0 ? 1 : 0);
+return 0;
