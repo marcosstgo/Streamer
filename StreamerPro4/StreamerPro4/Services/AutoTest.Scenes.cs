@@ -71,11 +71,12 @@ public sealed partial class AutoTest
             // Doble clic: llega a renombrar (sin abrir la ventana de verdad)
             int doubles = 0;
             var rename = (MouseButtonEventHandler)Delegate.CreateDelegate(typeof(MouseButtonEventHandler), _window,
-                typeof(MainWindow).GetMethod("EscenaRenombrar_Click", BindingFlags.Instance | BindingFlags.NonPublic)!);
-            MouseButtonEventHandler count = (_, _) => doubles++;
+                typeof(MainWindow).GetMethod("ListaEscenas_MouseDoubleClick", BindingFlags.Instance | BindingFlags.NonPublic)!);
+            MouseButtonEventHandler count = (_, e) => { if (_window.RenamesAt(e.OriginalSource)) doubles++; };
             list.MouseDoubleClick -= rename; list.MouseDoubleClick += count;
             try { Mouse(Item(other), true, 2); Mouse(Item(other), false, 2); }
             finally { list.MouseDoubleClick -= count; list.MouseDoubleClick += rename; }
+            Expect(!_window.RenamesAt(Item(keep)) && !_window.RenamesAt(list), "el doble clic renombraría otra escena");
             Expect(doubles == 1, $"el doble clic llegó {doubles} veces");
 
             Line(_vm.Scenes[1], 3);

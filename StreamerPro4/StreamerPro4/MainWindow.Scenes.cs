@@ -44,6 +44,16 @@ public partial class MainWindow
         (ListaEscenas.ItemContainerGenerator.ContainerFromItem(pressed) as ListBoxItem)?.Focus(); // las flechas del teclado siguen desde aquí
     }
 
+    /// <summary>Doble clic para renombrar: solo si los dos cayeron en la escena escogida (no en la de al lado ni en lo vacío).</summary>
+    internal bool RenamesAt(object source) => SceneAt(source, ListaEscenas) is { } s && s == _vm.SelectedScene;
+
+    void ListaEscenas_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!RenamesAt(e.OriginalSource)) return;
+        _scenePressed = null; // la ventana de renombrar se queda con el «soltar»
+        EscenaRenombrar_Click(sender, e);
+    }
+
     void ListaEscenas_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (_scenePressed is not { } s) return;
