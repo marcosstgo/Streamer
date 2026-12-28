@@ -1,5 +1,13 @@
 # Changelog
 
+## [v4.0.0-beta.13] - 2026-12-27 (Streamer Pro 4, beta)
+
+### Arreglado
+- **Horizontal y vertical a la vez: la conexión cifrada con Corillo ya no choca.** Al abrir las dos en el mismo instante, a veces
+  una fallaba, salía sin cifrar y el aviso le echaba la culpa a tu red. Ahora se conectan una detrás de la otra (la segunda
+  tarda un poco más en salir). Pasaba pocas veces y venía de betas anteriores.
+- Si tocas TERMINAR mientras una salida espera para conectar, ya no arranca ni sale como error.
+
 ## [v4.0.0-beta.12] - 2026-12-27 (Streamer Pro 4, beta)
 
 ### Nuevo
