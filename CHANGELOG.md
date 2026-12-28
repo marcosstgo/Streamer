@@ -3,7 +3,7 @@
 ## [v4.0.0-beta.14] - 2026-12-28 (Streamer Pro 4, beta)
 
 ### Nuevo
-- **La cámara y el juego se abren una sola vez para todas las escenas.** Al cambiar de escena salen al instante: ya no parpadean,
+- **Las escenas comparten la cámara y el juego** en vez de abrirlos otra vez en cada una. Al cambiar de escena salen al instante: ya no parpadean,
   no tardan en cargar ni salen con otro tamaño por un momento. Cada escena conserva su lugar, forma, borde y color.
   Al salir de su escena siguen listos un minuto (cinco en vivo o grabando).
 - La resolución y los cuadros de una cámara ahora son los mismos en todas las escenas: si los cambias en una, cambian en todas.

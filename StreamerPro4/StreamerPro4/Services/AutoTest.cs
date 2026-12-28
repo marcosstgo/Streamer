@@ -107,12 +107,13 @@ public sealed partial class AutoTest
             for (int i = 0; i < 5; i++)
             {
                 using var holder = Obs.ObsScene.Create(_vm.Engine!, $"sp4-sujeta{i}");
-                var src = Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true);
+                using var src = Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true);
                 if (src == null) break;
                 holder.Add(src);
                 await Task.Delay(400);
-                await Task.Run(src.Dispose);
-                if (Volatile.Read(ref forgotten) > i) onTime++;
+                int before = Volatile.Read(ref forgotten);
+                await Task.Run(src.Dispose); // espera al hilo del audio: al volver ya tiene que estar olvidada
+                if (Volatile.Read(ref forgotten) > before) onTime++;
             }
             await Task.Delay(500);
         }
