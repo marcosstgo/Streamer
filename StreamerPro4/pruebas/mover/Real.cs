@@ -11,6 +11,14 @@ static class Real
         var probe = ObsSource.Create(engine, "window_capture", "ventanas", new ObsSettings { ["method"] = 2L })!;
         var windows = probe.GetListItems("window");
         if (a[0] == "lista") { foreach (var w in windows) Console.WriteLine($"ventana: {w.Name}"); Console.Out.Flush(); return 0; } // no prende la cámara
+        if (a[0] == "foto") // un solo cuadro de la ventana, para saber en qué pantalla está el juego
+        {
+            var w0 = windows.FirstOrDefault(w => $"{w.Value}".Contains(a[1], StringComparison.OrdinalIgnoreCase)); if (w0 == null) { Console.WriteLine("NO ESTÁ"); return 2; }
+            var shot = ObsSource.Create(engine, "window_capture", "foto", new ObsSettings { ["window"] = w0.Value, ["method"] = 2L, ["cursor"] = false, ["priority"] = 2L })!;
+            using var sc = ObsScene.Create(engine, "foto")!; using var it = sc.Add(shot, true); sc.SetAsProgram(); Thread.Sleep(2500);
+            if (engine.GrabCanvas() is { } g) { File.WriteAllBytes(a[2], g.Rgba); Console.WriteLine($"FOTO {g.W} {g.H} juego {shot.Width}x{shot.Height}"); }
+            shot.Dispose(); probe.Dispose(); return 0;
+        }
         string mode = a[0]; int secs = int.Parse(a[1]);
         var win = windows.FirstOrDefault(w => $"{w.Value}".Contains(a[3], StringComparison.OrdinalIgnoreCase));
         bool clip = File.Exists(a[3]); // un video de fondo en vez del juego: no captura ninguna ventana
