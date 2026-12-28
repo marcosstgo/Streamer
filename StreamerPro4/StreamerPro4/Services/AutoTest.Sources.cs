@@ -179,7 +179,7 @@ public sealed partial class AutoTest
             var list = _window.ListaFuentes;
             list.UpdateLayout();
             double y = 0;
-            for (double t = 0; t <= list.ActualHeight; t += 2) if (_window.GapAt(t).Gap == gap) { y = t + 1; break; }
+            for (double t = 0; t <= list.ActualHeight; t += 2) if (MainWindow.GapAt(list, t).Gap == gap) { y = t + 1; break; }
             foreach (var ev in new[] { DragDrop.DragOverEvent, DragDrop.DropEvent })
             {
                 var args = (DragEventArgs)typeof(DragEventArgs).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)[0]

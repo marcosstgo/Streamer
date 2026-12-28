@@ -131,6 +131,7 @@ public sealed partial class AutoTest
         _vm.AddSource(cfg);
         await Task.Delay(2000);
         
+        if (_o.ScenesOnly) { await CheckSceneOrder(); return; }
         if (_o.SharedCameraOnly) { await CheckSharedCamera(); return; }
         if (_o.AdOnly) { await CheckAd(); return; }
         if (_o.BordersOnly) { await CheckAnimatedBorders(); return; }
@@ -139,6 +140,7 @@ public sealed partial class AutoTest
         if (_o.ReplayOnly) return;
         await CheckSourceCanvases();
         if (_o.SourcesOnly) return;
+        await CheckSceneOrder();
         await CheckOverlays();
         await CheckBusyGame();
         await CheckVertical();

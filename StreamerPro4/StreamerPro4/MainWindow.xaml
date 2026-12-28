@@ -405,9 +405,17 @@
                                     <Button Style="{StaticResource BotonIcono}" Content="&#xE710;" Click="EscenaAgregar_Click" ToolTip="{DynamicResource s.escena.agregar}" Foreground="{StaticResource B.AcentoClaro}"/>
                                 </StackPanel>
                             </Grid>
-                            <ListBox x:Name="ListaEscenas" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}"
-                                     ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene, Mode=TwoWay}" ItemTemplate="{StaticResource PlantillaEscena}"
-                                     MouseDoubleClick="EscenaRenombrar_Click"/>
+                            <Grid>
+                                <ListBox x:Name="ListaEscenas" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}"
+                                         ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene, Mode=TwoWay}" ItemTemplate="{StaticResource PlantillaEscena}"
+                                         MouseDoubleClick="EscenaRenombrar_Click" AllowDrop="True"
+                                         PreviewMouseLeftButtonDown="ListaEscenas_PreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="ListaEscenas_PreviewMouseLeftButtonUp"
+                                         PreviewMouseMove="ListaEscenas_PreviewMouseMove"
+                                         DragOver="ListaEscenas_DragOver" DragLeave="ListaEscenas_DragLeave" Drop="ListaEscenas_Drop"/>
+                                <!-- Arrastrando una escena: dónde va a caer -->
+                                <Border x:Name="RayaEscenas" Height="3" CornerRadius="1.5" Background="{StaticResource B.AcentoClaro}" VerticalAlignment="Top"
+                                        IsHitTestVisible="False" Visibility="Collapsed"/>
+                            </Grid>
                         </DockPanel>
                     </Border>
 
@@ -933,9 +941,12 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE9D9;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.Texto3}" Margin="0,0,6,0"/>
-                                    <TextBlock Text="{Binding FpsText}" Style="{StaticResource T.Suave}" Typography.NumeralAlignment="Tabular"/>
-                                    <TextBlock Text=" fps" Style="{StaticResource T.Tenue}"/>
-                                    <TextBlock Text="{Binding LagText}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" Margin="8,0,0,0"/>
+                                    <!-- Un solo texto: el número y «fps» comparten la línea de base y quedan al centro, como los iconos -->
+                                    <TextBlock Style="{StaticResource T.Suave}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center">
+                                        <Run Text="{Binding FpsText, Mode=OneWay}"/><Run Text=" fps" FontSize="11.5" Foreground="{StaticResource B.Texto3}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding LagText}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" Margin="8,0,0,0"
+                                               VerticalAlignment="Center" ToolTip="{DynamicResource s.stats.retraso.tip}"/>
                                     <!-- Apagar la vista previa (como «Disable preview» de OBS): el stream sigue igual -->
                                     <ToggleButton x:Name="BotonVistaPrevia" IsChecked="{Binding PreviewOn}" Margin="8,0,0,0" VerticalAlignment="Center">
                                         <ToggleButton.Style>

@@ -46,11 +46,15 @@ public partial class MainWindow
         e.Handled = true;
         e.Effects = Dragged(e) == null ? DragDropEffects.None : DragDropEffects.Move;
         if (e.Effects == DragDropEffects.None) return;
-        double y = e.GetPosition(ListaFuentes).Y;
-        ScrollNearEdge(y);
-        var (_, line) = GapAt(y);
-        RayaSoltar.Margin = new Thickness(6, Math.Clamp(line - 1.5, 0, Math.Max(0, ListaFuentes.ActualHeight - 3)), 6, 0);
-        RayaSoltar.Visibility = Visibility.Visible;
+        ShowDropLine(ListaFuentes, RayaSoltar, e.GetPosition(ListaFuentes).Y);
+    }
+
+    /// <summary>Arrastrando en una lista (fuentes o escenas): la raya donde va a caer, y la lista corre sola en las orillas.</summary>
+    static void ShowDropLine(ListBox list, FrameworkElement line, double y)
+    {
+        ScrollNearEdge(list, y);
+        line.Margin = new Thickness(6, Math.Clamp(GapAt(list, y).Y - 1.5, 0, Math.Max(0, list.ActualHeight - 3)), 6, 0);
+        line.Visibility = Visibility.Visible;
     }
 
     void ListaFuentes_DragLeave(object sender, DragEventArgs e) => RayaSoltar.Visibility = Visibility.Collapsed;
@@ -62,19 +66,19 @@ public partial class MainWindow
         if (Dragged(e) is not { } s) return;
         int from = _vm.Sources.IndexOf(s);
         if (from < 0) return; // de otra escena
-        _vm.MoveSourceTo(s, SourceCanvases.DropIndex(from, GapAt(e.GetPosition(ListaFuentes).Y).Gap, _vm.Sources.Count));
+        _vm.MoveSourceTo(s, SourceCanvases.DropIndex(from, GapAt(ListaFuentes, e.GetPosition(ListaFuentes).Y).Gap, _vm.Sources.Count));
         _vm.SelectedSource = s;
     }
 
     /// <summary>Entre cuáles dos cae esa altura (0 = arriba de todo) y dónde va la raya.</summary>
-    internal (int Gap, double Y) GapAt(double y)
+    internal static (int Gap, double Y) GapAt(ListBox list, double y)
     {
         double bottom = 0;
         int next = 0; // debajo de la última que se ve (en una lista larga, las de afuera no existen todavía)
-        for (int i = 0; i < ListaFuentes.Items.Count; i++)
+        for (int i = 0; i < list.Items.Count; i++)
         {
-            if (ListaFuentes.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem it) continue;
-            double top = it.TranslatePoint(default, ListaFuentes).Y;
+            if (list.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem it) continue;
+            double top = it.TranslatePoint(default, list).Y;
             if (y < top + it.ActualHeight / 2) return (i, top);
             bottom = top + it.ActualHeight;
             next = i + 1;
@@ -82,11 +86,11 @@ public partial class MainWindow
         return (next, bottom);
     }
 
-    void ScrollNearEdge(double y)
+    static void ScrollNearEdge(ListBox list, double y)
     {
-        if (FindScroll(ListaFuentes) is not { ScrollableHeight: > 0 } sv) return;
+        if (FindScroll(list) is not { ScrollableHeight: > 0 } sv) return;
         if (y < 24) sv.LineUp();
-        else if (y > ListaFuentes.ActualHeight - 24) sv.LineDown();
+        else if (y > list.ActualHeight - 24) sv.LineDown();
     }
 
     static ScrollViewer? FindScroll(DependencyObject o)

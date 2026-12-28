@@ -117,7 +117,7 @@ public static class ReportService
             o["ahora"] = new JsonObject
             {
                 ["kbps"] = vm.KbpsText, ["perdidos"] = vm.DroppedText, ["perdidos_pct"] = vm.DroppedPctText,
-                ["fps"] = vm.FpsText, ["cpu"] = vm.CpuText, ["retraso"] = vm.LagText, ["codificador"] = vm.EncoderText,
+                ["fps"] = vm.FpsText, ["cpu"] = vm.CpuText, ["retraso"] = $"{vm.LaggedTotal} con retraso", ["aviso_retraso"] = vm.LagText, ["codificador"] = vm.EncoderText,
             };
             if (vm.LastTotals is { } t)
                 o["ultima"] = new JsonObject

@@ -117,6 +117,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     string _encoderText = "—";
     public string EncoderText { get => _encoderText; private set => Set(ref _encoderText, value); }
     string _lagText = "";
+    readonly LagNotice _lag = new();
+    /// <summary>Cuadros atrasados desde que abrió el motor (para el informe; en la ventana solo sale el aviso).</summary>
+    public uint LaggedTotal { get; private set; }
     public string LagText { get => _lagText; private set => Set(ref _lagText, value); }
     string? _banner;
     /// <summary>Mensaje de error visible (null = oculto).</summary>
@@ -445,10 +448,13 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         Save();
     }
 
-    public void MoveScene(SceneVM scene, int delta)
+    public void MoveScene(SceneVM scene, int delta) => MoveSceneTo(scene, Scenes.IndexOf(scene) + delta);
+
+    /// <summary>Cambia el orden de la lista; la escena que está al aire sigue siendo la misma.</summary>
+    public void MoveSceneTo(SceneVM scene, int j)
     {
-        int i = Scenes.IndexOf(scene), j = i + delta;
-        if (i < 0 || j < 0 || j >= Scenes.Count) return;
+        int i = Scenes.IndexOf(scene);
+        if (i < 0 || j < 0 || j >= Scenes.Count || i == j) return;
         Scenes.Move(i, j);
         Collection.Scenes.RemoveAt(i);
         Collection.Scenes.Insert(j, scene.Config);
@@ -1107,7 +1113,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             var render = await Task.Run(Engine.GetRenderStats);
             if (_stream == null || LiveState == LiveState.Idle) WatchSpikes(render, now, null);
             FpsText = $"{render.ActiveFps:0.0}";
-            LagText = render.LaggedFrames > 0 ? L.F("s.stats.retraso", render.LaggedFrames) : "";
+            LaggedTotal = render.LaggedFrames;
+            LagText = _lag.Add(render.LaggedFrames, render.TotalRendered, now) is { } late ? L.F("s.stats.retraso", late) : "";
 
             if (Diagnostics?.Due(now) == true) await SampleDiagnosticsAsync(render);
             RefreshDetails();

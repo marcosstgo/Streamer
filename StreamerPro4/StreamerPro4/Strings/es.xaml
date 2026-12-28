@@ -119,7 +119,8 @@
     <sys:String x:Key="s.stats.perdidos">CUADROS PERDIDOS</sys:String>
     <sys:String x:Key="s.stats.cpu">CPU</sys:String>
     <sys:String x:Key="s.stats.grafica">BITRATE · ÚLTIMO MINUTO</sys:String>
-    <sys:String x:Key="s.stats.retraso">{0} con retraso</sys:String>
+    <sys:String x:Key="s.stats.retraso">{0:0} % con retraso</sys:String>
+    <sys:String x:Key="s.stats.retraso.tip">Tu tarjeta gráfica no está dando abasto: el video puede verse a tirones. Baja la calidad del juego o ponle un límite de fps.</sys:String>
     <sys:String x:Key="s.actividad">ACTIVIDAD</sys:String>
     <sys:String x:Key="s.medio.mezclador">Mezclador</sys:String>
     <sys:String x:Key="s.medio.escenas">Escenas y fuentes</sys:String>
