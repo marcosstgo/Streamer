@@ -21,6 +21,7 @@ public sealed partial class AutoTest
         _result["orden_escenas"] = r;
         var keep = _vm.SelectedScene!;
         var added = new List<SceneVM>();
+        var order = _vm.Scenes.ToList();
         int changes = 0;
         void Count(object? s, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(_vm.SelectedScene)) changes++; }
         var list = _window.ListaEscenas;
@@ -83,7 +84,7 @@ public sealed partial class AutoTest
             _window.RayaEscenas.Visibility = Visibility.Collapsed;
             r["aviso_retraso_normal"] = _vm.LagText;
             typeof(StudioViewModel).GetProperty(nameof(_vm.LagText))!.SetValue(_vm, L.F("s.stats.retraso", 12.4));
-            await Task.Delay(100);
+            _window.UpdateLayout();
             Draw((FrameworkElement)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(_window.BotonVistaPrevia)), "97-aviso-retraso.png");
         }
         catch (Exception ex) { AppLog.Error("Autotest orden de escenas", ex); _failures.Add("orden de escenas: excepción: " + ex.Message); }
@@ -92,6 +93,7 @@ public sealed partial class AutoTest
             _vm.PropertyChanged -= Count;
             _vm.SelectedScene = keep;
             foreach (var s in added) _vm.RemoveScene(s);
+            for (int i = 0; i < order.Count; i++) _vm.MoveSceneTo(order[i], i); // como estaban
             await Task.Delay(300);
         }
 
