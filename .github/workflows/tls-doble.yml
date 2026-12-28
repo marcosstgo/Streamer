@@ -19,6 +19,7 @@ jobs:
       matrix:
         turno: ['no', 'si']
         carga: [0, 6]
+        salidas: [2, 8]
     env:
       OBS_TAG: '33.0.3'
     steps:
@@ -43,7 +44,7 @@ jobs:
           Expand-Archive obs.zip -DestinationPath C:\obs-completo
           pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs C:\obs-completo -Destino C:\obs
           dotnet build StreamerPro4/pruebas/tls-doble/tls-doble.csproj -c Release -o C:\tls
-      - name: Dos salidas a la vez (turno ${{ matrix.turno }}, carga ${{ matrix.carga }})
+      - name: Dos salidas a la vez (turno ${{ matrix.turno }}, carga ${{ matrix.carga }}, ${{ matrix.salidas }} salidas)
         shell: bash
         run: |
           cd /c/tls
@@ -55,10 +56,10 @@ jobs:
           echo "subjectAltName=DNS:localhost" > ext.txt
           openssl x509 -req -in l.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 3 -extfile ext.txt -out c.pem
           certutil -addstore -f Root ca.pem   # solo en esta máquina de GitHub, que se borra al terminar
-          python "$(cygpath -m "$GITHUB_WORKSPACE")/StreamerPro4/pruebas/tls-doble/servidor.py" 19371 2 & S=$!
+          python "$(cygpath -m "$GITHUB_WORKSPACE")/StreamerPro4/pruebas/tls-doble/servidor.py" 19371 ${{ matrix.turno == 'si' && 1 || matrix.salidas }} & S=$!
           sleep 2
           set +e
-          ./tls-doble.exe 'C:/obs' 19371 150 ${{ matrix.turno }} ${{ matrix.carga }} > salida.txt 2>&1; C=$?
+          ./tls-doble.exe 'C:/obs' 19371 150 ${{ matrix.turno }} ${{ matrix.carga }} ${{ matrix.salidas }} > salida.txt 2>&1; C=$?
           kill $S
           echo "saludos completos en el servidor: $(cat saludos.txt)"; grep -a RESULTADO salida.txt || tail -40 salida.txt
           exit $C
