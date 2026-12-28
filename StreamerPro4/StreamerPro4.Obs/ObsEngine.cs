@@ -153,6 +153,8 @@ public sealed unsafe class ObsEngine : IDisposable
         Version = Str(obs_get_version_string()) ?? "?";
         Emit(ObsLogLevel.Info, $"[motor] libobs {Version} desde {_obsRoot}");
 
+        int queue = AudioQueue.Start();
+        if (queue < 0) Emit(ObsLogLevel.Warning, $"[motor] la cola de audio de Windows no prendió (0x{queue:X8})");
         if (!obs_startup("es-ES", IntPtr.Zero, IntPtr.Zero)) throw new InvalidOperationException("obs_startup falló");
         obs_add_data_path(Path.Combine(_obsRoot, "data", "libobs").Replace('\\', '/') + "/");
 
@@ -515,6 +517,7 @@ public sealed unsafe class ObsEngine : IDisposable
                     } while (left.Count > 0 && sw.ElapsedMilliseconds < 3000);
                     if (left.Count > 0) Emit(ObsLogLevel.Warning, "[motor] fuentes sin soltar al apagar: " + string.Join(", ", left));
                     obs_shutdown();
+                    AudioQueue.Stop();
                     Emit(ObsLogLevel.Info, "[motor] libobs apagado");
                 }
                 _started = false;
