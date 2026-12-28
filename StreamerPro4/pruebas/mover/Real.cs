@@ -13,12 +13,13 @@ static class Real
         if (a[0] == "lista") { foreach (var w in windows) Console.WriteLine($"ventana: {w.Name}"); Console.Out.Flush(); return 0; } // no prende la cámara
         string mode = a[0]; int secs = int.Parse(a[1]);
         var win = windows.FirstOrDefault(w => $"{w.Value}".Contains(a[3], StringComparison.OrdinalIgnoreCase));
-        if (win == null) { Console.WriteLine("NO ENCONTRÉ EL JUEGO"); return 2; }
+        bool clip = File.Exists(a[3]); // un video de fondo en vez del juego: no captura ninguna ventana
+        if (win == null && !clip) { Console.WriteLine("NO ENCONTRÉ EL JUEGO"); return 2; }
         var cp = ObsSource.Create(engine, "dshow_input", "cámaras", new ObsSettings { ["active"] = false })!;
         var dev = cp.GetListItems("video_device_id").FirstOrDefault(d => d.Name.Contains(a[2], StringComparison.OrdinalIgnoreCase)); cp.Dispose();
         if (dev == null) { Console.WriteLine("NO ENCONTRÉ LA CÁMARA"); return 2; }
         var cam = ObsSource.Create(engine, "dshow_input", "cámara", new ObsSettings { ["video_device_id"] = $"{dev.Value}", ["deactivate_when_not_showing"] = false })!;
-        var game = ObsSource.Create(engine, "window_capture", "juego", new ObsSettings { ["window"] = $"{win.Value}", ["method"] = 2L, ["cursor"] = false, ["priority"] = 2L })!;
+        var game = clip ? ObsSource.Create(engine, "ffmpeg_source", "fondo", new ObsSettings { ["local_file"] = a[3], ["looping"] = true })! : ObsSource.Create(engine, "window_capture", "juego", new ObsSettings { ["window"] = $"{win!.Value}", ["method"] = 2L, ["cursor"] = false, ["priority"] = 2L })!;
         var full = new Box(0, 0, 1920, 1080);
         Layout Make(string n, params Piece[] p) { var s = ObsScene.Create(engine, n); foreach (var x in p) { using var it = s.Add(x.Source, false)!; it.SetBox(x.Box.X, x.Box.Y, x.Box.W, x.Box.H, true); } return new Layout(n, p, s); }
         var S = new[] { Make("sola", new Piece("cam", cam, full)), Make("juego", new Piece("j", game, full), new Piece("cam", cam, new Box(1400, 60, 480, 270))), Make("abajo", new Piece("j", game, full), new Piece("cam", cam, new Box(40, 770, 480, 270))) };
