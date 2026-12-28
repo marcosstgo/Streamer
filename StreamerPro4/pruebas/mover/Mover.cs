@@ -33,7 +33,7 @@ public sealed unsafe class Mover : IDisposable
     readonly GCHandle _self;
     IntPtr _temp; Moving[] _items = Array.Empty<Moving>(); List<Slot> _slots = new(); Fader[] _faders = Array.Empty<Fader>(); long _ask; IntPtr _black; float _t; bool _running; int _turn; bool _disposed, _audioRunning; float _at, _fade = 1; int _audioTurn;
     Layout? _current;
-    public int Finished, Interrupted; public long TickTicks, Ticks, WorstTick; public double WorstStartMs;
+    public int Finished, Interrupted; public long TickTicks, Ticks, WorstTick; public int Slow; public double WorstStartMs;
     public bool Busy { get { lock (_lock) return _running || _audioRunning || _temp != IntPtr.Zero; } }
 
     public Mover(ObsEngine engine, ObsCanvas? canvas, int w, int h, double seconds)
@@ -41,10 +41,19 @@ public sealed unsafe class Mover : IDisposable
         _engine = engine; _canvas = canvas; _audio = canvas == null || canvas.MixesAudio; _w = w; _h = h; _duration = (float)seconds;
         _self = GCHandle.Alloc(this);
         if (_audio) _black = engine.Invoke(() => { IntPtr d = obs_data_create(); obs_data_set_int(d, "color", 0xFF000000); obs_data_set_int(d, "width", w); obs_data_set_int(d, "height", h); IntPtr s = obs_source_create_private("color_source", "sp4-mover-negro", d); obs_data_release(d); return s; });
+        // Compilar antes del primer cuadro: si no, el primer cambio paga esa pausa en el hilo de gráficos.
+        foreach (var n in typeof(Mover).GetMethods(Any | BindingFlags.Static | BindingFlags.DeclaredOnly)) if (!n.IsAbstract && n.GetMethodBody() != null) System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(n.MethodHandle);
         engine.Invoke(() => obs_add_tick_callback(&OnTick, GCHandle.ToIntPtr(_self)));
     }
 
-    public void Cut(Layout to) => _engine.Invoke(() => { _ask++; if (_audio) PutOnAir(to); FadeTo(to, 0.03f); DropTemp(to.Scene); _current = to; });
+    public void Cut(Layout to) => _engine.Invoke(() => { if (_disposed) return; _ask++; CutTo(to); });
+
+    void CutTo(Layout to)
+    {
+        _current = to;
+        if (_audio) { PutOnAir(to); lock (_lock) { _audioRunning = false; _audioTurn++; } TakeOffOthers(); }
+        DropTemp(to.Scene);
+    }
 
     const uint TempChannel = 50; const float Tail = 0.15f; const int Prewarm = 90; // ms
     static readonly float Quiet = 0.001f;
@@ -118,15 +127,14 @@ public sealed unsafe class Mover : IDisposable
         lock (_lock)
         {
             if (_running) Interrupted++;
-            from = _temp != IntPtr.Zero ? _items.ToList()
+            from = _temp != IntPtr.Zero ? _items.Select(m => new Moving { Key = m.Key, Src = m.Src, Now = m.Now }).ToList() // copia: Tick sigue moviendo las de verdad
                 : (_current?.Pieces ?? Array.Empty<Piece>()).Select(p => new Moving { Key = p.Key, Src = p.Source, Now = p.Box }).ToList();
         }
-        if (_audio) { PutOnAir(to); FadeTo(to, _duration); }
-        IntPtr temp = NewScene();
+                IntPtr temp = NewScene();
         if (_audio && temp != IntPtr.Zero) obs_scene_add(temp, _black);
-        if (temp == IntPtr.Zero) { DropTemp(to.Scene); lock (_lock) _current = to; return; } // sin escena temporal: corte
-        var target = to.Pieces.ToDictionary(p => p.Key);
-        bool covered = from.Any(m => Full(m.Now) && target.ContainsKey(m.Key)) ; // algo a pantalla completa se queda y viaja: lo de atrás ya puede estar
+        if (temp == IntPtr.Zero) { CutTo(to); return; } // sin escena temporal: corte
+        var target = to.Pieces.Select(p => p.Key).ToHashSet();
+        bool covered = from.Any(m => Full(m.Now) && target.Contains(m.Key)) ; // algo a pantalla completa se queda y viaja: lo de atrás ya puede estar
         var list = new List<Moving>();
         void Put(string key, ObsSource s, Box a, Box b)
         {
@@ -138,9 +146,11 @@ public sealed unsafe class Mover : IDisposable
             var m = new Moving { Key = key, Src = s, Item = item, From = a, To = b, Now = a };
             Apply(m, a); list.Add(m);
         }
+        try
+        {
         // Lo grande que se va queda siempre al fondo, aunque vaya a mitad de camino: si no, taparía la cámara (se vio en la prueba).
-        foreach (var m in from.Where(m => !target.ContainsKey(m.Key) && Big(m.Now))) Put(m.Key, m.Src, m.Now, Full(m.Now) ? m.Now : Outside(m.Now));
-        var small = from.Where(m => !target.ContainsKey(m.Key) && !Big(m.Now)).ToList();
+        foreach (var m in from.Where(m => !target.Contains(m.Key) && Big(m.Now))) Put(m.Key, m.Src, m.Now, Full(m.Now) ? m.Now : Outside(m.Now));
+        var small = from.Where(m => !target.Contains(m.Key) && !Big(m.Now)).ToList();
         bool smallPut = false;
         void Small() { if (smallPut) return; smallPut = true; foreach (var m in small) Put(m.Key, m.Src, m.Now, Outside(m.Now)); }
         foreach (var p in to.Pieces)
@@ -152,9 +162,12 @@ public sealed unsafe class Mover : IDisposable
             else Put(p.Key, p.Source, full ? (covered ? p.Box : new Box(p.Box.X, _h, p.Box.W, p.Box.H)) : Outside(p.Box), p.Box);
         }
         Small();
+        }
+        catch { Free(temp, list.ToArray()); CutTo(to); return; } // algo no se pudo armar: corte, sin dejar nada suelto
         IntPtr oldTemp; Moving[] oldItems;
         lock (_lock) { oldTemp = _temp; oldItems = _items; _temp = temp; _items = list.ToArray(); _t = 0; _running = true; _turn++; _current = to; }
-        Channel(_audio ? TempChannel : 0, obs_scene_get_source(temp));
+        Channel(_audio ? TempChannel : 0, obs_scene_get_source(temp)); // primero lo que tapa…
+        if (_audio) { PutOnAir(to); FadeTo(to, _duration); } // …y después la escena nueva debajo: al revés se asomaba un cuadro
         Free(oldTemp, oldItems);
         WorstStartMs = Math.Max(WorstStartMs, Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
     }
@@ -210,11 +223,13 @@ public sealed unsafe class Mover : IDisposable
             if (_t >= _duration) { _running = false; end = true; turn = _turn; }
             _t += Math.Min(seconds, 1 / 30f); // un tropiezo no hace brincar la imagen
         }
-        long d = Stopwatch.GetTimestamp() - t0; TickTicks += d; Ticks++; if (d > WorstTick) WorstTick = d;
+        long d = Stopwatch.GetTimestamp() - t0; TickTicks += d; Ticks++; if (d > WorstTick) WorstTick = d; if (d > Stopwatch.Frequency / 500) Slow++; // más de 2 ms
         if (end) _ = _engine.InvokeAsync(() =>
         {
             lock (_lock) if (_disposed || turn != _turn || _running) return; // ya empezó otro
-            DropTemp(_current!.Scene); Finished++;
+            // Con sonido, la temporal sigue tapando (ya es idéntica a la escena) hasta que salgan las otras: EndAudio.
+            if (!_audio) DropTemp(_current!.Scene);
+            Finished++;
         });
     }
 
@@ -222,6 +237,12 @@ public sealed unsafe class Mover : IDisposable
     void EndAudio(int turn)
     {
         lock (_lock) if (_disposed || turn != _audioTurn) return;
+        TakeOffOthers();
+        DropTemp(_current!.Scene);
+    }
+
+    void TakeOffOthers()
+    {
         foreach (var x in _slots.Where(x => x.Of != _current).ToList()) { Channel(x.Ch, IntPtr.Zero); _slots.Remove(x); }
         Fader[] gone; lock (_lock) { gone = _faders; _faders = Array.Empty<Fader>(); }
         foreach (var f in gone) RemoveFader(f);
@@ -255,7 +276,7 @@ public sealed unsafe class Mover : IDisposable
         obs_sceneitem_defer_update_end(m.Item);
     }
 
-    public void Dispose() { _engine.Invoke(() => { _disposed = true; /* espera al tick en curso */ obs_remove_tick_callback(&OnTick, GCHandle.ToIntPtr(_self)); if (_current != null) DropTemp(_current.Scene); foreach (var x in _slots) Channel(x.Ch, IntPtr.Zero); _slots.Clear(); foreach (var f in _faders) RemoveFader(f); _faders = Array.Empty<Fader>(); if (_black != IntPtr.Zero) obs_source_release(_black); }); _self.Free(); }
+    public void Dispose() { if (_disposed) return; _engine.Invoke(() => { _disposed = true; /* espera al tick en curso */ obs_remove_tick_callback(&OnTick, GCHandle.ToIntPtr(_self)); if (_current != null) DropTemp(_current.Scene); foreach (var x in _slots) Channel(x.Ch, IntPtr.Zero); _slots.Clear(); foreach (var f in _faders) RemoveFader(f); _faders = Array.Empty<Fader>(); if (_black != IntPtr.Zero) obs_source_release(_black); }); _self.Free(); }
 
     // La app no se toca: los punteros se leen por reflexión y las funciones se declaran aquí.
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;

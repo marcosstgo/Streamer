@@ -72,7 +72,7 @@ double us(long t) => t * 1e6 / Stopwatch.Frequency;
 long mem = Process.GetCurrentProcess().PrivateMemorySize64;
 Console.WriteLine($"RESULTADO {mode} vertical={args[4]} semilla={args[3]}: {switches} cambios en {secs:0} s, terminados {mh.Finished}, a mitad {mh.Interrupted}, mal {wrong} · " +
     $"cuadros {after.TotalRendered - before.TotalRendered}, atrasados {after.LaggedFrames - before.LaggedFrames}, saltados {after.SkippedFrames - before.SkippedFrames} · " +
-    $"dibujar un cuadro {frameMs / Math.Max(1, samples):0.00} ms (peor {worstFrameMs:0.00}) · mover {us(mh.TickTicks) / Math.Max(1, mh.Ticks):0.0} us/cuadro (peor {us(mh.WorstTick):0}) · empezar peor {mh.WorstStartMs:0.0} ms · " +
+    $"dibujar un cuadro {frameMs / Math.Max(1, samples):0.00} ms (peor {worstFrameMs:0.00}) · mover {us(mh.TickTicks) / Math.Max(1, mh.Ticks):0.0} us/cuadro (peor {us(mh.WorstTick):0}, de más de 2 ms: {mh.Slow} de {mh.Ticks}) · empezar peor {mh.WorstStartMs:0.0} ms · " +
     $"CPU {cpu.TotalSeconds / secs * 100:0.0} % de un núcleo · memoria {(mem - mem0) / 1048576.0:+0;-0} MB · avisos {warnings}");
 Console.Out.Flush();
 mv?.Dispose(); mh.Dispose();

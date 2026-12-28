@@ -42,7 +42,7 @@ static class Duro
 
         // Quitar y poner a mitad de un viaje, y al final cerrar todo a mitad, en orden, como la app.
         for (int i = 0; i < 25; i++) { m.Go(all[i % 4]); Thread.Sleep(i * 13 % 300); m.Dispose(); m = new Mover(engine, null, 1920, 1080, 0.55); m.Cut(all[(i + 1) % 4]); }
-        m.Go(K); Thread.Sleep(200); m.Dispose();
+        m.Go(K); Thread.Sleep(200); m.Dispose(); m.Dispose(); m.Cut(A); m.Go(A);
         engine.SetOutputSource(0, null);
         foreach (var x in all) x.Scene.Dispose(); a.Dispose(); b.Dispose(); foreach (var x in many) x.Dispose();
         Thread.Sleep(500);
