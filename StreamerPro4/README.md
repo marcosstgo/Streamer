@@ -1,7 +1,7 @@
 # Streamer Pro 4
 
 El streamer de Corillo con el **motor de OBS Studio (libobs 33.0.3)** por dentro y una interfaz nueva en WPF.
-En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.13** (27-dic-2026: el horizontal y el vertical ya no chocan al conectar cifrados con Corillo. La beta 12: las escenas de otra versión ya no se pierden y el plugin de Stream Deck viene incluido; de la beta 11: Replay sin transmitir ni grabar, fuentes por formato, mapa del juego en el vertical, bordes animados y anuncios en pantalla). Se actualiza sola.
+En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.14** (28-dic-2026: la cámara y el juego se abren una sola vez para todas las escenas, así que cambiar de escena es instantáneo, y dos arreglos de audio. La beta 13: el horizontal y el vertical ya no chocan al conectar cifrados con Corillo; la beta 12: las escenas de otra versión ya no se pierden y el plugin de Stream Deck viene incluido; de la beta 11: Replay sin transmitir ni grabar, fuentes por formato, mapa del juego en el vertical, bordes animados y anuncios en pantalla). Se actualiza sola.
 
 ## Probarlo en la PC
 
@@ -24,7 +24,7 @@ no ve los prerelease). Compara con semver completo (`4.0.0-beta.10` > `beta.9`; 
 También está **Buscar actualizaciones** en Créditos.
 
 **Copias de PRUEBA.** Todo build que no sale de una etiqueta `v4*` (el CI de las ramas, `workflow_dispatch`, uno local)
-lleva la versión `4.0.0-beta.13.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
+lleva la versión `4.0.0-beta.14.prueba.<corrida>+<commit>` y enseña en naranja, arriba y en Créditos, «PRUEBA · rama X ·
 commit» (también en el título de la ventana). En el comparador va después de la beta publicada y antes de la siguiente:
 al salir `beta.8` se le ofrece la actualización (`UpdateTests.Test_builds_sit_between_the_published_beta_and_the_next`).
 No se usa `beta.8-prueba`: en semver «8-prueba» es texto y quedaría por encima de `beta.8`. Las etiquetas no cambian.
