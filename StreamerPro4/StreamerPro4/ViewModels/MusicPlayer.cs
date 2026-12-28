@@ -224,6 +224,14 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         var state = _src.MediaState;
         if (state is not (MediaState.Ended or MediaState.Error)) return;
         double secs = (DateTime.UtcNow - _startedAt).TotalSeconds;
+        if (secs is >= 0 and < 0.5)
+        {
+            // Recién puesto: el aviso y el estado pueden ser todavía del anterior (tocaron «siguiente» justo cuando
+            // terminaba, y se saltaba dos). Se vuelve a mirar en un momento, si nadie puso otro.
+            var started = _startedAt;
+            _ = Task.Delay(600).ContinueWith(_ => Application.Current?.Dispatcher.BeginInvoke(() => { if (started == _startedAt) OnEnded(); }));
+            return;
+        }
         // Terminó casi al empezar y sin duración: el archivo no se pudo abrir o decodificar.
         if (_loaded != null && secs < 1.5 && _src.MediaDurationMs <= 0) { Failed(_loaded); return; }
         _failuresInARow = 0;

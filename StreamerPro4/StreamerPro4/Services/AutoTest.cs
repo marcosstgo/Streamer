@@ -90,6 +90,13 @@ public sealed partial class AutoTest
         _window.Width = 1600; _window.Height = 900;
         _window.Left = 0; _window.Top = 0;
 
+        // Mientras el motor arranca, la vista previa se pinta sola (si no, se ve lo que hay detrás de la ventana).
+        for (int i = 0; i < 20 && _window.PreviewHwnd == IntPtr.Zero; i++) await Task.Delay(50);
+        bool early = !_vm.PreviewCreated;
+        uint waiting = _window.PreviewEraseColor();
+        _result["vista_esperando"] = new { antes_de_obs = early, color = waiting.ToString("X6") };
+        if (early && waiting != 0x0D0907) _failures.Add($"al abrir, la vista previa no pinta su fondo ({waiting:X6}): se ve lo que hay detrás");
+
         // 1. Motor listo
         for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
         _result["motor"] = _vm.EngineState.ToString();
@@ -105,6 +112,7 @@ public sealed partial class AutoTest
         await Task.Delay(4000);
         _result["vista_previa"] = _vm.PreviewCreated;
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
+        if (_vm.PreviewCreated && _window.PreviewEraseColor() != 0xFFFFFF) _failures.Add("con OBS dibujando, la vista previa borra su fondo (parpadearía al cambiar de tamaño)");
         Shot("01-estudio.png");
 
         if (_o.VerticalOnly) { await CheckVerticalOnly(); return _failures.Count == 0 ? 0 : 4; }

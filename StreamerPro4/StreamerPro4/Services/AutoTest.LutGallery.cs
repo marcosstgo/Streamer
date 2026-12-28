@@ -176,8 +176,13 @@ public sealed partial class AutoTest
                 fixedTile = gal.ShownTile(lib.BrokenPath);
                 if (fixedTile != null && !ReferenceEquals(fixedTile, broken)) break;
             }
-            await gal.WaitVisibleThumbsAsync(10000);
-            fixedTile = gal.ShownTile(lib.BrokenPath);
+            // En el runner la miniatura puede tardar más de 10 s: se espera por ella, no por el reloj.
+            for (int i = 0; i < 120; i++)
+            {
+                fixedTile = gal.ShownTile(lib.BrokenPath);
+                if (fixedTile is { Failed: true } or { Thumb: not null }) break;
+                await Task.Delay(250);
+            }
             await ShotSettled(gal, "62f-galeria-roto-reparado.png");
             g["cubo_reparado"] = new { fila_nueva = fixedTile != null && !ReferenceEquals(fixedTile, broken), no_se_pudo_leer = fixedTile?.Failed, miniatura = fixedTile?.Thumb != null };
             if (fixedTile == null || ReferenceEquals(fixedTile, broken)) Falla("al reparar el .cube roto la fila se quedó con la tarjeta vieja");

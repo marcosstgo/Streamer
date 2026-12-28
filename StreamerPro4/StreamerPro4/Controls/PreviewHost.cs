@@ -166,11 +166,49 @@ public sealed class PreviewHost : HwndHost
                 }
                 break;
             case WM_ERASEBKGND:
+                // Al abrir, libobs todavía no dibuja aquí: sin esto se quedaba a la vista lo que había detrás de la ventana.
+                if (Drawn?.Invoke() != true)
+                {
+                    PaintWaiting(hwnd, wParam);
+                    handled = true;
+                    return new IntPtr(1);
+                }
                 // libobs pinta todo el área: no borrar evita el parpadeo al cambiar de tamaño.
                 handled = true;
                 return new IntPtr(1);
         }
         return base.WndProc(hwnd, msg, wParam, lParam, ref handled);
+    }
+
+    /// <summary>¿Ya hay un obs_display dibujando en esta ventana? Mientras no, el fondo lo pinta ella misma.</summary>
+    public Func<bool>? Drawn { get; set; }
+    /// <summary>Lo que dice mientras tanto.</summary>
+    public string WaitingText { get; set; } = "";
+
+    void PaintWaiting(IntPtr hwnd, IntPtr hdc)
+    {
+        if (!GetClientRect(hwnd, out var r)) return;
+        FillRect(hdc, ref r, _brush);
+        if (WaitingText.Length == 0) return;
+        int size = (int)Math.Round(14 * System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleY);
+        IntPtr font = CreateFontW(-size, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI"); // 5 = CLEARTYPE_QUALITY
+        IntPtr old = SelectObject(hdc, font);
+        SetBkMode(hdc, 1); // TRANSPARENT
+        SetTextColor(hdc, 0x00A8A09A); // 0x00BBGGRR
+        DrawTextW(hdc, WaitingText, -1, ref r, 0x1 | 0x4 | 0x20 | 0x800); // centrado, una línea, sin «&»
+        SelectObject(hdc, old);
+        DeleteObject(font);
+    }
+
+    /// <summary>Para el autotest: el color (0x00BBGGRR) que deja en una esquina al borrar el fondo, sobre un lienzo blanco.</summary>
+    public uint EraseColorForTest()
+    {
+        IntPtr screen = GetDC(IntPtr.Zero), dc = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, 8, 8), old = SelectObject(dc, bmp);
+        SetPixel(dc, 1, 1, 0xFFFFFF);
+        SendMessageW(_hwnd, WM_ERASEBKGND, dc, IntPtr.Zero);
+        uint c = GetPixel(dc, 1, 1);
+        SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(IntPtr.Zero, screen);
+        return c;
     }
 
     protected override void DestroyWindowCore(HandleRef hwnd)
@@ -280,4 +318,20 @@ public sealed class PreviewHost : HwndHost
     static extern IntPtr GetModuleHandleW(string? name);
     [DllImport("gdi32")]
     static extern IntPtr CreateSolidBrush(uint color);
+    [DllImport("user32")] static extern int FillRect(IntPtr hdc, ref RECT r, IntPtr brush);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern int DrawTextW(IntPtr hdc, string text, int count, ref RECT r, uint format);
+    [DllImport("gdi32", CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateFontW(int h, int w, int esc, int orient, int weight, uint italic, uint underline, uint strike, uint charset, uint outPrec, uint clipPrec, uint quality, uint pitch, string face);
+    [DllImport("gdi32")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [DllImport("gdi32")] static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32")] static extern int SetBkMode(IntPtr hdc, int mode);
+    [DllImport("gdi32")] static extern uint SetTextColor(IntPtr hdc, uint color);
+    [DllImport("user32")] static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+    [DllImport("gdi32")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32")] static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int w, int h);
+    [DllImport("gdi32")] static extern bool DeleteDC(IntPtr hdc);
+    [DllImport("gdi32")] static extern uint GetPixel(IntPtr hdc, int x, int y);
+    [DllImport("gdi32")] static extern uint SetPixel(IntPtr hdc, int x, int y, uint color);
+    [DllImport("user32")] static extern IntPtr SendMessageW(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
 }

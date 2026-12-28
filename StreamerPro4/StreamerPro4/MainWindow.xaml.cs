@@ -40,6 +40,9 @@ public partial class MainWindow : Window
             Title = $"Streamer Pro 4 — {prueba} — {Updater.CurrentVersion}";
         }
 
+        Vista.Drawn = () => _vm.PreviewCreated;
+        VistaVertical.Drawn = () => _vm.VerticalPreviewCreated;
+        Vista.WaitingText = VistaVertical.WaitingText = L.T("s.vista.cargando");
         Vista.Ready += (hwnd, w, h) =>
         {
             _previewHwnd = hwnd; _previewW = w; _previewH = h;
@@ -439,6 +442,8 @@ public partial class MainWindow : Window
     public void OpenSourceMenu() { MenuFuentes.PlacementTarget = BotonAgregarFuente; MenuFuentes.IsOpen = true; }
     /// <summary>Rectángulo de la vista previa en píxeles de la ventana (para leer un píxel de la captura).</summary>
     public IntPtr PreviewHwnd => Vista.Hwnd;
+    /// <summary>Para el autotest.</summary>
+    public uint PreviewEraseColor() => Vista.EraseColorForTest();
 
     static MusicPlayer? MusicOf(object s) => ((s as FrameworkElement)?.DataContext as AudioChannelVM)?.Music;
     void MusicaAnterior_Click(object s, RoutedEventArgs e) => MusicOf(s)?.Previous();
