@@ -185,6 +185,8 @@ internal static unsafe class Native
 
     // --- Propiedades (listas de monitores, ventanas y dispositivos de audio) ---
     [DllImport(Lib)] public static extern IntPtr obs_source_properties(IntPtr source);
+    /// <summary>Las propiedades de un tipo de fuente, sin crear ninguna.</summary>
+    [DllImport(Lib)] public static extern IntPtr obs_get_source_properties([MarshalAs(UnmanagedType.LPUTF8Str)] string id);
     [DllImport(Lib)] public static extern void obs_properties_destroy(IntPtr props);
     [DllImport(Lib)] public static extern IntPtr obs_properties_get(IntPtr props, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport(Lib)] public static extern nuint obs_property_list_item_count(IntPtr p);

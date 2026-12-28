@@ -71,5 +71,5 @@ public static class ObsCatalog
     }
 
     public static IReadOnlyList<AudioDeviceInfo> AudioDevices(ObsEngine engine, bool output) =>
-        AudioDeviceInfo.Parse(Read(engine, output ? SourceTypes.AudioOutput : SourceTypes.AudioInput, "device_id"));
+        AudioDeviceInfo.Parse(ObsSource.ListItemsOfType(engine, output ? SourceTypes.AudioOutput : SourceTypes.AudioInput, "device_id"));
 }

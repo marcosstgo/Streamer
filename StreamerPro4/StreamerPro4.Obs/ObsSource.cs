@@ -137,10 +137,20 @@ public sealed class ObsSource : IDisposable
 
     /// <summary>Lee una propiedad de tipo lista (monitor_id, window, device_id...) tal como la da libobs.</summary>
     public IReadOnlyList<PropertyItem> GetListItems(string property) => _engine.Invoke(() =>
+        Handle == IntPtr.Zero ? Array.Empty<PropertyItem>() : ReadList(obs_source_properties(Handle), property));
+
+    /// <summary>
+    /// La lista de un tipo de fuente sin crear ninguna. Obligado para el audio del sistema: libobs apunta esa fuente si usa
+    /// el mismo aparato que «Escuchar por» (monitoring_duplicating_source) y, si se borra antes de la próxima vuelta del
+    /// audio, se queda leyendo memoria liberada: la app se cerraba de golpe minutos después de abrir la lista.
+    /// </summary>
+    internal static IReadOnlyList<PropertyItem> ListItemsOfType(ObsEngine engine, string typeId, string property) =>
+        engine.Invoke(() => ReadList(obs_get_source_properties(typeId), property));
+
+    /// <summary>Lee la lista y suelta las propiedades. En el hilo del motor.</summary>
+    static IReadOnlyList<PropertyItem> ReadList(IntPtr props, string property)
     {
         var items = new List<PropertyItem>();
-        if (Handle == IntPtr.Zero) return (IReadOnlyList<PropertyItem>)items;
-        IntPtr props = obs_source_properties(Handle);
         if (props == IntPtr.Zero) return items;
         try
         {
@@ -152,7 +162,7 @@ public sealed class ObsSource : IDisposable
         }
         finally { obs_properties_destroy(props); }
         return items;
-    });
+    }
 
     /// <summary>
     /// Lee una lista que depende de otro campo: pone <paramref name="trigger"/> = <paramref name="value"/> en unos ajustes

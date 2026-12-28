@@ -84,6 +84,25 @@ public sealed partial class AutoTest
         Environment.Exit(code == 0 ? 22 : code);
     }
 
+    /// <summary>
+    /// Abrir muchas veces la lista de «Audio del sistema»: no puede crear fuentes (libobs se quedaba apuntando a la que ya
+    /// se había borrado y la app se caía rato después, en el hilo del audio).
+    /// </summary>
+    async Task CheckAudioDeviceList()
+    {
+        int created = 0, devices = 0;
+        void Count(Obs.ObsLogLevel level, string text) { if (text.Contains("sp4-catalogo")) Interlocked.Increment(ref created); }
+        Obs.ObsEngine.Log += Count;
+        try
+        {
+            for (int i = 0; i < 40; i++) devices = (await Task.Run(() => Obs.ObsCatalog.AudioDevices(_vm.Engine!, i % 4 != 3))).Count;
+            await Task.Delay(500);
+        }
+        finally { Obs.ObsEngine.Log -= Count; }
+        _result["lista_de_aparatos"] = new { veces = 40, aparatos = devices, fuentes_de_prueba = created };
+        if (created > 0) _failures.Add($"la lista de aparatos de audio crea fuentes ({created} avisos): OBS se queda con una borrada y la app se cae");
+    }
+
     async Task<int> RunCore()
     {
         Directory.CreateDirectory(_o.OutDir);
@@ -92,7 +111,7 @@ public sealed partial class AutoTest
 
         // Mientras el motor arranca, la vista previa se pinta sola (si no, se ve lo que hay detrás de la ventana).
         for (int i = 0; i < 20 && _window.PreviewHwnd == IntPtr.Zero; i++) await Task.Delay(50);
-        bool early = !_vm.PreviewCreated;
+        bool early = !_vm.PreviewCreated && _window.PreviewHwnd != IntPtr.Zero;
         uint waiting = _window.PreviewEraseColor();
         _result["vista_esperando"] = new { antes_de_obs = early, color = waiting.ToString("X6") };
         if (early && waiting != 0x0D0907) _failures.Add($"al abrir, la vista previa no pinta su fondo ({waiting:X6}): se ve lo que hay detrás");
@@ -114,6 +133,7 @@ public sealed partial class AutoTest
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
         if (_vm.PreviewCreated && _window.PreviewEraseColor() != 0xFFFFFF) _failures.Add("con OBS dibujando, la vista previa borra su fondo (parpadearía al cambiar de tamaño)");
         Shot("01-estudio.png");
+        await CheckAudioDeviceList();
 
         if (_o.VerticalOnly) { await CheckVerticalOnly(); return _failures.Count == 0 ? 0 : 4; }
 

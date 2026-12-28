@@ -216,6 +216,8 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
 
     int _gapToken;
 
+    DateTime _recheckFor;
+
     /// <summary>El aviso «media_ended» ya en el hilo de la interfaz.</summary>
     void OnEnded()
     {
@@ -228,7 +230,8 @@ public sealed class MusicPlayer : ObservableObject, IDisposable
         {
             // Recién puesto: el aviso y el estado pueden ser todavía del anterior (tocaron «siguiente» justo cuando
             // terminaba, y se saltaba dos). Se vuelve a mirar en un momento, si nadie puso otro.
-            var started = _startedAt;
+            if (_recheckFor == _startedAt) return; // ya se va a mirar
+            var started = _recheckFor = _startedAt;
             _ = Task.Delay(600).ContinueWith(_ => Application.Current?.Dispatcher.BeginInvoke(() => { if (started == _startedAt) OnEnded(); }));
             return;
         }
