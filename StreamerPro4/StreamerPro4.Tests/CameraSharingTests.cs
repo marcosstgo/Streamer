@@ -109,8 +109,9 @@ public class CameraSharingTests
     [InlineData(false, false, true, false, 5.0, true)]   // acaba de salir de su escena
     [InlineData(false, false, true, false, 61.0, false)] // ya pasó el minuto
     [InlineData(false, false, true, false, null, false)] // sin transmitir no se prende antes de usarla
-    [InlineData(false, false, true, true, null, true)]   // en vivo: lista aunque no se haya visto
-    [InlineData(false, false, true, true, 900.0, true)]
+    [InlineData(false, false, true, true, null, false)]  // nunca vista: la cuenta la empieza la app al salir al aire
+    [InlineData(false, false, true, true, 299.0, true)]
+    [InlineData(false, false, true, true, 301.0, false)] // al aire también se cansa de esperar
     [InlineData(false, true, true, false, 1.0, false)]   // la apagaron con el ojo
     [InlineData(false, true, false, true, 1.0, false)]   // apagada en todas
     public void Cuando_se_mantiene_prendida(bool here, bool hidden, bool elsewhere, bool onAir, double? since, bool on) =>

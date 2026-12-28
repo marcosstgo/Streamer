@@ -33,15 +33,21 @@ public static class CameraSharing
     public const double WarmSeconds = 60;
 
     /// <summary>
-    /// ¿Mantener prendida la captura compartida? En pantalla, sí. En vivo o grabando, también si sale en otra escena (el
-    /// cambio no puede esperar a que arranque). Si no, un minuto después de salir de su escena; apagada con el ojo, no.
+    /// Lo mismo en vivo o grabando: más rato (ahí un corte en negro lo ve el público), pero con límite, porque una captura
+    /// prendida que nadie ve gasta tarjeta y procesador mientras se juega.
+    /// </summary>
+    public const double WarmSecondsOnAir = 300;
+
+    /// <summary>
+    /// ¿Mantener prendida la captura compartida? En pantalla, sí. Al salir de su escena, un minuto más (cinco en vivo o
+    /// grabando) si sale en otra; apagada con el ojo sin estar al aire, no.
     /// </summary>
     /// <param name="shownHere">Se ve en la escena actual.</param>
     /// <param name="hiddenHere">Está en la escena actual, pero apagada.</param>
     /// <param name="shownElsewhere">Se vería al cambiar a otra escena.</param>
     /// <param name="sinceSeen">Segundos desde que se vio (null = nunca).</param>
     public static bool KeepWarm(bool shownHere, bool hiddenHere, bool shownElsewhere, bool onAir, double? sinceSeen) =>
-        shownHere || shownElsewhere && (onAir || !hiddenHere && sinceSeen < WarmSeconds);
+        shownHere || shownElsewhere && (onAir ? sinceSeen < WarmSecondsOnAir : !hiddenHere && sinceSeen < WarmSeconds);
 
     /// <summary>Copia los ajustes del aparato. Devuelve si cambió algo.</summary>
     public static bool CopyDevice(SourceConfig from, SourceConfig to)

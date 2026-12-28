@@ -32,17 +32,23 @@ public sealed partial class StudioViewModel
 
     /// <summary>
     /// Al entrar a una escena, 5 s mirando cada 100 ms (no cada segundo): lo que empieza a dar imagen, o vuelve con otra
-    /// medida, se acomoda enseguida. Solo compara tamaños; si nada cambió no toca nada.
+    /// medida, se acomoda enseguida. Solo mide las fuentes de esa escena; si nada cambió no toca nada.
     /// </summary>
     async void SettleSizes()
     {
         int turn = ++_settle;
+        long last = long.MinValue;
         try
         {
             for (int i = 0; i < 50; i++)
             {
                 await Task.Delay(100);
-                if (Engine == null || turn != _settle) return; // otra escena, o se está cerrando
+                if (Engine == null || turn != _settle || SelectedScene is not { } scene) return; // otra escena, o se está cerrando
+                long sizes = 17;
+                foreach (var s in scene.Sources)
+                    if (IsVisual(s.Config)) { var (w, h) = SourceSize(s); sizes = unchecked((sizes * 31 + w) * 31 + h); }
+                if (sizes == last) continue;
+                last = sizes;
                 RelayoutChanged();
                 RelayoutVerticalChanged();
             }

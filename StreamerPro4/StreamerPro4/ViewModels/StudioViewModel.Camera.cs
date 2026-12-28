@@ -25,6 +25,7 @@ public sealed partial class StudioViewModel
     }
 
     readonly Dictionary<string, SharedCamera> _cameras = new();
+    bool _warmOnAir;
 
     /// <summary>Cámaras abiertas para compartir (para el autotest).</summary>
     internal int SharedCameraCount => _cameras.Count;
@@ -69,20 +70,22 @@ public sealed partial class StudioViewModel
     }
 
     /// <summary>
-    /// La cámara y el juego siguen prendidos al salir de su escena para volver al instante: en vivo o grabando, siempre; si
-    /// no, un minuto. Se llama al cambiar de escena, al prender o apagar una fuente y cada segundo.
+    /// La cámara y el juego siguen prendidos al salir de su escena para volver al instante: cinco minutos en vivo o
+    /// grabando, uno si no. Al salir al aire se prenden los de las demás escenas y empieza la cuenta. Se llama al cambiar de escena, al prender o apagar una fuente y cada segundo.
     /// </summary>
     internal void KeepCapturesWarm()
     {
         if (_cameras.Count == 0 || Engine == null) return;
         double now = _clock.Elapsed.TotalSeconds;
         bool onAir = LiveState != LiveState.Idle || _recH != null || _recV != null;
+        bool airStarts = onAir && !_warmOnAir;
+        _warmOnAir = onAir;
         bool Shown(SourceVM s) => s.InHorizontal || _vCanvas != null && s.InVertical;
         foreach (var cam in _cameras.Values)
         {
             var here = (SelectedScene?.Sources ?? new()).Where(s => cam.Users.Contains(s.Config.Id)).ToList();
             bool shown = here.Any(Shown);
-            if (shown) cam.SeenAt = now;
+            if (shown || airStarts) cam.SeenAt = now;
             bool elsewhere = Scenes.Where(sc => sc != SelectedScene).SelectMany(sc => sc.Sources).Any(s => cam.Users.Contains(s.Config.Id) && Shown(s));
             cam.Source.Held = CameraSharing.KeepWarm(shown, here.Count > 0, elsewhere, onAir, now - cam.SeenAt);
         }
