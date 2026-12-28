@@ -284,8 +284,23 @@ public sealed class ObsSource : IDisposable
         bool held = _held;
         Handle = IntPtr.Zero;
         _held = false;
-        if (h != IntPtr.Zero) _engine.InvokeIfAlive(() => { if (held) obs_source_dec_showing(h); obs_source_release(h); });
+        if (h != IntPtr.Zero) _engine.InvokeIfAlive(() =>
+        {
+            if (TypeId == SourceTypes.AudioOutput) ForgetInAudioThread(h);
+            if (held) obs_source_dec_showing(h);
+            obs_source_release(h);
+        });
     }
+
+    /// <summary>
+    /// Antes de soltar un «Audio del sistema», el hilo del audio lo olvida (monitoring_duplicating_source). libobs lo hace
+    /// al destruirlo, pero en la próxima vuelta del audio, cuando la fuente ya no existe. Espera esa vuelta (~20 ms).
+    /// </summary>
+    static unsafe void ForgetInAudioThread(IntPtr h) => obs_queue_task(OBS_TASK_AUDIO, &Forget, h, true);
+
+    // Dentro del hilo del audio el cambio es inmediato (obs_queue_task lo corre ahí mismo) y va detrás de los pendientes.
+    [System.Runtime.InteropServices.UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    static void Forget(IntPtr h) => obs_source_audio_output_capture_device_changed(h, IntPtr.Zero);
 
     public override string ToString() => $"{Name} ({TypeId})";
 }

@@ -90,16 +90,25 @@ public sealed partial class AutoTest
     /// </summary>
     async Task CheckAudioDeviceList()
     {
-        int created = 0, devices = 0;
-        void Count(Obs.ObsLogLevel level, string text) { if (text.Contains("sp4-catalogo")) Interlocked.Increment(ref created); }
+        int created = 0, devices = 0, noted = 0, forgotten = 0;
+        void Count(Obs.ObsLogLevel level, string text)
+        {
+            if (text.Contains("sp4-catalogo")) Interlocked.Increment(ref created);
+            if (text.Contains("sp4-quitar") && text.Contains("used for audio monitoring")) Interlocked.Increment(ref noted);
+            if (text.Contains("Deduplication logic stopped")) Interlocked.Increment(ref forgotten);
+        }
         Obs.ObsEngine.Log += Count;
         try
         {
             for (int i = 0; i < 40; i++) devices = (await Task.Run(() => Obs.ObsCatalog.AudioDevices(_vm.Engine!, i % 4 != 3))).Count;
+            // Quitar un «Audio del sistema» recién puesto: el hilo del audio lo tiene que haber olvidado antes de soltarlo.
+            for (int i = 0; i < 10; i++)
+                await Task.Run(() => Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true)?.Remove());
             await Task.Delay(500);
         }
         finally { Obs.ObsEngine.Log -= Count; }
-        _result["lista_de_aparatos"] = new { veces = 40, aparatos = devices, fuentes_de_prueba = created };
+        _result["lista_de_aparatos"] = new { veces = 40, aparatos = devices, fuentes_de_prueba = created, apuntadas = noted, olvidadas = forgotten };
+        if (noted > 0 && forgotten < 10) _failures.Add($"quitar «Audio del sistema»: OBS solo olvidó {forgotten} de 10 antes de borrarlas");
         if (created > 0) _failures.Add($"la lista de aparatos de audio crea fuentes ({created} avisos): OBS se queda con una borrada y la app se cae");
     }
 

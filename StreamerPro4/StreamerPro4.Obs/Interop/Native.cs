@@ -185,6 +185,10 @@ internal static unsafe class Native
 
     // --- Propiedades (listas de monitores, ventanas y dispositivos de audio) ---
     [DllImport(Lib)] public static extern IntPtr obs_source_properties(IntPtr source);
+    /// <summary>Le dice a libobs qué aparato usa una fuente de audio del sistema (nulo = ninguno: deja de apuntarla).</summary>
+    [DllImport(Lib)] public static extern void obs_source_audio_output_capture_device_changed(IntPtr source, IntPtr deviceId);
+    public const int OBS_TASK_AUDIO = 2;
+    [DllImport(Lib)] public static extern unsafe void obs_queue_task(int type, delegate* unmanaged[Cdecl]<IntPtr, void> task, IntPtr param, [MarshalAs(UnmanagedType.U1)] bool wait);
     /// <summary>Las propiedades de un tipo de fuente, sin crear ninguna.</summary>
     [DllImport(Lib)] public static extern IntPtr obs_get_source_properties([MarshalAs(UnmanagedType.LPUTF8Str)] string id);
     [DllImport(Lib)] public static extern void obs_properties_destroy(IntPtr props);
