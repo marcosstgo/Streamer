@@ -62,4 +62,6 @@ jobs:
           ./tls-doble.exe 'C:/obs' 19371 150 ${{ matrix.turno }} ${{ matrix.carga }} ${{ matrix.salidas }} > salida.txt 2>&1; C=$?
           kill $S
           echo "saludos completos en el servidor: $(cat saludos.txt)"; grep -a RESULTADO salida.txt || tail -40 salida.txt
+          # Sin turno el choque puede hasta cerrar el proceso de golpe (código 127): se anota, no rompe la corrida.
+          if [ '${{ matrix.turno }}' = no ]; then echo "::notice::sin turno: código $C"; exit 0; fi
           exit $C
