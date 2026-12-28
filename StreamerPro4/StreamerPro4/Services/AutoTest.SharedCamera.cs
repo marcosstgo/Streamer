@@ -113,8 +113,9 @@ public sealed partial class AutoTest
             r["con_audio"] = new { propia = b.Obs?.HasAudio, borde_y_color = styled, en_mezclador = inMixer, aparatos = _vm.SharedCameraCount - count0 };
             if (_vm.SharedCameraOf(b) != null || b.Obs?.HasAudio != true || !inMixer) Fail("con audio no quedó con su propia fuente");
             if (!styled || alone is not { } z || Math.Abs(z.X - box.X) > 1.5 || Math.Abs(z.W - box.W) > 1.5) Fail("al prender el audio perdió su borde, color o lugar");
-            _vm.UpdateCamera(b, fps60);
+            _vm.UpdateCamera(b, new Dictionary<string, string>()); // en automático: toma lo de la otra, no se lo borra
             await Task.Delay(600);
+            if (ca.Settings.GetValueOrDefault(CameraKeys.Resolution) != "1280x720" || cb.Settings.GetValueOrDefault(CameraKeys.Resolution) != "1280x720") Fail("al volver a compartir se perdió la resolución");
             if (!ReferenceEquals(_vm.SharedCameraOf(b), device) || _vm.Mixer.Any(m => m.Config == cb)) Fail("al apagar el audio no volvió a compartir");
 
             // ---- 5. En el vertical también, sin abrir otra

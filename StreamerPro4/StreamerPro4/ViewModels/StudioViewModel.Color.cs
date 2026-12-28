@@ -241,8 +241,9 @@ public sealed partial class StudioViewModel
             else s.Config.Settings.Remove(k);
         }
         var device = CameraSharing.DeviceOf(s.Config);
-        if (device != null)
-            foreach (var other in CameraSharing.Sharing(Collection, device)) CameraSharing.CopyDevice(s.Config, other); // es la misma cámara
+        if (device != null && wasShared) // es la misma cámara: lo que se escogió aquí vale para todas
+            foreach (var other in CameraSharing.Sharing(Collection, device)) CameraSharing.CopyDevice(s.Config, other);
+        else if (device != null) CameraSharing.Join(Collection, s.Config); // iba sola: en automático no le borra la resolución a las otras
         if (wasShared != (device != null)) RecreateInPlace(s); // con audio va sola; sin audio, compartida
         if (device != null) ApplyCameraDevice(s.Config);
         else if (!wasShared) s.Obs?.Update(SourceFactory.CameraSettings(s.Config));
