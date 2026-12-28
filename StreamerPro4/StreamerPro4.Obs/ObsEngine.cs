@@ -46,6 +46,8 @@ public sealed unsafe class ObsEngine : IDisposable
     readonly string _obsRoot;
     IntPtr _graphicsModule;
     bool _started, _disposed;
+    /// <summary>libobs ya se apagó. Solo se toca en el hilo del motor.</summary>
+    bool _down;
 
     // El lienzo actual, para el callback de la vista previa (hilo de gráficos).
     internal static volatile int CanvasWidth = 1920, CanvasHeight = 1080;
@@ -106,7 +108,8 @@ public sealed unsafe class ObsEngine : IDisposable
     internal void InvokeIfAlive(Action a)
     {
         if (_disposed) return;
-        try { Invoke(a); } catch (ObjectDisposedException) { }
+        // Se mira otra vez dentro del hilo: pudo quedar en la cola mientras Shutdown apagaba libobs.
+        try { Invoke(() => { if (!_down) a(); }); } catch (ObjectDisposedException) { }
     }
 
     public Task<T> InvokeAsync<T>(Func<T> f)
@@ -516,6 +519,7 @@ public sealed unsafe class ObsEngine : IDisposable
                         if (left.Count > 0) Thread.Sleep(50);
                     } while (left.Count > 0 && sw.ElapsedMilliseconds < 3000);
                     if (left.Count > 0) Emit(ObsLogLevel.Warning, "[motor] fuentes sin soltar al apagar: " + string.Join(", ", left));
+                    _down = true;
                     obs_shutdown();
                     AudioQueue.Stop();
                     Emit(ObsLogLevel.Info, "[motor] libobs apagado");
