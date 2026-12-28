@@ -22,6 +22,7 @@ public sealed partial class AutoTest
         var eng = _vm.Engine!;
         var keepFormat = _vm.Format;
         var first = _vm.SelectedScene!;
+        var keepVertical = first.Config.Vertical; // el vertical de la escena se deja como estaba (null = sin armar)
         SceneVM? second = null;
         SourceVM? a = null, b = null;
         int count0 = _vm.SharedCameraCount;
@@ -143,6 +144,8 @@ public sealed partial class AutoTest
             _vm.SelectedScene = first;
             if (a != null && first.Sources.Contains(a)) _vm.RemoveSource(a);
             SourceFactory.CameraStandIn = null;
+            _window.SelectFormat(OutputFormat.Horizontal); // sin lienzo vertical, para cambiar lo guardado
+            first.Config.Vertical = keepVertical;
             _window.SelectFormat(keepFormat);
             AppLog.Info("Autotest cámara compartida: " + System.Text.Json.JsonSerializer.Serialize(r));
         }
