@@ -233,13 +233,19 @@ public sealed partial class StudioViewModel
     public void UpdateCamera(SourceVM s, IReadOnlyDictionary<string, string> settings)
     {
         if (s.Config.Kind != SourceKind.Camera) return;
+        bool wasShared = CameraSharing.DeviceOf(s.Config) != null;
         foreach (var k in new[] { CameraKeys.Resolution, CameraKeys.Fps, CameraKeys.Format, CameraKeys.Range, CameraKeys.Space,
                      CameraKeys.Buffering, CameraKeys.KeepActive, CameraKeys.UseAudio })
         {
             if (settings.TryGetValue(k, out var v) && v != "") s.Config.Settings[k] = v;
             else s.Config.Settings.Remove(k);
         }
-        s.Obs?.Update(SourceFactory.SettingsFor(s.Config));
+        var device = CameraSharing.DeviceOf(s.Config);
+        if (device != null)
+            foreach (var other in CameraSharing.Sharing(Collection, device)) CameraSharing.CopyDevice(s.Config, other); // es la misma cámara
+        if (wasShared != (device != null)) RecreateInPlace(s); // con audio va sola; sin audio, compartida
+        if (device != null) ApplyCameraDevice(s.Config);
+        else if (!wasShared) s.Obs?.Update(SourceFactory.CameraSettings(s.Config));
         ApplyCameraAudio(s);
         RebuildMixer();
         Save();

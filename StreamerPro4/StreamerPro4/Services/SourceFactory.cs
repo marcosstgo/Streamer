@@ -143,11 +143,20 @@ public static class SourceFactory
     /// <summary>Nombre de la fuente en libobs (el que sale en sus líneas de registro, p. ej. «[game-capture: '…']»).</summary>
     public static string InternalName(SourceConfig c) => $"{c.Name} [{c.Id[..Math.Min(6, c.Id.Length)]}]";
 
-    public static ObsSource? Create(ObsEngine engine, SourceConfig c)
+    /// <summary>Solo pruebas: una PC sin cámara (el runner) usa otra fuente, p. ej. un video, en lugar del aparato.</summary>
+    internal static Func<SourceConfig, SourceConfig?>? CameraStandIn { get; set; }
+
+    static SourceConfig Real(SourceConfig c) => c.Kind == SourceKind.Camera ? CameraStandIn?.Invoke(c) ?? c : c;
+
+    /// <summary>Los ajustes de una cámara tal como van a libobs.</summary>
+    public static ObsSettings CameraSettings(SourceConfig c) => SettingsFor(Real(c));
+
+    public static ObsSource? Create(ObsEngine engine, SourceConfig c, string? internalName = null)
     {
         // Nombre interno único (en libobs dos fuentes con el mismo nombre se confunden).
-        string name = InternalName(c);
-        var src = ObsSource.Create(engine, TypeFor(c.Kind), name, SettingsFor(c));
+        string name = internalName ?? InternalName(c);
+        var real = Real(c);
+        var src = ObsSource.Create(engine, TypeFor(real.Kind), name, SettingsFor(real));
         AppLog.Info(src == null ? $"Fuente NO creada: {c.Kind} «{c.Name}»" : $"Fuente creada: {c.Kind} «{c.Name}»");
         return src;
     }

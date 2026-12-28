@@ -215,6 +215,9 @@ public sealed partial class AutoTest
 
         await CheckLogDebounce();
 
+        // La misma cámara en varias escenas: un solo aparato, cada escena con su borde y su color.
+        await CheckSharedCamera();
+
         // Color con LUT (video en S-Log3, píxeles en el lienzo, galería, costo) y capturadoras.
         await CheckColor();
 

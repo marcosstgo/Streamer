@@ -239,6 +239,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             AppLog.Info($"Primera vez: escena «Principal» con {(primary == null ? "pantalla sin monitor (no se encontró ninguno)" : primary.Display)}, audio del escritorio y micrófono");
         }
         Collection = loaded;
+        HarmonizeCameras();
 
         // Crear todo en libobs fuera del hilo de la interfaz; luego llenar las listas.
         var built = await Task.Run(() => Collection.Scenes.Select(BuildScene).ToList());
@@ -322,7 +323,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             var player = src.Player;
             player.HwDecodeChanged = () => { if (_channels.TryGetValue(src.Config.Id, out var c)) c.RaiseHwDecode(); };
         }
-        else src.Obs = GameCrop.Is(src.Config) ? CreateCrop(scene, src.Config) : SourceFactory.Create(Engine!, src.Config);
+        else src.Obs = GameCrop.Is(src.Config) ? CreateCrop(scene, src.Config)
+            : src.Config.Kind == SourceKind.Camera ? CreateCamera(src.Config) : SourceFactory.Create(Engine!, src.Config);
         if (src.Obs == null) { AppLog.Warn($"No se pudo crear la fuente «{src.Config.Name}» ({src.Config.Kind})"); return; }
         src.Item = scene.Obs?.Add(src.Obs, fit: true);
         if (!src.InHorizontal) src.Item?.SetVisible(false);
@@ -505,7 +507,9 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var vm = new SourceVM(cfg, Save, this);
         scene.Config.Sources.Insert(0, cfg);
         if (to == AddTarget.Vertical && _vCanvas != null && !GameCrop.Is(cfg)) cfg.HorizontalVisible = false;
+        foreach (var c in CameraSharing.Join(Collection, cfg)) AppLog.Info($"Cámara «{c.Name}»: toma los ajustes de la nueva ({CameraSummary(c)})");
         CreateInScene(scene, vm);
+        ApplyCameraDevice(cfg); // la cámara ya estaba abierta con otros ajustes
         scene.Sources.Insert(0, vm);
         if (to is { } target) PlaceNewIn(scene, cfg, target);
         VerticalSourcesChanged(scene);
@@ -561,6 +565,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _hwProbe.Remove(s.Config.Id);
         s.Item?.Remove();
         s.Obs?.Remove();
+        ReleaseCamera(s.Config.Id); // después del espejo
         s.Item = null; s.Obs = null;
     }
 
@@ -1276,6 +1281,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 foreach (var s in sc.Sources) { s.Player?.Dispose(); s.Item?.Dispose(); s.Obs?.Dispose(); }
                 sc.Obs?.Dispose();
             }
+            DisposeCameras();
             Engine?.Shutdown();
         }
         catch (Exception ex) { AppLog.Error("al cerrar", ex); }

@@ -1,0 +1,86 @@
+namespace StreamerPro4.Core;
+
+/// <summary>
+/// Una cámara se abre una sola vez aunque salga en varias escenas. Dos fuentes pidiendo el mismo aparato chocan al cambiar
+/// rápido de escena (DShow: Run failed 0x800705AA) y la cámara se queda sin imagen.
+/// Lo que es del aparato (resolución, cuadros, formato…) es igual en todas las escenas; el borde, el color, el recorte y el
+/// lugar siguen siendo de cada una.
+/// </summary>
+public static class CameraSharing
+{
+    /// <summary>Los ajustes que son del aparato, no de la escena.</summary>
+    public static readonly string[] DeviceKeys =
+    {
+        CameraKeys.Resolution, CameraKeys.Fps, CameraKeys.Format, CameraKeys.Range, CameraKeys.Space, CameraKeys.Buffering, CameraKeys.KeepActive,
+    };
+
+    /// <summary>
+    /// El aparato que comparte esta fuente, o null si va sola: sin aparato escogido no hay qué compartir, y una capturadora
+    /// con su audio en la mezcla se queda con su propia fuente (por el espejo, libobs mezclaría su audio dos veces).
+    /// </summary>
+    public static string? DeviceOf(SourceConfig c) =>
+        c.Kind == SourceKind.Camera && !CameraKeys.Flag(c, CameraKeys.UseAudio) && CameraKeys.Get(c, "video_device_id") is { Length: > 0 } id ? id : null;
+
+    /// <summary>Copia los ajustes del aparato. Devuelve si cambió algo.</summary>
+    public static bool CopyDevice(SourceConfig from, SourceConfig to)
+    {
+        bool changed = false;
+        foreach (var k in DeviceKeys)
+        {
+            string v = CameraKeys.Get(from, k);
+            if (CameraKeys.Get(to, k) == v) continue;
+            if (v == "") to.Settings.Remove(k); else to.Settings[k] = v;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Todas las fuentes que comparten ese aparato, las de la escena actual primero.</summary>
+    public static List<SourceConfig> Sharing(SceneCollection c, string device) =>
+        c.Scenes.OrderBy(s => s.Name == c.CurrentScene ? 0 : 1).SelectMany(s => s.Sources).Where(s => DeviceOf(s) == device).ToList();
+
+    /// <summary>
+    /// Los ajustes que ganan: los que escogieron una resolución; si no, los que tocaron algo; si no, los primeros.
+    /// </summary>
+    public static SourceConfig Winner(IReadOnlyList<SourceConfig> sharing) =>
+        sharing.FirstOrDefault(s => CameraKeys.Get(s, CameraKeys.Resolution) != "")
+        ?? sharing.FirstOrDefault(s => DeviceKeys.Any(k => k != CameraKeys.KeepActive && CameraKeys.Get(s, k) != ""))
+        ?? sharing[0];
+
+    /// <summary>
+    /// Escenas de antes: la misma cámara podía tener ajustes distintos en cada una. Los iguala («mantener activa» queda
+    /// prendido si alguna lo tenía). Devuelve las fuentes que cambiaron.
+    /// </summary>
+    public static List<SourceConfig> Harmonize(SceneCollection c)
+    {
+        var changed = new List<SourceConfig>();
+        foreach (var device in c.Scenes.SelectMany(s => s.Sources).Select(DeviceOf).OfType<string>().Distinct().ToList())
+        {
+            var all = Sharing(c, device);
+            if (all.Count < 2) continue;
+            var win = Winner(all);
+            if (all.Any(s => CameraKeys.Flag(s, CameraKeys.KeepActive)) && !CameraKeys.Flag(win, CameraKeys.KeepActive))
+            {
+                win.Settings[CameraKeys.KeepActive] = "true";
+                changed.Add(win);
+            }
+            foreach (var s in all) if (s != win && CopyDevice(win, s)) changed.Add(s);
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// Una fuente nueva de una cámara que ya está puesta. Si trae resolución escogida, sus ajustes valen para todas
+    /// (devuelve las que cambiaron); si viene en automático, toma los que ya había.
+    /// </summary>
+    public static List<SourceConfig> Join(SceneCollection c, SourceConfig added)
+    {
+        var changed = new List<SourceConfig>();
+        if (DeviceOf(added) is not { } device) return changed;
+        var others = Sharing(c, device).Where(s => s != added).ToList();
+        if (others.Count == 0) return changed;
+        if (CameraKeys.Get(added, CameraKeys.Resolution) == "") { CopyDevice(others[0], added); return changed; }
+        foreach (var s in others) if (CopyDevice(added, s)) changed.Add(s);
+        return changed;
+    }
+}

@@ -131,6 +131,7 @@ public sealed partial class AutoTest
         _vm.AddSource(cfg);
         await Task.Delay(2000);
         
+        if (_o.SharedCameraOnly) { await CheckSharedCamera(); return; }
         if (_o.AdOnly) { await CheckAd(); return; }
         if (_o.BordersOnly) { await CheckAnimatedBorders(); return; }
         if (_o.DestinationsOnly) { await CheckDestinationSwitches(); return; }
