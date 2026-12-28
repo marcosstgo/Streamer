@@ -90,7 +90,7 @@ public sealed partial class AutoTest
     /// </summary>
     async Task CheckAudioDeviceList()
     {
-        int created = 0, devices = 0, noted = 0, forgotten = 0;
+        int created = 0, devices = 0, noted = 0, forgotten = 0, onTime = 0;
         void Count(Obs.ObsLogLevel level, string text)
         {
             if (text.Contains("sp4-catalogo")) Interlocked.Increment(ref created);
@@ -101,14 +101,24 @@ public sealed partial class AutoTest
         try
         {
             for (int i = 0; i < 40; i++) devices = (await Task.Run(() => Obs.ObsCatalog.AudioDevices(_vm.Engine!, i % 4 != 3))).Count;
-            // Quitar un «Audio del sistema» recién puesto: el hilo del audio lo tiene que haber olvidado antes de soltarlo.
-            for (int i = 0; i < 10; i++)
-                await Task.Run(() => Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true)?.Remove());
+            // Soltar un «Audio del sistema»: el hilo del audio lo tiene que haber olvidado antes. Una escena lo sujeta para
+            // que libobs no lo destruya (ahí también lo olvida, pero tarde). Se espera a que abra el aparato: win-wasapi se
+            // tranca (y con él todo lo que está por destruirse) si lo destruyen antes.
+            for (int i = 0; i < 5; i++)
+            {
+                using var holder = Obs.ObsScene.Create(_vm.Engine!, $"sp4-sujeta{i}");
+                var src = Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true);
+                if (src == null) break;
+                holder.Add(src);
+                await Task.Delay(400);
+                await Task.Run(src.Dispose);
+                if (Volatile.Read(ref forgotten) > i) onTime++;
+            }
             await Task.Delay(500);
         }
         finally { Obs.ObsEngine.Log -= Count; }
-        _result["lista_de_aparatos"] = new { veces = 40, aparatos = devices, fuentes_de_prueba = created, apuntadas = noted, olvidadas = forgotten };
-        if (noted > 0 && forgotten < 10) _failures.Add($"quitar «Audio del sistema»: OBS solo olvidó {forgotten} de 10 antes de borrarlas");
+        _result["lista_de_aparatos"] = new { veces = 40, aparatos = devices, fuentes_de_prueba = created, apuntadas = noted, olvidadas_a_tiempo = onTime };
+        if (noted > 0 && onTime < 5) _failures.Add($"quitar «Audio del sistema»: OBS solo olvidó {onTime} de 5 antes de soltarlas");
         if (created > 0) _failures.Add($"la lista de aparatos de audio crea fuentes ({created} avisos): OBS se queda con una borrada y la app se cae");
     }
 
