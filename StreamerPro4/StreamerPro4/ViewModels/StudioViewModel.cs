@@ -1258,14 +1258,26 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             _stream?.Dispose();
             _vStream?.Dispose();
             foreach (var ex in _extras) ex.Stream.Dispose();
+            // Grabación y transmisión ya cerradas: de aquí al final tarda menos de 1 s (hasta ~8 s con las esperas del motor).
+            // Si un controlador se traba soltando una fuente o apagando libobs, la ventana se quedaba congelada para siempre:
+            // a los 20 s se anota dónde y se cierra a la fuerza (la marca de sesión queda: al reabrir se ofrece el informe).
+            using var guard = new Core.Diagnostics.StallGuard(TimeSpan.FromSeconds(20), step =>
+            {
+                AppLog.Error($"El cierre se trabó en «{step}» (20 s sin terminar): se cierra a la fuerza");
+                Process.GetCurrentProcess().Kill();
+            });
+            guard.Step("vista previa");
             DetachPreview();
             DetachVerticalPreview();
+            guard.Step("lienzo vertical");
             DestroyVertical();
+            guard.Step("filtros");
             ReleaseFilters();
             ReleaseColors();
             ReleaseStyles();
             foreach (var ch in _channels.Values)
             {
+                guard.Step($"audio «{ch.Config.Name}»");
                 ch.Music?.Dispose();
                 ch.Meter?.Dispose();
                 if (ch.IsGlobal) ch.Obs?.Dispose(); // las de escena se sueltan abajo con su fuente
@@ -1273,9 +1285,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             _channels.Clear();
             foreach (var sc in Scenes)
             {
-                foreach (var s in sc.Sources) { s.Player?.Dispose(); s.Item?.Dispose(); s.Obs?.Dispose(); }
+                foreach (var s in sc.Sources) { guard.Step($"fuente «{s.Config.Name}»"); s.Player?.Dispose(); s.Item?.Dispose(); s.Obs?.Dispose(); }
                 sc.Obs?.Dispose();
             }
+            guard.Step("apagar libobs");
             Engine?.Shutdown();
         }
         catch (Exception ex) { AppLog.Error("al cerrar", ex); }
