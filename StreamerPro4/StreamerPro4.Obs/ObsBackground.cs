@@ -568,30 +568,41 @@ float play(float2 p, float k)
 	return (d - 8.0) * LOGO * k;
 }
 
+float haze(float2 q)
+{
+	return 0.0625 + 0.5 * noise_at(q) + 0.25 * noise_at(turn(q));
+}
+
 float3 waves(float2 p, float2 uv, float reach)
 {
 	float t = time;
 	float r = length(p);
-	float ang = atan2(p.y, p.x + 0.00001);
+	float2 dir = p / max(r, 0.00001);
+	float s1; float c1; float s2; float c2;
 	float3 col = lerp(base_col() * 0.55, col_b.rgb * 0.028 + 0.0002, exp(r * r * -2.25));
-	col += col_b.rgb * (smoothstep(0.42, 0.80, fbm3(float2(p.x * 1.2 + t * 0.03, p.y * 1.4 - t * 0.02))) * 0.26);
-	col += col_a.rgb * (smoothstep(0.50, 0.85, fbm3(float2(p.x * 1.1 - t * 0.025 + 9.0, p.y * 1.3 + t * 0.02 + 4.0))) * 0.16);
+	col += col_b.rgb * (smoothstep(0.42, 0.80, haze(float2(p.x * 1.2 + t * 0.03, p.y * 1.4 - t * 0.02))) * 0.26);
+	col += col_a.rgb * (smoothstep(0.50, 0.85, haze(float2(p.x * 1.1 - t * 0.025 + 9.0, p.y * 1.3 + t * 0.02 + 4.0))) * 0.16);
 	float k = smoothstep(0.02, 0.55, r);
-	float d = lerp(play(p, 1.0), r - 0.06, k) + 0.010 * sin(ang * 3.0 + t * 0.5) * k;
+	sincos(t * 0.5, s1, c1);
+	float d = r - 0.06 + 0.010 * k * (dir.y * (3.0 - 4.0 * dir.y * dir.y) * c1 + dir.x * (4.0 * dir.x * dir.x - 3.0) * s1);
+	if (k < 1.0)
+		d += (play(p, 1.0) - r + 0.06) * (1.0 - k);
 	if (d < 0.10)
 		return col;
 	float f = d * 7.0 - t * 0.42;
 	float n = floor(f);
 	float q = abs(f - n - 0.5) / 7.0;
 	float h = hash_at(float2(n, 3.0));
-	float side = 0.5 + 0.5 * sin(ang + h * 6.28 + t * (0.25 + 0.3 * h));
+	sincos(h * 6.28 + t * (0.25 + 0.3 * h), s1, c1);
+	float side = 0.5 + 0.5 * (dir.y * c1 + dir.x * s1);
 	float born = smoothstep(0.10, 0.22, d);
 	float force = born * exp(d * -reach) * (0.25 + 0.75 * side * side);
 	float w1 = max(0.0026, px * 1.8);
 	float l = (1.0 - smoothstep(0.0007, w1, q)) * 0.95 * 0.0026 / w1 + exp(q * -60.0) * 0.16;
 	col += lerp(col_a.rgb, col_b.rgb, smoothstep(0.10, 0.62, d + 0.10 * (side - 0.5))) * (l * force);
 	float run = h > 0.5 ? 1.0 : -1.0;
-	float spark = smoothstep(0.93, 1.0, 0.5 + 0.5 * cos(ang - h * 6.28 - t * (0.35 + 0.35 * h) * run));
+	sincos(h * 6.28 + t * (0.35 + 0.35 * h) * run, s2, c2);
+	float spark = smoothstep(0.93, 1.0, 0.5 + 0.5 * (dir.x * c2 + dir.y * s2));
 	float s = q / max(0.0035, px * 1.5);
 	return col + col_c.rgb * (exp(-s * s) * spark * born * exp(d * -1.2) * 1.3);
 }
@@ -600,7 +611,7 @@ float3 waves(float2 p, float2 uv, float reach)
 
     /// <summary>Con el logo: los puntos se prenden uno tras otro y el «play» respira.</summary>
     const string SignalLogo = """
-float3 dot_at(float3 col, float2 p, float2 at, float n, float3 c, float3 halo)
+float3 dot_at(float3 col, float2 p, float2 at, float n, float3 c, float4 halo)
 {
 	float t = time;
 	float d = length(p - (at - float2(222.0, 256.0)) * LOGO) - 39.0 * LOGO * (1.0 + 0.03 * sin(t * 1.4 - n));
@@ -608,7 +619,7 @@ float3 dot_at(float3 col, float2 p, float2 at, float n, float3 c, float3 halo)
 	on = on * on * on;
 	on = on * on;
 	float in_dot = 1.0 - smoothstep(-px, px, d);
-	return lerp(col, c * (0.62 + 0.55 * on), in_dot) + halo * (exp(max(d, 0.0) * -30.0) * (1.0 - in_dot) * (0.05 + 0.30 * on));
+	return lerp(col, c * (0.62 + 0.55 * on), in_dot) + halo.rgb * (halo.a * exp(max(d, 0.0) * -30.0) * (1.0 - in_dot) * (0.05 + 0.30 * on));
 }
 
 float3 paint(float2 p, float2 uv)
@@ -616,8 +627,9 @@ float3 paint(float2 p, float2 uv)
 	float3 col = waves(p, uv, 1.7);
 	if (dot(p, p) > 0.13)
 		return col;
-	float3 cool = lerp(col_c.rgb, col_b.rgb, 0.55);
-	col = dot_at(col, p, float2(325.0, 136.0), 0.0, col_a.rgb, col_a.rgb);
+	float soft = 1.0 - smoothstep(0.05, 0.13, dot(p, p)); // los brillos llegan a cero antes de la orilla de esta zona
+	float4 cool = float4(lerp(col_c.rgb, col_b.rgb, 0.55), soft);
+	col = dot_at(col, p, float2(325.0, 136.0), 0.0, col_a.rgb, float4(col_a.rgb, soft));
 	col = dot_at(col, p, float2(187.0, 136.0), 1.0, col_c.rgb, cool);
 	col = dot_at(col, p, float2(118.0, 256.0), 2.0, col_c.rgb, cool);
 	col = dot_at(col, p, float2(187.0, 376.0), 3.0, col_c.rgb, cool);
@@ -625,7 +637,7 @@ float3 paint(float2 p, float2 uv)
 	float beat = 0.5 + 0.5 * sin(time * 1.25);
 	float d = play(p, 1.0 + 0.025 * beat);
 	float in_play = 1.0 - smoothstep(-px, px, d);
-	return lerp(col, col_a.rgb * 1.15, in_play) + col_a.rgb * (exp(max(d, 0.0) * -17.0) * (1.0 - in_play) * (0.20 + 0.22 * beat) * (1.0 - smoothstep(0.05, 0.13, dot(p, p))));
+	return lerp(col, col_a.rgb * 1.15, in_play) + col_a.rgb * (exp(max(d, 0.0) * -17.0) * (1.0 - in_play) * (0.20 + 0.22 * beat) * soft);
 }
 """;
 
