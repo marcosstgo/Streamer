@@ -103,7 +103,7 @@ def pedir(quien, texto, sello, cwd, limite, prueba=False):
         try:
             r = EQUIPO[quien](texto, cwd, int(queda))
             limpio = r.replace(sello, "").strip(" \n`:")
-            if sello in r and (limpio or prueba):
+            if sello in r and (prueba or any(c.isalnum() for c in limpio)):
                 return True, limpio, time.time() - inicio
             error = "solo repitió el sello, sin revisión" if sello in r else "contestó sin repetir el sello: no hay seguridad de que leyera todo el cambio\n\n" + r
         except Fallo as e:
