@@ -121,6 +121,7 @@ public sealed partial class AutoTest
             var mix = new SourceConfig { Kind = SourceKind.AudioOutput, Name = "SteelSeries Sonar - Stream", Settings = { ["device_id"] = "prueba", ["label"] = "SteelSeries Sonar - Stream" } };
             var own2 = new SourceConfig { Kind = SourceKind.AudioInput, Name = "Micrófono de prueba 2", Settings = { ["device_id"] = "prueba2", ["label"] = "Prueba 2" } };
             foreach (var c in new[] { own, own2, mix }) { added.Add(c); _vm.AddSource(c); }
+            Expect(new[] { own, mix }.All(c => SourceFactory.SettingsFor(c)["use_device_timing"] is false), "el audio usa la hora del aparato");
             await Task.Delay(500);
             var mics = _vm.Mixer.Where(m => m.IsMic && !m.Muted).ToList();
             r["voz_doble"] = _vm.VoiceTwiceText;

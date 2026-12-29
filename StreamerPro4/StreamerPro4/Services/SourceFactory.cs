@@ -54,6 +54,10 @@ public static class SourceFactory
             case SourceKind.AudioOutput:
             case SourceKind.AudioInput:
                 s["device_id"] = Get("device_id", "default");
+                // La hora la pone la PC al recibir el sonido. Con la del aparato (lo normal en OBS para la salida), un pedacito
+                // que se quedó esperando durante un silencio llega con su hora vieja: OBS sube la espera del audio a casi un
+                // segundo y reinicia la fuente («audio is lagging», visto a diario con SteelSeries Sonar).
+                s["use_device_timing"] = false;
                 break;
             case SourceKind.Media when VideoKeys.IsPlaylist(c):
                 // Lista de videos: como «Música», un archivo a la vez y sin bucle; al terminar, el reproductor pone el
