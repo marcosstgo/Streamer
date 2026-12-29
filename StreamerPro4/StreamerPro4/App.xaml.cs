@@ -77,6 +77,7 @@ public partial class App : Application
         try
         {
             studio = new StudioViewModel(options);
+            studio.StartEngineEarly();
             window = new MainWindow(studio);
             window.UseBounds(settings.Window);
             MainWindow = window;

@@ -379,7 +379,7 @@
             <!-- ================= Cuerpo =================
                  Ancha: escenas y fuentes | vista previa y mezclador | transmisión.
                  Angosta o de lado (p. ej. un monitor de 1080×1920): todo apilado; ver MainWindow.Adaptive.cs. -->
-            <Grid x:Name="Cuerpo" Grid.Row="1" Margin="14,14,14,10">
+            <Grid x:Name="Cuerpo" Grid.Row="1" Margin="14,14,14,10" Visibility="Hidden">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="292"/>
                     <ColumnDefinition Width="*"/>
@@ -1626,6 +1626,29 @@
                     <TextBlock Text="{Binding EngineText}" Style="{StaticResource T.Tenue}"/>
                 </StackPanel>
                 <TextBlock Text="corillo.live" Style="{StaticResource T.Tenue}" HorizontalAlignment="Right" Margin="0,0,16,0" VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- ================= Al abrir: el logo hasta que todo está listo =================
+                 «Cuerpo» arranca escondido: la vista previa es una ventana de Windows y taparía esto. -->
+            <Grid x:Name="PantallaInicio" Grid.Row="1" Grid.RowSpan="2" Background="{StaticResource B.Fondo}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,24">
+                    <Ellipse Width="112" Height="112" Effect="{StaticResource SombraAcento}">
+                        <Ellipse.Fill>
+                            <ImageBrush ImageSource="pack://application:,,,/Assets/streamerpro.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                        <TextBlock Text="Streamer Pro" FontSize="28" FontWeight="Bold"/>
+                        <Border Background="{StaticResource B.AcentoDegradado}" CornerRadius="7" Padding="8,1,8,3" Margin="10,4,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="4" FontSize="19" FontWeight="Bold" Foreground="White"/>
+                        </Border>
+                    </StackPanel>
+                    <Border Width="200" Height="4" CornerRadius="2" Margin="0,22,0,0" ClipToBounds="True" HorizontalAlignment="Center">
+                        <ProgressBar x:Name="BarraInicio" IsIndeterminate="True" Foreground="{StaticResource B.Acento}" Background="{StaticResource B.Elevado}" BorderThickness="0"/>
+                    </Border>
+                    <TextBlock Text="{DynamicResource s.vista.cargando}" Style="{StaticResource T.Suave}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                    <TextBlock x:Name="TextoInicioLento" Text="{DynamicResource s.inicio.lento}" Style="{StaticResource T.Tenue}" HorizontalAlignment="Center" Margin="0,6,0,0" Opacity="0"/>
+                </StackPanel>
             </Grid>
         </Grid>
     </Border>

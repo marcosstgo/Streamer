@@ -192,15 +192,34 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
     // ================================================================ arranque
 
+    (ConfigStore Store, AppSettings Settings, string? Root, ObsEngine? Engine, Task? Start)? _early;
+
+    /// <summary>
+    /// El motor empieza a prenderse en su hilo mientras se arma la ventana (unos 0.3 s que antes esperaba). Si falla, el error
+    /// sale donde siempre, en InitializeAsync.
+    /// </summary>
+    public void StartEngineEarly()
+    {
+        if (_early != null) return;
+        var store = new ConfigStore(Options.DataDir);
+        var settings = store.LoadSettings();
+        string? root = Options.ObsRoot ?? ObsEngine.FindObsRoot(AppContext.BaseDirectory);
+        if (root == null) { _early = (store, settings, null, null, null); return; }
+        if (Options.AutoTest && Options.WindowsRuntimeDir != null) ObsEngine.WindowsRuntimeDir = Options.WindowsRuntimeDir;
+        var engine = new ObsEngine(root);
+        _early = (store, settings, root, engine, engine.StartAsync(new VideoSettings(settings.Width, settings.Height, settings.Fps)));
+    }
+
     public async Task InitializeAsync()
     {
-        Store = new ConfigStore(Options.DataDir);
-        Settings = Store.LoadSettings();
+        StartEngineEarly();
+        var early = _early!.Value;
+        Store = early.Store;
+        Settings = early.Settings;
         RaiseSettingsTexts();
         AddActivity(L.T("s.act.iniciando"), "info");
 
-        string? root = Options.ObsRoot ?? ObsEngine.FindObsRoot(AppContext.BaseDirectory);
-        if (root == null)
+        if (early.Engine == null)
         {
             EngineState = EngineState.Failed;
             Banner = L.T("s.error.sinobs");
@@ -212,11 +231,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
         try
         {
-            if (Options.AutoTest && Options.WindowsRuntimeDir != null) ObsEngine.WindowsRuntimeDir = Options.WindowsRuntimeDir;
-            Engine = new ObsEngine(root);
+            Engine = early.Engine;
             var sw = Stopwatch.StartNew();
-            await Engine.StartAsync(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps));
-            AppLog.Info($"Motor listo en {sw.ElapsedMilliseconds} ms; módulos: {string.Join(", ", Engine.LoadedModules)}");
+            await early.Start!;
+            AppLog.Info($"Motor listo ({sw.ElapsedMilliseconds} ms de espera); módulos: {string.Join(", ", Engine.LoadedModules)}");
         }
         catch (Exception ex)
         {

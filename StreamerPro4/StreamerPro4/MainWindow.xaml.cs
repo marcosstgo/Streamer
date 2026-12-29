@@ -84,7 +84,9 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             UpdateLiveVisuals();
-            await _vm.InitializeAsync();
+            _ = SlowStartNoteAsync();
+            try { await _vm.InitializeAsync(); }
+            finally { Cuerpo.Visibility = Visibility.Visible; } // también si falló: el aviso está ahí
             CargandoMotor.Visibility = _vm.EngineState == EngineState.Ready ? Visibility.Collapsed : Visibility.Visible;
             UpdatePreviewPlaceholder();
             Grafica.Reference = _vm.Settings.BitrateKbps;
@@ -94,6 +96,7 @@ public partial class MainWindow : Window
             LayoutStage();
             UpdateEmptyHint();
             UpdateLiveVisuals();
+            HideStartScreen();
             await ApplyRemoteAsync();
             _ = _updates.OnStartedAsync();
         };
@@ -107,6 +110,24 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => _vm.SetMinimized(WindowState == WindowState.Minimized);
         CompositionTarget.Rendering += OnFrame;
         Closing += OnClosing;
+    }
+
+    /// <summary>La primera vez (o en una PC lenta) OBS puede tardar varios segundos: que no parezca trancada.</summary>
+    async Task SlowStartNoteAsync()
+    {
+        await Task.Delay(5000);
+        if (PantallaInicio.Visibility == Visibility.Visible) TextoInicioLento.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(300)));
+    }
+
+    /// <summary>Todo listo: el logo se va y queda el estudio completo, con la vista previa ya andando.</summary>
+    void HideStartScreen()
+    {
+        AppLog.Info($"Listo para usar en {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds:0.00} s desde el doble clic");
+        PantallaInicio.IsHitTestVisible = false;
+        BarraInicio.IsIndeterminate = false;
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
+        fade.Completed += (_, _) => PantallaInicio.Visibility = Visibility.Collapsed;
+        PantallaInicio.BeginAnimation(OpacityProperty, fade);
     }
 
     void TryAttachPreview()

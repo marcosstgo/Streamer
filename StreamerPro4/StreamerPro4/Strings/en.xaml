@@ -125,6 +125,7 @@
     <sys:String x:Key="s.medio.mezclador">Mixer</sys:String>
     <sys:String x:Key="s.medio.escenas">Scenes and sources</sys:String>
     <sys:String x:Key="s.medio.actividad">Activity</sys:String>
+    <sys:String x:Key="s.inicio.lento">The first time can take a little longer.</sys:String>
     <sys:String x:Key="s.vista.cargando">Getting your scenes ready…</sys:String>
     <sys:String x:Key="s.act.iniciando">Starting the OBS engine…</sys:String>
     <sys:String x:Key="s.act.listo">Engine ready (libobs {0})</sys:String>

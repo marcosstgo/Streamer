@@ -28,6 +28,9 @@ public sealed unsafe class ObsEngine : IDisposable
     /// <summary>Módulos de OBS que Streamer Pro necesita (en OBS 33 viven en core\&lt;módulo&gt;\).</summary>
     public static readonly string[] Modules =
     {
+        // De primero: al cargar lanza un ayudante de OBS (get-graphics-offsets) que tarda 0.8 s o más, y la primera fuente
+        // Juego lo espera. Así corre mientras se cargan los demás.
+        "win-capture",    // monitor_capture, window_capture, game_capture
         "image-source",   // color_source, imagen
         "obs-ffmpeg",     // ffmpeg_source, ffmpeg_aac, AMF
         "obs-filters",    // compressor_filter (bajar el juego al hablar), noise_suppress_filter_v2 (RNNoise)
@@ -36,7 +39,6 @@ public sealed unsafe class ObsEngine : IDisposable
         "obs-qsv11",      // Intel QuickSync
         "obs-outputs",    // rtmp_output
         "rtmp-services",  // rtmp_custom
-        "win-capture",    // monitor_capture, window_capture, game_capture
         "win-wasapi",     // audio del sistema y micrófono
         "win-dshow",      // cámaras (dshow_input)
     };

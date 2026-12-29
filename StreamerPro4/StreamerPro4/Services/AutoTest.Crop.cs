@@ -22,6 +22,15 @@ public sealed partial class AutoTest
         var r = new Dictionary<string, object>();
         _result["recorte_lados"] = r;
         void Expect(bool ok, string what) { if (!ok) _failures.Add("recorte: " + what); }
+        Expect(_window.PantallaInicio.Visibility == Visibility.Collapsed && _window.Cuerpo.IsVisible, "la pantalla del logo no se quitó al abrir");
+        _window.PantallaInicio.BeginAnimation(UIElement.OpacityProperty, null);
+        _window.PantallaInicio.Visibility = Visibility.Visible;
+        await Task.Delay(300);
+        _window.BarraInicio.IsIndeterminate = true;
+        await Task.Delay(900);
+        Draw(_window.PantallaInicio, "r-inicio.png");
+        _window.BarraInicio.IsIndeterminate = false;
+        _window.PantallaInicio.Visibility = Visibility.Collapsed;
         const int SW = 1600, SH = 900;
         string png = Path.Combine(_o.OutDir, "mapa.png");
         var px = new byte[SW * SH * 4];
