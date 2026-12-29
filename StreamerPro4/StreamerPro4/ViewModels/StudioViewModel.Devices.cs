@@ -19,7 +19,7 @@ public partial class StudioViewModel
     /// «Tu voz puede salir dos veces»: hay una mezcla completa (Sonar, Wave Link) y un micrófono aparte. Sale solo al
     /// agregar uno de los dos; no se puede saber si la mezcla de verdad trae la voz, así que no se cambia nada solo.
     /// </summary>
-    public bool VoiceTwiceVisible => _voiceMic != null;
+    public bool VoiceTwiceVisible => _voiceMix is { Muted: false } && _voiceMic is { Muted: false };
     public string VoiceTwiceText => _voiceMic == null ? "" : L.F("s.voz.doble", _voiceMix!.Name, _voiceMic.Name);
     public string VoiceTwiceButton => _voiceMic == null ? "" : L.F("s.voz.doble.boton", _voiceMic.Name);
 
@@ -37,10 +37,15 @@ public partial class StudioViewModel
         Raise(nameof(VoiceTwiceVisible)); Raise(nameof(VoiceTwiceText)); Raise(nameof(VoiceTwiceButton));
     }
 
-    /// <summary>Silenciado desde el mezclador (o el Stream Deck): ya no hay voz doble.</summary>
+    /// <summary>
+    /// Silenciado (aviso, mezclador o Stream Deck): el aviso se esconde, o pasa a otro micrófono que siga abierto. Si se
+    /// vuelve a abrir, regresa; solo la X (o quitar la fuente) lo olvida, para no molestar a quien ya lo vio.
+    /// </summary>
     void VoiceChannelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AudioChannelVM.Muted) && sender is AudioChannelVM { Muted: true }) CloseVoiceNotice();
+        if (e.PropertyName != nameof(AudioChannelVM.Muted)) return;
+        if (sender == _voiceMic && _voiceMic is { Muted: true } && _voiceMix is { Muted: false } mix) CheckVoiceTwice(mix.Config);
+        Raise(nameof(VoiceTwiceVisible));
     }
 
     public void CloseVoiceNotice() => SetVoiceNotice(null, null);
@@ -48,7 +53,6 @@ public partial class StudioViewModel
     /// <summary>«Silenciar «Micrófono»» del aviso.</summary>
     public void MuteMicFromNotice()
     {
-        if (_voiceMic is { } mic) mic.Muted = true;
-        CloseVoiceNotice();
+        if (_voiceMic is { } mic) mic.Muted = true; // VoiceChannelChanged esconde el aviso o pasa al otro micrófono
     }
 }

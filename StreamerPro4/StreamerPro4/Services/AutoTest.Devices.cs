@@ -42,27 +42,31 @@ public sealed partial class AutoTest
             _vm.AddScene();
             second = _vm.SelectedScene!;
             var cb = Cam("Mi cámara 2");
+            cb.Settings["label"] = "Cámara de prueba 2";
             _vm.AddSource(cb);
             var cam = _vm.SelectedSource!;
             await Task.Delay(900);
             Expect(cam.Config == cb && _window.BotonCaptura.IsVisible && _window.BotonCaptura.ActualWidth > 60, "el botón de ajustes de la cámara no se ve con su nombre");
             // Clic derecho de verdad sobre la fila; «Ajustes» abre la ventana de esa cámara (se cierra sola)
+            _window.ListaFuentes.ScrollIntoView(cam);
+            _window.ListaFuentes.UpdateLayout();
             var row = (FrameworkElement)_window.ListaFuentes.ItemContainerGenerator.ContainerFromItem(cam);
-            ContextMenu? opened = null;
-            void Seen(object s, RoutedEventArgs e) => opened = s as ContextMenu;
-            EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler(Seen));
             row.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Right) { RoutedEvent = System.Windows.Input.Mouse.MouseUpEvent });
             await Task.Delay(400);
+            var opened = PresentationSource.CurrentSources.OfType<PresentationSource>().Select(s => OpenMenu(s.RootVisual)).FirstOrDefault(m => m != null);
             var items = (opened ?? _window.SourceContextMenu(cam, row)).Items.OfType<MenuItem>().ToList();
             Expect(opened != null, "el clic derecho no abrió el menú");
             string? settingsOf = null;
             var closer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             closer.Tick += (_, _) => { foreach (var win in Application.Current.Windows.OfType<StreamerPro4.Windows.CameraSettingsWindow>().ToList()) { settingsOf = win.Subtitulo.Text; win.Close(); } };
+            _vm.SelectedScene = first; // con otra escena escogida, tiene que abrir igual la de la fila que se tocó
             closer.Start();
-            items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            closer.Stop();
-            if (opened != null) opened.IsOpen = false;
-            Expect(settingsOf == "Cámara de prueba", "el menú no abrió los ajustes de la cámara");
+            try { items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); }
+            finally { closer.Stop(); if (opened != null) opened.IsOpen = false; }
+            Expect(settingsOf == "Cámara de prueba 2", "el menú abrió los ajustes de otra cámara: " + settingsOf);
+            _vm.SelectedScene = second;
+            _vm.SelectedSource = cam;
+            await Task.Delay(500);
             var menu = items.Select(i => i.Header as string).ToList();
             r["clic_derecho"] = string.Join(" · ", menu);
             Expect(menu.FirstOrDefault() == L.T("s.camara.ajustes") && menu.Count == 2, "el clic derecho no ofrece los ajustes de la cámara");
@@ -117,21 +121,34 @@ public sealed partial class AutoTest
             var mix = new SourceConfig { Kind = SourceKind.AudioOutput, Name = "SteelSeries Sonar - Stream", Settings = { ["device_id"] = "prueba", ["label"] = "SteelSeries Sonar - Stream" } };
             foreach (var c in new[] { own, mix }) { added.Add(c); _vm.AddSource(c); }
             await Task.Delay(500);
-            var named = _vm.Mixer.First(m => m.IsMic);
+            var mics = _vm.Mixer.Where(m => m.IsMic && !m.Muted).ToList();
             r["voz_doble"] = _vm.VoiceTwiceText;
-            Expect(_vm.VoiceTwiceVisible && _window.AvisoVozDoble.IsVisible && !named.Muted, "no avisó de la voz doble, o cambió algo sola");
+            Expect(_vm.VoiceTwiceVisible && _window.AvisoVozDoble.IsVisible && mics.Contains(_vm.Mixer.First(m => m.Config == own)), "no avisó de la voz doble, o cambió algo sola");
             Draw(Root(_window), "98d-voz-doble.png");
-            bool was = named.Muted;
-            _window.BotonSilenciarMic.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            Expect(named.Muted && !_vm.VoiceTwiceVisible, "el botón no silenció el micrófono");
-            named.Muted = was;
-            // Silenciado desde el mezclador: el aviso no se queda pegado
-            _vm.RemoveAudio(_vm.Mixer.First(m => m.Config == mix));
+            // Cada vez silencia uno; mientras quede otro micrófono abierto, el aviso pasa a ese
+            for (int i = 1; i <= mics.Count; i++)
+            {
+                _window.BotonSilenciarMic.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Expect(mics.Count(m => m.Muted) == i && _vm.VoiceTwiceVisible == i < mics.Count, $"el botón, vez {i} de {mics.Count}: no silenció uno, o el aviso no quedó como debe");
+            }
+            r["microfonos_abiertos"] = mics.Count;
+            // Desde el mezclador: abierto otra vez, el aviso regresa; con la X ya no
+            foreach (var m in mics) m.Muted = false;
+            Expect(_vm.VoiceTwiceVisible, "abierto otra vez, el aviso no regresó");
+            var mixCh = _vm.Mixer.First(m => m.Config == mix);
+            mixCh.Muted = true;
+            Expect(!_vm.VoiceTwiceVisible, "con la mezcla en silencio, el aviso se quedó");
+            mixCh.Muted = false;
+            Expect(_vm.VoiceTwiceVisible, "abierta la mezcla, el aviso no regresó");
+            _vm.CloseVoiceNotice();
+            foreach (var m in mics) { m.Muted = true; m.Muted = false; }
+            Expect(!_vm.VoiceTwiceVisible, "cerrado con la X, volvió a salir");
+            // Quitar la mezcla lo olvida; agregarla otra vez avisa
+            _vm.RemoveAudio(mixCh);
             _vm.AddSource(mix);
             Expect(_vm.VoiceTwiceVisible, "no volvió a avisar al agregarla otra vez");
-            named.Muted = true;
-            Expect(!_vm.VoiceTwiceVisible, "silenciado en el mezclador, el aviso se quedó");
-            named.Muted = was;
+            _vm.RemoveAudio(_vm.Mixer.First(m => m.Config == mix));
+            Expect(!_vm.VoiceTwiceVisible, "sin la mezcla, el aviso se quedó");
         }
         catch (Exception ex) { AppLog.Error("Autotest aparatos", ex); Expect(false, "excepción: " + ex.Message); }
         finally
@@ -144,6 +161,13 @@ public sealed partial class AutoTest
             foreach (var s in first.Sources.Where(s => s.Config.Name == "Mi cámara").ToList()) _vm.RemoveSource(s);
             SourceFactory.CameraStandIn = keepIn;
             await Task.Delay(400);
+        }
+
+        static ContextMenu? OpenMenu(DependencyObject? d)
+        {
+            if (d is null or ContextMenu) return d is ContextMenu { IsOpen: true } menu ? menu : null;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) if (OpenMenu(VisualTreeHelper.GetChild(d, i)) is { } found) return found;
+            return null;
         }
 
         static FrameworkElement Root(Window w) => (FrameworkElement)w.Content;
