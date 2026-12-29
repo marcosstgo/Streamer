@@ -1,0 +1,98 @@
+using StreamerPro4.Obs.Interop;
+using static StreamerPro4.Obs.Interop.Native;
+
+namespace StreamerPro4.Obs;
+
+/// <summary>
+/// Las muestras de la ventana de fondos: chiquitas, una debajo de la otra en una sola imagen. Cada vuelta recoge la imagen que
+/// se pidió en la vuelta de antes, que ya está lista: así no se le hace esperar a la tarjeta con el dibujo de la transmisión
+/// detenido. No es para usar desde dos hilos a la vez.
+/// </summary>
+public sealed unsafe class ObsBackgroundSheet : IDisposable
+{
+    readonly ObsEngine _engine;
+    readonly ObsSource?[] _sources;
+    IntPtr _render, _stage;
+    bool _asked;
+
+    public int Width { get; }
+    /// <summary>Alto de cada muestra.</summary>
+    public int Height { get; }
+    /// <summary>La última imagen recogida: BGRA, todas las muestras seguidas.</summary>
+    public byte[] Pixels { get; }
+
+    public ObsBackgroundSheet(ObsEngine engine, IReadOnlyList<BackgroundLook> looks, int width)
+    {
+        _engine = engine;
+        (Width, Height) = (width, width * 9 / 16);
+        Pixels = new byte[Width * Height * 4 * looks.Count];
+        _sources = looks.Select(l => ObsSource.Create(engine, ObsBackground.TypeId, "muestra de fondo " + Guid.NewGuid().ToString("N")[..6], ObsBackground.Settings(l, Height), isPrivate: true)).ToArray();
+    }
+
+    public void Set(int index, BackgroundLook look) => _sources[index]?.Update(ObsBackground.Settings(look, Height));
+
+    /// <summary>Recoge la imagen pedida antes (true si había) y pide la próxima.</summary>
+    public bool Next() => _engine.Invoke(() =>
+    {
+        obs_enter_graphics();
+        try
+        {
+            uint w = (uint)Width, h = (uint)(Height * _sources.Length);
+            if (_render == IntPtr.Zero) _render = gs_texrender_create(GS_BGRA, 0);
+            if (_stage == IntPtr.Zero) _stage = gs_stagesurface_create(w, h, GS_BGRA);
+            if (_render == IntPtr.Zero || _stage == IntPtr.Zero) return false;
+            bool got = _asked && Collect(w, h);
+            _asked = false;
+            gs_texrender_reset(_render);
+            if (!gs_texrender_begin(_render, w, h)) return got;
+            float* black = stackalloc float[4] { 0, 0, 0, 1 };
+            gs_clear(GS_CLEAR_COLOR, black, 0, 0);
+            gs_ortho(0, w, 0, h, -100.0f, 100.0f);
+            for (int i = 0; i < _sources.Length; i++)
+            {
+                if (_sources[i] is not { IsAlive: true } s) continue;
+                gs_matrix_push();
+                gs_matrix_translate3f(0, i * Height, 0);
+                gs_matrix_scale3f(Width / (float)ObsBackground.Width, Height / (float)ObsBackground.Height, 1);
+                obs_source_video_render(s.Handle);
+                gs_matrix_pop();
+            }
+            gs_texrender_end(_render);
+            IntPtr tex = gs_texrender_get_texture(_render);
+            if (tex == IntPtr.Zero) return got;
+            gs_stage_texture(_stage, tex);
+            _asked = true;
+            return got;
+        }
+        finally { obs_leave_graphics(); }
+    });
+
+    bool Collect(uint w, uint h)
+    {
+        byte* data; uint line;
+        if (!gs_stagesurface_map(_stage, &data, &line)) return false;
+        try
+        {
+            fixed (byte* dst = Pixels)
+                for (uint y = 0; y < h; y++) Buffer.MemoryCopy(data + y * line, dst + y * w * 4, w * 4, w * 4);
+        }
+        finally { gs_stagesurface_unmap(_stage); }
+        return true;
+    }
+
+    public void Dispose()
+    {
+        foreach (var s in _sources) s?.Dispose();
+        _engine.InvokeIfAlive(() =>
+        {
+            obs_enter_graphics();
+            try
+            {
+                if (_render != IntPtr.Zero) gs_texrender_destroy(_render);
+                if (_stage != IntPtr.Zero) gs_stagesurface_destroy(_stage);
+                _render = _stage = IntPtr.Zero;
+            }
+            finally { obs_leave_graphics(); }
+        });
+    }
+}

@@ -52,6 +52,7 @@ public sealed partial class AutoTest
             var look = SourceFactory.BackgroundLookOf(bg.Config);
             if (look != new BackgroundLook(1, 0x19E3C2, 0x1466FF, 0xFFFFFF, 1.5)) _failures.Add($"fondos: la ventana dejó {look}");
             if (bg.KindText != L.T("s.tipo.fondo") || MainWindow.CanColor(bg)) _failures.Add("fondos: no se presenta como fondo animado");
+            for (int i = 0; i < 50 && ObsBackground.Count != 1; i++) await Task.Delay(100);
             if (ObsBackground.Count != 1) _failures.Add($"fondos: quedaron {ObsBackground.Count} fuentes vivas al cerrar la ventana (tenía que ser 1)");
 
             // Encima sigue la cámara; el fondo solo se ve alrededor.
@@ -104,6 +105,7 @@ public sealed partial class AutoTest
             if (ObsBackground.Renders != d0) _failures.Add("fondos: apagado sigue gastando");
             bg.Visible = true;
 
+            if (Find(old.Id) is { } plain) plain.Visible = false; // que lo que se mida sea el fondo
             // Horizontal y vertical a la vez: llena el 9:16 y se sigue dibujando una sola vez por cuadro.
             var keep = _vm.Format;
             _window.SelectFormat(OutputFormat.Both); await Task.Delay(1500);
@@ -133,7 +135,7 @@ public sealed partial class AutoTest
             foreach (var id in ours) if (Find(id) is { } s) _vm.RemoveSource(s);
             foreach (var s in _vm.Sources) s.Visible = true;
         }
-        await Task.Delay(300);
+        for (int i = 0; i < 50 && ObsBackground.Count != 0; i++) await Task.Delay(100);
         if (ObsBackground.Count != 0) _failures.Add($"fondos: quedaron {ObsBackground.Count} sin soltar");
     }
 

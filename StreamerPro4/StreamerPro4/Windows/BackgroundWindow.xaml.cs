@@ -24,7 +24,12 @@ public partial class BackgroundWindow : Window
     public SourceConfig Draft { get; }
     /// <summary>Se aceptó: con esto se crea o se cambia la fuente.</summary>
     public event Action<SourceConfig>? Accepted;
-    readonly List<ObsSource> _samples = new();
+    /// <summary>Cómo tienen que verse las muestras. Lo cambia la interfaz y lo lee la tarea que las dibuja.</summary>
+    volatile BackgroundLook _look;
+    // Solo los toca la tarea que dibuja (una a la vez).
+    ObsBackgroundSheet? _sheet;
+    BackgroundLook? _shown;
+    int _stillFor;
     readonly List<WriteableBitmap> _cards = new();
     readonly List<Action> _show = new(); // ponen los controles de color según el borrador
     readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(66) };
@@ -35,13 +40,16 @@ public partial class BackgroundWindow : Window
     /// <summary>Cuántas veces se pintaron las muestras (autotest).</summary>
     public int Painted { get; private set; }
 
-    public BackgroundWindow(ObsEngine engine, SourceConfig? current)
+    /// <param name="onAir">Transmitiendo o grabando: las muestras van más despacio.</param>
+    public BackgroundWindow(ObsEngine engine, SourceConfig? current, bool onAir = false)
     {
         InitializeComponent();
         _engine = engine;
         Draft = new SourceConfig { Kind = SourceKind.Color, Name = L.T("s.tipo.fondo") };
         if (current != null) AnimatedBackgrounds.Copy(current, Draft);
         else AnimatedBackgrounds.Set(Draft, AnimatedBackgrounds.Aurora, "", "", "", 1);
+        _look = SourceFactory.BackgroundLookOf(Draft) with { Kind = 0 };
+        if (onAir) _timer.Interval = TimeSpan.FromMilliseconds(200);
         BotonAceptar.SetResourceReference(ContentProperty, current == null ? "s.fondo.poner" : "s.guardar");
         MaxHeight = SystemParameters.WorkArea.Height - 16; // en una pantalla chica, lo del medio se desliza
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
@@ -66,31 +74,18 @@ public partial class BackgroundWindow : Window
         _loading = false;
         ShowAll();
 
-        Loaded += async (_, _) => { await Task.Run(CreateSamples); if (!_closed) { _timer.Start(); Tick(); } };
+        Loaded += (_, _) => { _timer.Start(); Tick(); };
         _timer.Tick += (_, _) => Tick();
         Closed += async (_, _) =>
         {
             _closed = true;
             _timer.Stop();
-            try { await _last; } catch { }
-            await Task.Run(() => { lock (_samples) { foreach (var s in _samples) s.Dispose(); _samples.Clear(); } });
+            await _last; // Paint nunca lanza
+            if (_sheet is { } s) await Task.Run(s.Dispose);
         };
     }
 
     // ================================================================ las muestras
-
-    BackgroundLook LookFor(int kind) => SourceFactory.BackgroundLookOf(Draft) with { Kind = kind };
-
-    void CreateSamples()
-    {
-        lock (_samples)
-        {
-            if (_closed) return;
-            for (int i = 0; i < AnimatedBackgrounds.All.Length; i++)
-                if (ObsSource.Create(_engine, ObsBackground.TypeId, "muestra de fondo " + Guid.NewGuid().ToString("N")[..6], ObsBackground.Settings(LookFor(i), _pxW * 9 / 16), isPrivate: true) is { } s)
-                    _samples.Add(s);
-        }
-    }
 
     /// <summary>Pide el próximo cuadro si el anterior ya llegó: en una PC lenta van más despacio, pero no se amontonan.</summary>
     void Tick()
@@ -104,15 +99,24 @@ public partial class BackgroundWindow : Window
     {
         try
         {
-            var sheet = await Task.Run(() => { lock (_samples) return _samples.Count == _cards.Count ? ObsBackground.GrabSheet(_engine, _samples, _pxW) : null; });
-            if (sheet is not { } s || _closed) return;
-            for (int i = 0; i < s.Rgba.Length; i += 4) (s.Rgba[i], s.Rgba[i + 2]) = (s.Rgba[i + 2], s.Rgba[i]);
-            int h = s.H / _cards.Count;
-            for (int i = 0; i < _cards.Count; i++) _cards[i].WritePixels(new Int32Rect(0, 0, s.W, h), s.Rgba, s.W * 4, i * h * s.W * 4);
+            if (!await Task.Run(NextSheet) || _closed || _sheet is not { } s) return;
+            for (int i = 0; i < _cards.Count; i++) _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4);
             Painted++;
         }
         catch (Exception ex) { AppLog.Warn($"[fondo] las muestras no se pudieron dibujar: {ex.Message}"); _timer.Stop(); }
         finally { _busy = false; }
+    }
+
+    /// <summary>Fuera de la interfaz. Los cambios de color se aplican aquí, así mover la velocidad nunca espera por la tarjeta.</summary>
+    bool NextSheet()
+    {
+        var look = _look;
+        var kinds = Enumerable.Range(0, AnimatedBackgrounds.All.Length);
+        if (_sheet == null) _sheet = new ObsBackgroundSheet(_engine, kinds.Select(k => look with { Kind = k }).ToList(), _pxW);
+        else if (_shown != look) foreach (int k in kinds) _sheet.Set(k, look with { Kind = k });
+        _stillFor = _shown == look && look.Speed == 0 ? _stillFor + 1 : 0;
+        _shown = look;
+        return _stillFor < 4 && _sheet.Next(); // quietas y ya pintadas: nada que hacer
     }
 
     // ================================================================ lo que se escoge
@@ -123,9 +127,7 @@ public partial class BackgroundWindow : Window
         AnimatedBackgrounds.Set(Draft, kind ?? AnimatedBackgrounds.KindOf(Draft), a ?? Color(AnimatedBackgrounds.ColorA), b ?? Color(AnimatedBackgrounds.ColorB),
             c ?? Color(AnimatedBackgrounds.ColorC), speed ?? AnimatedBackgrounds.SpeedOf(Draft));
         ShowAll();
-        if (kind != null) return; // escoger otro no cambia cómo se ven las muestras
-        lock (_samples)
-            for (int i = 0; i < _samples.Count; i++) _samples[i].Update(ObsBackground.Settings(LookFor(i), _pxW * 9 / 16));
+        _look = SourceFactory.BackgroundLookOf(Draft) with { Kind = 0 };
     }
 
     string Color(string key) => AnimatedBackgrounds.ColorOf(Draft, key);

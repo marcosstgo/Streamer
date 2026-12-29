@@ -72,7 +72,7 @@ public partial class MainWindow
     public BackgroundWindow? OpenBackgroundWindow(SourceVM? s, bool modal = true)
     {
         if (_vm.Engine == null) return null;
-        var w = new BackgroundWindow(_vm.Engine, s?.Config) { Owner = this };
+        var w = new BackgroundWindow(_vm.Engine, s?.Config, onAir: _vm.IsLive || _vm.RecordingOn) { Owner = this };
         w.Accepted += cfg => { if (s == null) _vm.AddSource(cfg, to: ChosenTarget); else _vm.UpdateBackground(s, cfg); };
         if (modal) w.ShowDialog(); else w.Show();
         return w;

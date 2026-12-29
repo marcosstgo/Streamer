@@ -160,7 +160,7 @@ public static unsafe class ObsBackground
             if (!Instances.TryGetValue(data, out var inst)) return;
             var look = inst.Look;
             var fx = Effects[look.Kind];
-            if (!Ensure(look.Kind)) return;
+            bool ready = Ensure(look.Kind);
             ulong now = obs_get_video_frame_time();
             if (now != inst.LastFrame)
             {
@@ -176,7 +176,15 @@ public static unsafe class ObsBackground
                 if (inst.Tex == IntPtr.Zero) return;
                 gs_texrender_reset(inst.Tex);
                 if (!gs_texrender_begin(inst.Tex, w, h)) return;
-                try { Paint(fx, look, BackgroundLook.At(inst.Time), w, h); }
+                try
+                {
+                    if (ready) Paint(fx, look, BackgroundLook.At(inst.Time), w, h);
+                    else // esta tarjeta no aceptó el efecto: un color liso, nunca un hueco
+                    {
+                        float* plain = stackalloc float[4] { (look.B >> 16 & 255) / 765f, (look.B >> 8 & 255) / 765f, (look.B & 255) / 765f, 1 };
+                        gs_clear(GS_CLEAR_COLOR, plain, 0, 0);
+                    }
+                }
                 finally { gs_texrender_end(inst.Tex); }
                 inst.Drawn = want;
                 Interlocked.Increment(ref _renders);
@@ -267,27 +275,6 @@ public static unsafe class ObsBackground
         ObsEngine.Emit(ObsLogLevel.Info, $"[fondo] «{name}» listo en {sw.ElapsedMilliseconds} ms");
         return true;
     }
-
-    /// <summary>
-    /// Las muestras de la ventana de ajustes: todas en una sola imagen, una debajo de la otra (así se le pide a la tarjeta una
-    /// lectura y no cuatro). RGBA; null si no se pudo.
-    /// </summary>
-    public static (int W, int H, byte[] Rgba)? GrabSheet(ObsEngine engine, IReadOnlyList<ObsSource> sources, int width) => engine.Invoke(() =>
-    {
-        int h = width * 9 / 16;
-        return engine.GrabCore(() =>
-        {
-            for (int i = 0; i < sources.Count; i++)
-            {
-                if (!sources[i].IsAlive) continue;
-                gs_matrix_push();
-                gs_matrix_translate3f(0, i * h, 0);
-                gs_matrix_scale3f(width / (float)Width, h / (float)Height, 1);
-                obs_source_video_render(sources[i].Handle);
-                gs_matrix_pop();
-            }
-        }, width, h * sources.Count);
-    });
 
     /// <summary>
     /// Pruebas: cuántos milisegundos de tarjeta cuesta un cuadro de ese fondo. Lo calcula muchas veces y espera a que la tarjeta
