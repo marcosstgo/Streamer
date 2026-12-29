@@ -210,6 +210,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _early = (store, settings, root, engine, engine.StartAsync(new VideoSettings(settings.Width, settings.Height, settings.Fps)));
     }
 
+    volatile bool _stopStarting;
+    /// <summary>Se está cerrando con la app todavía abriendo: que no cree las escenas.</summary>
+    public void StopStarting() => _stopStarting = true;
+
     public async Task InitializeAsync()
     {
         StartEngineEarly();
@@ -247,6 +251,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (_stopStarting) return;
         var engine = Engine;
         StartHookWatch(); // antes de crear las fuentes: la fuente Juego empieza a intentar enseguida
         ApplyMonitoringDevice(); // «Escuchar por» antes de crear las fuentes
@@ -1315,7 +1320,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 sc.Obs?.Dispose();
             }
             DisposeCameras();
-            Engine?.Shutdown();
+            (Engine ?? _early?.Engine)?.Shutdown();
         }
         catch (Exception ex) { AppLog.Error("al cerrar", ex); }
     }

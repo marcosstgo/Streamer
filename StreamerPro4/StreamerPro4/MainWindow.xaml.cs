@@ -83,10 +83,26 @@ public partial class MainWindow : Window
         };
         Loaded += async (_, _) =>
         {
+            var started = new TaskCompletionSource();
+            _startup = started.Task;
+            try { await StartStudioAsync(); }
+            finally
+            {
+                if (!_closing) ShowStudio(); // también si algo falló: el aviso está debajo del logo
+                started.TrySetResult();
+            }
+            if (_closing) return;
+            await ApplyRemoteAsync();
+            _ = _updates.OnStartedAsync();
+        };
+
+        async Task StartStudioAsync()
+        {
             UpdateLiveVisuals();
             _ = SlowStartNoteAsync();
-            try { await _vm.InitializeAsync(); }
-            finally { Cuerpo.Visibility = Visibility.Visible; } // también si falló: el aviso está ahí
+            await _vm.InitializeAsync();
+            if (_closing) return;
+            Cuerpo.Visibility = Visibility.Visible;
             CargandoMotor.Visibility = _vm.EngineState == EngineState.Ready ? Visibility.Collapsed : Visibility.Visible;
             UpdatePreviewPlaceholder();
             Grafica.Reference = _vm.Settings.BitrateKbps;
@@ -96,10 +112,8 @@ public partial class MainWindow : Window
             LayoutStage();
             UpdateEmptyHint();
             UpdateLiveVisuals();
-            HideStartScreen();
-            await ApplyRemoteAsync();
-            _ = _updates.OnStartedAsync();
-        };
+            AppLog.Info($"Listo para usar en {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds:0.00} s desde el doble clic");
+        }
         StateChanged += (_, _) =>
         {
             // Con WindowChrome, una ventana maximizada se sale unos píxeles de la pantalla: se compensa.
@@ -116,13 +130,24 @@ public partial class MainWindow : Window
     async Task SlowStartNoteAsync()
     {
         await Task.Delay(5000);
-        if (PantallaInicio.Visibility == Visibility.Visible) TextoInicioLento.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(300)));
+        if (_startScreenGone || _closing) return;
+        TextoInicioLento.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(300)));
+        await Task.Delay(25000);
+        if (_startScreenGone || _closing) return;
+        AppLog.Warn("A los 30 s el motor todavía no está listo: se quita el logo");
+        ShowStudio(); // que queden a la mano Ajustes y el informe
     }
 
-    /// <summary>Todo listo: el logo se va y queda el estudio completo, con la vista previa ya andando.</summary>
-    void HideStartScreen()
+    /// <summary>El arranque (null = no ha empezado). Al cerrar se espera: apagar OBS mientras crea las escenas tumbaba la app.</summary>
+    Task? _startup;
+    bool _startScreenGone;
+
+    /// <summary>El logo se va y queda el estudio.</summary>
+    void ShowStudio()
     {
-        AppLog.Info($"Listo para usar en {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds:0.00} s desde el doble clic");
+        Cuerpo.Visibility = Visibility.Visible;
+        if (_startScreenGone) return;
+        _startScreenGone = true;
         PantallaInicio.IsHitTestVisible = false;
         BarraInicio.IsIndeterminate = false;
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
@@ -508,6 +533,18 @@ public partial class MainWindow : Window
         SaveBounds();
         FlushPendingSaves();
         CompositionTarget.Rendering -= OnFrame;
+        if (_startup is { IsCompleted: false } startup)
+        {
+            _vm.StopStarting();
+            await Task.Yield(); // dentro de Closing no se puede esconder
+            Hide();
+            if (await Task.WhenAny(startup, Task.Delay(20000)) != startup)
+            {
+                // El motor está trancado: apagarlo esperaría para siempre. La marca de sesión se queda y al abrir se ofrece el informe.
+                AppLog.Error("Al cerrar: el motor seguía arrancando a los 20 s; se cierra a la fuerza");
+                Process.GetCurrentProcess().Kill();
+            }
+        }
         await DisposeRemoteAsync(); // el control local primero: que nadie mande comandos mientras se cierra
         try
         {
