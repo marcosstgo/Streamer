@@ -45,6 +45,7 @@ public partial class TitleWindow : Window
     /// <summary>Cuántas veces se pintaron las muestras (autotest).</summary>
     public int Painted => _player.Painted;
     public double CostMs => _player.CostMs;
+    public IReadOnlyList<double> Costs => _player.Costs;
     /// <summary>Lo que tardó en hacer las letras de todas las muestras la última vez (ms).</summary>
     public double LettersMs { get; private set; }
 

@@ -31,6 +31,8 @@ public sealed class SamplePlayer
 
     /// <summary>Cuántas veces se pintaron (autotest).</summary>
     public int Painted { get; private set; }
+    /// <summary>Lo que costó cada uno de los primeros cuadros (autotest).</summary>
+    public List<double> Costs { get; } = new();
     /// <summary>Lo que cuesta un cuadro de todas (pedirlo y pintarlo), en ms (promedio).</summary>
     public double CostMs { get; private set; }
 
@@ -76,8 +78,19 @@ public sealed class SamplePlayer
             _idle = still && changes == _changes;
             if (!got || _closed || _sheet is not { } s) return;
             long t = Stopwatch.GetTimestamp();
-            for (int i = 0; i < _cards.Count; i++) _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4);
-            CostMs += (ms + Ms(t) - CostMs) * 0.1;
+            bool all = true;
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                // Si la pantalla todavía está copiando esa tarjetita, WritePixels se quedaría esperando y trancaría la interfaz: queda para el próximo cuadro.
+                if (!_cards[i].TryLock(new Duration(TimeSpan.Zero))) { all = false; continue; }
+                try { _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4); }
+                finally { _cards[i].Unlock(); }
+            }
+            if (!all) _stillFor = 0; // quietas: no se para hasta que todas tengan el último
+            double cost = ms + Ms(t);
+            // Un cuadro suelto que se tardó (el primero crea todo) no es una computadora lenta: si de verdad lo es, el promedio sube en unos cuadros.
+            CostMs += (Math.Min(cost, CostMs * 2 + 2) - CostMs) * 0.15;
+            if (Costs.Count < 400) Costs.Add(cost);
             Painted++;
         }
         catch (Exception ex)
