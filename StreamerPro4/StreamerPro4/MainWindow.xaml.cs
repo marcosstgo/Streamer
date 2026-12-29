@@ -83,6 +83,7 @@ public partial class MainWindow : Window
         };
         Loaded += async (_, _) =>
         {
+            if (_closing) return; // se cerró antes de terminar de salir
             var started = new TaskCompletionSource();
             _startup = started.Task;
             try { await StartStudioAsync(); }
@@ -93,6 +94,7 @@ public partial class MainWindow : Window
             }
             if (_closing) return;
             await ApplyRemoteAsync();
+            if (_closing) return;
             _ = _updates.OnStartedAsync();
         };
 
@@ -533,9 +535,9 @@ public partial class MainWindow : Window
         SaveBounds();
         FlushPendingSaves();
         CompositionTarget.Rendering -= OnFrame;
+        _vm.StopStarting();
         if (_startup is { IsCompleted: false } startup)
         {
-            _vm.StopStarting();
             await Task.Yield(); // dentro de Closing no se puede esconder
             Hide();
             if (await Task.WhenAny(startup, Task.Delay(20000)) != startup)
