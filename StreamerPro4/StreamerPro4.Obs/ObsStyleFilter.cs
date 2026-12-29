@@ -24,8 +24,18 @@ public sealed record StyleLook(
     double Zoom = 1,           // acercar dentro de la forma (1..3)
     double FocusX = 0.5,       // qué parte de la fuente va al centro (fracciones de la fuente)
     double FocusY = 0.5,
-    BorderMotion? Motion = null)  // borde animado (null = quieto)
+    BorderMotion? Motion = null,  // borde animado (null = quieto)
+    double Aspect = 0)            // proporción de lo que se ve, recortado por los lados (0 = la de la fuente)
 {
+    /// <summary>Lo que la forma enseña a 1×. La misma cuenta que ZoomMath.View del núcleo (hay una prueba).</summary>
+    public static (uint W, uint H) View(uint sw, uint sh, double aspect)
+    {
+        if (sw == 0 || sh == 0 || !(aspect > 0)) return (sw, sh);
+        return (double)sw / sh > aspect
+            ? ((uint)Math.Clamp(Math.Round(sh * aspect), 1, sw), sh)
+            : (sw, (uint)Math.Clamp(Math.Round(sw / aspect), 1, sh));
+    }
+
     /// <summary>Píxeles de la fuente por cada lado. La misma cuenta que LayoutMath.PadPixels (hay una prueba).</summary>
     public static uint PadPixels(double fraction, uint minSide) => (uint)Math.Ceiling(fraction * minSide) + 2;
 
@@ -216,7 +226,7 @@ public static unsafe class ObsStyleFilter
     }
 
     /// <summary>
-    /// Medidas: la fuente (sw×sh), lo visible (cw×ch: el círculo es el cuadrado del centro), el margen para la sombra
+    /// Medidas: la fuente (sw×sh), lo visible (cw×ch: el círculo es el cuadrado del centro; recortada, su proporción), el margen para la sombra
     /// y lo que sale (cw+2·pad × ch+2·pad).
     /// </summary>
     static bool Geometry(Instance inst, StyleLook look, out uint sw, out uint sh, out uint cw, out uint ch, out uint pad)
@@ -227,10 +237,8 @@ public static unsafe class ObsStyleFilter
         sw = obs_source_get_base_width(target);
         sh = obs_source_get_base_height(target);
         if (sw == 0 || sh == 0) return false;
-        uint m = Math.Min(sw, sh);
-        cw = look.Circle ? m : sw;
-        ch = look.Circle ? m : sh;
-        pad = StyleLook.PadPixels(look.PadFraction, m);
+        (cw, ch) = StyleLook.View(sw, sh, look.Circle ? 1 : look.Aspect);
+        pad = StyleLook.PadPixels(look.PadFraction, Math.Min(cw, ch));
         return true;
     }
 

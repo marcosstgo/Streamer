@@ -239,8 +239,7 @@ public sealed partial class StudioViewModel
         var region = Region(s);
         if (Fills(s) || s.VConfig?.FrameOf != null) return region;
         var (w, h) = SourceSize(s);
-        var st = VStyleOf(s);
-        return LayoutMath.Fit(region, LayoutMath.ContentAspect(w, h, st?.IsCircle == true));
+        return LayoutMath.Fit(region, LayoutMath.ContentAspect(w, h, s.VConfig?.Style));
     }
 
     /// <summary>Acomoda la fuente en el vertical y, si tiene marco pegado, el marco con ella.</summary>
@@ -296,7 +295,7 @@ public sealed partial class StudioViewModel
             var (vw, vh) = FillView(size, region);
             return ZoomMath.CropOf(size.W, size.H, vw, vh, z.Zoom, z.FocusX, z.FocusY);
         }
-        return z == null ? (0, 0, 0, 0) : ZoomMath.Crop(size.W, size.H, z.Zoom, z.FocusX, z.FocusY);
+        return CleanCrop(v.Style, null, size);
     }
 
     /// <summary>Lo que se ve de la fuente al llenar la región a 1× (píxeles de la fuente).</summary>
@@ -449,6 +448,7 @@ public sealed partial class StudioViewModel
             if (final) ApplyVLayout(n);
         }
         if (final) _vLinked.Clear();
+        if (s.VConfig?.Style is { ViewAspect: > 0 } st) st.ViewAspect = visible.W / visible.H; // si pasa a otra forma, sigue como se dejó
         SetVerticalRect(s, visible, final);
     }
 
@@ -532,7 +532,7 @@ public sealed partial class StudioViewModel
         if (s.VConfig == null || s.VConfig.Fill == fill) return;
         s.VConfig.Fill = fill;
         // Entera: se ve toda la imagen; el acercamiento volvería a cortarla.
-        if (!fill && s.VConfig.Style is { IsZoomed: true, IsActive: false }) s.VConfig.Style = null;
+        if (!fill && s.VConfig.Style is { IsFramed: true, IsActive: false }) s.VConfig.Style = null;
         ApplyVLayout(s);
         Save();
         LayoutChanged?.Invoke();
@@ -572,6 +572,7 @@ public sealed partial class StudioViewModel
         if (s.VConfig == null) return;
         s.VConfig.Transform = null;
         s.VConfig.Fill = VStyleOf(s) == null;
+        if (s.VConfig is { Fill: true, Style: { } st }) st.ViewAspect = 0; // llena el lienzo: ya no es la cuadrada
         ApplyVLayout(s);
         Save();
         LayoutChanged?.Invoke();
@@ -586,14 +587,16 @@ public sealed partial class StudioViewModel
     public void SetVerticalStyle(SourceVM s, SourceStyle style, bool final = true)
     {
         if (s.VConfig == null) return;
-        bool wasCircle = VStyleOf(s)?.IsCircle == true;
+        var (w, h) = SourceSize(s);
+        double was = LayoutMath.ContentAspect(w, h, s.VConfig.Style);
         var before = VerticalVisibleRect(s);
         s.VConfig.Style = style.Normalize();
-        bool isCircle = style.IsActive && style.IsCircle;
-        if (wasCircle != isCircle && s.VConfig.Transform != null)
+        double aspect = LayoutMath.ContentAspect(w, h, style);
+        // La que llena su región toma la forma de la región: «Cuadrado» es una región cuadrada (también desde pantalla completa).
+        bool square = !style.IsCircle && style.IsSquareView;
+        if (Math.Abs(was - aspect) > 1e-6 && (s.VConfig.Transform != null || square && Fills(s)))
         {
-            var (w, h) = SourceSize(s);
-            var r = LayoutMath.Reshape(before, LayoutMath.ContentAspect(w, h, isCircle));
+            var r = square ? LayoutMath.Fit(before, aspect) : LayoutMath.Reshape(before, aspect);
             s.VConfig.Transform = SourceTransform.FromCanvas(r, VerticalMath.Width, VerticalMath.Height);
         }
         ApplyVLayout(s);
@@ -869,5 +872,6 @@ sealed class VerticalEditor : ICanvasEditor
     public bool ResizesSides(SourceVM s) => _vm.VerticalResizesSides(s);
     public (double Min, double Max) BeginSide(SourceVM s, int side, bool link) => _vm.BeginVerticalSide(s, side, link);
     public void SetSideRect(SourceVM s, LayoutRect visible, bool final) => _vm.SetVerticalSide(s, visible, final);
-    public double ContentAspect(SourceVM s) => _vm.VerticalContentAspect(s);
+    public bool GrabsEdges(SourceVM s) => true;
+    public double SideSnapAspect(SourceVM s) => _vm.VerticalContentAspect(s);
 }

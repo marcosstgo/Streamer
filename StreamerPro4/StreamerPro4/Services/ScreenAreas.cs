@@ -34,6 +34,16 @@ public static class ScreenAreas
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
     delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, IntPtr rect, IntPtr data);
     [DllImport("user32")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc proc, IntPtr data);
+    /// <summary>La pantalla de ese punto sin la barra de tareas (píxeles).</summary>
+    public static StreamerPro4.Core.LayoutRect WorkAreaAt(int x, int y)
+    {
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfoW(MonitorFromPoint(new POINT { X = x, Y = y }, 2 /* la más cercana */), ref mi)) return new(0, 0, 1920, 1080);
+        return new(mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Right - mi.rcWork.Left, mi.rcWork.Bottom - mi.rcWork.Top);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO mi);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     [DllImport("user32")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);

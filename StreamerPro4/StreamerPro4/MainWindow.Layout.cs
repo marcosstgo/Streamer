@@ -31,6 +31,7 @@ public partial class MainWindow
         _vm.ZoomChanged += s => { if (s == VisualSelected && PanelEstilo.IsOpen) SyncZoomPanel(s); };
         Encuadre.FocusDragged += Encuadre_FocusDragged;
         BuildSwatches();
+        InitPanelPlacement();
         _vm.ColorChanged += s => { if (s == VisualSelected) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : ""; };
         RefreshSourceBar();
     }
@@ -115,8 +116,9 @@ public partial class MainWindow
         try
         {
             var st = CurrentStyle(s);
-            string? preset = st.IsActive ? st.MatchingPreset() : SourceStyle.PresetClean;
+            string? preset = st.MatchingPreset();
             Mark(EstiloLimpia, preset == SourceStyle.PresetClean);
+            Mark(EstiloCuadrado, preset == SourceStyle.PresetSquare);
             Mark(EstiloRedondeada, preset == SourceStyle.PresetRounded);
             Mark(EstiloCirculo, preset == SourceStyle.PresetCircle);
             Mark(EstiloBorde, preset == SourceStyle.PresetCorillo);
@@ -165,6 +167,7 @@ public partial class MainWindow
             var f = _vm.ActiveZoomFrame(s);
             if (Math.Abs(Acercar.Value - f.Zoom) > 1e-6) Acercar.Value = f.Zoom;
             TextoAcercar.Text = $"{f.Zoom * 100:0} %";
+            BotonQuitarRecorte.Visibility = _vm.CanUncrop(s) ? Visibility.Visible : Visibility.Collapsed;
             if (f.Valid)
             {
                 var w = f.Window;
@@ -195,6 +198,11 @@ public partial class MainWindow
     {
         if (VisualSelected is not { } s) return;
         _vm.CenterZoom(s, _vm.ActiveCanvas);
+    }
+
+    void QuitarRecorte_Click(object sender, RoutedEventArgs e)
+    {
+        if (VisualSelected is { } s) _vm.Uncrop(s);
     }
 
     void UpdateStyleTexts(SourceStyle st)
@@ -283,7 +291,7 @@ public partial class MainWindow
     {
         if (sender is not Button { CommandParameter: string id } || VisualSelected is not { } s) return;
         // El acercamiento y el encuadre se quedan al cambiar de estilo.
-        var st = SourceStyle.Preset(id).WithFraming(_vm.ActiveStyle(s));
+        var st = SourceStyle.Preset(id).WithFraming(_vm.ActiveStyle(s)).WithViewOf(_vm.ActiveStyle(s));
         // El borde que ya se había escogido (color, grosor, animación) se respeta (salvo «Con borde Corillo»: es su color).
         if (id != SourceStyle.PresetCorillo && _vm.ActiveStyle(s) is { } old) st.WithBorderOf(old);
         ApplyStyle(st, false);

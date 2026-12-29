@@ -24,13 +24,15 @@ public interface ICanvasEditor
     /// <summary>Mueve el recorte <paramref name="dx"/>, <paramref name="dy"/> (lienzo) desde <paramref name="startFocus"/>.</summary>
     void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final);
     (double X, double Y) Focus(SourceVM s);
-    /// <summary>¿Se puede estirar por los lados? (en el vertical, la que llena su región: cambia la forma sin deformar)</summary>
+    /// <summary>¿Tiene tiradores en los lados? Cambian la forma sin deformar (en el horizontal, recortan).</summary>
     bool ResizesSides(SourceVM s);
+    /// <summary>¿Los lados se agarran en toda la orilla, o solo en su tirador?</summary>
+    bool GrabsEdges(SourceVM s);
     /// <summary>Empieza a arrastrar un lado; devuelve hasta dónde puede llegar. Con <paramref name="link"/> las franjas pegadas a ese lado se mueven también.</summary>
     (double Min, double Max) BeginSide(SourceVM s, int side, bool link);
     void SetSideRect(SourceVM s, LayoutRect visible, bool final);
-    /// <summary>Proporción de la imagen entera (0 = no se sabe).</summary>
-    double ContentAspect(SourceVM s);
+    /// <summary>Proporción a la que se pega un lado al arrastrarlo: la de la imagen entera o cuadrada (0 = ninguna).</summary>
+    double SideSnapAspect(SourceVM s);
     /// <summary>¿Se ve en este lienzo? (para escogerla y dibujarle los tiradores)</summary>
     bool Shows(SourceVM s);
 }
@@ -50,9 +52,11 @@ sealed class HorizontalEditor : ICanvasEditor
     public bool PansCrop(SourceVM s) => false;
     public void Pan(SourceVM s, (double X, double Y) startFocus, double dx, double dy, bool final) { }
     public (double X, double Y) Focus(SourceVM s) => (0.5, 0.5);
-    public bool ResizesSides(SourceVM s) => false;
-    public (double Min, double Max) BeginSide(SourceVM s, int side, bool link) => (double.NegativeInfinity, double.PositiveInfinity);
-    public void SetSideRect(SourceVM s, LayoutRect visible, bool final) { }
-    public double ContentAspect(SourceVM s) => 0;
+    public bool ResizesSides(SourceVM s) => _vm.ResizesSides(s);
+    // A pantalla completa la orilla es la del lienzo: solo el tirador, para no recortar el juego sin querer al moverlo.
+    public bool GrabsEdges(SourceVM s) => s.Config.Transform != null;
+    public (double Min, double Max) BeginSide(SourceVM s, int side, bool link) => _vm.BeginSide(s, side);
+    public void SetSideRect(SourceVM s, LayoutRect visible, bool final) => _vm.SetSideRect(s, visible, final);
+    public double SideSnapAspect(SourceVM s) => IsStretch(s) ? 0 : 1; // recortando, se pega al quedar cuadrada
     public bool Shows(SourceVM s) => s.InHorizontal && s.Obs != null && !s.Config.IsAudioOnly;
 }

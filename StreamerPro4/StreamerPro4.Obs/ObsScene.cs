@@ -96,6 +96,16 @@ public sealed class ObsSceneItem : IDisposable
     /// <summary>Lo mismo sin esperar (para arrastrar con el ratón: el hilo de la interfaz no espera al motor).</summary>
     public Task SetBoxAsync(double x, double y, double w, double h, bool stretch) => _engine.InvokeAsync(() => SetBoxCore(x, y, w, h, stretch));
 
+    /// <summary>La caja y el recorte en el mismo turno del motor (arrastrar un lado): ningún cuadro con uno sin el otro.</summary>
+    public Task SetBoxAsync(double x, double y, double w, double h, bool stretch, (int L, int T, int R, int B) crop) => _engine.InvokeAsync(() =>
+    {
+        if (_item == IntPtr.Zero) return;
+        obs_sceneitem_defer_update_begin(_item);
+        SetCropCore(crop.L, crop.T, crop.R, crop.B);
+        SetBoxCore(x, y, w, h, stretch);
+        obs_sceneitem_defer_update_end(_item);
+    });
+
     unsafe void SetBoxCore(double x, double y, double w, double h, bool stretch)
     {
         if (_item == IntPtr.Zero) return;

@@ -132,6 +132,20 @@ public sealed class SourceStyle
     public double FocusX { get; set; } = 0.5;
     public double FocusY { get; set; } = 0.5;
 
+    /// <summary>
+    /// Proporción (ancho/alto) de lo que se ve: recortar por los lados sin deformar; 1 = «Cuadrado». 0 = la fuente entera (falta
+    /// en un escenas.json viejo). El círculo no la mira (siempre es 1), pero la guarda por si se vuelve a otra forma. Con
+    /// «Limpia» también es el recorte del elemento: sin filtro.
+    /// </summary>
+    public double ViewAspect { get; set; }
+    public const double MinView = 1 / 200.0, MaxView = 200;
+
+    /// <summary>¿Enseña solo una parte de la fuente? (acercada o recortada por los lados)</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsFramed => IsZoomed || ViewAspect > 0;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsSquareView => Math.Abs(ViewAspect - 1) < 0.005;
+
     /// <summary>¿Está acercada? (un poquito más de 1: lo que no se nota no cuesta nada)</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsZoomed => Zoom > ZoomMath.Min + 1e-4;
@@ -164,6 +178,7 @@ public sealed class SourceStyle
         Zoom = Clamp(Zoom, ZoomMath.Min, ZoomMath.Max, ZoomMath.Min);
         FocusX = Clamp(FocusX, 0, 1, 0.5);
         FocusY = Clamp(FocusY, 0, 1, 0.5);
+        if (!(ViewAspect >= MinView && ViewAspect <= MaxView)) ViewAspect = 0;
         return this;
     }
 
@@ -181,11 +196,12 @@ public sealed class SourceStyle
 
     // ---- estilos de un clic
 
-    public const string PresetClean = "limpia", PresetRounded = "redondeada", PresetCircle = "circulo", PresetCorillo = "borde";
+    public const string PresetClean = "limpia", PresetRounded = "redondeada", PresetCircle = "circulo", PresetCorillo = "borde", PresetSquare = "cuadrado";
 
     public static SourceStyle Preset(string id) => id switch
     {
         PresetClean => new SourceStyle { Shape = StyleShapes.Square, Shadow = false, Border = false },
+        PresetSquare => new SourceStyle { Shape = StyleShapes.Square, Shadow = false, Border = false, ViewAspect = 1 },
         PresetCircle => new SourceStyle { Shape = StyleShapes.Circle, Shadow = true, Border = false },
         PresetCorillo => new SourceStyle { Shape = StyleShapes.Rounded, Shadow = true, Border = true, BorderWidth = DefaultBorder, BorderColor = CorilloOrange },
         _ => new SourceStyle(), // redondeada con sombra: lo de fábrica de una cámara nueva
@@ -198,12 +214,24 @@ public sealed class SourceStyle
         return this;
     }
 
+    /// <summary>
+    /// El recorte de los lados al escoger este estilo en vez de <paramref name="from"/>: se respeta, menos en «Cuadrado» (trae el
+    /// suyo) y al pasar de una cuadrada a «Limpia» (que es la imagen con su forma).
+    /// </summary>
+    public SourceStyle WithViewOf(SourceStyle? from)
+    {
+        if (from == null || ViewAspect > 0 || !IsActive && from.IsSquareView) return this;
+        ViewAspect = from.ViewAspect;
+        return this;
+    }
+
     /// <summary>Qué estilo de un clic es (o null si se afinó a mano).</summary>
     public string? MatchingPreset()
     {
-        foreach (var id in new[] { PresetClean, PresetRounded, PresetCircle, PresetCorillo })
+        foreach (var id in new[] { PresetSquare, PresetClean, PresetRounded, PresetCircle, PresetCorillo })
         {
             var p = Preset(id);
+            if (id == PresetSquare && !IsSquareView) continue;
             if (p.Shape == Shape && p.Shadow == Shadow && p.Border == Border && !IsAnimated
                 && (Shape != StyleShapes.Rounded || Math.Abs(p.Radius - Radius) < 0.005)
                 && (!Border || string.Equals(p.BorderColor, BorderColor, StringComparison.OrdinalIgnoreCase))) return id;
@@ -222,6 +250,68 @@ public static class ZoomMath
     public const double Min = 1.0, Max = 3.0;
     /// <summary>Cada paso de la rueda del ratón multiplica (o divide) el zoom por esto.</summary>
     public const double WheelStep = 1.1;
+
+    /// <summary>
+    /// Lo que la forma enseña a 1× (píxeles de la fuente): entera, el cuadrado del centro en el círculo, o lo más grande que
+    /// quepa con la proporción del recorte. El filtro (StyleLook.View) usa la misma cuenta; una prueba lo comprueba.
+    /// </summary>
+    public static (int W, int H) View(int sw, int sh, SourceStyle? st) =>
+        View(sw, sh, st?.IsCircle == true ? 1 : st?.ViewAspect ?? 0);
+
+    public static (int W, int H) View(int sw, int sh, double aspect)
+    {
+        if (sw <= 0 || sh <= 0 || !(aspect > 0)) return (sw, sh);
+        return (double)sw / sh > aspect
+            ? (Math.Clamp((int)Math.Round(sh * aspect), 1, sw), sh)
+            : (sw, Math.Clamp((int)Math.Round(sw / aspect), 1, sh));
+    }
+
+    /// <summary>
+    /// De una ventana de la fuente (píxeles) a cómo se guarda: proporción (0 = la de la fuente), acercamiento y foco. El
+    /// acercamiento es cuánto más grande se ve que lo más que cabe con esa proporción.
+    /// </summary>
+    public static (double Aspect, double Zoom, double X, double Y) FromWindow(double sw, double sh, LayoutRect w)
+    {
+        double aspect = w.W / w.H;
+        // A menos de un píxel de la proporción de la fuente es la fuente entera (o acercada sin recorte).
+        if (Math.Abs(w.W - w.H * sw / sh) < 1) aspect = 0;
+        return (aspect, ClampZoom(Math.Min(sw / w.W, sh / w.H)), w.CenterX / sw, w.CenterY / sh);
+    }
+
+    /// <summary>
+    /// Hasta dónde llega un lado al recortar (lienzo): hacia afuera, donde se acaba la fuente; hacia adentro, donde el
+    /// acercamiento pasaría del máximo. <paramref name="rect"/> = dónde se ve ahora la ventana <paramref name="win"/>.
+    /// </summary>
+    public static (double Min, double Max) SideLimits(double sw, double sh, LayoutRect win, LayoutRect rect, int side)
+    {
+        bool vertical = side is LayoutMath.SideTop or LayoutMath.SideBottom;
+        double k = vertical ? rect.H / win.H : rect.W / win.W; // píxeles del lienzo por píxel de la fuente
+        double size = vertical ? sh : sw, other = vertical ? win.W / sw : win.H / sh;
+        double least = other * Max >= 1 - 1e-6 ? 0 : size / Max * k;
+        return side switch
+        {
+            LayoutMath.SideLeft => (rect.X - win.X * k, rect.Right - least),
+            LayoutMath.SideTop => (rect.Y - win.Y * k, rect.Bottom - least),
+            LayoutMath.SideRight => (rect.X + least, rect.X + (sw - win.X) * k),
+            _ => (rect.Y + least, rect.Y + (sh - win.Y) * k),
+        };
+    }
+
+    /// <summary>La ventana de la fuente cuando lo que se ve pasa de <paramref name="from"/> a <paramref name="to"/> y la imagen no se mueve.</summary>
+    public static LayoutRect CropTo(double sw, double sh, LayoutRect win, LayoutRect from, LayoutRect to)
+    {
+        double kx = from.W / win.W, ky = from.H / win.H;
+        double l = Math.Clamp(win.X + (to.X - from.X) / kx, 0, sw - 1), t = Math.Clamp(win.Y + (to.Y - from.Y) / ky, 0, sh - 1);
+        double r = Math.Clamp(win.Right + (to.Right - from.Right) / kx, l + 1, sw), b = Math.Clamp(win.Bottom + (to.Bottom - from.Bottom) / ky, t + 1, sh);
+        return new LayoutRect(l, t, r - l, b - t);
+    }
+
+    /// <summary>Dónde se vería la fuente entera sin mover ni agrandar lo que se ve ahora («Quitar recorte»).</summary>
+    public static LayoutRect Whole(double sw, double sh, LayoutRect win, LayoutRect rect)
+    {
+        double kx = rect.W / win.W, ky = rect.H / win.H;
+        return new LayoutRect(rect.X - win.X * kx, rect.Y - win.Y * ky, sw * kx, sh * ky);
+    }
 
     public static double ClampZoom(double z) => double.IsNaN(z) || double.IsInfinity(z) ? Min : Math.Clamp(z, Min, Max);
 
@@ -414,6 +504,13 @@ public static class LayoutMath
     public static double ContentAspect(int sourceW, int sourceH, bool circle) =>
         circle ? 1.0 : sourceW > 0 && sourceH > 0 ? (double)sourceW / sourceH : 16.0 / 9.0;
 
+    /// <summary>Lo mismo según el estilo: círculo, recortada por los lados o la fuente entera.</summary>
+    public static double ContentAspect(int sourceW, int sourceH, SourceStyle? st) =>
+        st is { IsCircle: false, ViewAspect: > 0 } ? st.ViewAspect : ContentAspect(sourceW, sourceH, st?.IsCircle == true);
+
+    /// <summary>¿Va en las plantillas con el tamaño del círculo? (una cuadrada o vertical al 25 % del ancho sería enorme)</summary>
+    public static bool Compact(SourceStyle? st) => st != null && (st.IsCircle || st.ViewAspect > 0);
+
     /// <summary>
     /// La caja (bounds) que se le da a OBS para que lo visible quede en <paramref name="visible"/>: igual, o agrandada
     /// por el espacio de la sombra si la fuente tiene estilo.
@@ -428,17 +525,17 @@ public static class LayoutMath
     public static double StylePadCanvas(SourceStyle style, LayoutRect visible, int sourceW, int sourceH)
     {
         if (sourceW <= 0 || sourceH <= 0) return style.PadFraction * Math.Min(visible.W, visible.H) + 2;
-        int m = Math.Min(sourceW, sourceH);
-        double contentW = style.IsCircle ? m : sourceW;
-        return PadPixels(style.PadFraction, m) * (visible.W / contentW);
+        var (vw, vh) = ZoomMath.View(sourceW, sourceH, style);
+        return PadPixels(style.PadFraction, Math.Min(vw, vh)) * (visible.W / vw);
     }
 
-    /// <summary>Plantilla de posición: esquina con margen (25 % del ancho; el círculo un poco más chico) o pantalla completa (null).</summary>
-    public static LayoutRect? Template(LayoutTemplate t, double canvasW, double canvasH, double aspect, bool circle)
+    /// <summary>Plantilla de posición: esquina con margen (25 % del ancho; el círculo y lo recortado, un poco más chicos) o pantalla completa (null).</summary>
+    public static LayoutRect? Template(LayoutTemplate t, double canvasW, double canvasH, double aspect, bool compact)
     {
         if (t == LayoutTemplate.Full) return null;
-        double w = (circle ? TemplateCircle : TemplateWidth) * canvasW;
-        double h = circle ? w : w / (aspect > 0 ? aspect : 16.0 / 9.0);
+        if (!(aspect > 0)) aspect = 16.0 / 9.0;
+        double w = (compact ? Math.Min(TemplateWidth, TemplateCircle * aspect) : TemplateWidth) * canvasW;
+        double h = w / aspect;
         double m = TemplateMargin * canvasH;
         double x = t is LayoutTemplate.TopLeft or LayoutTemplate.BottomLeft ? m : canvasW - m - w;
         double y = t is LayoutTemplate.TopLeft or LayoutTemplate.TopRight ? m : canvasH - m - h;
@@ -446,12 +543,12 @@ public static class LayoutMath
     }
 
     /// <summary>Qué plantilla es (o null). Para marcar el botón escogido.</summary>
-    public static LayoutTemplate? MatchTemplate(LayoutRect? r, double canvasW, double canvasH, double aspect, bool circle)
+    public static LayoutTemplate? MatchTemplate(LayoutRect? r, double canvasW, double canvasH, double aspect, bool compact)
     {
         if (r == null) return LayoutTemplate.Full;
         foreach (var t in new[] { LayoutTemplate.TopLeft, LayoutTemplate.TopRight, LayoutTemplate.BottomLeft, LayoutTemplate.BottomRight })
         {
-            var p = Template(t, canvasW, canvasH, aspect, circle)!.Value;
+            var p = Template(t, canvasW, canvasH, aspect, compact)!.Value;
             double tol = canvasH * 0.004;
             if (Math.Abs(p.X - r.Value.X) < tol && Math.Abs(p.Y - r.Value.Y) < tol && Math.Abs(p.W - r.Value.W) < tol && Math.Abs(p.H - r.Value.H) < tol) return t;
         }

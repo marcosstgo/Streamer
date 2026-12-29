@@ -35,13 +35,11 @@ public sealed partial class StudioViewModel
         var st = StyleOn(s, k);
         double zoom = st?.Zoom ?? 1, fx = st?.FocusX ?? 0.5, fy = st?.FocusY ?? 0.5;
         if (w <= 0 || h <= 0) return new ZoomFrame(w, h, 0, 0, zoom, fx, fy);
-        double m = Math.Min(w, h);
-        double vw = w, vh = h;
+        var (viewW, viewH) = ZoomMath.View(w, h, st);
+        double vw = viewW, vh = viewH;
         if (k == CanvasKind.Vertical)
         {
-            var vst = VStyleOf(s);
-            if (vst != null) { if (vst.IsCircle) vw = vh = m; }
-            else if (s.VConfig is { Fill: true })
+            if (Fills(s))
             {
                 (vw, vh) = FillView((w, h), Region(s));
                 if (st?.IsZoomed != true)
@@ -52,7 +50,6 @@ public sealed partial class StudioViewModel
                 }
             }
         }
-        else if (s.Config.Style is { IsActive: true, IsCircle: true }) vw = vh = m;
         var (ex, ey) = ZoomMath.EffectiveFocus(w, h, vw, vh, zoom, fx, fy);
         return new ZoomFrame(w, h, vw, vh, ZoomMath.ClampZoom(zoom), ex, ey);
     }
@@ -133,7 +130,7 @@ public sealed partial class StudioViewModel
             ObsStyleFilter.Set(f, MakeLook(style, box, style.BorderWidth * ObsEngine.Canvas.H / 1080.0));
             return;
         }
-        SetCropIfNeeded(s, CleanZoomCrop(s.Config.Style, null, SourceSize(s)), live: true);
+        SetCropIfNeeded(s, CleanCrop(s.Config.Style, null, SourceSize(s)), live: true);
     }
 
     DispatcherTimer? _zoomSave;

@@ -8,7 +8,7 @@ namespace StreamerPro4.Controls;
 /// <summary>
 /// Mover y cambiar el tamaño de las fuentes con el ratón en la vista previa. Clic escoge la fuente de más arriba en ese
 /// punto; arrastrar la mueve; las esquinas cambian el tamaño sin deformar (con Shift, libre). Se pega a los bordes y al
-/// centro del lienzo. Los tiradores se ven cuando el ratón está en la vista previa (no estorban el resto del tiempo) y
+/// centro del lienzo. Los lados recortan (la imagen no se mueve ni se deforma) y se pegan al quedar cuadrada. Los tiradores se ven cuando el ratón está en la vista previa (no estorban el resto del tiempo) y
 /// nunca salen en la transmisión. Hay un editor por vista previa (horizontal y vertical): el clic en una la hace el
 /// lienzo activo (a ese lienzo van los botones de plantilla y estilo). En el vertical, una fuente que llena su
 /// región tiene además tiradores en los lados (cambian la forma del cuadro sin deformar la imagen), y arrastrarla mueve
@@ -111,6 +111,7 @@ public sealed class PreviewEditor
         {
             // Los lados se agarran en su tirador o en cualquier punto de la orilla.
             double perPx = CanvasPerPx();
+            bool edges = _ed.GrabsEdges(s);
             for (int side = LayoutMath.SideTop; side <= LayoutMath.SideLeft; side++)
             {
                 bool horizontalEdge = side is LayoutMath.SideTop or LayoutMath.SideBottom;
@@ -119,7 +120,7 @@ public sealed class PreviewEditor
                 double off = Math.Abs(horizontalEdge ? cy - my : cx - mx) / perPx;
                 double along = Math.Abs(horizontalEdge ? cx - mx : cy - my) / perPx;
                 if (off <= grab && along <= grab) return side;
-                if (off <= 4 && along <= (horizontalEdge ? r.W : r.H) / perPx / 2) return side;
+                if (edges && off <= 4 && along <= (horizontalEdge ? r.W : r.H) / perPx / 2) return side;
             }
         }
         return r.Contains(cx, cy) ? 4 : -1;
@@ -204,7 +205,7 @@ public sealed class PreviewEditor
         }
         if (_mode == Mode.Side)
         {
-            _current = LayoutMath.ResizeFromSide(_start, _side, x, y, _ed.ContentAspect(_drag), cw, ch, snap, 24 * CanvasPerPx(), _sideRange.Min, _sideRange.Max);
+            _current = LayoutMath.ResizeFromSide(_start, _side, x, y, _ed.SideSnapAspect(_drag), cw, ch, snap, 24 * CanvasPerPx(), _sideRange.Min, _sideRange.Max);
             _ed.SetSideRect(_drag, _current, final: false);
             Refresh();
             return;

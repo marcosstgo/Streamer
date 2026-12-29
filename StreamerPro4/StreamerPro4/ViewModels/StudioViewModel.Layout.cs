@@ -63,13 +63,13 @@ public sealed partial class StudioViewModel
     {
         var (cw, ch) = ObsEngine.Canvas;
         var (w, h) = SourceSize(s);
-        bool circle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
-        double aspect = LayoutMath.ContentAspect(w, h, circle);
+        bool circle = s.Config.Style?.IsCircle == true;
+        double aspect = LayoutMath.ContentAspect(w, h, s.Config.Style);
         var box = s.Config.Transform?.ToCanvas(cw, ch) ?? new LayoutRect(0, 0, cw, ch);
         return LayoutMath.Visible(box, aspect, s.Config.Transform?.Stretch == true && !circle);
     }
 
-    /// <summary>Acomoda la fuente en libobs según lo guardado (caja, recorte del zoom de «Limpia» y filtro de estilo).</summary>
+    /// <summary>Acomoda la fuente en libobs según lo guardado (caja, recorte de «Limpia» y filtro de estilo).</summary>
     void ApplyLayout(SourceVM s)
     {
         if (Engine == null || s.Obs == null || s.Item == null || !IsVisual(s.Config)) return;
@@ -83,8 +83,8 @@ public sealed partial class StudioViewModel
             return;
         }
         var style = s.Config.Style is { IsActive: true } st ? st : null;
-        // «Limpia» acercada: el recorte del elemento (gratis, sin filtro). Con forma, el zoom va en el filtro: sin recorte.
-        var crop = CleanZoomCrop(s.Config.Style, style, size);
+        // «Limpia» acercada o recortada: el recorte del elemento (sin filtro). Con forma, va en el filtro: sin recorte.
+        var crop = CleanCrop(s.Config.Style, style, size);
         if (s.Config.Transform == null && style == null)
         {
             RemoveStyle(s.Config.Id);
@@ -101,10 +101,10 @@ public sealed partial class StudioViewModel
         s.Item.SetBox(box.X, box.Y, box.W, box.H, stretch);
     }
 
-    /// <summary>El recorte del zoom de «Limpia» (sin estilo y acercada); si no, nada.</summary>
-    static (int L, int T, int R, int B) CleanZoomCrop(SourceStyle? st, SourceStyle? active, (int W, int H) size) =>
-        active == null && st is { IsZoomed: true } && size.W > 0 && size.H > 0
-            ? ZoomMath.Crop(size.W, size.H, st.Zoom, st.FocusX, st.FocusY) : (0, 0, 0, 0);
+    /// <summary>El recorte de «Limpia» (sin forma, y acercada o recortada por los lados); si no, nada.</summary>
+    static (int L, int T, int R, int B) CleanCrop(SourceStyle? st, SourceStyle? active, (int W, int H) size) =>
+        active == null && st is { IsFramed: true } && size.W > 0 && size.H > 0 && ZoomMath.View(size.W, size.H, st) is var (vw, vh)
+            ? ZoomMath.CropOf(size.W, size.H, vw, vh, st.Zoom, st.FocusX, st.FocusY) : (0, 0, 0, 0);
 
     /// <summary>Recortes puestos por el zoom (para no llamar al motor si nunca hubo recorte).</summary>
     readonly HashSet<string> _cropped = new();
@@ -123,7 +123,7 @@ public sealed partial class StudioViewModel
     {
         SourceStyle.TryParseColor(st.BorderColor, out byte r, out byte g, out byte b);
         return new StyleLook(st.IsCircle, st.Radius, st.Shadow, st.Softness, st.Border, borderPx, r, g, b, box.W, box.H, st.PadFraction,
-            st.Zoom, st.FocusX, st.FocusY, st.IsAnimated ? MakeMotion(st) : null);
+            st.Zoom, st.FocusX, st.FocusY, st.IsAnimated ? MakeMotion(st) : null, st.ViewAspect);
     }
 
     static BorderMotion MakeMotion(SourceStyle st)
@@ -159,7 +159,7 @@ public sealed partial class StudioViewModel
         foreach (var sc in Scenes)
             foreach (var s in sc.Sources)
             {
-                if (s.Config.Transform == null && s.Config.Style?.IsActive != true && s.Config.Style?.IsZoomed != true) continue;
+                if (s.Config.Transform == null && s.Config.Style?.IsActive != true && s.Config.Style?.IsFramed != true) continue;
                 if (s.Obs == null || s.Item == null) continue;
                 var size = SourceSize(s);
                 if (!_laidOutSize.TryGetValue(s.Config.Id, out var last) || last != size) ApplyLayout(s);
@@ -235,7 +235,14 @@ public sealed partial class StudioViewModel
                 var box = LayoutMath.BoundsFor(visible, style == null ? 0 : LayoutMath.StylePadCanvas(style, visible, sw, sh));
                 if (style != null && _style.TryGetValue(p.Config.Id, out var f))
                     ObsStyleFilter.Set(f, MakeLook(style, box, style.BorderWidth * ch / 1080.0));
-                await p.Item.SetBoxAsync(box.X, box.Y, box.W, box.H, p.Config.Transform?.Stretch == true && style?.IsCircle != true);
+                bool stretch = p.Config.Transform?.Stretch == true && style?.IsCircle != true;
+                var crop = CleanCrop(p.Config.Style, style, (sw, sh));
+                if (crop == default && !_cropped.Contains(p.Config.Id)) await p.Item.SetBoxAsync(box.X, box.Y, box.W, box.H, stretch);
+                else
+                {
+                    if (crop == default) _cropped.Remove(p.Config.Id); else _cropped.Add(p.Config.Id);
+                    await p.Item.SetBoxAsync(box.X, box.Y, box.W, box.H, stretch, crop);
+                }
             }
         }
         catch (Exception ex) { AppLog.Warn("Mover fuente: " + ex.Message); }
@@ -266,8 +273,7 @@ public sealed partial class StudioViewModel
         if (t == LayoutTemplate.Full) { FullScreen(s); return; }
         var (cw, ch) = ObsEngine.Canvas;
         var (w, h) = SourceSize(s);
-        bool circle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
-        var r = LayoutMath.Template(t, cw, ch, LayoutMath.ContentAspect(w, h, circle), circle)!.Value;
+        var r = LayoutMath.Template(t, cw, ch, LayoutMath.ContentAspect(w, h, s.Config.Style), LayoutMath.Compact(s.Config.Style))!.Value;
         SetVisibleRect(s, r, false, final: true);
     }
 
@@ -277,30 +283,28 @@ public sealed partial class StudioViewModel
         if (s.Config.Transform == null) return LayoutTemplate.Full;
         var (cw, ch) = ObsEngine.Canvas;
         var (w, h) = SourceSize(s);
-        bool circle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
-        return LayoutMath.MatchTemplate(VisibleRect(s), cw, ch, LayoutMath.ContentAspect(w, h, circle), circle);
+        return LayoutMath.MatchTemplate(VisibleRect(s), cw, ch, LayoutMath.ContentAspect(w, h, s.Config.Style), LayoutMath.Compact(s.Config.Style));
     }
 
     /// <summary>
-    /// Cambia el estilo (forma, sombra, borde). Al pasar a círculo o salir de él, la caja se ajusta a la nueva forma
+    /// Cambia el estilo (forma, sombra, borde). Al pasar a círculo o a cuadrado, o salir de ellos, la caja se ajusta a la nueva forma
     /// con el mismo centro y alto, para que no brinque. <paramref name="final"/> = guardar (los deslizadores guardan al soltar).
     /// </summary>
     public void SetStyle(SourceVM s, SourceStyle style, bool final = true)
     {
-        bool wasCircle = s.Config.Style?.IsActive == true && s.Config.Style.IsCircle;
+        var (w, h) = SourceSize(s);
+        double was = LayoutMath.ContentAspect(w, h, s.Config.Style);
         var before = VisibleRect(s);
         var corner = CurrentTemplate(s);
         s.Config.Style = style.Normalize();
-        bool isCircle = style.IsActive && style.IsCircle;
-        if (wasCircle != isCircle && s.Config.Transform != null)
+        double aspect = LayoutMath.ContentAspect(w, h, s.Config.Style);
+        if (Math.Abs(was - aspect) > 1e-6 && s.Config.Transform != null)
         {
             var (cw, ch) = ObsEngine.Canvas;
-            var (w, h) = SourceSize(s);
-            double aspect = LayoutMath.ContentAspect(w, h, isCircle);
             // En una esquina de plantilla se queda en esa esquina (con el tamaño de plantilla de la forma nueva);
             // si no, mismo centro y mismo alto, para que no brinque.
             var r = corner is { } c && c != LayoutTemplate.Full
-                ? LayoutMath.Template(c, cw, ch, aspect, isCircle)!.Value
+                ? LayoutMath.Template(c, cw, ch, aspect, LayoutMath.Compact(s.Config.Style))!.Value
                 : LayoutMath.Reshape(before, aspect);
             s.Config.Transform = SourceTransform.FromCanvas(r, cw, ch);
         }
@@ -311,6 +315,59 @@ public sealed partial class StudioViewModel
             AppLog.InfoDebounced("estilo-" + s.Config.Id, $"Estilo de «{s.Config.Name}»: {(style.IsActive ? $"{style.Shape}, radio {style.Radius:0.00}, sombra {(style.Shadow ? $"sí ({style.Softness:0.00})" : "no")}, borde {(style.Border ? $"{style.BorderWidth:0} px {style.BorderColor}, animación {style.BorderAnim}" : "no")}" : "limpia")}");
         }
         LayoutChanged?.Invoke();
+    }
+
+    // ================================================================ recortar por los lados
+
+    /// <summary>¿Tiene tiradores en los lados? El círculo no (es siempre redondo) y sin imagen no se sabe qué recortar.</summary>
+    public bool ResizesSides(SourceVM s) => s.Config.Style?.IsCircle != true && SourceSize(s) is { W: > 0, H: > 0 };
+
+    (LayoutRect Window, LayoutRect Rect) _sideStart;
+
+    /// <summary>Empieza a arrastrar un lado: hasta dónde puede llegar (no hay más imagen que enseñar).</summary>
+    public (double Min, double Max) BeginSide(SourceVM s, int side)
+    {
+        var f = GetZoomFrame(s, CanvasKind.Horizontal);
+        _sideStart = (f.Window, VisibleRect(s));
+        return f.Valid ? ZoomMath.SideLimits(f.SourceW, f.SourceH, f.Window, _sideStart.Rect, side) : (0, -1);
+    }
+
+    /// <summary>Recorta por un lado: la imagen no se mueve ni se deforma; solo cambia cuánto se ve.</summary>
+    public void SetSideRect(SourceVM s, LayoutRect visible, bool final)
+    {
+        var (sw, sh) = SourceSize(s);
+        if (Engine == null || sw <= 0 || sh <= 0 || _sideStart.Window.W <= 0) return;
+        PutWindow(s, ZoomMath.CropTo(sw, sh, _sideStart.Window, _sideStart.Rect, visible), sw, sh);
+        SetVisibleRect(s, visible, s.Config.Transform?.Stretch == true, final);
+        if (final) AppLog.InfoDebounced("recorte-" + s.Config.Id, $"Recorte de «{s.Config.Name}»: proporción {s.Config.Style!.ViewAspect:0.00}, {s.Config.Style.Zoom * 100:0} %");
+    }
+
+    static void PutWindow(SourceVM s, LayoutRect window, int sw, int sh)
+    {
+        var st = s.Config.Style ?? SourceStyle.Preset(SourceStyle.PresetClean);
+        (st.ViewAspect, st.Zoom, st.FocusX, st.FocusY) = ZoomMath.FromWindow(sw, sh, window);
+        s.Config.Style = st.Normalize();
+    }
+
+    /// <summary>¿Hay un recorte de los lados que quitar en el lienzo activo?</summary>
+    public bool CanUncrop(SourceVM s) => ActiveStyle(s) is { IsCircle: false, ViewAspect: > 0 } && !(VerticalActive && Fills(s));
+
+    /// <summary>«Quitar recorte»: vuelve la imagen entera; lo que ya se veía se queda en su sitio y de su tamaño.</summary>
+    public void Uncrop(SourceVM s)
+    {
+        if (Engine == null || !CanUncrop(s)) return;
+        var f = ActiveZoomFrame(s);
+        if (VerticalActive || !f.Valid)
+        {
+            var st = ActiveStyle(s)!.Clone();
+            (st.ViewAspect, st.Zoom, st.FocusX, st.FocusY) = (0, 1, 0.5, 0.5);
+            SetActiveStyle(s, st, final: true);
+            return;
+        }
+        var whole = ZoomMath.Whole(f.SourceW, f.SourceH, f.Window, VisibleRect(s));
+        PutWindow(s, new LayoutRect(0, 0, f.SourceW, f.SourceH), (int)f.SourceW, (int)f.SourceH);
+        if (s.Config.Transform == null) FullScreen(s);
+        else SetVisibleRect(s, whole, s.Config.Transform.Stretch, final: true);
     }
 
     /// <summary>La fuente de imagen que está encima en ese punto del lienzo (la de más arriba en la lista), o null.</summary>

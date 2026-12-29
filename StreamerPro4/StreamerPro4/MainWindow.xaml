@@ -734,20 +734,28 @@
                                     </ToggleButton>
                                     <Popup x:Name="PanelEstilo" IsOpen="{Binding IsChecked, ElementName=BotonEstilo}" PlacementTarget="{Binding ElementName=BotonEstilo}"
                                            Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Opened="PanelEstilo_Opened">
-                                        <Border Width="380" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
+                                        <Border Width="420" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
                                             <ScrollViewer x:Name="DesplazarEstilo" VerticalScrollBarVisibility="Auto">
                                             <StackPanel>
                                                 <TextBlock Text="{DynamicResource s.estilo}" FontWeight="SemiBold" FontSize="14"/>
                                                 <TextBlock Text="{DynamicResource s.estilo.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,12"/>
 
                                                 <!-- Estilos de un clic, con una miniatura de cómo se ve -->
-                                                <UniformGrid Columns="4" Margin="0,0,-6,0">
+                                                <UniformGrid x:Name="EstilosUnClic" Columns="5" Margin="0,0,-6,0">
                                                     <Button x:Name="EstiloLimpia" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="limpia">
                                                         <StackPanel>
                                                             <Grid Height="34" Margin="0,0,0,6">
                                                                 <Rectangle Width="44" Height="26" Fill="#5B6B8C"/>
                                                             </Grid>
                                                             <TextBlock Text="{DynamicResource s.estilo.limpia}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button x:Name="EstiloCuadrado" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="cuadrado" ToolTip="{DynamicResource s.estilo.cuadrado.ayuda}">
+                                                        <StackPanel>
+                                                            <Grid Height="34" Margin="0,0,0,6">
+                                                                <Rectangle Width="28" Height="28" Fill="#5B6B8C"/>
+                                                            </Grid>
+                                                            <TextBlock Text="{DynamicResource s.estilo.cuadrado}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                     </Button>
                                                     <Button x:Name="EstiloRedondeada" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="redondeada">
@@ -757,7 +765,7 @@
                                                                     <Rectangle.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.6"/></Rectangle.Effect>
                                                                 </Rectangle>
                                                             </Grid>
-                                                            <TextBlock Text="{DynamicResource s.estilo.redondeada}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{DynamicResource s.estilo.redondeada}" HorizontalAlignment="Center" Margin="-5,0" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                     </Button>
                                                     <Button x:Name="EstiloCirculo" Style="{StaticResource TarjetaEstilo}" Tag="" Click="EstiloPreset_Click" CommandParameter="circulo">
@@ -822,7 +830,7 @@
                                                     <Slider x:Name="Grosor" Style="{StaticResource Deslizador}" Minimum="1" Maximum="24" SmallChange="1" LargeChange="2"
                                                             IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="EstiloSlider_Changed"/>
                                                     <!-- Los botones de color los pone el código (BorderPalette: Corillo primero) y al final «+» -->
-                                                    <WrapPanel x:Name="Colores" Margin="0,8,0,0" MaxWidth="348" HorizontalAlignment="Left"/>
+                                                    <WrapPanel x:Name="Colores" Margin="0,8,0,0" MaxWidth="388" HorizontalAlignment="Left"/>
                                                     <!-- «+»: color propio (tono y saturación, brillo, hex y los últimos 3) -->
                                                     <Border x:Name="SelectorColor" Visibility="Collapsed" Background="{StaticResource B.Tarjeta}" CornerRadius="10" Padding="10" Margin="0,8,0,0">
                                                         <StackPanel>
@@ -884,7 +892,7 @@
                                                     </StackPanel>
                                                     <StackPanel x:Name="FilaColor2" Margin="0,10,0,0">
                                                         <TextBlock Text="{DynamicResource s.estilo.anim.color2}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
-                                                        <WrapPanel x:Name="Colores2" MaxWidth="348" HorizontalAlignment="Left"/>
+                                                        <WrapPanel x:Name="Colores2" MaxWidth="388" HorizontalAlignment="Left"/>
                                                     </StackPanel>
                                                     <StackPanel x:Name="FilaVelocidad">
                                                         <Grid Margin="0,10,0,2">
@@ -913,8 +921,12 @@
                                                             ValueChanged="Acercar_Changed" ToolTip="{DynamicResource s.estilo.acercar.ayuda}"/>
                                                     <Grid Margin="0,10,0,4">
                                                         <TextBlock Text="{DynamicResource s.estilo.encuadre}" Style="{StaticResource T.Tenue}" VerticalAlignment="Center"/>
-                                                        <Button x:Name="BotonCentrarEncuadre" HorizontalAlignment="Right" Style="{StaticResource BotonContorno}" Padding="10,3" FontSize="11.5"
-                                                                Content="{DynamicResource s.estilo.encuadre.centrar}" Click="CentrarEncuadre_Click"/>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Button x:Name="BotonQuitarRecorte" Style="{StaticResource BotonContorno}" Padding="10,3" FontSize="11.5" Margin="0,0,6,0" Visibility="Collapsed"
+                                                                    Content="{DynamicResource s.estilo.quitarrecorte}" ToolTip="{DynamicResource s.estilo.quitarrecorte.ayuda}" Click="QuitarRecorte_Click"/>
+                                                            <Button x:Name="BotonCentrarEncuadre" Style="{StaticResource BotonContorno}" Padding="10,3" FontSize="11.5"
+                                                                    Content="{DynamicResource s.estilo.encuadre.centrar}" Click="CentrarEncuadre_Click"/>
+                                                        </StackPanel>
                                                     </Grid>
                                                     <c:FramingPad x:Name="Encuadre" HorizontalAlignment="Left" Margin="0,2,0,0" ToolTip="{DynamicResource s.estilo.encuadre.ayuda}"/>
                                                     <Border Background="{StaticResource B.Tarjeta}" CornerRadius="8" Padding="9,6" Margin="0,10,0,0">

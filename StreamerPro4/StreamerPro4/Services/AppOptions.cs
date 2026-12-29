@@ -47,6 +47,8 @@ public sealed class AppOptions
     public bool AdOnly { get; set; }
     /// <summary>--solo-camara: solo la cámara compartida entre escenas.</summary>
     public bool SharedCameraOnly { get; set; }
+    /// <summary>--solo-recorte: recortar por los lados, «Cuadrado» y que el menú no tape la cámara.</summary>
+    public bool CropOnly { get; set; }
     /// <summary>--windows-vc (solo con --autotest): otra carpeta en lugar de System32, para probar un Visual C++ dañado o ausente.</summary>
     public string? WindowsRuntimeDir { get; private set; }
     /// <summary>--solo-escenas: solo ordenar las escenas arrastrando (y el clic que las escoge).</summary>
@@ -114,6 +116,7 @@ public sealed class AppOptions
                 case "--solo-bordes": o.VerticalOnly = o.BordersOnly = true; break;
                 case "--windows-vc": o.WindowsRuntimeDir = Next(ref i); break;
                 case "--solo-escenas": o.VerticalOnly = o.ScenesOnly = true; break;
+                case "--solo-recorte": o.VerticalOnly = o.CropOnly = true; break;
                 case "--solo-camara": o.VerticalOnly = o.SharedCameraOnly = true; break;
                 case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;

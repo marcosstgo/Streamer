@@ -132,6 +132,7 @@ public sealed partial class AutoTest
         await Task.Delay(2000);
         
         if (_o.ScenesOnly) { await CheckSceneOrder(); return; }
+        if (_o.CropOnly) { await CheckSideCrop(); return; }
         if (_o.SharedCameraOnly) { await CheckSharedCamera(); return; }
         if (_o.AdOnly) { await CheckAd(); return; }
         if (_o.BordersOnly) { await CheckAnimatedBorders(); return; }
