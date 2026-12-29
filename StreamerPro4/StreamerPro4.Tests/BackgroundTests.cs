@@ -25,6 +25,17 @@ public class BackgroundTests
     }
 
     [Fact]
+    public void Vuelve_igual_al_reabrir_la_app()
+    {
+        using var dir = new TempDir();
+        var c = New("ondas");
+        new ConfigStore(dir.Path).SaveScenes(new SceneCollection { Scenes = { new SceneConfig { Name = "Espera", Sources = { c } } } });
+        var back = new ConfigStore(dir.Path).LoadScenes()!.Scenes.Single(x => x.Name == "Espera").Sources.Single(x => x.Id == c.Id);
+        Assert.True(AnimatedBackgrounds.Is(back));
+        Assert.Equal(AnimatedBackgrounds.LookOf(c), AnimatedBackgrounds.LookOf(back));
+    }
+
+    [Fact]
     public void Un_color_liso_no_es_un_fondo_animado() => Assert.False(AnimatedBackgrounds.Is(new SourceConfig { Kind = SourceKind.Color, Settings = { ["color"] = "1" } }));
 
     [Theory]
