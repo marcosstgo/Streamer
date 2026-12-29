@@ -148,6 +148,7 @@ public partial class MainWindow : Window
     /// <summary>La aurora del logo. Solo mientras se ve: después no queda ninguna animación andando.</summary>
     internal void SpinAurora(bool on)
     {
+        if (RenderCapability.Tier >> 16 == 0) return; // sin aceleración de video la dibujaría el procesador: se ve quieta
         DoubleAnimation? Turn(double degrees, double seconds) =>
             on ? new DoubleAnimation(0, degrees, TimeSpan.FromSeconds(seconds)) { RepeatBehavior = RepeatBehavior.Forever } : null;
         GiroHalo.BeginAnimation(RotateTransform.AngleProperty, Turn(360, 4.5));

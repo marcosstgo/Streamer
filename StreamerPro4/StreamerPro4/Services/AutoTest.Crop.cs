@@ -31,7 +31,7 @@ public sealed partial class AutoTest
         _window.SpinAurora(true);
         await Task.Delay(900);
         Draw(_window.PantallaInicio, "r-inicio.png");
-        Expect(_window.GiroHalo.Angle > 5, "la aurora del logo no gira");
+        Expect(System.Windows.Media.RenderCapability.Tier >> 16 == 0 || _window.GiroHalo.Angle > 5, "la aurora del logo no gira");
         _window.SpinAurora(false);
         _window.BarraInicio.IsIndeterminate = false;
         _window.PantallaInicio.Visibility = Visibility.Collapsed;
@@ -137,6 +137,7 @@ public sealed partial class AutoTest
             await Task.Delay(500);
             Expect(_window.BotonQuitarRecorte.IsVisible, "no sale «Quitar recorte»");
             Draw((FrameworkElement)((Border)_window.PanelEstilo.Child).Child, "r-panel.png");
+            Draw(_window.PaletasAurora, "r-paletas.png");
             Click(_window.BotonQuitarRecorte);
             Expect(src.Config.Style is not { IsFramed: true } && _vm.ItemCrop(src) == default, "«Quitar recorte» no lo quitó");
             await Look("sin_recorte", new LayoutRect(0, 0, SW, SH));
