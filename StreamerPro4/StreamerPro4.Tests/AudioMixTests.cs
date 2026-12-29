@@ -290,6 +290,14 @@ public class AudioMixTests
     }
 
     [Fact]
+    public void La_marca_y_Stream_tienen_que_ir_en_el_mismo_nombre()
+    {
+        var c = Aud("Micrófono Sonar");
+        c.Settings["label"] = "Mic (Streamer X Main)";
+        Assert.False(AudioDefaults.IsFullMix(c));
+    }
+
+    [Fact]
     public void Voz_doble_con_la_mezcla_y_un_microfono_aparte()
     {
         var mic = Aud("Micrófono"); var mix = Aud("SteelSeries Sonar - Stream", SourceKind.AudioOutput); var pc = Aud("Escritorio", SourceKind.AudioOutput);

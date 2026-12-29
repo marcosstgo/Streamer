@@ -58,7 +58,7 @@ public partial class MainWindow
             i.Click += click;
             menu.Items.Add(i);
         }
-        if (HasCaptureSettings(s)) Add(s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes", "\uE713", Captura_Click);
+        if (HasCaptureSettings(s)) Add(s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes", "\uE713", (_, _) => OpenCaptureSettings(s));
         Add("s.quitar", "\uE74D", FuenteQuitar_Click);
         return menu;
     }

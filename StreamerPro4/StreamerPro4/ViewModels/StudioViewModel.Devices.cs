@@ -6,8 +6,8 @@ namespace StreamerPro4.ViewModels;
 /// <summary>Que se entienda qué aparato de audio se usa, y el aviso de que la voz puede salir dos veces.</summary>
 public partial class StudioViewModel
 {
-    /// <summary>OBS abrió un aparato de audio (al empezar, o porque cambió el predeterminado de Windows).</summary>
-    void NoteOpenedDevice(string device, string source)
+    /// <summary>OBS abrió un aparato de audio (al empezar, o porque cambió el predeterminado de Windows); null = lo perdió.</summary>
+    void NoteOpenedDevice(string? device, string source)
     {
         foreach (var ch in _channels.Values)
             if (ch.IsGlobal && SourceFactory.InternalName(ch.Config) == source) ch.OpenedDevice = device;
@@ -26,13 +26,21 @@ public partial class StudioViewModel
     void CheckVoiceTwice(SourceConfig added)
     {
         if (AudioDefaults.VoiceTwice(Collection.Audio, added) is not { } v) return;
-        SetVoiceNotice(_channels.GetValueOrDefault(v.Mix.Id), _channels.GetValueOrDefault(v.Mic.Id));
+        if (_channels.TryGetValue(v.Mix.Id, out var mix) && _channels.TryGetValue(v.Mic.Id, out var mic)) SetVoiceNotice(mix, mic);
     }
 
     void SetVoiceNotice(AudioChannelVM? mix, AudioChannelVM? mic)
     {
-        (_voiceMix, _voiceMic) = mix == null || mic == null ? (null, null) : (mix, mic);
+        foreach (var old in new[] { _voiceMix, _voiceMic }) if (old != null) old.PropertyChanged -= VoiceChannelChanged;
+        foreach (var now in new[] { mix, mic }) if (now != null) now.PropertyChanged += VoiceChannelChanged;
+        (_voiceMix, _voiceMic) = (mix, mic);
         Raise(nameof(VoiceTwiceVisible)); Raise(nameof(VoiceTwiceText)); Raise(nameof(VoiceTwiceButton));
+    }
+
+    /// <summary>Silenciado desde el mezclador (o el Stream Deck): ya no hay voz doble.</summary>
+    void VoiceChannelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AudioChannelVM.Muted) && sender is AudioChannelVM { Muted: true }) CloseVoiceNotice();
     }
 
     public void CloseVoiceNotice() => SetVoiceNotice(null, null);

@@ -28,6 +28,16 @@ public static class AudioNames
         if (!line.StartsWith(start, StringComparison.Ordinal)) return null;
         int m = line.IndexOf(mid, StringComparison.Ordinal);
         int q = m < 0 ? -1 : line.LastIndexOf("' [", m, StringComparison.Ordinal);
-        return q < start.Length || !line.EndsWith(')') ? null : (line[start.Length..q], line[(m + mid.Length)..^1]);
+        return q <= start.Length || !line.EndsWith(')') ? null : (line[start.Length..q], line[(m + mid.Length)..^1]);
+    }
+
+    /// <summary>La fuente que se quedó sin su aparato (desconectado, o no abrió), de la línea de OBS. null = es otra línea.</summary>
+    public static string? Lost(string line)
+    {
+        bool lost = line.StartsWith("Device '", StringComparison.Ordinal) && line.Contains("' invalidated.", StringComparison.Ordinal)
+            || line.StartsWith("WASAPI: Device '", StringComparison.Ordinal) && line.Contains("' failed to start ", StringComparison.Ordinal);
+        const string mid = " (source: ";
+        int m = lost ? line.IndexOf(mid, StringComparison.Ordinal) : -1;
+        return m < 0 || !line.EndsWith(')') ? null : line[(m + mid.Length)..^1];
     }
 }

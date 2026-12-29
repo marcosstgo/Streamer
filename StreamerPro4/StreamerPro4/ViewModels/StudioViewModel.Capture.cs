@@ -52,9 +52,10 @@ public partial class StudioViewModel
     /// </summary>
     void OnObsLogForHooks(ObsLogLevel level, string text)
     {
-        if (AudioNames.Opened(text) is { } opened)
+        (string? Device, string Source)? audio = AudioNames.Opened(text) is { } o ? (o.Device, o.Source) : AudioNames.Lost(text) is { } lost ? (null, lost) : null;
+        if (audio is { } a)
         {
-            if (System.Windows.Application.Current?.Dispatcher is { } ui) ui.BeginInvoke(() => NoteOpenedDevice(opened.Device, opened.Source));
+            if (System.Windows.Application.Current?.Dispatcher is { } ui) ui.BeginInvoke(() => NoteOpenedDevice(a.Device, a.Source));
             return;
         }
         if (GameHookWatch.Parse(text) is not { } ev || ev.What == GameHookWatch.Event.None) return;

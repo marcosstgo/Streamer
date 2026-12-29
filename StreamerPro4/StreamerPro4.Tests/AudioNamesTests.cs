@@ -30,6 +30,14 @@ public class AudioNamesTests
     [InlineData("WASAPI: Device '")]
     [InlineData("WASAPI: Device ' Hz] initialized (source: x)")]
     [InlineData("WASAPI: Device 'X' [48000 Hz] initialized (source: cortada")]
+    [InlineData("WASAPI: Device '' [48000 Hz] initialized (source: x)")]
     [InlineData("otra cosa")]
     public void Otras_lineas_no_dicen_nada(string line) => Assert.Null(AudioNames.Opened(line));
+
+    [Theory]
+    [InlineData("Device 'Mic (USB)' invalidated.  Retrying (source: Micrófono [7fdb57])", "Micrófono [7fdb57]")]
+    [InlineData("WASAPI: Device 'Mic' failed to start (source: a (b))", "a (b)")]
+    [InlineData("WASAPI: Device 'Mic' Terminated", null)] // no dice de quién: otra fuente puede seguir con ese aparato
+    [InlineData("WASAPI: Device 'Mic' [48000 Hz] initialized (source: a)", null)]
+    public void Se_sabe_que_fuente_perdio_su_aparato(string line, string? source) => Assert.Equal(source, AudioNames.Lost(line));
 }

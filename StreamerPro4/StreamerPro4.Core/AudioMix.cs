@@ -46,8 +46,9 @@ public static class AudioDefaults
     public static bool IsFullMix(SourceConfig c)
     {
         if (c.Kind is not (SourceKind.AudioInput or SourceKind.AudioOutput)) return false;
-        string n = c.Name + " " + c.Settings.GetValueOrDefault("label");
-        return (n.Contains("Sonar", StringComparison.OrdinalIgnoreCase) || n.Contains("Wave Link", StringComparison.OrdinalIgnoreCase))
+        return Mix(c.Name) || Mix(c.Settings.GetValueOrDefault("label") ?? "");
+
+        static bool Mix(string n) => (n.Contains("Sonar", StringComparison.OrdinalIgnoreCase) || n.Contains("Wave Link", StringComparison.OrdinalIgnoreCase))
             && n.Contains("Stream", StringComparison.OrdinalIgnoreCase);
     }
 

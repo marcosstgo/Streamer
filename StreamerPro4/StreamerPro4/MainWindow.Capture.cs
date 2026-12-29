@@ -12,7 +12,7 @@ public partial class MainWindow
     /// <summary>Un menú pequeño bajo el ⚙: Automático / DXGI / WGC (se aplica al escoger, sin ventana).</summary>
     void OpenMonitorMethodMenu(SourceVM s)
     {
-        var menu = new ContextMenu { PlacementTarget = BotonCaptura, Placement = PlacementMode.Top };
+        var menu = new ContextMenu { PlacementTarget = BotonCaptura, Placement = BotonCaptura.IsVisible ? PlacementMode.Top : PlacementMode.MousePoint };
         menu.Items.Add(new MenuItem { Header = FindResource("s.monitor.metodo"), IsEnabled = false });
         var current = _vm.MonitorMethodOf(s);
         foreach (var m in new[] { MonitorCaptureMethod.Auto, MonitorCaptureMethod.Dxgi, MonitorCaptureMethod.Wgc })

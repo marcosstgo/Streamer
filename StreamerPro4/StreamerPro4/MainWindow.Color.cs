@@ -45,13 +45,18 @@ public partial class MainWindow
 
     void Captura_Click(object sender, RoutedEventArgs e)
     {
-        if (VisualSelected is { Config.Kind: SourceKind.Monitor } m) OpenMonitorMethodMenu(m);
-        else OpenCameraSettings();
+        if (VisualSelected is { } s) OpenCaptureSettings(s);
     }
 
-    public CameraSettingsWindow? OpenCameraSettings(bool modal = true, bool loadDevice = true)
+    void OpenCaptureSettings(SourceVM s)
     {
-        if (VisualSelected is not { Config.Kind: SourceKind.Camera } s) return null;
+        if (s.Config.Kind == SourceKind.Monitor) OpenMonitorMethodMenu(s);
+        else OpenCameraSettings(s);
+    }
+
+    public CameraSettingsWindow? OpenCameraSettings(SourceVM s, bool modal = true, bool loadDevice = true)
+    {
+        if (s.Config.Kind != SourceKind.Camera) return null;
         var w = new CameraSettingsWindow(_vm, s, loadDevice) { Owner = this };
         if (modal) w.ShowDialog(); else w.Show();
         return w;
