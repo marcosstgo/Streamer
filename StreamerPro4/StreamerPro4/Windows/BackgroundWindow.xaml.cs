@@ -114,9 +114,11 @@ public partial class BackgroundWindow : Window
         var kinds = Enumerable.Range(0, AnimatedBackgrounds.All.Length);
         if (_sheet == null) _sheet = new ObsBackgroundSheet(_engine, kinds.Select(k => look with { Kind = k }).ToList(), _pxW);
         else if (_shown != look) foreach (int k in kinds) _sheet.Set(k, look with { Kind = k });
-        _stillFor = _shown == look && look.Speed == 0 ? _stillFor + 1 : 0;
+        if (_shown != look || look.Speed > 0) _stillFor = 0;
         _shown = look;
-        return _stillFor < 4 && _sheet.Next(); // quietas y ya pintadas: nada que hacer
+        if (_stillFor >= 4 || !_sheet.Next()) return false; // quietas y ya pintadas: nada que hacer
+        _stillFor++;
+        return true;
     }
 
     // ================================================================ lo que se escoge

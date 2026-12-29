@@ -45,19 +45,22 @@ public sealed unsafe class ObsBackgroundSheet : IDisposable
             _asked = false;
             gs_texrender_reset(_render);
             if (!gs_texrender_begin(_render, w, h)) return got;
-            float* black = stackalloc float[4] { 0, 0, 0, 1 };
-            gs_clear(GS_CLEAR_COLOR, black, 0, 0);
-            gs_ortho(0, w, 0, h, -100.0f, 100.0f);
-            for (int i = 0; i < _sources.Length; i++)
+            try
             {
-                if (_sources[i] is not { IsAlive: true } s) continue;
-                gs_matrix_push();
-                gs_matrix_translate3f(0, i * Height, 0);
-                gs_matrix_scale3f(Width / (float)ObsBackground.Width, Height / (float)ObsBackground.Height, 1);
-                obs_source_video_render(s.Handle);
-                gs_matrix_pop();
+                float* black = stackalloc float[4] { 0, 0, 0, 1 };
+                gs_clear(GS_CLEAR_COLOR, black, 0, 0);
+                gs_ortho(0, w, 0, h, -100.0f, 100.0f);
+                for (int i = 0; i < _sources.Length; i++)
+                {
+                    if (_sources[i] is not { IsAlive: true } s) continue;
+                    gs_matrix_push();
+                    gs_matrix_translate3f(0, i * Height, 0);
+                    gs_matrix_scale3f(Width / (float)ObsBackground.Width, Height / (float)ObsBackground.Height, 1);
+                    obs_source_video_render(s.Handle);
+                    gs_matrix_pop();
+                }
             }
-            gs_texrender_end(_render);
+            finally { gs_texrender_end(_render); }
             IntPtr tex = gs_texrender_get_texture(_render);
             if (tex == IntPtr.Zero) return got;
             gs_stage_texture(_stage, tex);
