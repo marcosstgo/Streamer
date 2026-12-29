@@ -64,7 +64,7 @@ public sealed partial class AutoTest
             // Justo afuera, por los cuatro lados, no hay imagen (el mapa siempre lleva azul 128; el fondo es negro).
             var outside = new[] { (v.Right + 6, v.CenterY), (v.X - 6, v.CenterY), (v.CenterX, v.Y - 6), (v.CenterX, v.Bottom + 6) }
                 .Where(p => p.Item1 > 0 && p.Item1 < cw - 1 && p.Item2 > 0 && p.Item2 < ch - 1).Select(p => shot.At(p.Item1, p.Item2)).ToList();
-            Expect(outside.All(c => c.B < 20), $"{name}: hay imagen fuera del recorte");
+            Expect(outside.Count > 0 && outside.All(c => c.B < 20), $"{name}: hay imagen fuera del recorte");
             r[name] = new { visto = $"{v.X:0},{v.Y:0} {v.W:0}x{v.H:0}", ventana = $"{win.X:0},{win.Y:0} {win.W:0}x{win.H:0}", error = Math.Round(worst, 4), afuera = string.Join(" ", outside.Select(Rgb)), recorte = _vm.ItemCrop(src).ToString(), filtro = _vm.HasStyleFilter(cfg.Id) };
             Expect(worst < 0.02, $"{name}: la imagen no sale de donde debe (se va {worst:P1})");
         }
@@ -215,7 +215,7 @@ public sealed partial class AutoTest
             _vm.Uncrop(src);
             var af = _vm.VerticalVisibleRect(src);
             double sc = shown.W / bf.W;
-            Expect(Math.Abs(af.W - SW * sc) < 1.5 && Math.Abs(af.X - (shown.X - bf.X * sc)) < 1.5, $"vertical: «Quitar recorte» movió la imagen ({af.X:0} {af.W:0}, era {small.X:0} {small.W:0})");
+            Expect(Math.Abs(af.W - SW * sc) < 1.5 && Math.Abs(af.X - (shown.X - bf.X * sc)) < 1.5 && Math.Abs(af.H - SH * sc) < 1.5 && Math.Abs(af.Y - (shown.Y - bf.Y * sc)) < 1.5, $"vertical: «Quitar recorte» movió la imagen ({af.X:0} {af.W:0}, era {small.X:0} {small.W:0})");
             _vm.ActiveCanvas = CanvasKind.Horizontal;
 
             // ---- Recortar a lo ancho y a lo alto por igual también se puede quitar; y hasta el tope no se pierde

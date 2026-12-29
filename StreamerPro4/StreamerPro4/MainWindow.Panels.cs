@@ -37,7 +37,8 @@ public partial class MainWindow
             var o = b.PointToScreen(new Point(0, 0));
             var area = ScreenAreas.WorkAreaAt((int)o.X, (int)o.Y);
             var from = _panelAt ?? new Point(o.X, o.Y + below.Y);
-            var keep = _panelAt != null && _panelCrowded ? null : SelectedOnScreen();
+            if (_panelAt == null) _panelCrowded = false; // se acaba de abrir
+            var keep = _panelCrowded ? null : SelectedOnScreen();
             var (x, y) = PanelPlacement.Choose(new LayoutRect(from.X, from.Y, popup.Width, popup.Height), keep, area);
             if (p.IsOpen)
             {
