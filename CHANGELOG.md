@@ -13,6 +13,9 @@
 ### Mejorado
 - Con la app minimizada los medidores de audio no se dibujan: queda más computadora para el juego. El audio sigue igual.
 
+### Arreglado
+- Con SteelSeries Sonar, después de un silencio, el audio del sistema podía reiniciarse y toda la mezcla quedaba con casi un segundo de espera.
+
 ## [v4.0.0-beta.15] - 2026-12-29 (Streamer Pro 4, beta)
 
 ### Nuevo
