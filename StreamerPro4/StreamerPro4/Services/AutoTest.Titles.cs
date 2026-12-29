@@ -21,6 +21,7 @@ public sealed partial class AutoTest
         void Line(ObsLogLevel level, string t) { if (level == ObsLogLevel.Error) Interlocked.Increment(ref gpuErrors); }
         ObsEngine.Log += Line;
         var ours = new List<string>();
+        var visible = _vm.Sources.Where(s => s.Visible).ToList();
         try
         {
             // La ventana: escribir, escoger «Moderno», otra letra y otro color.
@@ -101,6 +102,19 @@ public sealed partial class AutoTest
                 if (extra != 0) _failures.Add($"títulos: «{style.Id}» estático se dibujó {extra} veces");
             }
 
+            // Lo más cargado que se puede escribir: 90 letras. Y en árabe, donde las letras van pegadas.
+            foreach (var (name, text) in new[] { ("noventa_letras", string.Concat(Enumerable.Repeat("Mañana jugamos ", 6))[..Titles.MaxText]), ("arabe", "مرحبا بكم") })
+            {
+                var c = new SourceConfig { Kind = SourceKind.Image };
+                Titles.Set(c, Titles.Cheerful, text);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                TitleArt.Build(c, 1); double make = clock.Elapsed.TotalMilliseconds;
+                Put(Titles.Cheerful, text); await Task.Delay(2600);
+                var shot = Grab(); shot.Save(Path.Combine(_o.OutDir, $"99-{name}.png"));
+                r[name] = new { hacerlo_ms = Math.Round(make, 1), tarjeta_ms = Math.Round(ObsTitle.GpuMs(eng, title.Config.Id, 1.2), 4), se_ve = Math.Round(Lit(shot), 2), orilla = Edge(shot) };
+                if (Lit(shot) < 1 || Edge(shot) > 26) _failures.Add($"títulos: {name} no se ve bien");
+            }
+
             // Asentado deja de dibujarse; al esconderlo y volver, entra otra vez; un color nuevo no lo hace entrar.
             Put(Titles.Impact, "Vengo ahora"); await Task.Delay(3800);
             int q0 = ObsTitle.Renders; await Task.Delay(500); int settled = ObsTitle.Renders - q0;
@@ -131,7 +145,7 @@ public sealed partial class AutoTest
             }
             finally { _window.SelectFormat(keep); await Task.Delay(600); }
             r["dibujos_por_segundo"] = new { un_lienzo = Math.Round(one, 1), dos = Math.Round(two, 1) };
-            if (one < 5 || one > _vm.Settings.Fps * 1.15 || two > _vm.Settings.Fps * 1.15) _failures.Add($"títulos: se dibuja {one:0} / {two:0} veces por segundo a {_vm.Settings.Fps} fps");
+            if (one < 5 || two < 5 || one > _vm.Settings.Fps * 1.15 || two > _vm.Settings.Fps * 1.15) _failures.Add($"títulos: se dibuja {one:0} / {two:0} veces por segundo a {_vm.Settings.Fps} fps");
             r["errores_de_la_tarjeta"] = gpuErrors;
             if (gpuErrors > 0 || ObsTitle.Failed) _failures.Add($"títulos: {gpuErrors} errores al dibujar");
         }
@@ -139,7 +153,7 @@ public sealed partial class AutoTest
         {
             ObsEngine.Log -= Line;
             foreach (var id in ours) if (Find(id) is { } s) _vm.RemoveSource(s);
-            foreach (var s in _vm.Sources) s.Visible = true;
+            foreach (var s in visible) s.Visible = true;
         }
     }
 }

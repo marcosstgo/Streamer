@@ -60,8 +60,19 @@ public static class TitleMotion
             case Titles.Elegant: case Titles.Cinema:
                 var (at, takes) = Shine(style);
                 return t > 3.6 && (t - at) % ShineEvery > takes;
-            default: return false; // siguen vivos: ola, vaivén, cursor, giro
+            case Titles.Neon: return t > 1.5 && (t % 7 is < 3 or > 3.45);           // hasta que falla una letra
+            case Titles.Spin: return t > 2.6 && (t < 6 || (t - 6) % 8 > 1.9);         // hasta la próxima vuelta
+            default: return false; // siguen vivos: ola, vaivén, cursor
         }
+    }
+
+    /// <summary>El segundo que hay que dibujar: mientras se vea igual devuelve siempre el mismo, y así no se vuelve a dibujar.</summary>
+    public static double Frame(int style, TitlePlan p, double t)
+    {
+        if (Quiet(style, t)) return Still;
+        // Ya escribió todo: solo prende y apaga el cursor.
+        if (Titles.Styles[style].Id == Titles.Typewriter && t > (p.Letters.Length == 0 ? 0 : TypedAt(p, p.Letters.Length - 1)) + .4) return t % .9 < .5 ? 9.1 : 9.7;
+        return t;
     }
 
     public static TitleScene Scene(int style, TitlePlan p, double t, bool still = false)
@@ -108,7 +119,12 @@ public static class TitleMotion
         return new TitleScene(bar, shine, sx, sy, still ? 0 : t);
     }
 
-    static double TypedAt(TitlePlan p, int i) => .4 + i * Step(.095, p.Letters.Length, 3.2) + Rnd(i, 2) * .05;
+    /// <summary>Cuándo cae cada tecla: con ritmo disparejo, pero nunca antes que la anterior.</summary>
+    internal static double TypedAt(TitlePlan p, int i)
+    {
+        double step = Step(.095, p.Letters.Length, 3.2);
+        return .4 + i * step + Rnd(i, 2) * Math.Min(.05, step * .9);
+    }
     static double WordStep(TitlePlan p) => Step(.24, p.Letters.Length == 0 ? 1 : p.Letters[^1].Word + 1, 1.6);
 
     public static void Poses(int style, TitlePlan p, double t, Span<TitlePose> to, bool still = false)

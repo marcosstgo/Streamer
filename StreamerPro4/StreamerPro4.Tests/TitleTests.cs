@@ -99,6 +99,45 @@ public class TitleTests
         Assert.All(to, o => Assert.Equal(TitlePose.Rest, o));
     }
 
+    /// <summary>Cuando dice que se ve igual, tiene que verse igual: si no, el título se quedaría trabado a mitad de un movimiento.</summary>
+    [Theory, MemberData(nameof(Every))]
+    public void Lo_que_no_se_redibuja_se_ve_igual(int style, int n)
+    {
+        var p = Plan(n);
+        TitlePose[] now = new TitlePose[n], drawn = new TitlePose[n];
+        int saved = 0;
+        for (double t = 0; t < 40; t += 1 / 60.0)
+        {
+            double f = TitleMotion.Frame(style, p, t);
+            if (f == t) continue;
+            saved++;
+            TitleMotion.Poses(style, p, t, now); TitleMotion.Poses(style, p, f, drawn);
+            for (int i = 0; i < n; i++)
+            {
+                var (a, b) = (now[i], drawn[i]);
+                Assert.True(new[] { a.Dx - b.Dx, a.Dy - b.Dy, a.Sx - b.Sx, a.Sy - b.Sy, a.Alpha - b.Alpha, a.Blur - b.Blur, a.Glow - b.Glow, a.Flash - b.Flash, a.Dim - b.Dim, a.Under - b.Under, Math.Sin(a.Rot) - Math.Sin(b.Rot) }.All(v => Math.Abs(v) < .02), $"{Titles.Styles[style].Id} a los {t:0.00}");
+            }
+            var (s, d) = (TitleMotion.Scene(style, p, t), TitleMotion.Scene(style, p, f));
+            Assert.True(s.Bar.HasValue == d.Bar.HasValue && double.IsNaN(s.Shine) == double.IsNaN(d.Shine) && Math.Abs(s.ShakeY - d.ShakeY) < .01, $"adorno de {Titles.Styles[style].Id} a los {t:0.00}");
+            if (s.Bar is { } x && d.Bar is { } y) Assert.True(Math.Abs(x.X0 - y.X0) + Math.Abs(x.X1 - y.X1) + Math.Abs(x.Y0 - y.Y0) + Math.Abs(x.Y1 - y.Y1) < .5);
+        }
+        if (Titles.Styles[style].Id is not (Titles.Wave or Titles.Cheerful)) Assert.True(saved > 1000, $"{Titles.Styles[style].Id}: {saved}");
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(Titles.MaxText)]
+    public void La_maquina_de_escribir_va_en_orden(int n)
+    {
+        var p = Plan(n);
+        var to = new TitlePose[n];
+        for (double t = 0; t < 5; t += .004)
+        {
+            TitleMotion.Poses(Titles.Styles.ToList().FindIndex(s => s.Id == Titles.Typewriter), p, t, to);
+            Assert.True(to.SkipWhile(o => o.Alpha > 0).All(o => o.Alpha == 0), $"a los {t:0.000}");
+        }
+    }
+
     [Fact]
     public void Cada_letra_y_estilo_existe_una_vez()
     {

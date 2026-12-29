@@ -47,7 +47,7 @@ public static class TitleArt
         // El tamaño y las líneas. Se mide con la letra a 100 y se escala: el ancho no cambia de forma con el tamaño.
         var face = Face(font);
         const double M = 100;
-        double Width(string s) => Measure(s, face, M).WidthIncludingTrailingWhitespace / M + style.Spacing * (new StringInfo(s).LengthInTextElements - 1);
+        double Width(string s) => Measure(s, face, M).WidthIncludingTrailingWhitespace / M + (Joined(s) ? 0 : style.Spacing) * (new StringInfo(s).LengthInTextElements - 1);
         var (up, down) = Ink(string.Concat(text.Split('\n')), face);
         double apart = Math.Max(style.Line, (up + down) * 1.02); // que una coma no toque la tilde de la línea de abajo
         var (lines, size) = TitleFit.Fit(text, Width, style.Size, apart, up + down);
@@ -67,6 +67,12 @@ public static class TitleArt
         {
             double w = Width(lines[j]) * size, x0 = (Titles.Width - (style.Left ? widest : w)) / 2, line = Math.Round((first + step * j) * density) / density;
             rows[j] = new TitleLine(x0, x0 + w, line, cap);
+            if (Joined(lines[j]))
+            {
+                Add(lines[j], x0);
+                word++;
+                continue;
+            }
             string upTo = "";
             var each = StringInfo.GetTextElementEnumerator(lines[j]);
             while (each.MoveNext())
@@ -74,14 +80,19 @@ public static class TitleArt
                 string ch = each.GetTextElement();
                 upTo += ch;
                 if (ch == " ") { word++; continue; }
-                if (!cells.TryGetValue(ch, out var cell)) cells[ch] = cell = new Cell(ch, Measure(ch, face, px), pad);
                 // El puesto sale de lo que ocupa la línea hasta aquí: así cada par de letras se junta como la tipografía manda.
-                double pen = Math.Round((x0 + (Width(upTo) - Measure(ch, face, M).WidthIncludingTrailingWhitespace / M) * size) * density);
+                Add(ch, x0 + (Width(upTo) - Measure(ch, face, M).WidthIncludingTrailingWhitespace / M) * size);
+            }
+            word++;
+
+            void Add(string ch, double at)
+            {
+                if (!cells.TryGetValue(ch, out var cell)) cells[ch] = cell = new Cell(ch, Measure(ch, face, px), pad);
+                double pen = Math.Round(at * density);
                 var box = cell.Box;
                 letters.Add(new TitleLetter((pen + box.X + box.Width / 2) / density, line + (box.Y + box.Height / 2) / density, box.Width / density, j, word, letters.Count));
                 placed.Add((cell, (float)((pen + cell.OffX) / density), (float)(line + cell.OffY / density)));
             }
-            word++;
         }
 
         var (sheetW, sheetH) = Pack(cells.Values);
@@ -90,6 +101,9 @@ public static class TitleArt
         var plan = new TitlePlan(letters.ToArray(), rows, size) { Low = Math.Max(rows[^1].Base, placed.Select(p => p.Top + (p.Cell.H - pad) / density).DefaultIfEmpty(0).Max()) };
         return new TitleArtwork(index, plan, glyphs, sheetW, sheetH, sheet, (float)density, a, b, glow, animated, key, loop);
     }
+
+    /// <summary>¿Letras que cambian de forma según la vecina o van de derecha a izquierda (árabe, hebreo, hindi…)? Sueltas saldrían mal: la línea va en una pieza.</summary>
+    static bool Joined(string s) => s.Any(c => c is >= '\u0590' and <= '\u0DFF' or >= '\uFB1D' and <= '\uFDFF' or >= '\uFE70' and <= '\uFEFE');
 
     /// <summary>Lo que el texto sube y baja de la línea (veces el tamaño), con sus tildes y rabitos de verdad.</summary>
     static (double Up, double Down) Ink(string text, Typeface face)
@@ -146,7 +160,8 @@ public static class TitleArt
         bmp.Render(v);
         var px = new byte[w * h * 4];
         bmp.CopyPixels(px, w * 4, 0);
-        Parallel.ForEach(list, c =>
+        // Con la mitad de los núcleos: puede haber un juego y una transmisión corriendo.
+        Parallel.ForEach(list, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, c =>
         {
             var ink = new float[c.W * c.H];
             for (int y = 0; y < c.H; y++) for (int x = 0; x < c.W; x++) ink[y * c.W + x] = px[((c.Y + y) * w + c.X + x) * 4 + 3];

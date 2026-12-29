@@ -43,6 +43,7 @@ public static unsafe class ObsTitle
         public double Time;
         public (TitleArtwork Art, double Time)? Drawn;
         public bool Failed;
+        public long RetryAt;
     }
 
     static readonly ConcurrentDictionary<IntPtr, Instance> Instances = new();
@@ -160,7 +161,7 @@ public static unsafe class ObsTitle
                 inst.LastFrame = now;
                 inst.Time = dt > Away || art.Loop > 0 && inst.Time > art.Loop ? 0 : inst.Time + dt;
             }
-            double t = !art.Animated || TitleMotion.Quiet(art.Style, inst.Time) ? TitleMotion.Still : inst.Time;
+            double t = art.Animated ? TitleMotion.Frame(art.Style, art.Plan, inst.Time) : TitleMotion.Still;
             var want = (art, t);
             uint w = (uint)MathF.Round(Titles.Width * art.Density), h = (uint)MathF.Round(Titles.Height * art.Density);
             if (inst.Drawn != want)
@@ -305,7 +306,7 @@ public static unsafe class ObsTitle
 
     static bool EnsureSheet(Instance inst, TitleArtwork art)
     {
-        if (ReferenceEquals(inst.Loaded, art)) return inst.Sheet != IntPtr.Zero;
+        if (ReferenceEquals(inst.Loaded, art) && (inst.Sheet != IntPtr.Zero || !inst.Failed || Environment.TickCount64 < inst.RetryAt)) return inst.Sheet != IntPtr.Zero;
         bool sameLetters = inst.Loaded is { } old && ReferenceEquals(old.Sheet, art.Sheet) && inst.Sheet != IntPtr.Zero;
         // Otro texto o estilo entra de nuevo; cambiarle el color a uno que ya está no lo hace brincar. Las muestras siguen por donde iban.
         if (art.Loop == 0 && inst.Loaded is { } was && (!sameLetters || was.Style != art.Style || was.Animated != art.Animated)) inst.LastFrame = 0;
@@ -313,6 +314,7 @@ public static unsafe class ObsTitle
         if (sameLetters) return true;
         if (inst.Sheet != IntPtr.Zero) gs_texture_destroy(inst.Sheet);
         inst.Sheet = IntPtr.Zero;
+        bool again = inst.Failed;
         inst.Failed = false;
         if (art.Width <= 0 || art.Height <= 0 || art.Sheet.Length < art.Width * art.Height * 4) return false;
         fixed (byte* p = art.Sheet)
@@ -321,8 +323,9 @@ public static unsafe class ObsTitle
             inst.Sheet = gs_texture_create((uint)art.Width, (uint)art.Height, GS_BGRA, 1, &level, 0);
         }
         if (inst.Sheet != IntPtr.Zero) return true;
-        inst.Failed = true;
-        ObsEngine.Emit(ObsLogLevel.Error, $"[titulo] la tarjeta no aceptó una hoja de {art.Width}x{art.Height}");
+        // Sin memoria en la tarjeta en ese momento: se intenta otra vez cada dos segundos, y se avisa una sola vez.
+        (inst.Failed, inst.RetryAt) = (true, Environment.TickCount64 + 2000);
+        if (!again) ObsEngine.Emit(ObsLogLevel.Error, $"[titulo] la tarjeta no aceptó una hoja de {art.Width}x{art.Height}");
         return false;
     }
 

@@ -29,7 +29,10 @@ public partial class TitleWindow : Window
     readonly SamplePlayer _player;
     readonly string _id = "muestra" + Guid.NewGuid().ToString("N")[..8];
     readonly int _pxW;
-    readonly TitleArtwork?[] _arts = new TitleArtwork?[Titles.Styles.Length];
+    readonly TitleArtwork?[] _arts = new TitleArtwork?[Titles.Styles.Length]; // solo las toca el hilo de las letras
+    /// <summary>WPF dibuja las letras en un hilo con su propio Dispatcher; aparte, para que escribir no se tranque en una computadora modesta.</summary>
+    readonly Dispatcher _maker = MakerThread();
+    bool _making, _again, _closed;
     /// <summary>Las muestras que hay que enseñar. Las cambia la interfaz y las lee la tarea que las dibuja.</summary>
     volatile TitleArtwork[] _wanted = Array.Empty<TitleArtwork>();
     TitleArtwork[]? _shown; // solo la toca la tarea que dibuja
@@ -83,36 +86,65 @@ public partial class TitleWindow : Window
         Frase.Text = Titles.TextOf(Draft);
         ShowAll();
         _loading = false;
-        Letters();
         _player = new SamplePlayer(this, cards, onAir, NextSheet);
+        Letters();
         _typing.Tick += (_, _) => { _typing.Stop(); Letters(); };
         Loaded += (_, _) => { Frase.Focus(); Frase.SelectAll(); };
-        Closed += (_, _) => _typing.Stop();
+        Closed += (_, _) => { _closed = true; _typing.Stop(); _maker.BeginInvokeShutdown(DispatcherPriority.Background); };
     }
 
     // ================================================================ las muestras
 
-    /// <summary>Las letras de cada muestra (en la interfaz: WPF dibuja las letras en su propio hilo). Lo que no cambió se queda.</summary>
-    void Letters()
+    static Dispatcher MakerThread()
+    {
+        var ready = new TaskCompletionSource<Dispatcher>();
+        var t = new Thread(() => { ready.SetResult(Dispatcher.CurrentDispatcher); Dispatcher.Run(); }) { IsBackground = true, Name = "letras de los títulos", Priority = ThreadPriority.BelowNormal };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        return ready.Task.Result;
+    }
+
+    /// <summary>Las letras de cada muestra, fuera de la interfaz. Si llega otro cambio mientras se hacen, al terminar se hace solo el último.</summary>
+    async void Letters()
+    {
+        _again = true;
+        if (_making) return;
+        _making = true;
+        try
+        {
+            while (_again && !_closed)
+            {
+                _again = false;
+                var draft = new SourceConfig { Kind = SourceKind.Image };
+                Titles.Copy(Draft, draft);
+                var (arts, ms) = await _maker.InvokeAsync(() => Make(draft));
+                if (_closed) return;
+                (_wanted, LettersMs) = (arts, ms);
+                _player.Wake();
+            }
+        }
+        catch (OperationCanceledException) { } // se cerró la ventana
+        catch (Exception ex) { AppLog.Warn($"[titulos] no se pudieron hacer las letras: {ex.Message}"); }
+        finally { _making = false; }
+    }
+
+    /// <summary>En el hilo de las letras. Lo que no cambió se queda.</summary>
+    (TitleArtwork[] Arts, double Ms) Make(SourceConfig draft)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        double density = _pxW / (double)Titles.Width;
         for (int i = 0; i < _arts.Length; i++)
         {
-            var c = new SourceConfig { Kind = SourceKind.Image };
-            Titles.Copy(Draft, c);
-            c.Settings[Titles.Key] = Titles.Styles[i].Id;
-            _arts[i] = TitleArt.Build(c, density, _arts[i], Loop);
+            draft.Settings[Titles.Key] = Titles.Styles[i].Id;
+            _arts[i] = TitleArt.Build(draft, _pxW / (double)Titles.Width, _arts[i], Loop);
         }
-        _wanted = _arts.ToArray()!;
-        LettersMs = clock.Elapsed.TotalMilliseconds;
-        _player?.Wake();
+        return (_arts.ToArray()!, clock.Elapsed.TotalMilliseconds);
     }
 
     /// <summary>Fuera de la interfaz.</summary>
-    (ObsSampleSheet, bool Moves) NextSheet(ObsSampleSheet? sheet)
+    (ObsSampleSheet?, bool Moves) NextSheet(ObsSampleSheet? sheet)
     {
         var want = _wanted;
+        if (want.Length == 0) return (sheet, false); // las primeras letras todavía se están haciendo
         bool changed = _shown != want;
         if (sheet == null) sheet = new ObsSampleSheet(_engine, ObsTitle.TypeId, want.Select((a, i) => ObsTitle.Settings(_id + i, a)).ToList(), Titles.Width, Titles.Height, _pxW, Behind);
         else if (changed) for (int i = 0; i < want.Length; i++) if (!ReferenceEquals(_shown![i], want[i])) sheet.Set(i, ObsTitle.Settings(_id + i, want[i]));

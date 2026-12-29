@@ -12,8 +12,8 @@ namespace StreamerPro4.Services;
 /// </summary>
 public sealed class SamplePlayer
 {
-    /// <summary>Fuera de la interfaz, una a la vez: crea la hoja (la primera vez es null) o le pasa los cambios, y dice si algo se mueve.</summary>
-    public delegate (ObsSampleSheet Sheet, bool Moves) Prepare(ObsSampleSheet? sheet);
+    /// <summary>Fuera de la interfaz, una a la vez: crea la hoja (la primera vez es null) o le pasa los cambios, y dice si algo se mueve. Null: todavía no hay qué enseñar (avisar con <see cref="Wake"/>).</summary>
+    public delegate (ObsSampleSheet? Sheet, bool Moves) Prepare(ObsSampleSheet? sheet);
 
     readonly Window _window;
     readonly IReadOnlyList<WriteableBitmap> _cards;
@@ -25,7 +25,7 @@ public sealed class SamplePlayer
     /// <summary>Hasta dónde puede bajar en una computadora apretada: 15 por segundo, o 5 si se está al aire.</summary>
     readonly double _slowest;
     double _next;
-    bool _busy, _closed, _idle;
+    bool _busy, _closed, _idle, _stopped;
     int _changes;
     Task _last = Task.CompletedTask;
 
@@ -50,7 +50,11 @@ public sealed class SamplePlayer
     }
 
     /// <summary>Cambió algo: que se vuelvan a pintar.</summary>
-    public void Wake() { _changes++; _idle = false; }
+    public void Wake()
+    {
+        _changes++; _idle = false;
+        if (_stopped && !_closed) { _stopped = false; CompositionTarget.Rendering += Tick; } // falló antes: con el cambio se intenta otra vez
+    }
 
     /// <summary>Pide el próximo cuadro si el anterior ya llegó, y si a esta computadora le cuesta, baja solo el paso (nunca más de la cuarta parte del tiempo).</summary>
     void Tick(object? sender, EventArgs e)
@@ -76,13 +80,14 @@ public sealed class SamplePlayer
             CostMs += (ms + Ms(t) - CostMs) * 0.1;
             Painted++;
         }
-        catch (Exception ex) { AppLog.Warn($"[muestras] no se pudieron dibujar: {ex.Message}"); CompositionTarget.Rendering -= Tick; }
+        catch (Exception ex) { AppLog.Warn($"[muestras] no se pudieron dibujar: {ex.Message}"); CompositionTarget.Rendering -= Tick; _stopped = true; }
         finally { _busy = false; }
     }
 
     (bool got, double ms, bool still) Next()
     {
         (_sheet, bool moves) = _prepare(_sheet);
+        if (_sheet == null) return (false, 0, true);
         if (moves) _stillFor = 0;
         if (_stillFor >= 4) return (false, 0, true);
         long t = Stopwatch.GetTimestamp();
