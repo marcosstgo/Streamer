@@ -31,7 +31,7 @@ public sealed partial class AutoTest
             if (w.Painted < 4) _failures.Add("títulos: las muestras de la ventana no se dibujan");
             await Task.Delay(2500);
             Draw((System.Windows.FrameworkElement)w.Content, "97-ventana-titulos.png");
-            int p0 = w.Painted; await Task.Delay(1500); r["muestras_por_segundo"] = Math.Round((w.Painted - p0) / 1.5, 1); r["muestras_ms"] = Math.Round(w.CostMs, 2); r["muestras_primer_cuadro_ms"] = Math.Round(w.Costs[0], 1); r["muestras_mediana_ms"] = Math.Round(w.Costs.Order().ElementAt(w.Costs.Count / 2), 2); r["muestras_picos"] = string.Join(" ", w.Costs.Select((c, i) => (c, i)).Where(x => x.c > 8).Select(x => $"{x.i}:{x.c:0}")) + $" de {w.Costs.Count}"; r["letras_ms"] = Math.Round(w.LettersMs, 1);
+            int p0 = w.Painted; await Task.Delay(1500); r["muestras_por_segundo"] = Math.Round((w.Painted - p0) / 1.5, 1); r["muestras_ms"] = Math.Round(w.CostMs, 2); if (w.Costs.Count > 0) { r["muestras_primer_cuadro_ms"] = Math.Round(w.Costs[0], 1); r["muestras_mediana_ms"] = Math.Round(w.Costs.Order().ElementAt(w.Costs.Count / 2), 2); r["muestras_picos"] = string.Join(" ", w.Costs.Select((c, i) => (c, i)).Where(x => x.c > 8).Select(x => $"{x.i}:{x.c:0}")) + $" de {w.Costs.Count}"; } r["letras_ms"] = Math.Round(w.LettersMs, 1);
             if (w.Painted - p0 < 5) _failures.Add("títulos: las muestras no se mueven");
             w.Frase.Text = "Mañana, a las 8, ¡más música y café!";
             w.Estilos.Children.OfType<RadioButton>().First(b => (string)b.Tag == Titles.Modern).IsChecked = true;
