@@ -42,6 +42,8 @@ public sealed class AppOptions
     public bool SourcesOnly { get; set; }
     /// <summary>Solo pruebas: nada más REPLAY.</summary>
     public bool ReplayOnly { get; set; }
+    /// <summary>--solo-repetir: poner y quitar cámaras muchas veces mientras cambia la música.</summary>
+    public bool RepeatOnly { get; set; }
     /// <summary>--solo-bordes: solo los bordes animados de la cámara.</summary>
     public bool BordersOnly { get; set; }
     /// <summary>--solo-fondos: solo los fondos animados.</summary>
@@ -127,6 +129,7 @@ public sealed class AppOptions
                 case "--solo-escenas": o.VerticalOnly = o.ScenesOnly = true; break;
                 case "--solo-recorte": o.VerticalOnly = o.CropOnly = true; break;
                 case "--solo-camara": o.VerticalOnly = o.SharedCameraOnly = true; break;
+                case "--solo-repetir": o.VerticalOnly = o.RepeatOnly = true; break;
                 case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
