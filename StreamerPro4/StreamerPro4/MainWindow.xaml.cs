@@ -346,7 +346,7 @@ public partial class MainWindow : Window
             if (m.ShowDialog() == true && m.Result != null) _vm.AddSource(m.Result);
             return null;
         }
-        var w = new AddSourceWindow(_vm.Engine, kind, console, _vm.Settings.Fps) { Owner = this };
+        var w = new AddSourceWindow(_vm.Engine, kind, console, _vm.Settings.Fps, d => CameraSharing.UsedBy(_vm.Collection, d)) { Owner = this };
         if (!modal) { w.Show(); return w; }
         if (w.ShowDialog() == true && w.Result != null) _vm.AddSource(w.Result, to: ChosenTarget);
         return null;

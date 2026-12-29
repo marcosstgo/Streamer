@@ -15,6 +15,7 @@ public partial class AddSourceWindow : Window
     readonly SourceKind _kind;
     readonly bool _console;
     readonly int _canvasFps;
+    readonly Func<string, CameraSharing.InUse?>? _cameraInUse;
     public SourceConfig? Result { get; private set; }
     /// <summary>El último nombre que puso la ventana: si la persona escribió otro, no se toca.</summary>
     string _autoName = "";
@@ -23,13 +24,14 @@ public partial class AddSourceWindow : Window
     /// <paramref name="console"/>: «Consola / capturadora» (una cámara que va a pantalla completa con su audio, mantener
     /// activa ya puesto; las capturadoras salen primero).
     /// </summary>
-    public AddSourceWindow(ObsEngine engine, SourceKind kind, bool console = false, int canvasFps = 30)
+    public AddSourceWindow(ObsEngine engine, SourceKind kind, bool console = false, int canvasFps = 30, Func<string, CameraSharing.InUse?>? cameraInUse = null)
     {
         InitializeComponent();
         _engine = engine;
         _kind = kind;
         _console = console && kind == SourceKind.Camera;
         _canvasFps = canvasFps;
+        _cameraInUse = cameraInUse;
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         string k = kind.ToString().ToLowerInvariant();
         Icono.Text = Glyphs.For(kind);
@@ -118,7 +120,10 @@ public partial class AddSourceWindow : Window
         // Agregar espera a que el panel sea de este aparato (y, en consola, con su audio y «Mantener activa» puestos).
         // Si se escoge otro mientras se lee, la lectura vieja se descarta y no toca el panel.
         BotonAgregar.IsEnabled = false;
-        if (!await PanelCamara.LoadAsync(_engine, o.Value, o.Title, null, _canvasFps)) return;
+        // Una cámara que ya sale en otra escena empieza con lo que tiene: con lo de fábrica les cambiaría la resolución a todas.
+        var used = _cameraInUse?.Invoke(o.Value);
+        PanelCamara.SetInUse(used, joining: true);
+        if (!await PanelCamara.LoadAsync(_engine, o.Value, o.Title, used?.Settings, _canvasFps)) return;
         if (_console) PanelCamara.PresetConsole();
         BotonAgregar.IsEnabled = Opciones.SelectedItem is Option cur && cur.Value == o.Value;
     }

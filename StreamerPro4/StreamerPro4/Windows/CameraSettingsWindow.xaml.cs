@@ -20,6 +20,8 @@ public partial class CameraSettingsWindow : Window
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
         string label = CameraKeys.Get(source.Config, "label", source.Name);
         Subtitulo.Text = label;
+        if (CameraKeys.Get(source.Config, "video_device_id") is { Length: > 0 } device)
+            Panel.SetInUse(CameraSharing.UsedBy(vm.Collection, device, source.Config), joining: CameraSharing.DeviceOf(source.Config) == null);
         if (loadDevice && vm.Engine is { } engine)
         {
             // Guardar espera a que el panel tenga lo guardado: antes, Collect daría los valores iniciales y se borraría

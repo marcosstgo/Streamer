@@ -510,6 +510,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             Save();
             AddActivity(L.F("s.act.audionuevo", cfg.Name), "info");
             MaybeShowMonitorHint(cfg);
+            CheckVoiceTwice(cfg);
             return;
         }
         var scene = into ?? SelectedScene;
@@ -601,6 +602,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public void RemoveAudio(AudioChannelVM ch)
     {
         if (!ch.IsGlobal) return;
+        if (ch == _voiceMix || ch == _voiceMic) CloseVoiceNotice();
         _channels.Remove(ch.Config.Id);
         Collection.Audio.Remove(ch.Config);
         ch.Music?.Dispose();

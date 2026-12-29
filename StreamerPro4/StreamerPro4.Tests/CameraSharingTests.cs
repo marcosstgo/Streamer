@@ -116,4 +116,33 @@ public class CameraSharingTests
     [InlineData(false, true, false, true, 1.0, false)]   // apagada en todas
     public void Cuando_se_mantiene_prendida(bool here, bool hidden, bool elsewhere, bool onAir, double? since, bool on) =>
         Assert.Equal(on, CameraSharing.KeepWarm(here, hidden, elsewhere, onAir, since));
+
+    [Fact]
+    public void Se_sabe_si_la_camara_ya_sale_en_otras_escenas()
+    {
+        var a = Cam("a", "cam", (CameraKeys.Resolution, "1920x1080"), (CameraKeys.Fps, "60"));
+        var b = Cam("b", "cam", (CameraKeys.Resolution, "1920x1080"), (CameraKeys.Fps, "60"));
+        var c = Scenes("E0", a, b, Cam("otra", "otra"));
+        Assert.Equal(2, CameraSharing.UsedBy(c, "cam")!.Scenes);
+        Assert.Equal(1, CameraSharing.UsedBy(c, "cam", a)!.Scenes);
+        Assert.Equal("1920x1080", CameraSharing.UsedBy(c, "cam", a)!.Settings[CameraKeys.Resolution]);
+        Assert.Null(CameraSharing.UsedBy(c, "nueva"));
+        Assert.Null(CameraSharing.UsedBy(c, "otra", c.Scenes[2].Sources[0]));
+    }
+
+    [Theory]
+    [InlineData("1920x1080", "60", "", "", false, false)]
+    [InlineData("1920x1080", "59.94", "", "", false, false)]  // 60 guardado = 59.94 del aparato
+    [InlineData("3840x2160", "30", "", "", true, true)]       // el caso de Marcos
+    [InlineData("1920x1080", "30", "", "", true, true)]
+    [InlineData("1920x1080", "60", "nv12", "", true, true)]
+    [InlineData("", "", "", "", true, false)]                 // automático: la que ya compartía cambia; la nueva toma lo que hay
+    [InlineData("3840x2160", "30", "", "true", false, false)] // con su audio va sola
+    public void Avisa_antes_de_cambiarle_la_camara_a_las_otras(string res, string fps, string format, string audio, bool sharing, bool joining)
+    {
+        var used = new CameraSharing.InUse(new Dictionary<string, string> { [CameraKeys.Resolution] = "1920x1080", [CameraKeys.Fps] = "60", [CameraKeys.KeepActive] = "true" }, 3);
+        var d = new Dictionary<string, string> { [CameraKeys.Resolution] = res, [CameraKeys.Fps] = fps, [CameraKeys.Format] = format, [CameraKeys.UseAudio] = audio };
+        Assert.Equal(sharing, CameraSharing.ChangesOthers(used, d, joining: false));
+        Assert.Equal(joining, CameraSharing.ChangesOthers(used, d, joining: true));
+    }
 }

@@ -39,6 +39,30 @@ public partial class MainWindow
         finally { RayaSoltar.Visibility = Visibility.Collapsed; }
     }
 
+    /// <summary>Clic derecho en una fuente: sus ajustes de captura (cámara o pantalla) y quitarla.</summary>
+    void ListaFuentes_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (ItemsControl.ContainerFromElement(ListaFuentes, (DependencyObject)e.OriginalSource) is not ListBoxItem { DataContext: SourceVM s } item) return;
+        e.Handled = true;
+        _vm.SelectedSource = s;
+        SourceContextMenu(s, item).IsOpen = true;
+    }
+
+    /// <summary>El menú de clic derecho de una fuente (el autotest lo mira sin abrirlo).</summary>
+    public ContextMenu SourceContextMenu(SourceVM s, UIElement target)
+    {
+        var menu = new ContextMenu { PlacementTarget = target, Placement = PlacementMode.MousePoint };
+        void Add(string key, string glyph, RoutedEventHandler click)
+        {
+            var i = new MenuItem { Header = FindResource(key), Icon = new TextBlock { Text = glyph, Style = (Style)FindResource("T.Icono"), FontSize = 13 } };
+            i.Click += click;
+            menu.Items.Add(i);
+        }
+        if (HasCaptureSettings(s)) Add(s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes", "\uE713", Captura_Click);
+        Add("s.quitar", "\uE74D", FuenteQuitar_Click);
+        return menu;
+    }
+
     static SourceVM? Dragged(DragEventArgs e) => e.Data.GetDataPresent(typeof(SourceVM)) ? e.Data.GetData(typeof(SourceVM)) as SourceVM : null;
 
     void ListaFuentes_DragOver(object sender, DragEventArgs e)

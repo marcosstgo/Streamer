@@ -17,4 +17,17 @@ public static class AudioNames
         string head = d[..i].Trim();
         return head.Contains(' ') ? head : d;
     }
+
+    /// <summary>
+    /// El aparato que OBS abrió de verdad, de su línea «WASAPI: Device '…' [48000 Hz] initialized (source: …)». La repite
+    /// cuando cambia el predeterminado de Windows, así que no hay que preguntarle a Windows. null = es otra línea.
+    /// </summary>
+    public static (string Device, string Source)? Opened(string line)
+    {
+        const string start = "WASAPI: Device '", mid = " Hz] initialized (source: ";
+        if (!line.StartsWith(start, StringComparison.Ordinal)) return null;
+        int m = line.IndexOf(mid, StringComparison.Ordinal);
+        int q = m < 0 ? -1 : line.LastIndexOf("' [", m, StringComparison.Ordinal);
+        return q < start.Length || !line.EndsWith(')') ? null : (line[start.Length..q], line[(m + mid.Length)..^1]);
+    }
 }

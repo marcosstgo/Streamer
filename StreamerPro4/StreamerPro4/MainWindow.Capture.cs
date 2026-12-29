@@ -32,5 +32,9 @@ public partial class MainWindow
 
     void CambiarAVentana_Click(object sender, RoutedEventArgs e) => _vm.ReplaceGameFromNotice();
 
+    void SilenciarMic_Click(object sender, RoutedEventArgs e) => _vm.MuteMicFromNotice();
+
+    void CerrarAvisoVoz_Click(object sender, RoutedEventArgs e) => _vm.CloseVoiceNotice();
+
     void CerrarAvisoJuego_Click(object sender, RoutedEventArgs e) => _vm.CloseGameHookNotice();
 }

@@ -52,6 +52,11 @@ public partial class StudioViewModel
     /// </summary>
     void OnObsLogForHooks(ObsLogLevel level, string text)
     {
+        if (AudioNames.Opened(text) is { } opened)
+        {
+            if (System.Windows.Application.Current?.Dispatcher is { } ui) ui.BeginInvoke(() => NoteOpenedDevice(opened.Device, opened.Source));
+            return;
+        }
         if (GameHookWatch.Parse(text) is not { } ev || ev.What == GameHookWatch.Event.None) return;
         bool warn = _hookWatch.Note(ev.Source, ev.What, DateTime.Now, ev.Exe);
         if (!warn && ev.What != GameHookWatch.Event.Hooked) return;

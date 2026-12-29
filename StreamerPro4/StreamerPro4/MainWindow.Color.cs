@@ -21,7 +21,7 @@ public partial class MainWindow
         bool color = s != null && CanColor(s);
         BotonColor.Visibility = color ? Visibility.Visible : Visibility.Collapsed;
         BotonColor.Tag = color && s!.Config.Color?.IsActive == true ? "True" : "";
-        BotonCaptura.Visibility = s?.Config.Kind is SourceKind.Camera or SourceKind.Monitor ? Visibility.Visible : Visibility.Collapsed;
+        BotonCaptura.Visibility = s != null && HasCaptureSettings(s) ? Visibility.Visible : Visibility.Collapsed;
         BotonCaptura.SetResourceReference(ToolTipProperty, s?.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes");
         if (!color) BotonColor.IsChecked = false;
         else if (PanelColor.IsOpen) ContenidoColor.Show(_vm, s);
@@ -40,6 +40,8 @@ public partial class MainWindow
         ContenidoColor.Closing();
         if (VisualSelected is { } s) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : "";
     }
+
+    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor;
 
     void Captura_Click(object sender, RoutedEventArgs e)
     {

@@ -16,4 +16,20 @@ public class AudioNamesTests
 
     [Fact]
     public void ElPredeterminadoSeConocePorSuId() => Assert.Equal("", AudioNames.Short("Predeterminado", "default"));
+
+    [Fact]
+    public void El_aparato_abierto_sale_del_registro_de_OBS()
+    {
+        Assert.Equal(("SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)", "Micrófono [7fdb57]"),
+            AudioNames.Opened("WASAPI: Device 'SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)' [48000 Hz] initialized (source: Micrófono [7fdb57])"));
+        Assert.Equal(("Ana's Mic", "a (b)"), AudioNames.Opened("WASAPI: Device 'Ana's Mic' [48000 Hz] initialized (source: a (b))"));
+    }
+
+    [Theory]
+    [InlineData("WASAPI: Device 'X' Terminated")]
+    [InlineData("WASAPI: Device '")]
+    [InlineData("WASAPI: Device ' Hz] initialized (source: x)")]
+    [InlineData("WASAPI: Device 'X' [48000 Hz] initialized (source: cortada")]
+    [InlineData("otra cosa")]
+    public void Otras_lineas_no_dicen_nada(string line) => Assert.Null(AudioNames.Opened(line));
 }

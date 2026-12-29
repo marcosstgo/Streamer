@@ -97,6 +97,35 @@ public static class CameraSharing
         return changed;
     }
 
+    /// <summary>La cámara ya sale en otras escenas: con qué ajustes está abierta y en cuántas.</summary>
+    public sealed record InUse(IReadOnlyDictionary<string, string> Settings, int Scenes);
+
+    /// <summary>¿La usan otras escenas? (sin contar <paramref name="except"/>). null = no.</summary>
+    public static InUse? UsedBy(SceneCollection c, string device, SourceConfig? except = null)
+    {
+        var others = Sharing(c, device).Where(s => s != except).ToList();
+        if (others.Count == 0) return null;
+        var settings = DeviceKeys.Where(k => CameraKeys.Get(others[0], k) != "").ToDictionary(k => k, k => CameraKeys.Get(others[0], k));
+        return new(settings, c.Scenes.Count(sc => sc.Sources.Any(others.Contains)));
+    }
+
+    /// <summary>
+    /// ¿Lo escogido le cambiaría la imagen a las otras escenas? «Mantener activa» no cuenta (no cambia lo que se ve), y con
+    /// el audio del aparato la fuente va sola. <paramref name="joining"/>: entra ahora a compartir; en automático toma lo
+    /// que ya hay (<see cref="Join"/>).
+    /// </summary>
+    public static bool ChangesOthers(InUse used, IReadOnlyDictionary<string, string> chosen, bool joining)
+    {
+        string Get(IReadOnlyDictionary<string, string> d, string k) => d.TryGetValue(k, out var v) ? v : "";
+        if (Get(chosen, CameraKeys.UseAudio) == "true" || joining && Get(chosen, CameraKeys.Resolution) == "") return false;
+        return DeviceKeys.Any(k => k != CameraKeys.KeepActive && !Same(k, Get(used.Settings, k), Get(chosen, k)));
+
+        // 59.94 guardado y 60 en la lista es lo mismo: no es un cambio que haya hecho la persona.
+        static bool Same(string k, string a, string b) => a == b || k == CameraKeys.Fps
+            && double.TryParse(a, System.Globalization.CultureInfo.InvariantCulture, out var x)
+            && double.TryParse(b, System.Globalization.CultureInfo.InvariantCulture, out var y) && Math.Abs(x - y) < 0.5;
+    }
+
     /// <summary>
     /// Una fuente nueva de una cámara que ya está puesta. Si trae resolución escogida, sus ajustes valen para todas
     /// (devuelve las que cambiaron); si viene en automático, toma los que ya había.

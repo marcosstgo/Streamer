@@ -18,48 +18,48 @@
             </StackPanel>
             <StackPanel Grid.Column="2">
                 <TextBlock Text="{DynamicResource s.camara.fps}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
-                <ComboBox x:Name="Cuadros" ItemTemplate="{StaticResource Titulo}"/>
+                <ComboBox x:Name="Cuadros" SelectionChanged="Algo_Changed" ItemTemplate="{StaticResource Titulo}"/>
             </StackPanel>
         </Grid>
         <TextBlock x:Name="TextoModos" Style="{StaticResource T.Tenue}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
 
-        <!-- Parece una capturadora: sugerir «Mantener activa» -->
-        <Border x:Name="Sugerencia" Background="{StaticResource B.AcentoSuave}" CornerRadius="9" Padding="11,8" Margin="0,10,0,0" Visibility="Collapsed">
+        <!-- La cámara ya sale en otras escenas y esto se lo cambia a todas: se avisa antes de guardar -->
+        <Border x:Name="AvisoCompartida" Background="{StaticResource B.AvisoSuave}" CornerRadius="9" Padding="11,8" Margin="0,10,0,0" Visibility="Collapsed">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE946;" Style="{StaticResource T.Icono}" FontSize="13" Foreground="{StaticResource B.AcentoClaro}" VerticalAlignment="Top" Margin="0,1,9,0"/>
-                <TextBlock Grid.Column="1" Text="{DynamicResource s.camara.sugerencia}" TextWrapping="Wrap" FontSize="12"/>
-                <Button Grid.Column="2" Style="{StaticResource BotonSecundario}" Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center"
-                        Content="{DynamicResource s.camara.sugerencia.si}" Click="Sugerencia_Click"/>
+                <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icono}" FontSize="13" Foreground="{StaticResource B.Aviso}" VerticalAlignment="Top" Margin="0,1,9,0"/>
+                <TextBlock x:Name="TextoCompartida" Grid.Column="1" TextWrapping="Wrap" FontSize="12"/>
+                <Button x:Name="BotonComoEstaba" Grid.Column="2" Style="{StaticResource BotonSecundario}" Padding="10,4" Margin="10,0,0,0" VerticalAlignment="Center"
+                        Content="{DynamicResource s.camara.compartida.volver}" Click="ComoEstaba_Click"/>
             </Grid>
         </Border>
 
-        <CheckBox x:Name="MantenerActiva" Style="{StaticResource Interruptor}" Margin="0,12,0,0" Checked="Mantener_Changed" Unchecked="Mantener_Changed">
+        <CheckBox x:Name="MantenerActiva" Style="{StaticResource Interruptor}" Margin="0,12,0,0">
             <StackPanel>
                 <TextBlock Text="{DynamicResource s.camara.mantener}" FontSize="12.5" FontWeight="Medium"/>
                 <TextBlock Text="{DynamicResource s.camara.mantener.desc}" Style="{StaticResource T.Tenue}" FontSize="11.5" TextWrapping="Wrap"/>
             </StackPanel>
         </CheckBox>
-        <CheckBox x:Name="UsarAudio" Style="{StaticResource Interruptor}" Margin="0,10,0,0">
+        <CheckBox x:Name="UsarAudio" Style="{StaticResource Interruptor}" Margin="0,10,0,0" Checked="Algo_Changed" Unchecked="Algo_Changed">
             <StackPanel>
                 <TextBlock Text="{DynamicResource s.camara.audio}" FontSize="12.5" FontWeight="Medium"/>
                 <TextBlock Text="{DynamicResource s.camara.audio.desc}" Style="{StaticResource T.Tenue}" FontSize="11.5" TextWrapping="Wrap"/>
             </StackPanel>
         </CheckBox>
 
-        <!-- El aparato manda HDR (P010): aviso suave -->
-        <Border x:Name="AvisoHdr" Background="{StaticResource B.AvisoSuave}" CornerRadius="9" Padding="11,8" Margin="0,12,0,0" Visibility="Collapsed">
+        <!-- El aparato puede mandar HDR (P010): una pista, no una alarma (poder no es que lo esté mandando) -->
+        <Border x:Name="AvisoHdr" Background="{StaticResource B.Fondo}" CornerRadius="9" Padding="11,8" Margin="0,12,0,0" Visibility="Collapsed">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icono}" FontSize="13" Foreground="{StaticResource B.Aviso}" VerticalAlignment="Top" Margin="0,1,9,0"/>
-                <TextBlock Grid.Column="1" Text="{DynamicResource s.camara.hdr}" TextWrapping="Wrap" FontSize="12"/>
+                <TextBlock Text="&#xE946;" Style="{StaticResource T.Icono}" FontSize="13" Foreground="{StaticResource B.Texto3}" VerticalAlignment="Top" Margin="0,1,9,0"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource s.camara.hdr}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource B.Texto2}"/>
             </Grid>
         </Border>
 
@@ -82,19 +82,19 @@
                 </Grid.RowDefinitions>
                 <StackPanel>
                     <TextBlock Text="{DynamicResource s.camara.formato}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
-                    <ComboBox x:Name="Formato" ItemTemplate="{StaticResource Titulo}"/>
+                    <ComboBox x:Name="Formato" SelectionChanged="Algo_Changed" ItemTemplate="{StaticResource Titulo}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <TextBlock Text="{DynamicResource s.camara.rango}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
-                    <ComboBox x:Name="Rango" ItemTemplate="{StaticResource Titulo}"/>
+                    <ComboBox x:Name="Rango" SelectionChanged="Algo_Changed" ItemTemplate="{StaticResource Titulo}"/>
                 </StackPanel>
                 <StackPanel Grid.Row="2">
                     <TextBlock Text="{DynamicResource s.camara.espacio}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
-                    <ComboBox x:Name="Espacio" ItemTemplate="{StaticResource Titulo}"/>
+                    <ComboBox x:Name="Espacio" SelectionChanged="Algo_Changed" ItemTemplate="{StaticResource Titulo}"/>
                 </StackPanel>
                 <StackPanel Grid.Row="2" Grid.Column="2">
                     <TextBlock Text="{DynamicResource s.camara.bufer}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}" Margin="0,0,0,6"/>
-                    <ComboBox x:Name="Bufer" ItemTemplate="{StaticResource Titulo}"/>
+                    <ComboBox x:Name="Bufer" SelectionChanged="Algo_Changed" ItemTemplate="{StaticResource Titulo}"/>
                 </StackPanel>
                 <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Text="{DynamicResource s.camara.avanzado.ayuda}" Style="{StaticResource T.Tenue}" FontSize="11.5"
                            TextWrapping="Wrap" Margin="0,8,0,0"/>

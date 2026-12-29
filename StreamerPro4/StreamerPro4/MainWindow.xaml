@@ -58,11 +58,12 @@
                 </Border>
                 <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                    <!-- DockPanel: en un StackPanel horizontal el texto no sabe que no cabe y sale cortado sin «…» -->
+                    <DockPanel Margin="0,1,0,0">
                         <Ellipse Width="6" Height="6" Fill="{StaticResource B.Aviso}" Margin="0,0,5,0" VerticalAlignment="Center"
                                  Visibility="{Binding NoSignal, Converter={StaticResource BoolVis}}"/>
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Tenue}" TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
+                    </DockPanel>
                 </StackPanel>
                 <!-- Un formato: el ojo. «Horizontal + Vertical»: uno por lienzo. -->
                 <ToggleButton Grid.Column="2" Style="{StaticResource IconoAlternar}" IsChecked="{Binding Visible}" Content="{Binding VisibleGlyph}"
@@ -503,7 +504,7 @@
                                 <ListBox x:Name="ListaFuentes" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}"
                                          ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource, Mode=TwoWay}" ItemTemplate="{StaticResource PlantillaFuente}"
                                          AllowDrop="True" PreviewMouseLeftButtonDown="ListaFuentes_PreviewMouseLeftButtonDown" PreviewMouseMove="ListaFuentes_PreviewMouseMove"
-                                         DragOver="ListaFuentes_DragOver" DragLeave="ListaFuentes_DragLeave" Drop="ListaFuentes_Drop"/>
+                                         DragOver="ListaFuentes_DragOver" DragLeave="ListaFuentes_DragLeave" Drop="ListaFuentes_Drop" MouseRightButtonUp="ListaFuentes_MouseRightButtonUp"/>
                                 <!-- Arrastrando una fuente: dónde va a caer -->
                                 <Border x:Name="RayaSoltar" Height="3" CornerRadius="1.5" Background="{StaticResource B.AcentoClaro}" VerticalAlignment="Top"
                                         IsHitTestVisible="False" Visibility="Collapsed"/>
@@ -601,6 +602,25 @@
                                         Content="{DynamicResource s.juego.aviso.boton}" Click="CambiarAVentana_Click"
                                         Visibility="{Binding GameHookCanReplace, Converter={StaticResource BoolVis}}"/>
                                 <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAvisoJuego_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- La mezcla de Sonar o Wave Link y el micrófono aparte: la voz puede salir dos veces -->
+                    <Border x:Name="AvisoVozDoble" CornerRadius="12" Background="{StaticResource B.AvisoSuave}" BorderBrush="#55F7B23B" BorderThickness="1"
+                            Padding="14,10" Margin="0,0,0,12" Visibility="{Binding VoiceTwiceVisible, Converter={StaticResource BoolVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE720;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Aviso}" Margin="0,0,10,0"/>
+                            <TextBlock Grid.Column="1" Text="{Binding VoiceTwiceText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BotonSilenciarMic" Style="{StaticResource BotonSecundario}" Padding="10,4" FontSize="12" Margin="8,0,4,0"
+                                        Content="{Binding VoiceTwiceButton}" Click="SilenciarMic_Click"/>
+                                <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAvisoVoz_Click"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -939,7 +959,23 @@
                                         <c:ColorPanel x:Name="ContenidoColor"/>
                                     </Popup>
                                     <!-- Cámara o capturadora: ajustes de captura -->
-                                    <Button x:Name="BotonCaptura" Style="{StaticResource BotonIcono}" Content="&#xE713;" Click="Captura_Click" ToolTip="{DynamicResource s.camara.ajustes}" Margin="2,0,0,0"/>
+                                    <Button x:Name="BotonCaptura" Click="Captura_Click" Margin="2,0,0,0" Height="30" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{DynamicResource s.camara.ajustes}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="9,0">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE713;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.AcentoClaro}" Margin="0,0,7,0"/>
+                                                        <TextBlock Text="{DynamicResource s.captura.boton}" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource B.Texto}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource B.Hover}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE9D9;" Style="{StaticResource T.Icono}" FontSize="12" Foreground="{StaticResource B.Texto3}" Margin="0,0,6,0"/>

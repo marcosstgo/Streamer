@@ -112,10 +112,9 @@ public partial class CameraSettingsPanel : UserControl
             TextoModos.Text = _unverifiedSaved
                 ? L.F("s.camara.sinverificar", res!.Replace("x", " × "), (Cuadros.SelectedItem as Option)?.Value ?? "30")
                 : _modes.Count == 0 ? (deviceName == null ? "" : L.T("s.camara.sinmodos")) : L.F("s.camara.modos", _modes.Count);
-            AvisoHdr.Visibility = _modes.Any(m => m.HasP010) ? Visibility.Visible : Visibility.Collapsed;
-            RefreshSuggestion();
         }
         finally { _loading = false; }
+        RefreshNotices();
     }
 
     static void Select(ComboBox box, IReadOnlyDictionary<string, string>? current, string key)
@@ -146,14 +145,48 @@ public partial class CameraSettingsPanel : UserControl
         if (_loading) return;
         double cur = double.TryParse((Cuadros.SelectedItem as Option)?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : 30;
         FillFps(cur);
+        RefreshNotices();
     }
 
-    void Mantener_Changed(object sender, RoutedEventArgs e) => RefreshSuggestion();
+    void Algo_Changed(object sender, RoutedEventArgs e) { if (!_loading) RefreshNotices(); }
 
-    void RefreshSuggestion() =>
-        Sugerencia.Visibility = CaptureDevices.LooksLikeCaptureCard(_deviceName) && MantenerActiva.IsChecked != true ? Visibility.Visible : Visibility.Collapsed;
+    CameraSharing.InUse? _inUse;
+    bool _joining;
 
-    void Sugerencia_Click(object sender, RoutedEventArgs e) => MantenerActiva.IsChecked = true;
+    /// <summary>La cámara ya sale en otras escenas (null = no). <paramref name="joining"/>: esta fuente todavía no la compartía.</summary>
+    public void SetInUse(CameraSharing.InUse? used, bool joining)
+    {
+        _inUse = used;
+        _joining = joining;
+        AvisoCompartida.Visibility = Visibility.Collapsed; // lo decide lo que se lea del aparato
+    }
+
+    /// <summary>¿Se ve el aviso de que esto cambia la cámara en todas las escenas?</summary>
+    public bool WarnsOthers => AvisoCompartida.Visibility == Visibility.Visible;
+
+    void RefreshNotices()
+    {
+        string format = (Formato.SelectedItem as Option)?.Value ?? "";
+        AvisoHdr.Visibility = _modes.Any(m => m.HasP010) && format == "" ? Visibility.Visible : Visibility.Collapsed;
+        bool warn = _inUse != null && CameraSharing.ChangesOthers(_inUse, Collect(), _joining);
+        AvisoCompartida.Visibility = warn ? Visibility.Visible : Visibility.Collapsed;
+        if (!warn) return;
+        string res = _inUse!.Settings.GetValueOrDefault(CameraKeys.Resolution, "");
+        string now = res == "" ? L.T("s.camara.automatico") : L.F("s.camara.modo", res.Replace("x", "\u00A0×\u00A0"), _inUse.Settings.GetValueOrDefault(CameraKeys.Fps, "30"));
+        TextoCompartida.Text = _inUse.Scenes == 1 ? L.F("s.camara.compartida.una", now) : L.F("s.camara.compartida", _inUse.Scenes, now);
+    }
+
+    /// <summary>«Dejarla como estaba»: lo que tienen las otras escenas.</summary>
+    void ComoEstaba_Click(object sender, RoutedEventArgs e) => RestoreShared();
+
+    public void RestoreShared()
+    {
+        if (_inUse == null) return;
+        var back = new Dictionary<string, string>(_inUse.Settings);
+        back.Remove(CameraKeys.KeepActive);
+        if (MantenerActiva.IsChecked == true) back[CameraKeys.KeepActive] = "true";
+        SetModes(_modes, back, 30, _deviceName);
+    }
 
     /// <summary>Modo «Consola / capturadora»: mantener activa y el audio del HDMI ya puestos.</summary>
     public void PresetConsole()

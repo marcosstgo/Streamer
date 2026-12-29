@@ -195,10 +195,33 @@ public sealed class AudioChannelVM : ObservableObject
             _changed();
         }
     }
-    /// <summary>El aparato, debajo del nombre («SteelSeries Sonar - Stream»); "" si el nombre ya lo dice o es el predeterminado.</summary>
-    public string DeviceLine =>
-        Config.Kind is SourceKind.AudioOutput or SourceKind.AudioInput && AudioNames.Short(Config.Settings.GetValueOrDefault("label"), Config.Settings.GetValueOrDefault("device_id")) is { Length: > 0 } d
-        && !Config.Name.Contains(d, StringComparison.OrdinalIgnoreCase) ? d : "";
+    /// <summary>
+    /// El aparato, debajo del nombre («SteelSeries Sonar - Stream»); "" si el nombre ya lo dice. Con el predeterminado de
+    /// Windows, el que OBS abrió de verdad.
+    /// </summary>
+    public string DeviceLine
+    {
+        get
+        {
+            if (Config.Kind is not (SourceKind.AudioOutput or SourceKind.AudioInput)) return "";
+            string fixedOne = AudioNames.Short(Config.Settings.GetValueOrDefault("label"), Config.Settings.GetValueOrDefault("device_id"));
+            string d = fixedOne.Length > 0 ? fixedOne : AudioNames.Short(_openedDevice);
+            return Config.Name.Contains(d, StringComparison.OrdinalIgnoreCase) ? "" : d;
+        }
+    }
+    bool FollowsWindows => Config.Settings.GetValueOrDefault("device_id") is null or "" or "default";
+
+    string? _openedDevice;
+    /// <summary>El nombre completo del aparato que OBS abrió (lo dice su registro).</summary>
+    public string? OpenedDevice
+    {
+        get => _openedDevice;
+        set
+        {
+            if (!Set(ref _openedDevice, value)) return;
+            Raise(nameof(DeviceLine)); Raise(nameof(HasDeviceLine)); Raise(nameof(DeviceText));
+        }
+    }
     public bool HasDeviceLine => DeviceLine.Length > 0;
     /// <summary>Audio global (escritorio/micrófono) o de una fuente de la escena (video).</summary>
     public bool IsGlobal { get; }
@@ -310,7 +333,9 @@ public sealed class AudioChannelVM : ObservableObject
 
     public string Name => Config.Name;
     /// <summary>Nombre completo del dispositivo (p. ej. «SteelSeries Sonar - Microphone»), para distinguir los virtuales.</summary>
-    public string DeviceText => Config.Settings.TryGetValue("label", out var l) && l != "" && l != Config.Name ? $"{Config.Name} — {l}" : Config.Name;
+    public string DeviceText =>
+        FollowsWindows && !string.IsNullOrEmpty(_openedDevice) ? $"{Config.Name} — {L.F("s.mezcla.deWindows", _openedDevice)}"
+        : Config.Settings.TryGetValue("label", out var l) && l != "" && l != Config.Name ? $"{Config.Name} — {l}" : Config.Name;
 
     /// <summary>Por si algún control muestra el objeto directo: que salga el nombre, no la clase.</summary>
     public override string ToString() => DeviceText;

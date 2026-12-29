@@ -273,4 +273,31 @@ public class AudioMixTests
         var one = Enumerable.Repeat(-100.0, 197).Concat(new[] { -20.0, -20.0, -20.0 }).ToList();
         Assert.Null(DuckingConfig.Calibrate(one));
     }
+
+    static SourceConfig Aud(string name, SourceKind kind = SourceKind.AudioInput, bool muted = false) => new() { Kind = kind, Name = name, Muted = muted };
+
+    [Theory]
+    [InlineData("SteelSeries Sonar - Stream", true)]
+    [InlineData("Wave Link Stream (Elgato Wave:3)", true)]
+    [InlineData("SteelSeries Sonar - Microphone", false)]
+    [InlineData("Wave Link MicrophoneFX", false)]
+    [InlineData("Speakers (Streamer X Main)", false)] // «Stream» solo no basta
+    public void La_mezcla_completa_se_conoce_por_el_nombre(string device, bool mix)
+    {
+        var c = Aud("Audio", SourceKind.AudioOutput);
+        c.Settings["label"] = device;
+        Assert.Equal(mix, AudioDefaults.IsFullMix(c));
+    }
+
+    [Fact]
+    public void Voz_doble_con_la_mezcla_y_un_microfono_aparte()
+    {
+        var mic = Aud("Micrófono"); var mix = Aud("SteelSeries Sonar - Stream", SourceKind.AudioOutput); var pc = Aud("Escritorio", SourceKind.AudioOutput);
+        Assert.Equal((mix, mic), AudioDefaults.VoiceTwice(new[] { pc, mic, mix }, mix));
+        Assert.Equal((mix, mic), AudioDefaults.VoiceTwice(new[] { pc, mix, mic }, mic)); // al revés también
+        Assert.Null(AudioDefaults.VoiceTwice(new[] { pc, mix }, mix));
+        Assert.Null(AudioDefaults.VoiceTwice(new[] { mix, mic, pc }, pc));
+        mic.Muted = true;
+        Assert.Null(AudioDefaults.VoiceTwice(new[] { mic, mix }, mix));
+    }
 }

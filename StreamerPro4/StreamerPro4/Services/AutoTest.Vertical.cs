@@ -139,6 +139,7 @@ public sealed partial class AutoTest
         if (!_o.SourcesOnly) await CheckReplay();
         if (_o.ReplayOnly) return;
         await CheckSourceCanvases();
+        await CheckDevicesClear();
         if (_o.SourcesOnly) return;
         await CheckSceneOrder();
         await CheckOverlays();
