@@ -125,7 +125,9 @@ public partial class MainWindow : Window
         };
         // Minimizada no se ve: que libobs no dibuje la vista previa.
         StateChanged += (_, _) => _vm.SetMinimized(WindowState == WindowState.Minimized);
-        CompositionTarget.Rendering += OnFrame;
+        // Tampoco se animan los medidores: con la ventana minimizada (jugando) no se dibujan en cada cuadro del monitor.
+        StateChanged += (_, _) => SetFrameLoop(WindowState != WindowState.Minimized && !_closing);
+        SetFrameLoop(true);
         Closing += OnClosing;
     }
 
@@ -166,6 +168,20 @@ public partial class MainWindow : Window
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
         fade.Completed += (_, _) => { PantallaInicio.Visibility = Visibility.Collapsed; SpinAurora(false); };
         PantallaInicio.BeginAnimation(OpacityProperty, fade);
+    }
+
+    /// <summary>Los medidores se están animando (autotest).</summary>
+    internal bool MetersMoving => _frameOn;
+    bool _frameOn;
+
+    /// <summary>Prende o apaga la animación de los medidores (una sola suscripción a la vez).</summary>
+    void SetFrameLoop(bool on)
+    {
+        if (on == _frameOn) return;
+        _frameOn = on;
+        if (!on) { CompositionTarget.Rendering -= OnFrame; return; }
+        _lastFrame = _frameClock.Elapsed.TotalSeconds; // al volver, el primer paso no cuenta el rato minimizada
+        CompositionTarget.Rendering += OnFrame;
     }
 
     void TryAttachPreview()
@@ -545,7 +561,7 @@ public partial class MainWindow : Window
         IsEnabled = false;
         SaveBounds();
         FlushPendingSaves();
-        CompositionTarget.Rendering -= OnFrame;
+        SetFrameLoop(false);
         _vm.StopStarting();
         if (_startup is { IsCompleted: false } startup)
         {

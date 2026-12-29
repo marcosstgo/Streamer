@@ -5,6 +5,9 @@
 ### Nuevo
 - **Fondos animados:** Aurora, Ondas, Partículas y Neón gamer, para poner detrás de la cámara o en una escena de espera. Escoges los colores y la velocidad, y los ves moverse antes de ponerlos. Los dibuja la tarjeta de video, sin bajar videos, y si no se ven no gastan nada.
 
+### Mejorado
+- Con la app minimizada los medidores de audio no se dibujan: queda más computadora para el juego. El audio sigue igual.
+
 ## [v4.0.0-beta.15] - 2026-12-29 (Streamer Pro 4, beta)
 
 ### Nuevo

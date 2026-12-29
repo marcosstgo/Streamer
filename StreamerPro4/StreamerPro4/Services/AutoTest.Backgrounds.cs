@@ -112,6 +112,11 @@ public sealed partial class AutoTest
             bg.Visible = true;
 
             if (Find(old.Id) is { } plain) plain.Visible = false; // que lo que se mida sea el fondo
+            // Minimizada: los medidores no se animan; al volver, sí.
+            _window.WindowState = System.Windows.WindowState.Minimized; await Task.Delay(300); bool hidden = _window.MetersMoving;
+            _window.WindowState = System.Windows.WindowState.Normal; await Task.Delay(300);
+            r["medidores"] = new { minimizada = hidden, de_vuelta = _window.MetersMoving };
+            if (hidden || !_window.MetersMoving) _failures.Add($"medidores: minimizada {hidden}, de vuelta {_window.MetersMoving}");
             // Horizontal y vertical a la vez: llena el 9:16 y se sigue dibujando una sola vez por cuadro.
             var keep = _vm.Format;
             _window.SelectFormat(OutputFormat.Both); await Task.Delay(1500);
