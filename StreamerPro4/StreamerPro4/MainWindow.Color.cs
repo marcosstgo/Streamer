@@ -74,7 +74,7 @@ public partial class MainWindow
         if (_vm.Engine == null) return null;
         var w = new BackgroundWindow(_vm.Engine, s?.Config, onAir: _vm.IsLive || _vm.RecordingOn) { Owner = this };
         w.Accepted += cfg => { if (s == null) _vm.AddSource(cfg, to: ChosenTarget); else _vm.UpdateBackground(s, cfg); };
-        if (!modal && _vm.Options.Aside) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = Left + 100; w.Top = 100; w.ShowActivated = false; }
+        if (!modal && _vm.Options is { AutoTest: true, Aside: true }) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = Left + 100; w.Top = 100; w.ShowActivated = false; }
         if (modal) w.ShowDialog(); else w.Show();
         return w;
     }

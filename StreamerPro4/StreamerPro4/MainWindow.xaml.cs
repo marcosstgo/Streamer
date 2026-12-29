@@ -170,8 +170,8 @@ public partial class MainWindow : Window
         PantallaInicio.BeginAnimation(OpacityProperty, fade);
     }
 
-    /// <summary>Los medidores se están animando (autotest).</summary>
-    internal bool MetersMoving => _frameOn;
+    /// <summary>Veces que se animaron los medidores (autotest).</summary>
+    internal int MeterFrames { get; private set; }
     bool _frameOn;
 
     /// <summary>Prende o apaga la animación de los medidores (una sola suscripción a la vez).</summary>
@@ -197,6 +197,7 @@ public partial class MainWindow : Window
         double dt = Math.Clamp(now - _lastFrame, 0, 0.1);
         _lastFrame = now;
         _vm.TickMeters(dt);
+        MeterFrames++;
     }
 
     void OnStudioChanged(object? sender, PropertyChangedEventArgs e)

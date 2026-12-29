@@ -39,10 +39,14 @@ public sealed partial class AutoTest
             double shown = (w.Painted - p0) / 2.0; r["pantalla_por_segundo"] = screen / 2.0;
             r["muestras_por_segundo"] = shown; r["muestras_ms"] = Math.Round(w.CostMs, 2);
             // Donde nada se ve (escritorio oculto, GitHub) Windows mismo pinta a unos 20 por segundo.
-            if (shown < Math.Min(screen / 2.0, 60) * 0.5) _failures.Add($"fondos: las muestras van a {shown:0} cuadros por segundo");
+            if (shown < 5 || shown < Math.Min(screen / 2.0, 60) * 0.5) _failures.Add($"fondos: las muestras van a {shown:0} cuadros por segundo");
             w.Fondos.Children.OfType<RadioButton>().First(b => (string)b.Tag == AnimatedBackgrounds.Waves).IsChecked = true;
             w.Paletas.Children.OfType<RadioButton>().First(b => (string)b.Tag == "oceano").IsChecked = true;
-            w.Velocidad.Value = 150;
+            // Quietas: dejan de pedirse; al mover la velocidad, siguen.
+            w.Velocidad.Value = 0; await Task.Delay(1200); p0 = w.Painted; await Task.Delay(500); int parked = w.Painted - p0;
+            w.Velocidad.Value = 150; await Task.Delay(500); int again = w.Painted - p0;
+            r["muestras_quietas"] = new { quietas = parked, de_vuelta = again };
+            if (parked != 0 || again < 3) _failures.Add($"fondos: muestras quietas {parked}, al moverlas {again}");
             await Task.Delay(500);
             Draw((System.Windows.FrameworkElement)w.Content, "95-ventana-fondos-oceano.png");
             if (_vm.Sources.Count != before) _failures.Add("fondos: la escena cambió antes de aceptar");
@@ -113,10 +117,14 @@ public sealed partial class AutoTest
 
             if (Find(old.Id) is { } plain) plain.Visible = false; // que lo que se mida sea el fondo
             // Minimizada: los medidores no se animan; al volver, sí.
-            _window.WindowState = System.Windows.WindowState.Minimized; await Task.Delay(300); bool hidden = _window.MetersMoving;
-            _window.WindowState = System.Windows.WindowState.Normal; await Task.Delay(300);
-            r["medidores"] = new { minimizada = hidden, de_vuelta = _window.MetersMoving };
-            if (hidden || !_window.MetersMoving) _failures.Add($"medidores: minimizada {hidden}, de vuelta {_window.MetersMoving}");
+            async Task<int> Meters(System.Windows.WindowState state)
+            {
+                _window.WindowState = state; await Task.Delay(300);
+                int from = _window.MeterFrames; await Task.Delay(700); return _window.MeterFrames - from;
+            }
+            int hidden = await Meters(System.Windows.WindowState.Minimized), back = await Meters(System.Windows.WindowState.Normal);
+            r["medidores"] = new { minimizada = hidden, de_vuelta = back };
+            if (hidden != 0 || back == 0) _failures.Add($"medidores: minimizada {hidden} veces, de vuelta {back}");
             // Horizontal y vertical a la vez: llena el 9:16 y se sigue dibujando una sola vez por cuadro.
             var keep = _vm.Format;
             _window.SelectFormat(OutputFormat.Both); await Task.Delay(1500);
