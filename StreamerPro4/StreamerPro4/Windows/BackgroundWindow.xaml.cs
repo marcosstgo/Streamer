@@ -37,14 +37,17 @@ public partial class BackgroundWindow : Window
     /// <summary>Hasta dónde puede bajar en una computadora apretada: 15 por segundo, o 5 si se está al aire.</summary>
     readonly double _slowest;
     double _next, _cost;
+    /// <summary>Tarjetitas que se quedaron con el cuadro anterior porque la pantalla las estaba copiando, y cuántas veces se pintó cada una.</summary>
+    readonly bool[] _stale;
+    readonly int[] _written;
     /// <summary>Quietas y ya pintadas: no se pide nada hasta que cambie algo.</summary>
     bool _idle;
     readonly int _pxW;
     bool _busy, _closed, _loading = true;
     Task _last = Task.CompletedTask;
 
-    /// <summary>Cuántas veces se pintaron las muestras (autotest).</summary>
-    public int Painted { get; private set; }
+    /// <summary>Cuántas veces se pintó la muestra que menos (autotest).</summary>
+    public int Painted => _written.Min();
     /// <summary>Lo que cuesta un cuadro de todas las muestras (pedirlo y pintarlo), en ms (promedio).</summary>
     public double CostMs => _cost;
 
@@ -74,6 +77,7 @@ public partial class BackgroundWindow : Window
             card.Checked += (_, _) => Change(kind: kind);
             Fondos.Children.Add(card);
         }
+        (_stale, _written) = (new bool[_cards.Count], new int[_cards.Count]);
         foreach (var p in AnimatedBackgrounds.Palettes) Paletas.Children.Add(PaletteButton(p));
         ColorRow("s.fondo.a", AnimatedBackgrounds.ColorA, "#FF5A1F", "#FF2D55", "#FFD23F", "#2FD39A", "#22D3EE", "#FF4FD8");
         ColorRow("s.fondo.b", AnimatedBackgrounds.ColorB, "#2458FF", "#6A2BFF", "#0E8F5C", "#B3123B", "#0E7490", "#4B5DFF");
@@ -114,12 +118,21 @@ public partial class BackgroundWindow : Window
         {
             var look = _look;
             var (got, ms, still) = await Task.Run(() => NextSheet(look));
-            _idle = still && ReferenceEquals(look, _look);
-            if (!got || _closed || _sheet is not { } s) return;
+            // Quietas: no se para hasta que todas tengan el último cuadro (las que falten se copian sin volver a pedirlo).
+            bool pending = still && _stale.Contains(true);
+            _idle = still && !pending && ReferenceEquals(look, _look);
+            if (!got && !pending || _closed || _sheet is not { } s) return;
             long t = Stopwatch.GetTimestamp();
-            for (int i = 0; i < _cards.Count; i++) _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4);
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                if (!got && !_stale[i]) continue;
+                // Si la pantalla todavía está copiando esa tarjetita, WritePixels se quedaría esperando (~0.2 s) y trancaría la interfaz: queda para el próximo cuadro.
+                if (_stale[i] = !_cards[i].TryLock(new Duration(TimeSpan.Zero))) continue;
+                try { _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4); _written[i]++; }
+                finally { _cards[i].Unlock(); }
+            }
+            if (!got) return;
             _cost += (ms + Ms(t) - _cost) * 0.1;
-            Painted++;
         }
         catch (Exception ex) { AppLog.Warn($"[fondo] las muestras no se pudieron dibujar: {ex.Message}"); CompositionTarget.Rendering -= Tick; }
         finally { _busy = false; }
