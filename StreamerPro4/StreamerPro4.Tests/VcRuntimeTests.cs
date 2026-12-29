@@ -19,11 +19,15 @@ public sealed class VcRuntimeTests : IDisposable
 
     static void Break(string dir, string file) => File.WriteAllBytes(Path.Combine(dir, file), new byte[4096]);
 
-    /// <summary>Conserva la versión que dice tener, pero ya no abre (como un archivo a medio dañar).</summary>
+    /// <summary>Conserva la versión pero ya no abre: dice ser de otro procesador (0xAA64, ARM64).</summary>
     static void BreakHeader(string dir, string file)
     {
-        using var f = File.Open(Path.Combine(dir, file), FileMode.Open);
-        f.Position = 0; f.Write(new byte[64]);
+        string path = Path.Combine(dir, file);
+        byte[] b = File.ReadAllBytes(path);
+        int machine = BitConverter.ToInt32(b, 0x3C) + 4;
+        b[machine] = 0x64; b[machine + 1] = 0xAA;
+        File.WriteAllBytes(path, b);
+        Assert.NotNull(VcRuntime.SetVersion(dir)); // si no, ni se intenta abrir y esto no prueba nada
     }
 
     [Theory]
