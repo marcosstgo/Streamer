@@ -137,7 +137,16 @@ public sealed partial class AutoTest
             await Task.Delay(500);
             Expect(_window.BotonQuitarRecorte.IsVisible, "no sale «Quitar recorte»");
             Draw((FrameworkElement)((Border)_window.PanelEstilo.Child).Child, "r-panel.png");
-            Draw(_window.PaletasAurora, "r-paletas.png");
+            // Los colores de la aurora, desde el menú: el botón nuevo se guarda en la fuente.
+            var plain = (src.Config.Style ?? new SourceStyle()).Clone(); var aurora = plain.Clone(); aurora.Border = true; aurora.BorderAnim = BorderAnims.Aurora;
+            _window.BotonEstilo.IsChecked = false; _vm.SetStyle(src, aurora); await Task.Delay(300);
+            _window.BotonEstilo.IsChecked = true; await Task.Delay(500);
+            _window.PaletasAurora.Children.OfType<RadioButton>().First(b => (string)b.Tag == AuroraPalettes.StreamerPro).IsChecked = true;
+            await Task.Delay(300);
+            Expect(src.Config.Style?.AuroraColors == AuroraPalettes.StreamerPro, "el botón «Streamer Pro» no cambió los colores de la aurora");
+            Draw((FrameworkElement)_window.FilaAurora, "r-paletas.png");
+            _window.BotonEstilo.IsChecked = false; _vm.SetStyle(src, plain); await Task.Delay(300);
+            _window.BotonEstilo.IsChecked = true; await Task.Delay(500);
             Click(_window.BotonQuitarRecorte);
             Expect(src.Config.Style is not { IsFramed: true } && _vm.ItemCrop(src) == default, "«Quitar recorte» no lo quitó");
             await Look("sin_recorte", new LayoutRect(0, 0, SW, SH));
