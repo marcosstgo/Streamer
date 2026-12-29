@@ -14,6 +14,7 @@ public partial class StudioViewModel
     }
 
     AudioChannelVM? _voiceMix, _voiceMic;
+    AudioChannelVM[] _voiceWatched = Array.Empty<AudioChannelVM>(); // los del mezclador, mientras el aviso esté pendiente
 
     /// <summary>
     /// «Tu voz puede salir dos veces»: hay una mezcla completa (Sonar, Wave Link) y un micrófono aparte. Sale solo al
@@ -31,8 +32,9 @@ public partial class StudioViewModel
 
     void SetVoiceNotice(AudioChannelVM? mix, AudioChannelVM? mic)
     {
-        foreach (var old in new[] { _voiceMix, _voiceMic }) if (old != null) old.PropertyChanged -= VoiceChannelChanged;
-        foreach (var now in new[] { mix, mic }) if (now != null) now.PropertyChanged += VoiceChannelChanged;
+        foreach (var old in _voiceWatched) old.PropertyChanged -= VoiceChannelChanged;
+        _voiceWatched = mic == null ? Array.Empty<AudioChannelVM>() : _channels.Values.ToArray();
+        foreach (var now in _voiceWatched) now.PropertyChanged += VoiceChannelChanged;
         (_voiceMix, _voiceMic) = (mix, mic);
         Raise(nameof(VoiceTwiceVisible)); Raise(nameof(VoiceTwiceText)); Raise(nameof(VoiceTwiceButton));
     }
@@ -44,7 +46,12 @@ public partial class StudioViewModel
     void VoiceChannelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(AudioChannelVM.Muted)) return;
-        if (sender == _voiceMic && _voiceMic is { Muted: true } && _voiceMix is { Muted: false } mix) CheckVoiceTwice(mix.Config);
+        if (!VoiceTwiceVisible) // ¿queda otra pareja abierta?
+            foreach (var mix in Collection.Audio.Where(AudioDefaults.IsFullMix).ToList())
+            {
+                CheckVoiceTwice(mix);
+                if (VoiceTwiceVisible) break;
+            }
         Raise(nameof(VoiceTwiceVisible));
     }
 

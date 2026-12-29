@@ -119,7 +119,8 @@ public sealed partial class AutoTest
             foreach (var q in quiet) q.Muted = false;
             var own = new SourceConfig { Kind = SourceKind.AudioInput, Name = "Micrófono de prueba", Settings = { ["device_id"] = "prueba", ["label"] = "Prueba" } };
             var mix = new SourceConfig { Kind = SourceKind.AudioOutput, Name = "SteelSeries Sonar - Stream", Settings = { ["device_id"] = "prueba", ["label"] = "SteelSeries Sonar - Stream" } };
-            foreach (var c in new[] { own, mix }) { added.Add(c); _vm.AddSource(c); }
+            var own2 = new SourceConfig { Kind = SourceKind.AudioInput, Name = "Micrófono de prueba 2", Settings = { ["device_id"] = "prueba2", ["label"] = "Prueba 2" } };
+            foreach (var c in new[] { own, own2, mix }) { added.Add(c); _vm.AddSource(c); }
             await Task.Delay(500);
             var mics = _vm.Mixer.Where(m => m.IsMic && !m.Muted).ToList();
             r["voz_doble"] = _vm.VoiceTwiceText;
@@ -133,13 +134,22 @@ public sealed partial class AutoTest
             }
             r["microfonos_abiertos"] = mics.Count;
             // Desde el mezclador: abierto otra vez, el aviso regresa; con la X ya no
+            foreach (var m in mics) // cualquiera de ellos, no solo el último que se silenció
+            {
+                m.Muted = false;
+                Expect(_vm.VoiceTwiceVisible, $"abierto «{m.Name}», el aviso no regresó");
+                m.Muted = true;
+                Expect(!_vm.VoiceTwiceVisible, $"silenciado «{m.Name}», el aviso se quedó");
+            }
             foreach (var m in mics) m.Muted = false;
             Expect(_vm.VoiceTwiceVisible, "abierto otra vez, el aviso no regresó");
             var mixCh = _vm.Mixer.First(m => m.Config == mix);
             mixCh.Muted = true;
             Expect(!_vm.VoiceTwiceVisible, "con la mezcla en silencio, el aviso se quedó");
+            mics[0].Muted = true; // con la mezcla callada se cambia de micrófono
             mixCh.Muted = false;
-            Expect(_vm.VoiceTwiceVisible, "abierta la mezcla, el aviso no regresó");
+            Expect(mics.Count >= 2 && _vm.VoiceTwiceVisible, "abierta la mezcla con otro micrófono, el aviso no regresó");
+            mics[0].Muted = false;
             _vm.CloseVoiceNotice();
             foreach (var m in mics) { m.Muted = true; m.Muted = false; }
             Expect(!_vm.VoiceTwiceVisible, "cerrado con la X, volvió a salir");
