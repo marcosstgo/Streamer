@@ -287,7 +287,10 @@ public static class ZoomMath
         bool vertical = side is LayoutMath.SideTop or LayoutMath.SideBottom;
         double k = vertical ? rect.H / win.H : rect.W / win.W; // píxeles del lienzo por píxel de la fuente
         double size = vertical ? sh : sw, other = vertical ? win.W / sw : win.H / sh;
-        double least = other * Max >= 1 - 1e-6 ? 0 : size / Max * k;
+        double px = other * Max >= 1 - 1e-6 ? 0 : size / Max;
+        // Ni una raya: más fina que MinView (o MaxView) no se guarda y el recorte se perdería.
+        px = Math.Max(px, Math.Max(2, (vertical ? win.W / SourceStyle.MaxView : win.H * SourceStyle.MinView) * 1.02));
+        double least = Math.Min(px * k, vertical ? rect.H : rect.W);
         return side switch
         {
             LayoutMath.SideLeft => (rect.X - win.X * k, rect.Right - least),

@@ -50,18 +50,22 @@ public sealed partial class AutoTest
             var shot = CanvasShot.Grab(_vm.Engine!) ?? throw new InvalidOperationException("no se pudo leer el lienzo");
             shot.Save(Path.Combine(_o.OutDir, $"r-{name}.png"));
             var v = _vm.VisibleRect(src);
-            double worst = 0;
+            double worst = 0; int seen = 0;
             foreach (double u in new[] { 0.06, 0.5, 0.94 })
                 foreach (double w in new[] { 0.06, 0.5, 0.94 })
                 {
                     if (inset && u != 0.5 && w != 0.5) continue; // las esquinas redondas no se ven
                     double x = v.X + v.W * u, y = v.Y + v.H * w;
                     if (x < 1 || y < 1 || x > cw - 2 || y > ch - 2) continue;
-                    var c = shot.At(x, y);
+                    var c = shot.At(x, y); seen++;
                     worst = Math.Max(worst, Math.Max(Math.Abs(c.R / 255.0 - (win.X + win.W * u) / SW), Math.Abs(c.G / 255.0 - (win.Y + win.H * w) / SH)));
                 }
-            var out1 = shot.At(Math.Min(cw - 2, v.Right + 6), v.CenterY); // justo afuera no hay imagen
-            r[name] = new { visto = $"{v.X:0},{v.Y:0} {v.W:0}x{v.H:0}", ventana = $"{win.X:0},{win.Y:0} {win.W:0}x{win.H:0}", error = Math.Round(worst, 4), afuera = Rgb(out1), recorte = _vm.ItemCrop(src).ToString(), filtro = _vm.HasStyleFilter(cfg.Id) };
+            Expect(seen >= 4, $"{name}: casi nada de la fuente quedó en el lienzo ({seen} puntos)");
+            // Justo afuera, por los cuatro lados, no hay imagen (el mapa siempre lleva azul 128; el fondo es negro).
+            var outside = new[] { (v.Right + 6, v.CenterY), (v.X - 6, v.CenterY), (v.CenterX, v.Y - 6), (v.CenterX, v.Bottom + 6) }
+                .Where(p => p.Item1 > 0 && p.Item1 < cw - 1 && p.Item2 > 0 && p.Item2 < ch - 1).Select(p => shot.At(p.Item1, p.Item2)).ToList();
+            Expect(outside.All(c => c.B < 20), $"{name}: hay imagen fuera del recorte");
+            r[name] = new { visto = $"{v.X:0},{v.Y:0} {v.W:0}x{v.H:0}", ventana = $"{win.X:0},{win.Y:0} {win.W:0}x{win.H:0}", error = Math.Round(worst, 4), afuera = string.Join(" ", outside.Select(Rgb)), recorte = _vm.ItemCrop(src).ToString(), filtro = _vm.HasStyleFilter(cfg.Id) };
             Expect(worst < 0.02, $"{name}: la imagen no sale de donde debe (se va {worst:P1})");
         }
         LayoutRect Win() => _vm.GetZoomFrame(src, CanvasKind.Horizontal).Window;
@@ -198,6 +202,41 @@ public sealed partial class AutoTest
             vq = _vm.VerticalVisibleRect(src);
             Expect(Math.Abs(vq.W / vq.H - 16.0 / 9) < 0.01, "vertical: «Quitar recorte» no volvió la imagen entera");
             _vm.ActiveCanvas = CanvasKind.Horizontal;
+
+            // ---- Vertical: sin acercar, si cabe, la imagen no se mueve al quitar el recorte
+            _vm.ActiveCanvas = CanvasKind.Vertical;
+            _vm.SetActiveStyle(src, SourceStyle.Preset(SourceStyle.PresetRounded), true);
+            _vm.SetVerticalRect(src, new LayoutRect(200, 800, 640, 360), true);
+            var small = _vm.VerticalVisibleRect(src);
+            var side = SourceStyle.Preset(SourceStyle.PresetRounded); side.ViewAspect = 1; side.FocusX = 0.35;
+            _vm.SetActiveStyle(src, side, true);
+            var bf = _vm.GetZoomFrame(src, CanvasKind.Vertical).Window;
+            var shown = _vm.VerticalVisibleRect(src);
+            _vm.Uncrop(src);
+            var af = _vm.VerticalVisibleRect(src);
+            double sc = shown.W / bf.W;
+            Expect(Math.Abs(af.W - SW * sc) < 1.5 && Math.Abs(af.X - (shown.X - bf.X * sc)) < 1.5, $"vertical: «Quitar recorte» movió la imagen ({af.X:0} {af.W:0}, era {small.X:0} {small.W:0})");
+            _vm.ActiveCanvas = CanvasKind.Horizontal;
+
+            // ---- Recortar a lo ancho y a lo alto por igual también se puede quitar; y hasta el tope no se pierde
+            _vm.SetStyle(src, SourceStyle.Preset(SourceStyle.PresetClean));
+            var home = new LayoutRect(cw * 0.2, ch * 0.2, cw * 0.5, ch * 0.5);
+            _vm.SetVisibleRect(src, home, false, true);
+            _vm.BeginSide(src, LayoutMath.SideRight);
+            _vm.SetSideRect(src, home with { W = home.W / 2 }, true);
+            _vm.BeginSide(src, LayoutMath.SideBottom);
+            _vm.SetSideRect(src, home with { W = home.W / 2, H = home.H / 2 }, true);
+            Expect(_vm.CanUncrop(src), "recortada por igual a lo ancho y a lo alto, no deja quitar el recorte");
+            await Look("por_igual", new LayoutRect(0, 0, SW / 2, SH / 2));
+            r["ms_por_cuadro_recortada"] = await FrameMedianMs();
+            _vm.Uncrop(src);
+            Expect(Same(_vm.VisibleRect(src), home, 1.5), "«Quitar recorte» no volvió a su sitio");
+            await Look("de_vuelta", new LayoutRect(0, 0, SW, SH));
+            r["ms_por_cuadro_entera"] = await FrameMedianMs();
+            var lim = _vm.BeginSide(src, LayoutMath.SideRight);
+            _vm.SetSideRect(src, home with { W = lim.Min - home.X }, true);
+            Expect(src.Config.Style!.ViewAspect > 0, "al recortar hasta el tope se perdió el recorte");
+            _vm.Uncrop(src);
 
             // ---- Lo guardado vuelve igual
             Click(_window.EstiloCuadrado);

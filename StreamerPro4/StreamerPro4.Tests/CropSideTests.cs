@@ -77,6 +77,23 @@ public class CropSideTests
         Near(160, limits.Min); Near(480, limits.Max);
     }
 
+    [Theory]
+    [InlineData(LayoutMath.SideLeft)] [InlineData(LayoutMath.SideRight)] [InlineData(LayoutMath.SideTop)] [InlineData(LayoutMath.SideBottom)]
+    public void Cropping_all_the_way_in_is_still_a_crop_that_can_be_saved(int side)
+    {
+        var (min, max) = ZoomMath.SideLimits(1920, 1080, Full, Rect, side);
+        var to = side switch
+        {
+            LayoutMath.SideLeft => Rect with { X = max, W = Rect.Right - max },
+            LayoutMath.SideTop => Rect with { Y = max, H = Rect.Bottom - max },
+            LayoutMath.SideRight => Rect with { W = min - Rect.X },
+            _ => Rect with { H = min - Rect.Y },
+        };
+        Assert.True(to.W > 0 && to.H > 0);
+        double a = ZoomMath.FromWindow(1920, 1080, ZoomMath.CropTo(1920, 1080, Full, Rect, to)).Aspect;
+        Assert.True(new SourceStyle { ViewAspect = a }.Normalize().ViewAspect > 0, $"se perdió: {a}");
+    }
+
     [Fact]
     public void Square_is_one_click_and_the_crop_survives_the_other_styles()
     {

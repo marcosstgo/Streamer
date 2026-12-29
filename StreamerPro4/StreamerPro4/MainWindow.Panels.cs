@@ -11,8 +11,10 @@ namespace StreamerPro4;
 public partial class MainWindow
 {
     const double PanelGap = 6;
-    /// <summary>Dónde quedó el menú abierto (píxeles de pantalla): si crece no brinca al otro lado, solo sube lo necesario.</summary>
+    /// <summary>Dónde quedó el menú abierto (píxeles de pantalla): si crece se queda ahí, salvo que fuera a tapar la fuente.</summary>
     Point? _panelAt;
+    /// <summary>No había sitio libre: ya tapa algo, así que al crecer no se pone a buscar otro.</summary>
+    bool _panelCrowded;
 
     void InitPanelPlacement()
     {
@@ -35,8 +37,13 @@ public partial class MainWindow
             var o = b.PointToScreen(new Point(0, 0));
             var area = ScreenAreas.WorkAreaAt((int)o.X, (int)o.Y);
             var from = _panelAt ?? new Point(o.X, o.Y + below.Y);
-            var (x, y) = PanelPlacement.Choose(new LayoutRect(from.X, from.Y, popup.Width, popup.Height), _panelAt == null ? SelectedOnScreen() : null, area);
-            if (p.IsOpen) _panelAt = new Point(x, y);
+            var keep = _panelAt != null && _panelCrowded ? null : SelectedOnScreen();
+            var (x, y) = PanelPlacement.Choose(new LayoutRect(from.X, from.Y, popup.Width, popup.Height), keep, area);
+            if (p.IsOpen)
+            {
+                if (keep is { } k) _panelCrowded = PanelPlacement.Overlap(new LayoutRect(x, y, popup.Width, popup.Height), k) > 0;
+                _panelAt = new Point(x, y);
+            }
             return new Point(x - o.X, y - o.Y);
         }
         catch (Exception ex) { AppLog.Warn("Abrir el menú a un lado: " + ex.Message); return below; }

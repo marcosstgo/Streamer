@@ -349,8 +349,11 @@ public sealed partial class StudioViewModel
         s.Config.Style = st.Normalize();
     }
 
-    /// <summary>¿Hay un recorte de los lados que quitar en el lienzo activo?</summary>
-    public bool CanUncrop(SourceVM s) => ActiveStyle(s) is { IsCircle: false, ViewAspect: > 0 } && !(VerticalActive && Fills(s));
+    /// <summary>
+    /// ¿Se está viendo menos que la imagen entera en el lienzo activo? Recortar a lo ancho y a lo alto por igual queda guardado
+    /// solo como acercamiento, así que también cuenta.
+    /// </summary>
+    public bool CanUncrop(SourceVM s) => ActiveStyle(s) is { IsCircle: false, IsFramed: true } && !(VerticalActive && Fills(s));
 
     /// <summary>«Quitar recorte»: vuelve la imagen entera; lo que ya se veía se queda en su sitio y de su tamaño.</summary>
     public void Uncrop(SourceVM s)
@@ -361,7 +364,11 @@ public sealed partial class StudioViewModel
         {
             var st = ActiveStyle(s)!.Clone();
             (st.ViewAspect, st.Zoom, st.FocusX, st.FocusY) = (0, 1, 0.5, 0.5);
+            var all = f.Valid ? ZoomMath.Whole(f.SourceW, f.SourceH, f.Window, VerticalVisibleRect(s)) : default;
             SetActiveStyle(s, st, final: true);
+            // En el vertical, donde estaba solo si cabe; si no, entera dentro del mismo cuadro.
+            if (VerticalActive && all.W > 0 && all.X > -1 && all.Y > -1 && all.Right < VerticalMath.Width + 1 && all.Bottom < VerticalMath.Height + 1)
+                SetVerticalRect(s, all, final: true);
             return;
         }
         var whole = ZoomMath.Whole(f.SourceW, f.SourceH, f.Window, VisibleRect(s));
