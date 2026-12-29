@@ -24,6 +24,8 @@ Dos pasadas por cada cambio: una de **errores** y otra **solo de rendimiento**. 
 - cuánto pesa de verdad (despreciable, medible o notable) y **cada cuánto corre**: por cuadro, por segundo o una vez;
 - si le pega más a una PC modesta, o a una marca de tarjeta en particular.
 
+Claude lanza las dos pasadas a los tres con `python tools/revisar.py` y comprueba cada hallazgo en el código antes de arreglarlo.
+
 Si no hay nada importante, basta con «OK». No se complica el código para ahorrar algo que nadie puede medir.
 
 ### Antes de decir que algo está listo

@@ -32,7 +32,12 @@ public partial class MainWindow
         _scenePressed = SceneAt(e.OriginalSource, ListaEscenas);
         if (_scenePressed == null) return;
         _sceneDragFrom = e.GetPosition(ListaEscenas);
-        e.Handled = true; // que la lista no la escoja todavía (el doble clic para renombrar llega igual)
+        e.Handled = true; // que la lista no la escoja todavía
+        // Atendido aquí, WPF ya no manda MouseDoubleClick: el doble clic para renombrar se mira a mano. Solo si los dos
+        // cayeron en la misma escena (el primero la escogió), no en la de al lado.
+        if (e.ClickCount != 2 || _scenePressed != _vm.SelectedScene) return;
+        _scenePressed = null; // la ventana de renombrar se queda con el «soltar»
+        EscenaRenombrar_Click(sender, e);
     }
 
     void ListaEscenas_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -42,16 +47,6 @@ public partial class MainWindow
         if (pressed == null || SceneAt(e.OriginalSource, ListaEscenas) != pressed) return;
         _vm.SelectedScene = pressed;
         (ListaEscenas.ItemContainerGenerator.ContainerFromItem(pressed) as ListBoxItem)?.Focus(); // las flechas del teclado siguen desde aquí
-    }
-
-    /// <summary>Doble clic para renombrar: solo si los dos cayeron en la escena escogida (no en la de al lado ni en lo vacío).</summary>
-    internal bool RenamesAt(object source) => SceneAt(source, ListaEscenas) is { } s && s == _vm.SelectedScene;
-
-    void ListaEscenas_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (!RenamesAt(e.OriginalSource)) return;
-        _scenePressed = null; // la ventana de renombrar se queda con el «soltar»
-        EscenaRenombrar_Click(sender, e);
     }
 
     void ListaEscenas_PreviewMouseMove(object sender, MouseEventArgs e)

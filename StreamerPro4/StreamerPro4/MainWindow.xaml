@@ -408,7 +408,7 @@
                             <Grid>
                                 <ListBox x:Name="ListaEscenas" Style="{StaticResource ListaLimpia}" ItemContainerStyle="{StaticResource ElementoLista}"
                                          ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene, Mode=TwoWay}" ItemTemplate="{StaticResource PlantillaEscena}"
-                                         MouseDoubleClick="ListaEscenas_MouseDoubleClick" AllowDrop="True"
+                                         AllowDrop="True"
                                          PreviewMouseLeftButtonDown="ListaEscenas_PreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="ListaEscenas_PreviewMouseLeftButtonUp"
                                          PreviewMouseMove="ListaEscenas_PreviewMouseMove"
                                          DragOver="ListaEscenas_DragOver" DragLeave="ListaEscenas_DragLeave" Drop="ListaEscenas_Drop"/>

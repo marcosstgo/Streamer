@@ -655,6 +655,7 @@ jobs:
             Write-Host "$($c.n): código $($p.ExitCode); $($j.fallas -join '; ')"
             Select-String "$out\sp4.log" -Pattern 'Visual C' | ForEach-Object { Write-Host "  $($_.Line)" }
             if ($p.ExitCode -ne 0 -or -not $j -or $j.fallas.Count) { $mal += "$($c.n): código $($p.ExitCode) $($j.fallas -join '; ')" }
+            if ($c.n -eq 'nuestro' -and (-not $j.orden_escenas -or $j.aviso_visual_c)) { $mal += 'nuestro: el motor no abrió con el nuestro' }
             if ($c.n -eq 'ninguno' -and -not $j.aviso_visual_c) { $mal += 'ninguno: el motor abrió sin Visual C++' }
           }
           if ($mal.Count) { Write-Host "FALLAS: $($mal -join ' | ')"; exit 1 }

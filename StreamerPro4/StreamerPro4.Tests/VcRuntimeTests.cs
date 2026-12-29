@@ -30,6 +30,33 @@ public sealed class VcRuntimeTests : IDisposable
         Assert.NotNull(VcRuntime.SetVersion(dir)); // si no, ni se intenta abrir y esto no prueba nada
     }
 
+    /// <summary>Los tres dicen ser de una versión más vieja, pero abren igual.</summary>
+    static void MakeOlder(string dir)
+    {
+        foreach (string f in VcRuntime.Files)
+        {
+            string path = Path.Combine(dir, f);
+            byte[] b = File.ReadAllBytes(path);
+            int fixedInfo = b.AsSpan().IndexOf(new byte[] { 0xBD, 0x04, 0xEF, 0xFE }); // VS_FIXEDFILEINFO
+            b[fixedInfo + 10] = 13; // la versión mayor
+            File.WriteAllBytes(path, b);
+        }
+        Assert.Equal(13, VcRuntime.SetVersion(dir)!.Major);
+    }
+
+    [Fact]
+    public void Newer_windows_is_used() { string a = Dir("a"), w = Dir("w"); MakeOlder(a); Assert.Equal(w, VcRuntime.Load(a, w)); }
+
+    /// <summary>El de Windows va primero por ser más nuevo, pero uno de los tres no abre: hay que soltar los otros y volver al nuestro.</summary>
+    [Theory]
+    [InlineData("vcruntime140.dll")]
+    [InlineData("msvcp140.dll")]
+    public void Newer_but_damaged_windows_goes_back_to_ours(string file)
+    {
+        string a = Dir("a"), w = Dir("w"); MakeOlder(a); BreakHeader(w, file);
+        Assert.Equal(a, VcRuntime.Load(a, w));
+    }
+
     [Theory]
     [InlineData("14.40.1.0", "14.52.0.0", true)]   // el de Windows es más nuevo: lo puede necesitar un driver
     [InlineData("14.52.0.0", "14.52.0.0", false)]

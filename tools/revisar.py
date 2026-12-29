@@ -93,7 +93,7 @@ def deepseek(texto, cwd, limite):
 EQUIPO = {"codex": codex, "deepseek": deepseek, "gemini": gemini}
 
 
-def pedir(quien, texto, sello, cwd, limite):
+def pedir(quien, texto, sello, cwd, limite, prueba=False):
     """Hasta dos intentos. Vale solo si repite el sello, que va al final: así se sabe que le llegó todo."""
     inicio, error = time.time(), ""
     for _ in range(2):
@@ -102,9 +102,10 @@ def pedir(quien, texto, sello, cwd, limite):
             break
         try:
             r = EQUIPO[quien](texto, cwd, int(queda))
-            if sello in r:
-                return True, r.replace(sello, "").strip(" \n`*:"), time.time() - inicio
-            error = "contestó sin repetir el sello: no hay seguridad de que leyera todo el cambio\n\n" + r
+            limpio = r.replace(sello, "").strip(" \n`:")
+            if sello in r and (limpio or prueba):
+                return True, limpio, time.time() - inicio
+            error = "solo repitió el sello, sin revisión" if sello in r else "contestó sin repetir el sello: no hay seguridad de que leyera todo el cambio\n\n" + r
         except Fallo as e:
             error = str(e)
     return False, error, time.time() - inicio
@@ -147,7 +148,7 @@ def main():
             clon = str(salida / "repo")
             git("clone", "-q", "--no-checkout", raiz, clon, cwd=raiz)
             git("checkout", "-q", "--detach", cabeza, cwd=clon)
-            nota = Path(raiz, "AGENTS.md")
+            nota = Path(clon, "AGENTS.md")
             nota = nota.read_text(encoding="utf-8") if nota.exists() else ""
             print(f"{base[:7]}..{cabeza[:7]}: {diff.count(chr(10)):,} líneas de diff → {salida}")
             trabajos, limite = [(q, p) for p in pasadas for q in quienes], o.limite
@@ -165,7 +166,7 @@ def main():
         sello = "SELLO-" + secrets.token_hex(4)
         texto = armar(pasada) + f"\n\nEmpieza tu respuesta con esta línea, tal cual: {sello}\n"
         try:
-            bien, r, seg = pedir(quien, texto, sello, clon, limite)
+            bien, r, seg = pedir(quien, texto, sello, clon, limite, o.probar)
         except Exception as e:  # un fallo de uno no tumba a los demás
             bien, r, seg = False, f"{type(e).__name__}: {e}", 0
         print(f"{'bien ' if bien else 'FALLÓ'} {quien:9} {pasada:12} {seg:4.0f} s{'' if bien else '  ' + r.splitlines()[0][:200]}", flush=True)

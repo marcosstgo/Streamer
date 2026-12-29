@@ -109,7 +109,7 @@ public sealed partial class AutoTest
                 using var holder = Obs.ObsScene.Create(_vm.Engine!, $"sp4-sujeta{i}");
                 using var src = Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true);
                 if (src == null) break;
-                holder.Add(src);
+                using var item = holder.Add(src); // sin soltarlo, la fuente llega viva al apagar y a veces libobs se cae
                 await Task.Delay(400);
                 int before = Volatile.Read(ref forgotten);
                 await Task.Run(src.Dispose); // espera al hilo del audio: al volver ya tiene que estar olvidada

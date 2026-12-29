@@ -35,7 +35,7 @@ public static class VcRuntime
             if (!File.Exists(path)) return null;
             FileVersionInfo i;
             try { i = FileVersionInfo.GetVersionInfo(path); }
-            catch (IOException) { return null; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
             if (i.FileMajorPart == 0) return null;
             var v = new Version(i.FileMajorPart, i.FileMinorPart, i.FileBuildPart, i.FilePrivatePart);
             if (min == null || v < min) min = v;
