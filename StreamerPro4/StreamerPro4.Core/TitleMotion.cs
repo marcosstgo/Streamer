@@ -119,7 +119,8 @@ public static class TitleMotion
                 if (t >= Still) behind = ahead;
                 return new TitleScene(behind - a > 1 ? new TitleBar(a, top, behind, low, 0, 1, false) { Slant = .06, Dark = true } : null, double.NaN, 0, 0, 0)
                 {
-                    Front = ahead - behind > 1 ? new TitleBar(behind, top, ahead, low, 0, 1, false) { Slant = .06 } : null, WipeX = still || t > 1.4 ? 1e5 : behind, WipeSlant = .06,
+                    Front = ahead - behind > 1 ? new TitleBar(behind, top, ahead, low, 0, 1, false) { Slant = .06 } : null, // La orilla del texto se inclina alrededor del medio de las letras y la cinta alrededor del medio de la caja: que caigan en la misma línea.
+                    WipeX = still || t > 1.4 ? 1e5 : behind + ((top + low) - (p.Y0 + p.Y1)) / 2 * .06, WipeSlant = .06,
                 };
             }
             case Titles.Signature when !still && t < 2.3:
@@ -272,7 +273,7 @@ public static class TitleMotion
                     // Pasan otras letras del mismo título hasta que cae la buena.
                     double at = .75 + i * Step(.045, n, 1.6) + Rnd(i, 2) * .25;
                     if (t < .2 + Rnd(i, 1) * .45) { o.Alpha = o.Under = 0; break; }
-                    if (t < at) { o.As = 1 + Math.Min(n - 1, (int)(Rnd(i, Math.Floor(t * 18)) * n)); o.Tint = 1; o.Alpha = .85; }
+                    if (t < at) { o.As = 1 + Math.Min(n - 1, (int)(Rnd(i, Math.Floor(t * 18)) * n)); o.Sx = Math.Min(1, (l.W + u * .12) / Math.Max(1, p.Letters[o.As - 1].W)); o.Tint = 1; o.Alpha = .85; }
                     else o.Flash = C(1 - (t - at) / .35);
                     break;
                 }

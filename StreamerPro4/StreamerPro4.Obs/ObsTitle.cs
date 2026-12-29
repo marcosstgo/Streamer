@@ -427,13 +427,15 @@ float4 PSMain(VertOut v_in) : TARGET
 		float d = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - mode.z;
 		float a = saturate(0.5 - d / px) * look.x;
 		float x = q.x / look.y * 1.25;
-		a *= lerp(1.0, exp(-x * x) * saturate((1.25 - abs(x)) * 4.0), mode.w);
+		if (mode.w > 0.5)
+			a *= exp(-x * x) * saturate((1.25 - abs(x)) * 4.0);
 		return float4(extra.rgb * a, a);
 	}
 	float4 s = image.Sample(def_sampler, uv_rect.xy + v_in.uv * uv_rect.zw);
 	float inside = saturate((p.y - clip.x) / px + 0.5) * saturate((clip.y - p.y) / px + 0.5);
 	float left = wipe.x - p.x - (p.y - (box.y + box.w) * 0.5) * wipe.z;
-	inside *= saturate(left / wipe.y);
+	if (wipe.x < 9000.0)
+		inside *= saturate(left / wipe.y);
 	if (mode.x > 1.5) {
 		float a = s.r * mode.y * inside;
 		return float4(extra.rgb * a, a);
@@ -460,7 +462,9 @@ float4 PSMain(VertOut v_in) : TARGET
 	float a = lerp(s.r, s.g, look.y) * look.x * inside;
 	float z = (p.x + (p.y - (box.y + box.w) * 0.5) * 0.45 - shine.x) / shine.y;
 	c = lerp(c, extra.rgb, exp(-z * z) * 0.9);
-	c = lerp(c, extra.rgb, clip.w) + extra.rgb * (edge.y * exp(-max(left, 0.0) / edge.x));
+	c = lerp(c, extra.rgb, clip.w);
+	if (edge.y > 0.0)
+		c += extra.rgb * (edge.y * exp(-max(left, 0.0) / edge.x));
 	c = lerp(c, float3(1.0, 1.0, 1.0), look.w) * (1.0 - clip.z);
 	return float4(c * a + extra.rgb * (s.b * mode.y * look.z * look.x * inside), a);
 }

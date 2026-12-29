@@ -124,6 +124,25 @@ public class TitleTests
         if (Titles.Styles[style].Id is not (Titles.Wave or Titles.Cheerful)) Assert.True(saved > 1000, $"{Titles.Styles[style].Id}: {saved}");
     }
 
+    /// <summary>Los adornos (con su inclinación) caben en el cuadro, con una línea y con tres que lo llenan de lado a lado.</summary>
+    [Fact]
+    public void Los_adornos_no_se_salen_del_cuadro()
+    {
+        var three = new TitlePlan(Enumerable.Range(0, 30).Select(i => new TitleLetter(120 + i % 10 * 186, 130 + i / 10 * 180, 150, i / 10, i / 5, i)).ToArray(),
+            new[] { new TitleLine(90, 1830, 190, 120), new TitleLine(90, 1830, 370, 120), new TitleLine(90, 1830, 550, 120) }, 165) { Low = 600, High = 40 };
+        foreach (var p in new[] { Plan(7), three })
+            for (int style = 0; style < Titles.Styles.Length; style++)
+                for (double t = 0; t < 6; t += 1 / 60.0)
+                {
+                    var s = TitleMotion.Scene(style, p, t);
+                    foreach (var b in new[] { s.Bar, s.Front, s.Front2 }.OfType<TitleBar>())
+                    {
+                        double lean = Math.Abs(b.Slant) * (b.Y1 - b.Y0) / 2;
+                        Assert.True(b.X0 - lean >= 0 && b.X1 + lean <= Titles.Width && b.Y0 >= 0 && b.Y1 <= Titles.Height && b.X1 >= b.X0, $"{Titles.Styles[style].Id} a los {t:0.00}: {b}");
+                    }
+                }
+    }
+
     [Theory]
     [InlineData(7)]
     [InlineData(Titles.MaxText)]
