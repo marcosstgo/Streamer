@@ -883,9 +883,10 @@
                                                     <StackPanel x:Name="FilaAurora" Margin="0,10,0,0">
                                                         <TextBlock Text="{DynamicResource s.estilo.anim.paleta}" Style="{StaticResource T.Tenue}" Margin="0,0,0,4"/>
                                                         <Border Background="{StaticResource B.Tarjeta}" CornerRadius="9" Padding="1">
-                                                            <UniformGrid x:Name="PaletasAurora" Columns="3">
+                                                            <UniformGrid x:Name="PaletasAurora" Columns="2">
                                                                 <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="clasica" Content="{DynamicResource s.estilo.anim.paleta.clasica}" Checked="Forma_Checked"/>
                                                                 <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="corillo" Content="Corillo" Checked="Forma_Checked"/>
+                                                                <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="streamerpro" Content="Streamer Pro" Checked="Forma_Checked"/>
                                                                 <RadioButton Style="{StaticResource Segmento}" GroupName="paleta" Tag="propia" Content="{DynamicResource s.estilo.anim.paleta.propia}" Checked="Forma_Checked"/>
                                                             </UniformGrid>
                                                         </Border>
@@ -1632,12 +1633,21 @@
                  «Cuerpo» arranca escondido: la vista previa es una ventana de Windows y taparía esto. -->
             <Grid x:Name="PantallaInicio" Grid.Row="1" Grid.RowSpan="2" Background="{StaticResource B.Fondo}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,24">
-                    <Ellipse Width="112" Height="112" Effect="{StaticResource SombraAcento}">
-                        <Ellipse.Fill>
-                            <ImageBrush ImageSource="pack://application:,,,/Assets/streamerpro.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                        </Ellipse.Fill>
-                    </Ellipse>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                    <!-- La aurora ya va pintada en dos imágenes: la tarjeta solo las gira, una para cada lado. -->
+                    <Grid Width="220" Height="220" Margin="0,-54">
+                        <Image Source="pack://application:,,,/Assets/aurora-halo.png" RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform><RotateTransform x:Name="GiroHalo"/></Image.RenderTransform>
+                        </Image>
+                        <Image Source="pack://application:,,,/Assets/aurora-anillo.png" RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform><RotateTransform x:Name="GiroAnillo"/></Image.RenderTransform>
+                        </Image>
+                        <Ellipse Width="112" Height="112">
+                            <Ellipse.Fill>
+                                <ImageBrush ImageSource="pack://application:,,,/Assets/streamerpro.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,30,0,0">
                         <TextBlock Text="Streamer Pro" FontSize="28" FontWeight="Bold"/>
                         <Border Background="{StaticResource B.AcentoDegradado}" CornerRadius="7" Padding="8,1,8,3" Margin="10,4,0,0" VerticalAlignment="Center">
                             <TextBlock Text="4" FontSize="19" FontWeight="Bold" Foreground="White"/>

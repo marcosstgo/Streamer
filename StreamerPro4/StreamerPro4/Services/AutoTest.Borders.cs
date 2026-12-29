@@ -86,6 +86,7 @@ public sealed partial class AutoTest
             {
                 ("aurora-esquinas", s => s.Shape = StyleShapes.Rounded),
                 ("aurora-corillo-cuadrada", s => { s.Shape = StyleShapes.Square; s.AuroraColors = AuroraPalettes.Corillo; }),
+                ("aurora-streamerpro", s => s.AuroraColors = AuroraPalettes.StreamerPro),
                 ("luz-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Light; }),
                 ("colores-cuadrada", s => { s.Shape = StyleShapes.Square; s.BorderAnim = BorderAnims.TwoColors; }),
                 ("fuego-esquinas", s => { s.Shape = StyleShapes.Rounded; s.BorderAnim = BorderAnims.Fire; }),

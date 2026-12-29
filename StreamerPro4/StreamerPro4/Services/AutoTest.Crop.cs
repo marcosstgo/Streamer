@@ -26,9 +26,13 @@ public sealed partial class AutoTest
         _window.PantallaInicio.BeginAnimation(UIElement.OpacityProperty, null);
         _window.PantallaInicio.Visibility = Visibility.Visible;
         await Task.Delay(300);
+        Expect(!_window.GiroHalo.HasAnimatedProperties && !_window.GiroAnillo.HasAnimatedProperties, "la aurora del logo sigue girando después de abrir");
         _window.BarraInicio.IsIndeterminate = true;
+        _window.SpinAurora(true);
         await Task.Delay(900);
         Draw(_window.PantallaInicio, "r-inicio.png");
+        Expect(_window.GiroHalo.Angle > 5, "la aurora del logo no gira");
+        _window.SpinAurora(false);
         _window.BarraInicio.IsIndeterminate = false;
         _window.PantallaInicio.Visibility = Visibility.Collapsed;
         const int SW = 1600, SH = 900;

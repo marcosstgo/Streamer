@@ -52,7 +52,7 @@ public static class BorderAnims
 
 public static class AuroraPalettes
 {
-    public const string Classic = "clasica", Corillo = "corillo", Own = "propia";
+    public const string Classic = "clasica", Corillo = "corillo", StreamerPro = "streamerpro", Own = "propia";
 }
 
 /// <summary>
@@ -110,6 +110,7 @@ public sealed class SourceStyle
         : AuroraColors switch
         {
             AuroraPalettes.Corillo => (CorilloOrange, "#FF2D8A", "#8B3DFF"),
+            AuroraPalettes.StreamerPro => ("#FF5A1F", "#2458FF", "#FFFFFF"), // los del logo
             AuroraPalettes.Own => (BorderColor, BorderColor2, BorderColor),
             _ => ("#2FF29B", "#22C8F5", "#9B5CFF"),
         };
@@ -172,7 +173,7 @@ public sealed class SourceStyle
         if (!TryParseColor(BorderColor, out _, out _, out _)) BorderColor = CorilloOrange;
         if (!TryParseColor(BorderColor2, out _, out _, out _)) BorderColor2 = SecondDefault;
         if (!BorderAnims.All.Contains(BorderAnim)) BorderAnim = BorderAnims.None;
-        if (AuroraColors is not (AuroraPalettes.Classic or AuroraPalettes.Corillo or AuroraPalettes.Own)) AuroraColors = AuroraPalettes.Classic;
+        if (AuroraColors is not (AuroraPalettes.Classic or AuroraPalettes.Corillo or AuroraPalettes.StreamerPro or AuroraPalettes.Own)) AuroraColors = AuroraPalettes.Classic;
         AnimSpeed = Clamp(AnimSpeed, MinSpeed, MaxSpeed, 1);
         AnimGlow = Clamp(AnimGlow, 0, 1, DefaultGlow);
         Zoom = Clamp(Zoom, ZoomMath.Min, ZoomMath.Max, ZoomMath.Min);

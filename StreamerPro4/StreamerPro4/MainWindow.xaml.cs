@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         async Task StartStudioAsync()
         {
             UpdateLiveVisuals();
+            SpinAurora(true);
             _ = SlowStartNoteAsync();
             await _vm.InitializeAsync();
             if (_closing) return;
@@ -144,6 +145,15 @@ public partial class MainWindow : Window
     Task? _startup;
     bool _startScreenGone;
 
+    /// <summary>La aurora del logo. Solo mientras se ve: después no queda ninguna animación andando.</summary>
+    internal void SpinAurora(bool on)
+    {
+        DoubleAnimation? Turn(double degrees, double seconds) =>
+            on ? new DoubleAnimation(0, degrees, TimeSpan.FromSeconds(seconds)) { RepeatBehavior = RepeatBehavior.Forever } : null;
+        GiroHalo.BeginAnimation(RotateTransform.AngleProperty, Turn(360, 4.5));
+        GiroAnillo.BeginAnimation(RotateTransform.AngleProperty, Turn(-360, 2.6));
+    }
+
     /// <summary>El logo se va y queda el estudio.</summary>
     void ShowStudio()
     {
@@ -153,7 +163,7 @@ public partial class MainWindow : Window
         PantallaInicio.IsHitTestVisible = false;
         BarraInicio.IsIndeterminate = false;
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
-        fade.Completed += (_, _) => PantallaInicio.Visibility = Visibility.Collapsed;
+        fade.Completed += (_, _) => { PantallaInicio.Visibility = Visibility.Collapsed; SpinAurora(false); };
         PantallaInicio.BeginAnimation(OpacityProperty, fade);
     }
 

@@ -78,7 +78,7 @@ public class BorderTests
     [Fact]
     public void Las_paletas_son_colores_de_verdad()
     {
-        foreach (var p in new[] { AuroraPalettes.Classic, AuroraPalettes.Corillo, AuroraPalettes.Own })
+        foreach (var p in new[] { AuroraPalettes.Classic, AuroraPalettes.Corillo, AuroraPalettes.StreamerPro, AuroraPalettes.Own })
         {
             var (a, b, c) = new SourceStyle { BorderAnim = BorderAnims.Aurora, AuroraColors = p }.AnimPalette();
             foreach (var hex in new[] { a, b, c }) Assert.True(SourceStyle.TryParseColor(hex, out _, out _, out _));
