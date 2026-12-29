@@ -134,12 +134,23 @@ public sealed unsafe class ObsEngine : IDisposable
 
     static int _resolverSet;
 
+    /// <summary>Dónde está el Visual C++ de Windows. Solo la prueba automática lo cambia, para simular uno dañado.</summary>
+    public static string WindowsRuntimeDir { get; set; } = Environment.SystemDirectory;
+
     /// <summary>Arranca libobs con D3D11, el audio a 48 kHz estéreo y carga los módulos.</summary>
     public Task StartAsync(VideoSettings video) => InvokeAsync(() => Start(video));
 
     void Start(VideoSettings video)
     {
         if (_started) return;
+        // Una DLL dañada no debe abrir la ventana «Bad Image» de Windows: el error lo dice la app.
+        Win32.SetThreadErrorMode(Win32.SEM_FAILCRITICALERRORS, out uint before);
+        try { StartCore(video); }
+        finally { Win32.SetThreadErrorMode(before, out _); }
+    }
+
+    void StartCore(VideoSettings video)
+    {
         string bin = BinDir;
         if (!File.Exists(Path.Combine(bin, "obs.dll")))
             throw new FileNotFoundException($"No encuentro el motor de OBS en {bin}\\obs.dll");
@@ -152,6 +163,8 @@ public sealed unsafe class ObsEngine : IDisposable
             NativeLibrary.SetDllImportResolver(typeof(ObsEngine).Assembly, (lib, _, _) =>
                 lib == Lib ? NativeLibrary.Load(Path.Combine(bin, "obs.dll")) : IntPtr.Zero);
 
+        string runtime = VcRuntime.Load(AppContext.BaseDirectory, WindowsRuntimeDir) ?? throw new VcRuntimeException();
+        Emit(ObsLogLevel.Info, $"[motor] Visual C++ {VcRuntime.SetVersion(runtime)} desde {runtime}");
         base_set_log_handler(&LogHandler, IntPtr.Zero);
         Version = Str(obs_get_version_string()) ?? "?";
         Emit(ObsLogLevel.Info, $"[motor] libobs {Version} desde {_obsRoot}");

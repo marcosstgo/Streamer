@@ -536,6 +536,8 @@
                             <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.Vivo}" Margin="0,0,10,0"/>
                             <TextBlock Grid.Column="1" Text="{Binding Banner}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BotonVisualC" Style="{StaticResource BotonBase}" Padding="8,2" FontSize="12" Margin="8,0,0,0" Visibility="Collapsed"
+                                        Foreground="{StaticResource B.AcentoClaro}" Content="{DynamicResource s.error.vc.boton}" Click="BajarVisualC_Click"/>
                                 <Button Style="{StaticResource BotonBase}" Padding="8,2" FontSize="12" Margin="8,0,4,0" Foreground="{StaticResource B.AcentoClaro}"
                                         Content="{DynamicResource s.informe.boton}" Click="EnviarInforme_Click"/>
                                 <Button Style="{StaticResource BotonIcono}" Content="&#xE8BB;" FontSize="10" Click="CerrarAviso_Click"/>

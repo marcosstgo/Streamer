@@ -144,6 +144,8 @@
     <sys:String x:Key="s.act.terminada">Transmisión terminada: {0}, {1:0.0} MB, {2} perdidos</sys:String>
     <sys:String x:Key="s.error.sinobs">No encuentro el motor de OBS (carpeta «obs» junto a StreamerPro4.exe). Descomprime el paquete completo.</sys:String>
     <sys:String x:Key="s.error.motor">El motor de OBS no arrancó: {0}</sys:String>
+    <sys:String x:Key="s.error.vc">Falta o está dañado Visual C++ de Microsoft, y sin eso no hay video. Bájalo, instálalo (o dale a «Reparar») y vuelve a abrir Streamer Pro.</sys:String>
+    <sys:String x:Key="s.error.vc.boton">Bajar de Microsoft</sys:String>
     <sys:String x:Key="s.error.ultimaescena">Tiene que quedar al menos una escena.</sys:String>
     <sys:String x:Key="s.error.lienzo">No se pudo cambiar el lienzo (¿hay una transmisión activa?).</sys:String>
     <sys:String x:Key="s.error.servidor">La dirección del servidor no es válida (tiene que empezar con rtmp:// o rtmps://).</sys:String>

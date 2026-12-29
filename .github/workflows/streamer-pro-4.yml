@@ -132,6 +132,18 @@ jobs:
           foreach ($t in 'obs-nvenc-test.exe','obs-amf-test.exe','obs-qsv-test.exe') {
             if (-not (Test-Path "$env:PKG\$t")) { Write-Host "FALTA $t en el paquete"; exit 1 }
           }
+          # Visual C++ junto al .exe: libobs lo pide y a algunas PC les falta o lo tienen dañado. Sale de la carpeta que
+          # Microsoft permite redistribuir (VC\Redist del Visual Studio del runner); se comprueba su firma.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object { [version](Get-Item "$($_.FullName)\vcruntime140.dll").VersionInfo.FileVersionRaw } | Select-Object -Last 1
+          if (-not $crt) { Write-Host "No encuentro Visual C++ para el paquete"; exit 1 }
+          foreach ($f in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') {
+            $src = Join-Path $crt.FullName $f
+            $sig = Get-AuthenticodeSignature $src
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { Write-Host "Firma de $f : $($sig.Status)"; exit 1 }
+            Copy-Item $src "$env:PKG\" -Force
+            Write-Host "Visual C++ junto al exe: $f $((Get-Item $src).VersionInfo.FileVersionRaw)"
+          }
           # Los 10 LUT incluidos (cámaras en Log y looks de Corillo) van en luts\ junto al .exe.
           $luts = @(Get-ChildItem "$env:PKG\luts" -Filter *.cube -ErrorAction SilentlyContinue)
           Write-Host "LUTs en el paquete: $($luts.Count) ($([math]::Round(($luts | Measure-Object Length -Sum).Sum / 1MB, 1)) MB)"

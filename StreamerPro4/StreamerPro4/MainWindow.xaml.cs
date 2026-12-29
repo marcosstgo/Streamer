@@ -130,6 +130,7 @@ public partial class MainWindow : Window
         {
             case nameof(StudioViewModel.Banner):
                 Aviso.Visibility = string.IsNullOrEmpty(_vm.Banner) ? Visibility.Collapsed : Visibility.Visible;
+                BotonVisualC.Visibility = _vm.NeedsVcRuntime ? Visibility.Visible : Visibility.Collapsed;
                 break;
             case nameof(StudioViewModel.LiveState):
             case nameof(StudioViewModel.EngineState):
@@ -235,6 +236,13 @@ public partial class MainWindow : Window
     public void Creditos_Click(object s, RoutedEventArgs e) => new CreditsWindow(_vm.Engine?.Version) { Owner = this }.ShowDialog();
 
     void CerrarAviso_Click(object s, RoutedEventArgs e) => _vm.Banner = null;
+
+    /// <summary>La descarga oficial de Microsoft, en el navegador. La app no instala nada.</summary>
+    void BajarVisualC_Click(object s, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://aka.ms/vs/17/release/vc_redist.x64.exe") { UseShellExecute = true }); }
+        catch (Exception ex) { AppLog.Warn($"No se pudo abrir el navegador: {ex.Message}"); }
+    }
 
     // ================================================================ informes de diagnóstico
 

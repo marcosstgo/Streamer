@@ -47,6 +47,8 @@ public sealed class AppOptions
     public bool AdOnly { get; set; }
     /// <summary>--solo-camara: solo la cámara compartida entre escenas.</summary>
     public bool SharedCameraOnly { get; set; }
+    /// <summary>--windows-vc (solo con --autotest): otra carpeta en lugar de System32, para probar un Visual C++ dañado o ausente.</summary>
+    public string? WindowsRuntimeDir { get; private set; }
     /// <summary>--solo-escenas: solo ordenar las escenas arrastrando (y el clic que las escoge).</summary>
     public bool ScenesOnly { get; set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
@@ -110,6 +112,7 @@ public sealed class AppOptions
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
                 case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
                 case "--solo-bordes": o.VerticalOnly = o.BordersOnly = true; break;
+                case "--windows-vc": o.WindowsRuntimeDir = Next(ref i); break;
                 case "--solo-escenas": o.VerticalOnly = o.ScenesOnly = true; break;
                 case "--solo-camara": o.VerticalOnly = o.SharedCameraOnly = true; break;
                 case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;

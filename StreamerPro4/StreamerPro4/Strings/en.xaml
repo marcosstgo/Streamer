@@ -144,6 +144,8 @@
     <sys:String x:Key="s.act.terminada">Stream ended: {0}, {1:0.0} MB, {2} dropped</sys:String>
     <sys:String x:Key="s.error.sinobs">OBS engine not found (an “obs” folder next to StreamerPro4.exe). Unzip the whole package.</sys:String>
     <sys:String x:Key="s.error.motor">The OBS engine failed to start: {0}</sys:String>
+    <sys:String x:Key="s.error.vc">Microsoft Visual C++ is missing or damaged, and there is no video without it. Download it, install it (or choose “Repair”) and open Streamer Pro again.</sys:String>
+    <sys:String x:Key="s.error.vc.boton">Download from Microsoft</sys:String>
     <sys:String x:Key="s.error.ultimaescena">At least one scene must remain.</sys:String>
     <sys:String x:Key="s.error.lienzo">Could not change the canvas (is a stream active?).</sys:String>
     <sys:String x:Key="s.error.servidor">The server address is not valid (it must start with rtmp:// or rtmps://).</sys:String>

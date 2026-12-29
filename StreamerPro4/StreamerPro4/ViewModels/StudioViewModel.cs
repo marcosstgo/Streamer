@@ -212,6 +212,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
 
         try
         {
+            if (Options.AutoTest && Options.WindowsRuntimeDir != null) ObsEngine.WindowsRuntimeDir = Options.WindowsRuntimeDir;
             Engine = new ObsEngine(root);
             var sw = Stopwatch.StartNew();
             await Engine.StartAsync(new VideoSettings(Settings.Width, Settings.Height, Settings.Fps));
@@ -220,7 +221,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             EngineState = EngineState.Failed;
-            Banner = L.F("s.error.motor", ex.Message);
+            NeedsVcRuntime = ex is VcRuntimeException;
+            Banner = NeedsVcRuntime ? L.T("s.error.vc") : L.F("s.error.motor", ex.Message);
             AppLog.Crash("El motor no arrancó", ex);
             AddActivity(Banner, "error");
             CheckStartupHealth();

@@ -434,6 +434,9 @@ internal static unsafe class Win32
     public static extern bool SetDllDirectoryW(string path);
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr AddDllDirectory(string path);
+    public const uint SEM_FAILCRITICALERRORS = 1;
+    [DllImport("kernel32", SetLastError = true)]
+    public static extern bool SetThreadErrorMode(uint mode, out uint before);
     // La duplicación de escritorio (DXGI) exige un proceso Per-Monitor DPI Aware v2 (el manifiesto de la app ya lo declara;
     // esto es un respaldo por si se usa la librería desde otro programa). -4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2.
     [DllImport("user32", SetLastError = true)]
