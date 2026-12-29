@@ -1,5 +1,20 @@
 # Changelog
 
+## [v4.0.0-beta.15] - 2026-12-29 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Recortar la cámara por los lados.** Hala un lado hacia adentro y corta la imagen, sin aplastarla. También hay «Cuadrado» y «Quitar recorte», y el menú se aparta para no tapar la cámara.
+- **Las escenas se arrastran** para cambiarles el orden, igual que las fuentes.
+- **Colores «Streamer Pro» en la aurora de la cámara:** anaranjado, azul y blanco.
+- **Pantalla de inicio con el logo:** el estudio aparece completo, todo a la vez, y abre más rápido.
+- Los ajustes de la cámara se encuentran más fácil, y la app avisa antes de cambiar la resolución de la cámara en las demás escenas.
+- El mezclador dice qué micrófono está usando, y avisa si tu voz puede salir dos veces por una mezcla como la de Sonar.
+
+### Arreglado
+- **Cerrar la app mientras todavía estaba abriendo podía tumbarla.** Venía de betas anteriores.
+- Si Visual C++ de Microsoft falta o está dañado en la computadora, la app usa el que ya trae incluido; si aun así no puede abrir, lo explica claro.
+- El aviso de cuadros con retraso sale solo cuando el problema es seguido, no por el total desde que abriste.
+
 ## [v4.0.0-beta.14] - 2026-12-28 (Streamer Pro 4, beta)
 
 ### Nuevo

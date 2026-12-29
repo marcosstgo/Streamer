@@ -120,6 +120,8 @@ jobs:
           $esTag = "${{ github.ref }}".StartsWith('refs/tags/v4')
           Write-Host "Versión del paquete: $verPkg (etiqueta: $esTag)"
           if ($esTag -and $verPkg -match '\.prueba\.') { Write-Host "Una etiqueta v4* salió marcada de prueba"; exit 1 }
+          # El programa y la etiqueta tienen que decir la misma versión: si no, la app ofrece actualizarse sin parar.
+          if ($esTag -and "v$(($verPkg -split '\+')[0])" -cne "${{ github.ref_name }}") { Write-Host "La etiqueta es ${{ github.ref_name }} pero el programa dice ${verPkg}: falta subir InformationalVersion"; exit 1 }
           if (-not $esTag -and $verPkg -notmatch '\.prueba\.${{ github.run_number }}\+') { Write-Host "Esta copia no salió marcada de prueba"; exit 1 }
           "Versión: ``$verPkg``$(if (-not $esTag) { ' — copia de PRUEBA (rama ${{ github.ref_name }})' })" >> $env:GITHUB_STEP_SUMMARY
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md "$env:PKG\" -Force
