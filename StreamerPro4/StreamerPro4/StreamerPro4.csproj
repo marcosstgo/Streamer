@@ -45,10 +45,12 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\Titulos\*.ttf" />
     <Resource Include="Assets\streamerpro.png" />
     <Resource Include="Assets\aurora-*.png" />
     <Resource Include="Assets\streamer.ico" />
     <None Include="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\Outfit-OFL.txt" />
+    <None Include="Assets\Titulos\*-OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\%(Filename)%(Extension)" />
     <!-- LUTs incluidos (generados por StreamerPro4.Core/LogCurves.cs; la prueba ColorTests revisa que sean idénticos). -->
     <None Include="luts\*.cube" CopyToOutputDirectory="PreserveNewest" />
     <!-- El plugin de Stream Deck ya empaquetado (npm run empaquetar; en el CI lo deja ahí el trabajo «plugin»). Sin él, Ajustes esconde el botón. -->

@@ -8,4 +8,8 @@
     <RootNamespace>StreamerPro4.Obs</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- El movimiento de los títulos (TitleMotion) son cuentas sin libobs: vive en Core, donde se prueba solo. -->
+    <ProjectReference Include="..\StreamerPro4.Core\StreamerPro4.Core.csproj" />
+  </ItemGroup>
 </Project>

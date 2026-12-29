@@ -594,6 +594,15 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         Save();
     }
 
+    /// <summary>Cambia un título que ya está en la escena: otro texto o estilo vuelve a entrar; un color cambia sin brincar.</summary>
+    public void UpdateTitle(SourceVM s, SourceConfig from)
+    {
+        if (!Titles.Is(s.Config)) return;
+        Titles.Copy(from, s.Config);
+        s.Obs?.Update(SourceFactory.SettingsFor(s.Config));
+        Save();
+    }
+
     void DisposeSource(SourceVM s)
     {
         if (ReferenceEquals(_hookNoticeSource, s)) CloseGameHookNotice();

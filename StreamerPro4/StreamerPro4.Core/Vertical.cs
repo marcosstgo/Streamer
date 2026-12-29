@@ -164,7 +164,7 @@ public static class VerticalMath
     /// con más área si hay varios.</summary>
     public static SourceConfig? FindGame(IEnumerable<SourceConfig> sources, SourceConfig? camera)
     {
-        var candidates = sources.Where(s => !s.IsAudioOnly && s != camera
+        var candidates = sources.Where(s => !s.IsAudioOnly && s != camera && !Titles.Is(s)
             && s.Kind is SourceKind.Game or SourceKind.Monitor or SourceKind.Window or SourceKind.Media or SourceKind.Image).ToList();
         if (candidates.Count == 0) return null;
         // Lo que el público ve de fondo en el horizontal: la más grande que se ve; entre las casi igual de grandes, la de
@@ -208,7 +208,7 @@ public static class VerticalMath
     /// </summary>
     public static bool LooksLikeFrame(SourceConfig s, SourceConfig? camera)
     {
-        if (s.Kind != SourceKind.Image || s.Transform is not { } a || camera?.Transform is not { } b) return false;
+        if (s.Kind != SourceKind.Image || Titles.Is(s) || s.Transform is not { } a || camera?.Transform is not { } b) return false;
         double w = Math.Min(a.X + a.W, b.X + b.W) - Math.Max(a.X, b.X), h = Math.Min(a.Y + a.H, b.Y + b.H) - Math.Max(a.Y, b.Y);
         if (w <= 0 || h <= 0) return false;
         double common = w * h, all = a.W * a.H + b.W * b.H - common;

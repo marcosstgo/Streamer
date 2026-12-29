@@ -41,10 +41,10 @@ public partial class MainWindow
         if (VisualSelected is { } s) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : "";
     }
 
-    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor || AnimatedBackgrounds.Is(s.Config);
+    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor || AnimatedBackgrounds.Is(s.Config) || Titles.Is(s.Config);
 
     static string CaptureSettingsKey(SourceVM? s) => s == null ? "s.camara.ajustes"
-        : AnimatedBackgrounds.Is(s.Config) ? "s.fondo.ajustes" : s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes";
+        : AnimatedBackgrounds.Is(s.Config) ? "s.fondo.ajustes" : Titles.Is(s.Config) ? "s.titulo.ajustes" : s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes";
 
     void Captura_Click(object sender, RoutedEventArgs e)
     {
@@ -55,6 +55,7 @@ public partial class MainWindow
     {
         if (s.Config.Kind == SourceKind.Monitor) OpenMonitorMethodMenu(s);
         else if (AnimatedBackgrounds.Is(s.Config)) OpenBackgroundWindow(s);
+        else if (Titles.Is(s.Config)) OpenTitleWindow(s);
         else OpenCameraSettings(s);
     }
 
@@ -74,6 +75,19 @@ public partial class MainWindow
         if (_vm.Engine == null) return null;
         var w = new BackgroundWindow(_vm.Engine, s?.Config, onAir: _vm.IsLive || _vm.RecordingOn) { Owner = this };
         w.Accepted += cfg => { if (s == null) _vm.AddSource(cfg, to: ChosenTarget); else _vm.UpdateBackground(s, cfg); };
+        if (!modal && _vm.Options is { AutoTest: true, Aside: true }) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = Left + 100; w.Top = 100; w.ShowActivated = false; }
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
+
+    void MenuTitulo_Click(object sender, RoutedEventArgs e) => OpenTitleWindow(null);
+
+    /// <summary>Escribir un título nuevo (null) o cambiar uno que ya está. Nada cambia al aire hasta aceptar.</summary>
+    public TitleWindow? OpenTitleWindow(SourceVM? s, bool modal = true)
+    {
+        if (_vm.Engine == null) return null;
+        var w = new TitleWindow(_vm.Engine, s?.Config, onAir: _vm.IsLive || _vm.RecordingOn) { Owner = this };
+        w.Accepted += cfg => { if (s == null) _vm.AddSource(cfg, to: ChosenTarget); else _vm.UpdateTitle(s, cfg); };
         if (!modal && _vm.Options is { AutoTest: true, Aside: true }) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = Left + 100; w.Top = 100; w.ShowActivated = false; }
         if (modal) w.ShowDialog(); else w.Show();
         return w;

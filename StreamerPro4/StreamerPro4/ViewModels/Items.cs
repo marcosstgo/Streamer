@@ -9,9 +9,9 @@ namespace StreamerPro4.ViewModels;
 public static class Glyphs
 {
     public const string Monitor = "", Window = "", Game = "", Speaker = "", Mic = "",
-        Media = "", Music = "\uE8D6", Camera = "\uE714", Crop = "\uE7A8", Background = "\uE790", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+        Media = "", Music = "\uE8D6", Camera = "\uE714", Crop = "\uE7A8", Background = "\uE790", Title = "\uE8D2", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
 
-    public static string For(SourceConfig c) => AnimatedBackgrounds.Is(c) ? Background : For(c.Kind);
+    public static string For(SourceConfig c) => AnimatedBackgrounds.Is(c) ? Background : Titles.Is(c) ? Title : For(c.Kind);
 
     public static string For(SourceKind k) => k switch
     {
@@ -72,7 +72,7 @@ public sealed class SourceVM : ObservableObject
     public SourceVM(SourceConfig config, Action changed, StudioViewModel? studio = null) { Config = config; _changed = changed; _studio = studio; }
 
     public string Glyph => Glyphs.For(Config);
-    public string KindText => L.T("s.tipo." + (AnimatedBackgrounds.Is(Config) ? "fondo" : Config.Kind.ToString().ToLowerInvariant()));
+    public string KindText => L.T("s.tipo." + (AnimatedBackgrounds.Is(Config) ? "fondo" : Titles.Is(Config) ? "titulo" : Config.Kind.ToString().ToLowerInvariant()));
 
     public string Name
     {

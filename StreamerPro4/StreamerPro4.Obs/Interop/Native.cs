@@ -127,6 +127,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_data_set_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, long val);
     [DllImport(Lib)] public static extern void obs_data_set_double(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double val);
     [DllImport(Lib)] public static extern void obs_data_set_bool(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.U1)] bool val);
+    [DllImport(Lib)] public static extern IntPtr obs_data_get_string(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport(Lib)] public static extern long obs_data_get_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     // --- Fuentes ---

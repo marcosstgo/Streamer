@@ -93,6 +93,8 @@ public static class SourceFactory
                 s["width"] = 1920;
                 s["height"] = 1080;
                 break;
+            case SourceKind.Image when Titles.Is(c):
+                return ObsTitle.Settings(c.Id, TitleArt.Build(c, TitleArt.CanvasDensity, ObsTitle.Current(c.Id)));
             case SourceKind.Image:
                 s["file"] = Get("file");
                 break;
@@ -164,7 +166,7 @@ public static class SourceFactory
         // Nombre interno único (en libobs dos fuentes con el mismo nombre se confunden).
         string name = internalName ?? InternalName(c);
         var real = Real(c);
-        var src = ObsSource.Create(engine, AnimatedBackgrounds.Is(real) ? ObsBackground.TypeId : TypeFor(real.Kind), name, SettingsFor(real));
+        var src = ObsSource.Create(engine, AnimatedBackgrounds.Is(real) ? ObsBackground.TypeId : Titles.Is(real) ? ObsTitle.TypeId : TypeFor(real.Kind), name, SettingsFor(real));
         AppLog.Info(src == null ? $"Fuente NO creada: {c.Kind} «{c.Name}»" : $"Fuente creada: {c.Kind} «{c.Name}»");
         return src;
     }

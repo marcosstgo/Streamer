@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] (Streamer Pro 4, beta 17)
+
+### Nuevo
+- **Títulos animados:** escribe tu frase (o usa «Gracias», «Vengo ahora», «Empezamos en varios minutos») y escoge cómo entra: Elegante, Moderno, Letrero de neón, Cine, Alegre, Impacto, Ola de color, Giro o Máquina de escribir. Hay 22 letras para escoger, con tus colores, animado o quieto. El tamaño y las líneas se ajustan solos para que la frase siempre quepa. Lo dibuja la tarjeta de video.
+
 ## [Sin publicar] (Streamer Pro 4, beta 16)
 
 ### Nuevo

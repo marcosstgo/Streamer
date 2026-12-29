@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -26,27 +25,17 @@ public partial class BackgroundWindow : Window
     public event Action<SourceConfig>? Accepted;
     /// <summary>Cómo tienen que verse las muestras. Lo cambia la interfaz y lo lee la tarea que las dibuja.</summary>
     volatile BackgroundLook _look;
-    // Solo los toca la tarea que dibuja (una a la vez).
-    ObsBackgroundSheet? _sheet;
-    BackgroundLook? _shown;
-    int _stillFor;
+    BackgroundLook? _shown; // solo la toca la tarea que dibuja
     readonly List<WriteableBitmap> _cards = new();
     readonly List<Action> _show = new(); // ponen los controles de color según el borrador
-    /// <summary>Tiempo entre cuadros (ms): fluidas (60 por segundo), o 30 si se está al aire.</summary>
-    readonly double _pace;
-    /// <summary>Hasta dónde puede bajar en una computadora apretada: 15 por segundo, o 5 si se está al aire.</summary>
-    readonly double _slowest;
-    double _next, _cost;
-    /// <summary>Quietas y ya pintadas: no se pide nada hasta que cambie algo.</summary>
-    bool _idle;
     readonly int _pxW;
-    bool _busy, _closed, _loading = true;
-    Task _last = Task.CompletedTask;
+    readonly SamplePlayer _player;
+    bool _loading = true;
 
     /// <summary>Cuántas veces se pintaron las muestras (autotest).</summary>
-    public int Painted { get; private set; }
+    public int Painted => _player.Painted;
     /// <summary>Lo que cuesta un cuadro de todas las muestras (pedirlo y pintarlo), en ms (promedio).</summary>
-    public double CostMs => _cost;
+    public double CostMs => _player.CostMs;
 
     /// <param name="onAir">Transmitiendo o grabando: las muestras van a la mitad de los cuadros.</param>
     public BackgroundWindow(ObsEngine engine, SourceConfig? current, bool onAir = false)
@@ -57,7 +46,6 @@ public partial class BackgroundWindow : Window
         if (current != null) AnimatedBackgrounds.Copy(current, Draft);
         else AnimatedBackgrounds.Set(Draft, AnimatedBackgrounds.Aurora, "", "", "", 1);
         _look = SourceFactory.BackgroundLookOf(Draft) with { Kind = 0 };
-        (_pace, _slowest) = onAir ? (1000 / 30.0, 1000 / 5.0) : (1000 / 60.0, 1000 / 15.0);
         BotonAceptar.SetResourceReference(ContentProperty, current == null ? "s.fondo.poner" : "s.guardar");
         MaxHeight = SystemParameters.WorkArea.Height - 16; // en una pantalla chica, lo del medio se desliza
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
@@ -82,65 +70,21 @@ public partial class BackgroundWindow : Window
         _loading = false;
         ShowAll();
 
-        Loaded += (_, _) => { if (!_closed) CompositionTarget.Rendering += Tick; };
-        Closed += async (_, _) =>
-        {
-            _closed = true;
-            CompositionTarget.Rendering -= Tick;
-            await _last; // Paint nunca lanza
-            if (_sheet is { } s) await Task.Run(s.Dispose);
-        };
-    }
-
-    // ================================================================ las muestras
-
-    /// <summary>
-    /// Va con la pantalla, no con un reloj aparte: así el movimiento sale parejo. Pide el próximo cuadro si el anterior ya llegó, y si
-    /// a esta computadora le cuesta, baja sola el paso (nunca más de la cuarta parte del tiempo).
-    /// </summary>
-    void Tick(object? sender, EventArgs e)
-    {
-        if (_busy || _closed || _idle || WindowState == WindowState.Minimized) return;
-        double now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency, pace = Math.Clamp(_cost * 4, _pace, _slowest);
-        if (now < _next - 3) return; // las pantallas no caen exacto en 60
-        _next = Math.Max(_next + pace, now);
-        _busy = true;
-        _last = Paint();
-    }
-
-    async Task Paint()
-    {
-        try
-        {
-            var look = _look;
-            var (got, ms, still) = await Task.Run(() => NextSheet(look));
-            _idle = still && ReferenceEquals(look, _look);
-            if (!got || _closed || _sheet is not { } s) return;
-            long t = Stopwatch.GetTimestamp();
-            for (int i = 0; i < _cards.Count; i++) _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4);
-            _cost += (ms + Ms(t) - _cost) * 0.1;
-            Painted++;
-        }
-        catch (Exception ex) { AppLog.Warn($"[fondo] las muestras no se pudieron dibujar: {ex.Message}"); CompositionTarget.Rendering -= Tick; }
-        finally { _busy = false; }
+        _player = new SamplePlayer(this, _cards, onAir, NextSheet);
     }
 
     /// <summary>Fuera de la interfaz. Los cambios de color se aplican aquí, así mover la velocidad nunca espera por la tarjeta.</summary>
-    (bool got, double ms, bool still) NextSheet(BackgroundLook look)
+    (ObsSampleSheet, bool Moves) NextSheet(ObsSampleSheet? sheet)
     {
-        var kinds = Enumerable.Range(0, AnimatedBackgrounds.All.Length);
-        if (_sheet == null) _sheet = new ObsBackgroundSheet(_engine, kinds.Select(k => look with { Kind = k }).ToList(), _pxW);
-        else if (_shown != look) foreach (int k in kinds) _sheet.Set(k, look with { Kind = k });
-        if (_shown != look || look.Speed > 0) _stillFor = 0;
+        var look = _look;
+        int h = _pxW * 9 / 16;
+        var all = Enumerable.Range(0, AnimatedBackgrounds.All.Length).Select(k => ObsBackground.Settings(look with { Kind = k }, h));
+        bool moves = _shown != look || look.Speed > 0;
+        if (sheet == null) sheet = new ObsSampleSheet(_engine, ObsBackground.TypeId, all, ObsBackground.Width, ObsBackground.Height, _pxW);
+        else if (_shown != look) { int i = 0; foreach (var s in all) sheet.Set(i++, s); }
         _shown = look;
-        if (_stillFor >= 4) return (false, 0, true);
-        long t = Stopwatch.GetTimestamp();
-        bool got = _sheet.Next();
-        if (got) _stillFor++;
-        return (got, Ms(t), false);
+        return (sheet, moves);
     }
-
-    static double Ms(long since) => (Stopwatch.GetTimestamp() - since) * 1000.0 / Stopwatch.Frequency;
 
     // ================================================================ lo que se escoge
 
@@ -151,7 +95,7 @@ public partial class BackgroundWindow : Window
             c ?? Color(AnimatedBackgrounds.ColorC), speed ?? AnimatedBackgrounds.SpeedOf(Draft));
         ShowAll();
         _look = SourceFactory.BackgroundLookOf(Draft) with { Kind = 0 };
-        _idle = false;
+        _player.Wake();
     }
 
     string Color(string key) => AnimatedBackgrounds.ColorOf(Draft, key);

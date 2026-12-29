@@ -4,14 +4,15 @@ using static StreamerPro4.Obs.Interop.Native;
 namespace StreamerPro4.Obs;
 
 /// <summary>
-/// Las muestras de la ventana de fondos: chiquitas, una debajo de la otra en una sola imagen. Cada vuelta recoge la imagen que
+/// Las muestras que se mueven de las ventanas de fondos y de títulos: chiquitas, una debajo de la otra en una sola imagen. Cada vuelta recoge la imagen que
 /// se pidió en la vuelta de antes, que ya está lista: así no se le hace esperar a la tarjeta con el dibujo de la transmisión
 /// detenido. No es para usar desde dos hilos a la vez.
 /// </summary>
-public sealed unsafe class ObsBackgroundSheet : IDisposable
+public sealed unsafe class ObsSampleSheet : IDisposable
 {
     readonly ObsEngine _engine;
     readonly ObsSource?[] _sources;
+    readonly int _fullW, _fullH, _behind;
     IntPtr _render, _stage;
     bool _asked;
 
@@ -21,15 +22,17 @@ public sealed unsafe class ObsBackgroundSheet : IDisposable
     /// <summary>La última imagen recogida: BGRA, todas las muestras seguidas.</summary>
     public byte[] Pixels { get; }
 
-    public ObsBackgroundSheet(ObsEngine engine, IReadOnlyList<BackgroundLook> looks, int width)
+    /// <param name="fullW">Tamaño de la fuente (<paramref name="typeId"/>); cada muestra es esa misma imagen, a <paramref name="width"/> de ancho.</param>
+    /// <param name="behind">Color de atrás (0xRRGGBB), para lo que tiene transparencia.</param>
+    public ObsSampleSheet(ObsEngine engine, string typeId, IEnumerable<ObsSettings> samples, int fullW, int fullH, int width, int behind = 0)
     {
-        _engine = engine;
-        (Width, Height) = (width, width * 9 / 16);
-        Pixels = new byte[Width * Height * 4 * looks.Count];
-        _sources = looks.Select(l => ObsSource.Create(engine, ObsBackground.TypeId, "muestra de fondo " + Guid.NewGuid().ToString("N")[..6], ObsBackground.Settings(l, Height), isPrivate: true)).ToArray();
+        (_engine, _fullW, _fullH, _behind) = (engine, fullW, fullH, behind);
+        (Width, Height) = (width, width * fullH / fullW);
+        _sources = samples.Select(s => ObsSource.Create(engine, typeId, "muestra " + Guid.NewGuid().ToString("N")[..6], s, isPrivate: true)).ToArray();
+        Pixels = new byte[Width * Height * 4 * _sources.Length];
     }
 
-    public void Set(int index, BackgroundLook look) => _sources[index]?.Update(ObsBackground.Settings(look, Height));
+    public void Set(int index, ObsSettings settings) => _sources[index]?.Update(settings);
 
     /// <summary>Recoge la imagen pedida antes (true si había) y pide la próxima.</summary>
     public bool Next() => _engine.Invoke(() =>
@@ -47,15 +50,15 @@ public sealed unsafe class ObsBackgroundSheet : IDisposable
             if (!gs_texrender_begin(_render, w, h)) return got;
             try
             {
-                float* black = stackalloc float[4] { 0, 0, 0, 1 };
-                gs_clear(GS_CLEAR_COLOR, black, 0, 0);
+                float* back = stackalloc float[4] { (_behind >> 16 & 255) / 255f, (_behind >> 8 & 255) / 255f, (_behind & 255) / 255f, 1 };
+                gs_clear(GS_CLEAR_COLOR, back, 0, 0);
                 gs_ortho(0, w, 0, h, -100.0f, 100.0f);
                 for (int i = 0; i < _sources.Length; i++)
                 {
                     if (_sources[i] is not { IsAlive: true } s) continue;
                     gs_matrix_push();
                     gs_matrix_translate3f(0, i * Height, 0);
-                    gs_matrix_scale3f(Width / (float)ObsBackground.Width, Height / (float)ObsBackground.Height, 1);
+                    gs_matrix_scale3f(Width / (float)_fullW, Height / (float)_fullH, 1);
                     obs_source_video_render(s.Handle);
                     gs_matrix_pop();
                 }
