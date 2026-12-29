@@ -349,6 +349,15 @@ jobs:
           $summary >> $env:GITHUB_STEP_SUMMARY
           exit $code
 
+      - name: Si la app se cerró sola — en qué módulo (lo que anotó Windows)
+        if: always()
+        shell: pwsh
+        run: |
+          # Solo el módulo, la dirección y la pila. Nunca un volcado de memoria: el repo es público y ahí irían las claves.
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1026 } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'StreamerPro4' } | Select-Object -First 6 | ForEach-Object {
+              Write-Host "==== $($_.TimeCreated.ToString('o')) ($($_.Id))"; Write-Host $_.Message }
+
       - name: Informe de diagnóstico — ningún secreto en lo que se envía (revisión aparte de la del autotest)
         if: always()
         shell: pwsh
