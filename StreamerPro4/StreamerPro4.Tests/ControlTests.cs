@@ -535,8 +535,16 @@ public class ControlServerTests
         Assert.True(s.Rejected > before);
         // Sueltos esos, el plugin entra.
         foreach (var t in silent) t.Dispose();
-        await Task.Delay(300);
-        using var ws = await ConnectAsync(s.Port, token);
+        // El servidor los suelta cuando los lee cerrados; en una máquina cargada tarda más de 300 ms (pasó en GitHub).
+        // Menos que los 5 s del saludo: si no los suelta al cerrarse, falla.
+        ClientWebSocket? entered = null;
+        for (var wait = System.Diagnostics.Stopwatch.StartNew(); entered == null;)
+        {
+            await Task.Delay(100);
+            try { entered = await ConnectAsync(s.Port, token); }
+            catch (WebSocketException) when (wait.ElapsedMilliseconds < 3500) { }
+        }
+        using var ws = entered;
         Assert.Equal(WebSocketState.Open, ws.State);
     }
 
