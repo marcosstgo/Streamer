@@ -249,6 +249,18 @@ public class NetProbeTests
     [InlineData(800)]
     public async Task Throttled_proxy_limits_upload(double kbps)
     {
+        // Se mide con reloj: en una máquina ocupada puede salir baja, y entonces se repite. Pasarse del límite es falla siempre.
+        double measured = 0;
+        for (int i = 0; i < 3 && measured < kbps * 0.8; i++)
+        {
+            measured = await MeasureThrottled(kbps);
+            Assert.True(measured <= kbps * 1.3, $"pasó del límite: {measured:0} de {kbps:0} kbps");
+        }
+        Assert.InRange(measured, kbps * 0.8, kbps * 1.3);
+    }
+
+    static async Task<double> MeasureThrottled(double kbps)
+    {
         // Servidor que se traga todo.
         var sink = new TcpListener(IPAddress.Loopback, 0);
         sink.Start();
@@ -269,6 +281,6 @@ public class NetProbeTests
         // Lo que pasó por el proxy (no lo que quedó en los búferes del cliente).
         double measured = proxy.BytesUp * 8 / 1000.0 / sw.Elapsed.TotalSeconds;
         sink.Stop();
-        Assert.InRange(measured, kbps * 0.8, kbps * 1.3);
+        return measured;
     }
 }
