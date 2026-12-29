@@ -62,8 +62,8 @@ public sealed partial class StudioViewModel
     }
 
     /// <summary>Lo que salió mal al arrancar y no para la app: ajustes dañados, módulos de OBS que faltan.</summary>
-    /// <summary>El motor no abrió por Visual C++: el aviso enseña el botón de la descarga oficial.</summary>
-    public bool NeedsVcRuntime { get; private set; }
+    /// <summary>El motor no abrió por Visual C++: con este aviso (y solo con este) sale el botón de la descarga oficial.</summary>
+    public string? VcRuntimeNotice { get; private set; }
 
     void CheckStartupHealth()
     {
@@ -79,7 +79,7 @@ public sealed partial class StudioViewModel
                 string what = string.Join(", ", Store.Skipped);
                 AppLog.Warn($"Esta versión no entendió esto y lo saltó (copia completa en .danado-fecha): {what}");
                 AddActivity(L.F("s.informe.saltado", what), "warn");
-                Banner = L.F("s.informe.saltado", what);
+                Banner ??= L.F("s.informe.saltado", what); // si el motor no abrió, ese aviso va primero
             }
         if (Engine is not { IsStarted: true }) return; // si no arrancó, ese es el error: los módulos ni se intentaron
         var missing = EssentialModules.Where(m => !Engine.LoadedModules.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();

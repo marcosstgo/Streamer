@@ -221,8 +221,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             EngineState = EngineState.Failed;
-            NeedsVcRuntime = ex is VcRuntimeException;
-            Banner = NeedsVcRuntime ? L.T("s.error.vc") : L.F("s.error.motor", ex.Message);
+            if (ex is VcRuntimeException) VcRuntimeNotice = L.T("s.error.vc");
+            Banner = VcRuntimeNotice ?? L.F("s.error.motor", ex.Message);
             AppLog.Crash("El motor no arrancó", ex);
             AddActivity(Banner, "error");
             CheckStartupHealth();

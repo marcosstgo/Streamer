@@ -634,6 +634,31 @@ jobs:
           path: C:\sp4-upd\out
           if-no-files-found: ignore
 
+      - name: Visual C++ — con el de Windows dañado usa el nuestro; sin ninguno, lo dice (y ordenar las escenas)
+        if: always() && steps.publish.outcome == 'success'
+        shell: pwsh
+        run: |
+          $video = (Resolve-Path prueba.mp4).Path; $camara = (Resolve-Path camara.mp4).Path
+          $malo = 'C:\sp4-vc-malo'; New-Item -ItemType Directory -Force $malo | Out-Null
+          $vc = 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll'
+          foreach ($f in $vc) { [IO.File]::WriteAllBytes("$malo\$f", (New-Object byte[] 4096)) }
+          Copy-Item $env:PKG C:\sp4-sin-vc -Recurse
+          foreach ($f in $vc) { Remove-Item "C:\sp4-sin-vc\$f" }
+          $mal = @()
+          foreach ($c in @{ n = 'nuestro'; dir = $env:PKG }, @{ n = 'ninguno'; dir = 'C:\sp4-sin-vc' }) {
+            $out = "$env:OUT\vc-$($c.n)"
+            $p = Start-Process "$($c.dir)\StreamerPro4.exe" -PassThru -WorkingDirectory $c.dir -ArgumentList @('--autotest','--solo-escenas','--seconds','5','--obs',"$($c.dir)\obs",
+              '--data-dir',"C:\sp4-vc-datos-$($c.n)",'--out',"`"$out`"",'--video',"`"$video`"",'--camera-video',"`"$camara`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba','--windows-vc',$malo)
+            $null = $p.Handle
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); $mal += "$($c.n): se trancó"; continue }
+            $j = if (Test-Path "$out\autotest.json") { Get-Content "$out\autotest.json" -Raw | ConvertFrom-Json }
+            Write-Host "$($c.n): código $($p.ExitCode); $($j.fallas -join '; ')"
+            Select-String "$out\sp4.log" -Pattern 'Visual C' | ForEach-Object { Write-Host "  $($_.Line)" }
+            if ($p.ExitCode -ne 0 -or -not $j -or $j.fallas.Count) { $mal += "$($c.n): código $($p.ExitCode) $($j.fallas -join '; ')" }
+            if ($c.n -eq 'ninguno' -and -not $j.aviso_visual_c) { $mal += 'ninguno: el motor abrió sin Visual C++' }
+          }
+          if ($mal.Count) { Write-Host "FALLAS: $($mal -join ' | ')"; exit 1 }
+
       - name: Guardar capturas y registros
         if: always()
         uses: actions/upload-artifact@v4

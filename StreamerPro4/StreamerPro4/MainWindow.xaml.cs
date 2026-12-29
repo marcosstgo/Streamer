@@ -130,7 +130,7 @@ public partial class MainWindow : Window
         {
             case nameof(StudioViewModel.Banner):
                 Aviso.Visibility = string.IsNullOrEmpty(_vm.Banner) ? Visibility.Collapsed : Visibility.Visible;
-                BotonVisualC.Visibility = _vm.NeedsVcRuntime ? Visibility.Visible : Visibility.Collapsed;
+                BotonVisualC.Visibility = _vm.Banner != null && _vm.Banner == _vm.VcRuntimeNotice ? Visibility.Visible : Visibility.Collapsed;
                 break;
             case nameof(StudioViewModel.LiveState):
             case nameof(StudioViewModel.EngineState):

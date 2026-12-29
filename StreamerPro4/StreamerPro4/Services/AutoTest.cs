@@ -141,6 +141,7 @@ public sealed partial class AutoTest
         _result["motor"] = _vm.EngineState.ToString();
         _result["libobs"] = _vm.Engine?.Version ?? "";
         _result["codificadores"] = _vm.Engine?.EncoderTypes ?? (IReadOnlyList<string>)Array.Empty<string>();
+        if (_o.WindowsRuntimeDir != null && _vm.VcRuntimeNotice != null) return await CheckVcRuntimeNotice();
         if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }
         CheckEncoderDetection();
         var monitors = await Task.Run(() => Obs.ObsCatalog.Monitors(_vm.Engine!));

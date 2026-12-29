@@ -98,21 +98,6 @@ public sealed partial class AutoTest
             await Task.Delay(300);
         }
 
-        // Una parte de la ventana, al doble de tamaño (también sirve en un escritorio que no se ve).
-        void Draw(FrameworkElement el, string file)
-        {
-            var v = new DrawingVisual();
-            using (var dc = v.RenderOpen())
-            {
-                var box = new Rect(0, 0, el.ActualWidth, el.ActualHeight);
-                dc.DrawRectangle((Brush)_window.FindResource("B.Tarjeta"), null, box);
-                dc.DrawRectangle(new VisualBrush(el) { Stretch = Stretch.None }, null, box);
-            }
-            var bmp = new RenderTargetBitmap((int)(el.ActualWidth * 2), (int)(el.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
-            bmp.Render(v);
-            Screenshot.SavePng(bmp, System.IO.Path.Combine(_o.OutDir, file));
-        }
-
         // Como el ratón de verdad: el aviso previo y, si pasa, el normal (que WPF manda igual aunque el previo se atienda).
         static void Mouse(UIElement on, bool down, int clicks = 1)
         {
@@ -143,5 +128,33 @@ public sealed partial class AutoTest
             args.RoutedEvent = ev;
             list.RaiseEvent(args);
         }
+    }
+
+    // Una parte de la ventana, al doble de tamaño (también sirve en un escritorio que no se ve).
+    void Draw(FrameworkElement el, string file)
+    {
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen())
+        {
+            var box = new Rect(0, 0, el.ActualWidth, el.ActualHeight);
+            dc.DrawRectangle((Brush)_window.FindResource("B.Tarjeta"), null, box);
+            dc.DrawRectangle(new VisualBrush(el) { Stretch = Stretch.None }, null, box);
+        }
+        var bmp = new RenderTargetBitmap((int)(el.ActualWidth * 2), (int)(el.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        bmp.Render(v);
+        Screenshot.SavePng(bmp, System.IO.Path.Combine(_o.OutDir, file));
+    }
+
+    /// <summary>--windows-vc sin el nuestro al lado: la app abre y el aviso ofrece la descarga oficial.</summary>
+    async Task<int> CheckVcRuntimeNotice()
+    {
+        await Task.Delay(500);
+        if (_vm.Banner == null || _vm.Banner != _vm.VcRuntimeNotice) _failures.Add($"Visual C++: el aviso dice «{_vm.Banner}»");
+        if (!_window.BotonVisualC.IsVisible) _failures.Add("Visual C++: el aviso no enseña el botón de Microsoft");
+        else Draw(_window.Aviso, "98-aviso-visual-c.png");
+        _result["aviso_visual_c"] = _vm.Banner;
+        _vm.Banner = "otro";
+        if (_window.BotonVisualC.Visibility == Visibility.Visible) _failures.Add("Visual C++: el botón se quedó en otro aviso");
+        return _failures.Count == 0 ? 0 : 2;
     }
 }
