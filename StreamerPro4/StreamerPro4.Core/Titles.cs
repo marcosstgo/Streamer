@@ -3,8 +3,8 @@ namespace StreamerPro4.Core;
 /// <summary>Una letra de las que trae la app: su nombre dentro del archivo (Assets/Titulos) y su familia para agruparlas.</summary>
 public sealed record TitleFont(string Id, string Family, string Group, bool Bold = false);
 
-/// <summary>Cómo se pinta el relleno: liso, de arriba abajo, con una ola de dos colores, o el segundo color en la última línea.</summary>
-public enum TitleFill { Solid, Vertical, Wave, LastLine }
+/// <summary>Cómo se pinta el relleno: liso, de arriba abajo, con una ola de dos colores, el segundo color en la última línea, metal con reflejos, o en franjas como un juego viejo.</summary>
+public enum TitleFill { Solid, Vertical, Wave, LastLine, Gold, Steps }
 
 /// <summary>Un estilo: su letra, medidas (para un cuadro de 1920 de ancho) y colores de fábrica. El movimiento está en <see cref="TitleMotion"/>.</summary>
 public sealed record TitleStyle(string Id, string Font, double Size, double Line, double Spacing, TitleFill Fill, string A, string B, string C)
@@ -17,7 +17,7 @@ public sealed record TitleStyle(string Id, string Font, double Size, double Line
     public string DropColor { get; init; } = "#1A0A3A";
     public bool Left { get; init; }
     /// <summary>¿Se ven el segundo color y el del brillo? (La ventana solo ofrece los que hacen algo.)</summary>
-    public bool UsesB => Fill != TitleFill.Solid || Id is Titles.Elegant or Titles.Modern or Titles.Typewriter;
+    public bool UsesB => Fill != TitleFill.Solid || Id is Titles.Elegant or Titles.Modern or Titles.Typewriter or Titles.Block or Titles.Scanner;
     public bool UsesC => Glow > 0;
 }
 
@@ -31,7 +31,8 @@ public static class Titles
     /// <summary>El cuadro del título. Es fijo: cambiar el texto o el estilo no mueve lo que ya se acomodó en la escena.</summary>
     public const int Width = 1920, Height = 640;
     public const int MaxText = 90, MaxLines = 3;
-    public const string Elegant = "elegante", Modern = "moderno", Neon = "neon", Cinema = "cine", Cheerful = "alegre", Impact = "impacto", Wave = "ola", Spin = "giro", Typewriter = "maquina";
+    public const string Elegant = "elegante", Modern = "moderno", Neon = "neon", Cinema = "cine", Cheerful = "alegre", Impact = "impacto", Wave = "ola", Spin = "giro", Typewriter = "maquina",
+        Block = "bloque", Signature = "firma", Scanner = "escaner", Gold = "oro", Arcade = "arcade", Code = "codigo";
 
     const string White = "#FFFFFF", Orange = "#FF5A1F", Blue = "#2F63FF";
 
@@ -56,6 +57,12 @@ public static class Titles
         new(Wave, "outfit", 300, 1.12, 0, TitleFill.Wave, "#FF7A3D", "#9DB8FF", White) { Shade = .75, Glow = .12 },
         new(Spin, "righteous", 300, 1.12, .013, TitleFill.Vertical, "#FFE7D6", "#FF7A3D", White) { Shade = .55, Drop = (0, 10), DropColor = "#7A2408" },
         new(Typewriter, "courier", 190, 1.2, 0, TitleFill.Solid, "#FFF3E8", Orange, Orange) { Shade = .6 },
+        new(Block, "anton", 250, 1.2, .028, TitleFill.Solid, White, Orange, White) { Shade = 0, DropColor = "#0B1024" },
+        new(Signature, "greatvibes", 330, 1.05, 0, TitleFill.Solid, White, Orange, "#FF7A45") { Glow = .16 },
+        new(Scanner, "audiowide", 170, 1.3, 0, TitleFill.Solid, "#EAF2FF", Orange, Blue) { Shade = .5, Glow = .30 },
+        new(Gold, "abril", 300, 1.12, 0, TitleFill.Gold, "#FFF1C4", "#D8922E", "#FFE3A8") { Shade = .6, Glow = .12, Drop = (4, 7), DropColor = "#4A2508" },
+        new(Arcade, "arcade", 190, 1.3, 0, TitleFill.Steps, "#FFE3C2", Orange, White) { Shade = .25, Drop = (15, 15), DropColor = "#1B2FA8" },
+        new(Code, "sharetech", 210, 1.15, 0, TitleFill.Solid, "#F1F6FF", Orange, "#5B8CFF") { Shade = .6, Glow = .25 },
     };
 
     public static bool Is(SourceConfig c) => c.Kind == SourceKind.Image && c.Settings.ContainsKey(Key);

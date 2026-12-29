@@ -68,7 +68,7 @@ public class TitleTests
     static TitlePlan Plan(int n)
     {
         double w = 1700.0 / n;
-        return new TitlePlan(Enumerable.Range(0, n).Select(i => new TitleLetter(110 + w * (i + .5), 320, w * .9, 0, i / 5, i)).ToArray(), new[] { new TitleLine(110, 1810, 400, 150) }, 200) { Low = 440 };
+        return new TitlePlan(Enumerable.Range(0, n).Select(i => new TitleLetter(110 + w * (i + .5), 320, w * .9, 0, i / 5, i)).ToArray(), new[] { new TitleLine(110, 1810, 400, 150) }, 200) { Low = 440, High = 230 };
     }
 
     public static TheoryData<int, int> Every()
@@ -90,7 +90,7 @@ public class TitleTests
         {
             TitleMotion.Poses(style, p, t, to);
             var s = TitleMotion.Scene(style, p, t);
-            Assert.All(to, o => Assert.True(double.IsFinite(o.Dx + o.Dy + o.Sx + o.Sy + o.Rot + o.Alpha + o.Blur + o.Glow + o.Flash + o.Dim + o.Under) && o.Alpha is >= 0 and <= 1 && o.Sx > 0 && o.Sy > 0 && Math.Abs(o.Dy) < 320));
+            Assert.All(to, o => Assert.True(double.IsFinite(o.Dx + o.Dy + o.Sx + o.Sy + o.Rot + o.Alpha + o.Blur + o.Glow + o.Flash + o.Dim + o.Under + o.Tint) && o.As >= 0 && o.As <= n && o.Alpha is >= 0 and <= 1 && o.Sx > 0 && o.Sy > 0 && Math.Abs(o.Dy) < 320));
             if (s.Bar is { } b) Assert.True(b.X1 >= b.X0 && b.Y1 >= b.Y0 && b.Y1 <= Titles.Height);
             Assert.True(double.IsFinite(s.ShakeX + s.ShakeY));
             if (TitleMotion.Quiet(style, t)) Assert.All(to, o => Assert.True(o.Alpha > .999 && Math.Abs(o.Dx) < .5 && Math.Abs(o.Dy) < .5 && o.Blur < .001 && o.Flash < .001, $"{Titles.Styles[style].Id} a los {t:0.00} s: {o.Alpha} {o.Dx} {o.Dy}"));
@@ -115,10 +115,10 @@ public class TitleTests
             for (int i = 0; i < n; i++)
             {
                 var (a, b) = (now[i], drawn[i]);
-                Assert.True(new[] { a.Dx - b.Dx, a.Dy - b.Dy, a.Sx - b.Sx, a.Sy - b.Sy, a.Alpha - b.Alpha, a.Blur - b.Blur, a.Glow - b.Glow, a.Flash - b.Flash, a.Dim - b.Dim, a.Under - b.Under, Math.Sin(a.Rot) - Math.Sin(b.Rot) }.All(v => Math.Abs(v) < .02), $"{Titles.Styles[style].Id} a los {t:0.00}");
+                Assert.True(new[] { a.Dx - b.Dx, a.Dy - b.Dy, a.Sx - b.Sx, a.Sy - b.Sy, a.Alpha - b.Alpha, a.Blur - b.Blur, a.Glow - b.Glow, a.Flash - b.Flash, a.Dim - b.Dim, a.Under - b.Under, a.Tint - b.Tint, a.As - b.As, Math.Sin(a.Rot) - Math.Sin(b.Rot), Math.Cos(a.Rot) - Math.Cos(b.Rot) }.All(v => Math.Abs(v) < .02), $"{Titles.Styles[style].Id} a los {t:0.00}");
             }
             var (s, d) = (TitleMotion.Scene(style, p, t), TitleMotion.Scene(style, p, f));
-            Assert.True(s.Bar.HasValue == d.Bar.HasValue && double.IsNaN(s.Shine) == double.IsNaN(d.Shine) && Math.Abs(s.ShakeY - d.ShakeY) < .01, $"adorno de {Titles.Styles[style].Id} a los {t:0.00}");
+            Assert.True(s.Bar.HasValue == d.Bar.HasValue && double.IsNaN(s.Shine) == double.IsNaN(d.Shine) && s.Front.HasValue == d.Front.HasValue && s.Front2.HasValue == d.Front2.HasValue && Math.Min(s.WipeX, 5000) == Math.Min(d.WipeX, 5000) && s.Edge == d.Edge && Math.Abs(s.ShakeY - d.ShakeY) < .01, $"adorno de {Titles.Styles[style].Id} a los {t:0.00}");
             if (s.Bar is { } x && d.Bar is { } y) Assert.True(Math.Abs(x.X0 - y.X0) + Math.Abs(x.X1 - y.X1) + Math.Abs(x.Y0 - y.Y0) + Math.Abs(x.Y1 - y.Y1) < .5);
         }
         if (Titles.Styles[style].Id is not (Titles.Wave or Titles.Cheerful)) Assert.True(saved > 1000, $"{Titles.Styles[style].Id}: {saved}");

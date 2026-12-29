@@ -12,22 +12,45 @@ public sealed record TitlePlan(TitleLetter[] Letters, TitleLine[] Lines, double 
     public double Y1 { get; } = Lines.Length == 0 ? 0 : Lines[^1].Base;
     /// <summary>Hasta dónde baja la tinta (los rabitos de g, p, q).</summary>
     public double Low { get; init; }
+    /// <summary>Hasta dónde sube la tinta (las tildes).</summary>
+    public double High { get; init; }
 }
 
 /// <summary>Cómo se ve una letra en un instante. Blur: 0 nítida, 1 desenfocada. Flash: destello blanco. Under: la copia de atrás.</summary>
 public struct TitlePose
 {
     public double Dx, Dy, Sx, Sy, Rot, Alpha, Blur, Glow, Flash, Dim, Under;
+    /// <summary>Teñida del color del brillo (0..1).</summary>
+    public double Tint;
+    /// <summary>Enseña otra letra del mismo título en este puesto (su número + 1); 0 = la suya.</summary>
+    public int As;
     /// <summary>Fuera de estas alturas no se ve (para las que suben desde detrás de una línea).</summary>
     public double ClipY0, ClipY1;
     public static TitlePose Rest => new() { Sx = 1, Sy = 1, Alpha = 1, Glow = 1, Under = 1, ClipY0 = -1e4, ClipY1 = 1e4 };
 }
 
 /// <summary>Un adorno: rectángulo redondeado del segundo color; Fade = se va borrando hacia los lados.</summary>
-public readonly record struct TitleBar(double X0, double Y0, double X1, double Y1, double Radius, double Alpha, bool Fade);
+public readonly record struct TitleBar(double X0, double Y0, double X1, double Y1, double Radius, double Alpha, bool Fade)
+{
+    /// <summary>Lados inclinados (cuánto se corre en x por cada punto que baja) y si va del color oscuro del estilo.</summary>
+    public double Slant { get; init; }
+    public bool Dark { get; init; }
+}
 
 /// <summary>Lo que cambia para todo el título: el adorno, la franja de brillo (su x, o NaN), el temblor y la fase de la ola.</summary>
-public readonly record struct TitleScene(TitleBar? Bar, double Shine, double ShakeX, double ShakeY, double Phase);
+public readonly record struct TitleScene(TitleBar? Bar, double Shine, double ShakeX, double ShakeY, double Phase)
+{
+    /// <summary>Adornos que van por delante de las letras.</summary>
+    public TitleBar? Front { get; init; }
+    public TitleBar? Front2 { get; init; }
+    /// <summary>Las letras se ven solo hasta esta x (WipeX), con la orilla suave e inclinada, y encendida cerca de ella.</summary>
+    public double WipeX { get; init; } = 1e5;
+    public double WipeSoft { get; init; } = 2;
+    public double WipeSlant { get; init; }
+    public double EdgeWidth { get; init; } = 1;
+    public double Edge { get; init; }
+    public TitleScene() : this(null, double.NaN, 0, 0, 0) { }
+}
 
 /// <summary>
 /// La entrada de cada estilo y lo que sigue haciendo después. Solo cuentas: corre en el hilo de gráficos, sin reservar memoria.
@@ -46,7 +69,7 @@ public static class TitleMotion
 
     const double ShineEvery = 9;
     /// <summary>Cuándo pasa la primera franja de brillo y lo que tarda (0 = ese estilo no lleva).</summary>
-    static (double At, double Takes) Shine(int style) => Titles.Styles[style].Id switch { Titles.Elegant => (1.6, 1.3), Titles.Cinema => (1.6, 1.6), _ => (0, 0) };
+    static (double At, double Takes) Shine(int style) => Titles.Styles[style].Id switch { Titles.Elegant => (1.6, 1.3), Titles.Cinema => (1.6, 1.6), Titles.Gold => (1.5, 1.2), _ => (0, 0) };
 
     /// <summary>Un segundo en que la entrada ya terminó y no pasa ningún brillo: así se ve el título estático.</summary>
     public const double Still = 5;
@@ -56,8 +79,10 @@ public static class TitleMotion
     {
         switch (Titles.Styles[style].Id)
         {
-            case Titles.Modern: case Titles.Impact: return t > 3.2;
-            case Titles.Elegant: case Titles.Cinema:
+            case Titles.Modern: case Titles.Impact: case Titles.Code: case Titles.Arcade: return t > 3.2;
+            case Titles.Block: return t > 1.4;
+            case Titles.Signature: case Titles.Scanner: return t > 2.3;
+            case Titles.Elegant: case Titles.Cinema: case Titles.Gold:
                 var (at, takes) = Shine(style);
                 return t > 3.6 && (t - at) % ShineEvery > takes;
             case Titles.Neon: return t > 1.5 && (t % 7 is < 3 or > 3.45);           // hasta que falla una letra
@@ -83,8 +108,34 @@ public static class TitleMotion
         var (at, takes) = Shine(style);
         if (takes > 0 && !still && t >= at && (t - at) % ShineEvery is var q && q < takes) shine = p.X0 - 300 + (p.X1 - p.X0 + 600) * (q / takes);
         double mid = (p.X0 + p.X1) / 2, u = p.Size;
+        // La caja con todas las tildes y rabitos adentro.
+        double top = Math.Min(p.Y0 - u * .165, p.High - u * .06), low = Math.Max(p.Y1 + u * .165, p.Low + u * .06);
         switch (Titles.Styles[style].Id)
         {
+            case Titles.Block when p.Letters.Length > 0:
+            {
+                // Una cinta corre de lado a lado y detrás de ella queda la caja con el texto.
+                double a = p.X0 - 50, w = p.X1 - p.X0 + 100, ahead = a + w * Out5((t - .15) / .55), behind = a + w * Out5((t - .62) / .6);
+                if (t >= Still) behind = ahead;
+                return new TitleScene(behind - a > 1 ? new TitleBar(a, top, behind, low, 0, 1, false) { Slant = .06, Dark = true } : null, double.NaN, 0, 0, 0)
+                {
+                    Front = ahead - behind > 1 ? new TitleBar(behind, top, ahead, low, 0, 1, false) { Slant = .06 } : null, WipeX = still || t > 1.4 ? 1e5 : behind, WipeSlant = .06,
+                };
+            }
+            case Titles.Signature when !still && t < 2.3:
+            {
+                double k = Smooth((t - .2) / 1.7), m = .32 * ((p.Y1 - p.Y0) / 2 + u) + 70;
+                return new TitleScene(null, double.NaN, 0, 0, 0) { WipeX = p.X0 - m + (p.X1 - p.X0 + 2 * m + 60) * k, WipeSoft = 60, WipeSlant = .32, EdgeWidth = 60, Edge = 1.6 * C((1 - k) * 6) };
+            }
+            case Titles.Scanner when !still && t < 2.3:
+            {
+                double k = Smooth((t - .2) / 1.15), x = p.X0 - 50 + (p.X1 - p.X0 + 100) * k, on = C(k * 20) * C((1 - k) * 20);
+                return new TitleScene(null, double.NaN, 0, 0, 0)
+                {
+                    WipeX = k >= 1 ? 1e5 : x, EdgeWidth = 170, Edge = 0,
+                    Front = on > 0 ? new TitleBar(x - 38, top, x + 38, low, 0, .6 * on, true) : null, Front2 = on > 0 ? new TitleBar(x - 2.5, top, x + 2.5, low, 2, on, false) : null,
+                };
+            }
             case Titles.Elegant:
             {
                 double w = (p.X1 - p.X0) * .36 * Out5((t - .9) / 1.1), y = Math.Min(Math.Max(p.Y1 + u * .30, p.Low + u * .10), Titles.Height - 14);
@@ -193,6 +244,36 @@ public static class TitleMotion
                     double k = Out((t - .25 - i * Step(.09, n)) / 1.0), again = t < 6 ? 0 : Smooth(((t - 6) % 8 - i * Step(.07, n)) / .7);
                     double a = (1 - k) * Math.PI * 1.5 + again * Math.PI * 2, w = Math.Abs(Math.Cos(a));
                     o.Sx = Math.Max(.02, w); o.Sy = 1 + .05 * (1 - w); o.Alpha = o.Under = C(k * 3); o.Dim = .45 * (1 - w);
+                    break;
+                }
+                case Titles.Block:
+                    o.Alpha = o.Under = t > .62 ? 1 : 0;
+                    break;
+                case Titles.Signature: case Titles.Scanner:
+                    o.Alpha = o.Under = t > .2 ? 1 : 0; // las descubre la orilla
+                    if (Titles.Styles[style].Id == Titles.Scanner) o.Tint = .75 * (1 - C((t - .45 - .9 * C((l.Cx - p.X0) / Math.Max(1, p.X1 - p.X0))) / .8));
+                    break;
+                case Titles.Gold:
+                {
+                    double k = Out((t - .25 - i * Step(.08, n)) / .9);
+                    o.Dy = (1 - k) * u * .3; o.Sy = Math.Max(.02, Math.Sin(k * Math.PI / 2)); o.Alpha = o.Under = C(k * 2.5);
+                    break;
+                }
+                case Titles.Arcade:
+                {
+                    // A saltos, como la máquina: 20 cuadros por segundo y de píxel en píxel (la letra tiene 8 de alto).
+                    double v = (Math.Floor(t * 20 + 1e-6) / 20 - .25 - i * Step(.07, n, 1.6)) / .45, fall = Math.Min(u * 1.6, Math.Max(0, p.High - 24));
+                    double y = v >= 1.35 ? 0 : v < 1 ? -fall * (1 - C(v)) : -Math.Min(fall, u * .25) * Math.Sin(C((v - 1) / .35) * Math.PI);
+                    o.Dy = Math.Ceiling(y / (u / 8)) * (u / 8); o.Alpha = o.Under = v > 0 ? 1 : 0;
+                    break;
+                }
+                case Titles.Code:
+                {
+                    // Pasan otras letras del mismo título hasta que cae la buena.
+                    double at = .75 + i * Step(.045, n, 1.6) + Rnd(i, 2) * .25;
+                    if (t < .2 + Rnd(i, 1) * .45) { o.Alpha = o.Under = 0; break; }
+                    if (t < at) { o.As = 1 + Math.Min(n - 1, (int)(Rnd(i, Math.Floor(t * 18)) * n)); o.Tint = 1; o.Alpha = .85; }
+                    else o.Flash = C(1 - (t - at) / .35);
                     break;
                 }
                 case Titles.Typewriter:

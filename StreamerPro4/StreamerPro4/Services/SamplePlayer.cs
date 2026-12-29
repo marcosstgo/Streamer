@@ -69,9 +69,9 @@ public sealed class SamplePlayer
 
     async Task Paint()
     {
+        int changes = _changes;
         try
         {
-            int changes = _changes;
             var (got, ms, still) = await Task.Run(Next);
             _idle = still && changes == _changes;
             if (!got || _closed || _sheet is not { } s) return;
@@ -80,7 +80,11 @@ public sealed class SamplePlayer
             CostMs += (ms + Ms(t) - CostMs) * 0.1;
             Painted++;
         }
-        catch (Exception ex) { AppLog.Warn($"[muestras] no se pudieron dibujar: {ex.Message}"); CompositionTarget.Rendering -= Tick; _stopped = true; }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"[muestras] no se pudieron dibujar: {ex.Message}");
+            if (changes == _changes) { CompositionTarget.Rendering -= Tick; _stopped = true; } // si cambió algo mientras tanto, se intenta otra vez
+        }
         finally { _busy = false; }
     }
 

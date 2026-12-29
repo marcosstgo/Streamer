@@ -98,7 +98,7 @@ public static class TitleArt
         var (sheetW, sheetH) = Pack(cells.Values);
         var sheet = Render(cells.Values, sheetW, sheetH, px);
         var glyphs = placed.Select(p => new TitleGlyph(p.Cell.X, p.Cell.Y, p.Cell.W, p.Cell.H, p.Left, p.Top)).ToArray();
-        var plan = new TitlePlan(letters.ToArray(), rows, size) { Low = Math.Max(rows[^1].Base, placed.Select(p => p.Top + (p.Cell.H - pad) / density).DefaultIfEmpty(0).Max()) };
+        var plan = new TitlePlan(letters.ToArray(), rows, size) { Low = Math.Max(rows[^1].Base, placed.Select(p => p.Top + (p.Cell.H - pad) / density).DefaultIfEmpty(0).Max()), High = Math.Min(rows[0].Base - cap, placed.Select(p => p.Top + pad / density).DefaultIfEmpty(1e4).Min()) };
         return new TitleArtwork(index, plan, glyphs, sheetW, sheetH, sheet, (float)density, a, b, glow, animated, key, loop);
     }
 

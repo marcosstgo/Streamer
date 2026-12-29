@@ -87,7 +87,8 @@ public sealed partial class AutoTest
             {
                 Put(style.Id, "Gracias"); await Task.Delay(330);
                 var entering = Grab(); entering.Save(Path.Combine(_o.OutDir, $"98-{style.Id}-entra.png"));
-                await Task.Delay(2900);
+                await Task.Delay(550); Grab().Save(Path.Combine(_o.OutDir, $"98-{style.Id}-medio.png"));
+                await Task.Delay(2350);
                 var there = Grab(); there.Save(Path.Combine(_o.OutDir, $"98-{style.Id}.png"));
                 double cost = ObsTitle.GpuMs(eng, title.Config.Id, .8);
                 Put(style.Id, "¡Ñandú, Jöel y Ángela, qué emoción\ngrabar aquí!"); await Task.Delay(4300);

@@ -863,6 +863,12 @@
     <sys:String x:Key="s.titulo.ola">Color wave</sys:String>
     <sys:String x:Key="s.titulo.giro">Spin</sys:String>
     <sys:String x:Key="s.titulo.maquina">Typewriter</sys:String>
+    <sys:String x:Key="s.titulo.bloque">Block</sys:String>
+    <sys:String x:Key="s.titulo.firma">Signature</sys:String>
+    <sys:String x:Key="s.titulo.escaner">Scanner</sys:String>
+    <sys:String x:Key="s.titulo.oro">Gold</sys:String>
+    <sys:String x:Key="s.titulo.arcade">Arcade</sys:String>
+    <sys:String x:Key="s.titulo.codigo">Code</sys:String>
     <sys:String x:Key="s.tipo.fondo">Animated background</sys:String>
     <sys:String x:Key="s.menu.fondo.desc">Moves on its own, behind everything</sys:String>
     <sys:String x:Key="s.menu.fondo.ayuda">Aurora, waves, particles, neon or the Streamer Pro one, in your colors. Drawn by the graphics card: it is not a video.</sys:String>

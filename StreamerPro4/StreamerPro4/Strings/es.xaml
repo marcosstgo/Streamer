@@ -863,6 +863,12 @@
     <sys:String x:Key="s.titulo.ola">Ola de color</sys:String>
     <sys:String x:Key="s.titulo.giro">Giro</sys:String>
     <sys:String x:Key="s.titulo.maquina">Máquina de escribir</sys:String>
+    <sys:String x:Key="s.titulo.bloque">Bloque</sys:String>
+    <sys:String x:Key="s.titulo.firma">Firma</sys:String>
+    <sys:String x:Key="s.titulo.escaner">Escáner</sys:String>
+    <sys:String x:Key="s.titulo.oro">Oro</sys:String>
+    <sys:String x:Key="s.titulo.arcade">Arcade</sys:String>
+    <sys:String x:Key="s.titulo.codigo">Código</sys:String>
     <sys:String x:Key="s.tipo.fondo">Fondo animado</sys:String>
     <sys:String x:Key="s.menu.fondo.desc">Se mueve solo, detrás de todo</sys:String>
     <sys:String x:Key="s.menu.fondo.ayuda">Aurora, ondas, partículas, neón o el de Streamer Pro, con tus colores. Lo dibuja la tarjeta de video: no es un video.</sys:String>

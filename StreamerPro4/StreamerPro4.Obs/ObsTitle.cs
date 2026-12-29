@@ -50,7 +50,7 @@ public static unsafe class ObsTitle
     /// <summary>El dibujo más nuevo de cada título, por su clave: libobs avisa después (en su hilo) que cambió.</summary>
     static readonly ConcurrentDictionary<string, TitleArtwork> Latest = new();
     static IntPtr _idStr, _nameStr, _effect;
-    static IntPtr _pImage, _pSize, _pUv, _pCenter, _pScale, _pTurn, _pLook, _pClip, _pMode, _pColA, _pColB, _pBox, _pShine, _pLastLine, _pPx, _pExtra;
+    static IntPtr _pImage, _pSize, _pUv, _pCenter, _pScale, _pTurn, _pLook, _pClip, _pMode, _pColA, _pColB, _pBox, _pShine, _pLastLine, _pPx, _pExtra, _pWipe, _pEdge;
     static bool _registered, _effectFailed;
     static int _renders, _version;
     /// <summary>Cuántas veces se dibujó un título (autotest: una por cuadro aunque salga en los dos lienzos; quieto, ninguna).</summary>
@@ -237,11 +237,17 @@ public static unsafe class ObsTitle
         gs_effect_set_float(_pPx, 1 / art.Density);
         var shake = ((float)scene.ShakeX, (float)scene.ShakeY);
         Vec4(_pShine, double.IsNaN(scene.Shine) ? -1e5f : (float)scene.Shine, 130, (float)scene.Phase, (float)style.Fill);
-        for (int i = 0; i < n; i++) if (inst.Poses[i].Under > 0) Letter(art, i, inst.Poses[i], ModeShade, (float)(style.Shade * inst.Poses[i].Under), shake, art.C);
+        Vec4(_pWipe, (float)scene.WipeX, (float)scene.WipeSoft, (float)scene.WipeSlant, 0);
+        Vec2(_pEdge, (float)scene.EdgeWidth, (float)scene.Edge);
+        if (style.Shade > 0) for (int i = 0; i < n; i++) if (inst.Poses[i].Under > 0) Letter(art, i, inst.Poses[i], ModeShade, (float)(style.Shade * inst.Poses[i].Under), shake, art.C);
+        float small = (float)Math.Min(1, plan.Size / style.Size); // en un texto que se achicó, el relieve también
+        if (scene.Bar is { Dark: true } box) Bar(box, Hex(style.DropColor));
         if (style.Drop is { } d)
-            for (int i = 0; i < n; i++) if (inst.Poses[i].Under > 0) Letter(art, i, inst.Poses[i], ModeDrop, (float)inst.Poses[i].Under * (d is (0, 0) ? .55f : .9f), (shake.Item1 + (float)d.X, shake.Item2 + (float)d.Y), Hex(style.DropColor));
-        if (scene.Bar is { } bar) Bar(bar, art.B);
+            for (int i = 0; i < n; i++) if (inst.Poses[i].Under > 0) Letter(art, i, inst.Poses[i], ModeDrop, (float)inst.Poses[i].Under * (d is (0, 0) ? .55f : .9f), (shake.Item1 + (float)d.X * small, shake.Item2 + (float)d.Y * small), Hex(style.DropColor));
+        if (scene.Bar is { Dark: false } bar) Bar(bar, art.B);
         for (int i = 0; i < n; i++) if (inst.Poses[i].Alpha > 0) Letter(art, i, inst.Poses[i], ModeFill, (float)style.Glow, shake, art.C);
+        if (scene.Front is { } front) Bar(front, art.B);
+        if (scene.Front2 is { } thin) Bar(thin, art.B);
     }
 
     static int Hex(string s) => Convert.ToInt32(s[1..], 16);
@@ -251,18 +257,21 @@ public static unsafe class ObsTitle
 
     static void Letter(TitleArtwork art, int i, in TitlePose o, float mode, float amount, (float X, float Y) shift, int extra)
     {
-        var g = art.Glyphs[i];
+        int from = o.As > 0 && o.As <= art.Glyphs.Length ? o.As - 1 : i;
+        var g = art.Glyphs[from];
         if (g.W <= 0 || g.H <= 0) return;
-        var l = art.Plan.Letters[i];
+        var l = art.Plan.Letters[from];
+        float cx = (float)art.Plan.Letters[i].Cx, cy = (float)l.Cy;
+        if (from != i) cy += (float)(art.Plan.Lines[art.Plan.Letters[i].Line].Base - art.Plan.Lines[l.Line].Base); // sobre su propia línea
         float w = g.W / art.Density, h = g.H / art.Density;
         Vec2(_pSize, w, h);
         Vec4(_pUv, g.X / (float)art.Width, g.Y / (float)art.Height, g.W / (float)art.Width, g.H / (float)art.Height);
         // El giro y el tamaño son alrededor del centro de la letra, que no es el de su recuadro.
-        Vec4(_pCenter, (float)(l.Cx + o.Dx) + shift.X, (float)(l.Cy + o.Dy) + shift.Y, g.Left - (float)l.Cx, g.Top - (float)l.Cy);
+        Vec4(_pCenter, cx + (float)o.Dx + shift.X, cy + (float)o.Dy + shift.Y, g.Left - (float)l.Cx, g.Top - (float)l.Cy);
         Vec2(_pScale, (float)o.Sx, (float)o.Sy);
         Vec2(_pTurn, MathF.Cos((float)o.Rot), MathF.Sin((float)o.Rot));
         Vec4(_pLook, (float)o.Alpha, (float)o.Blur, (float)o.Glow, (float)o.Flash);
-        Vec4(_pClip, (float)o.ClipY0, (float)o.ClipY1, (float)o.Dim, 0);
+        Vec4(_pClip, (float)o.ClipY0, (float)o.ClipY1, (float)o.Dim, (float)o.Tint);
         Vec4(_pMode, mode, amount, 0, 0);
         Rgb(_pExtra, extra);
         gs_draw_sprite(IntPtr.Zero, 0, 1, 1);
@@ -270,13 +279,15 @@ public static unsafe class ObsTitle
 
     static void Bar(in TitleBar b, int color)
     {
-        float w = (float)(b.X1 - b.X0) + 4, h = (float)(b.Y1 - b.Y0) + 4; // dos píxeles de más por lado para el borde suave
-        if (w <= 4 || h <= 4) return;
+        float w = (float)(b.X1 - b.X0), h = (float)(b.Y1 - b.Y0);
+        if (w <= 0 || h <= 0) return;
+        float halfW = w / 2, halfH = h / 2;
+        (w, h) = (w + 4 + MathF.Abs((float)b.Slant) * h, h + 4); // dos píxeles de más por lado para el borde suave
         Vec2(_pSize, w, h);
         Vec4(_pUv, 0, 0, 0, 0);
         Vec4(_pCenter, (float)(b.X0 + b.X1) / 2, (float)(b.Y0 + b.Y1) / 2, -w / 2, -h / 2);
         Vec2(_pScale, 1, 1); Vec2(_pTurn, 1, 0);
-        Vec4(_pLook, (float)b.Alpha, 0, 0, 0);
+        Vec4(_pLook, (float)b.Alpha, halfW, halfH, (float)b.Slant);
         Vec4(_pClip, -1e4f, 1e4f, 0, 0);
         Vec4(_pMode, ModeBar, 1, (float)b.Radius, b.Fade ? 1 : 0);
         Rgb(_pExtra, color);
@@ -310,12 +321,11 @@ public static unsafe class ObsTitle
         bool sameLetters = inst.Loaded is { } old && ReferenceEquals(old.Sheet, art.Sheet) && inst.Sheet != IntPtr.Zero;
         // Otro texto o estilo entra de nuevo; cambiarle el color a uno que ya está no lo hace brincar. Las muestras siguen por donde iban.
         if (art.Loop == 0 && inst.Loaded is { } was && (!sameLetters || was.Style != art.Style || was.Animated != art.Animated)) inst.LastFrame = 0;
-        inst.Loaded = art;
-        if (sameLetters) return true;
+        if (sameLetters) { inst.Loaded = art; return true; }
         if (inst.Sheet != IntPtr.Zero) gs_texture_destroy(inst.Sheet);
         inst.Sheet = IntPtr.Zero;
-        bool again = inst.Failed;
-        inst.Failed = false;
+        bool again = inst.Failed && ReferenceEquals(inst.Loaded, art);
+        (inst.Loaded, inst.Failed) = (art, false);
         if (art.Width <= 0 || art.Height <= 0 || art.Sheet.Length < art.Width * art.Height * 4) return false;
         fixed (byte* p = art.Sheet)
         {
@@ -348,6 +358,7 @@ public static unsafe class ObsTitle
         (_pImage, _pSize, _pUv, _pCenter, _pScale, _pTurn) = (P("image"), P("size"), P("uv_rect"), P("spot"), P("scale"), P("turn"));
         (_pLook, _pClip, _pMode, _pColA, _pColB, _pExtra) = (P("look"), P("clip"), P("mode"), P("col_a"), P("col_b"), P("extra"));
         (_pBox, _pShine, _pLastLine, _pPx) = (P("box"), P("shine"), P("last_line"), P("px"));
+        (_pWipe, _pEdge) = (P("wipe"), P("edge"));
         _effect = e;
         return true;
     }
@@ -373,6 +384,8 @@ uniform float4 col_b;
 uniform float4 extra;
 uniform float4 box;
 uniform float4 shine;
+uniform float4 wipe;
+uniform float2 edge;
 uniform float last_line;
 uniform float px;
 
@@ -408,15 +421,19 @@ float4 PSMain(VertOut v_in) : TARGET
 {
 	float2 p = v_in.at;
 	if (mode.x > 2.5) {
-		float2 b = abs(v_in.uv - 0.5) * size - size * 0.5 + 2.0 + mode.z;
+		float2 q = (v_in.uv - 0.5) * size;
+		q.x += q.y * look.w;
+		float2 b = abs(q) - look.yz + mode.z;
 		float d = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - mode.z;
 		float a = saturate(0.5 - d / px) * look.x;
-		float x = (v_in.uv.x - 0.5) * 2.5;
-		a *= lerp(1.0, exp(-x * x), mode.w);
+		float x = q.x / look.y * 1.25;
+		a *= lerp(1.0, exp(-x * x) * saturate((1.25 - abs(x)) * 4.0), mode.w);
 		return float4(extra.rgb * a, a);
 	}
 	float4 s = image.Sample(def_sampler, uv_rect.xy + v_in.uv * uv_rect.zw);
 	float inside = saturate((p.y - clip.x) / px + 0.5) * saturate((clip.y - p.y) / px + 0.5);
+	float left = wipe.x - p.x - (p.y - (box.y + box.w) * 0.5) * wipe.z;
+	inside *= saturate(left / wipe.y);
 	if (mode.x > 1.5) {
 		float a = s.r * mode.y * inside;
 		return float4(extra.rgb * a, a);
@@ -425,7 +442,16 @@ float4 PSMain(VertOut v_in) : TARGET
 		return float4(0.0, 0.0, 0.0, saturate(s.b * mode.y) * inside);
 	float2 k = saturate((p - box.xy) / max(box.zw - box.xy, 1.0));
 	float3 c = col_a.rgb;
-	if (shine.w > 2.5)
+	if (shine.w > 4.5)
+		c = lerp(col_a.rgb, col_b.rgb, min(floor(k.y * 4.0), 3.0) / 3.0);
+	else if (shine.w > 3.5) {
+		// Metal: dos reflejos claros, una franja oscura y el borde levantado (la diferencia entre la letra suave y ella misma corrida).
+		float v = (p.y - box.y) / max(box.w - box.y, 1.0) + 0.03 * sin(p.x / 130.0);
+		float h1 = (v - 0.18) / 0.20, h2 = (v - 0.74) / 0.13, dk = (v - 0.50) / 0.07;
+		c = lerp(col_b.rgb, col_a.rgb, saturate(exp(-h1 * h1) + 0.8 * exp(-h2 * h2))) * (1.0 - 0.42 * exp(-dk * dk));
+		c = saturate(c + (s.g - image.Sample(def_sampler, uv_rect.xy + (v_in.uv - 5.0 / size) * uv_rect.zw).g) * 0.55);
+	}
+	else if (shine.w > 2.5)
 		c = p.y > last_line ? col_b.rgb : col_a.rgb;
 	else if (shine.w > 1.5)
 		c = lerp(col_a.rgb, col_b.rgb, 0.5 + 0.5 * sin((p.x - box.x) / max(box.z - box.x, 1.0) * 4.2 - shine.z * 1.7));
@@ -434,6 +460,7 @@ float4 PSMain(VertOut v_in) : TARGET
 	float a = lerp(s.r, s.g, look.y) * look.x * inside;
 	float z = (p.x + (p.y - (box.y + box.w) * 0.5) * 0.45 - shine.x) / shine.y;
 	c = lerp(c, extra.rgb, exp(-z * z) * 0.9);
+	c = lerp(c, extra.rgb, clip.w) + extra.rgb * (edge.y * exp(-max(left, 0.0) / edge.x));
 	c = lerp(c, float3(1.0, 1.0, 1.0), look.w) * (1.0 - clip.z);
 	return float4(c * a + extra.rgb * (s.b * mode.y * look.z * look.x * inside), a);
 }

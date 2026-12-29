@@ -32,7 +32,8 @@ public partial class TitleWindow : Window
     readonly TitleArtwork?[] _arts = new TitleArtwork?[Titles.Styles.Length]; // solo las toca el hilo de las letras
     /// <summary>WPF dibuja las letras en un hilo con su propio Dispatcher; aparte, para que escribir no se tranque en una computadora modesta.</summary>
     readonly Dispatcher _maker = MakerThread();
-    bool _making, _again, _closed;
+    bool _making, _again;
+    volatile bool _closed;
     /// <summary>Las muestras que hay que enseñar. Las cambia la interfaz y las lee la tarea que las dibuja.</summary>
     volatile TitleArtwork[] _wanted = Array.Empty<TitleArtwork>();
     TitleArtwork[]? _shown; // solo la toca la tarea que dibuja
@@ -110,29 +111,29 @@ public partial class TitleWindow : Window
         _again = true;
         if (_making) return;
         _making = true;
-        try
+        while (_again && !_closed)
         {
-            while (_again && !_closed)
+            _again = false;
+            var draft = new SourceConfig { Kind = SourceKind.Image };
+            Titles.Copy(Draft, draft);
+            try
             {
-                _again = false;
-                var draft = new SourceConfig { Kind = SourceKind.Image };
-                Titles.Copy(Draft, draft);
                 var (arts, ms) = await _maker.InvokeAsync(() => Make(draft));
-                if (_closed) return;
+                if (_closed) break;
                 (_wanted, LettersMs) = (arts, ms);
                 _player.Wake();
             }
+            catch (OperationCanceledException) { } // se cerró la ventana
+            catch (Exception ex) { AppLog.Warn($"[titulos] no se pudieron hacer las letras: {ex.Message}"); } // si hubo otro cambio mientras tanto, ese sí se hace
         }
-        catch (OperationCanceledException) { } // se cerró la ventana
-        catch (Exception ex) { AppLog.Warn($"[titulos] no se pudieron hacer las letras: {ex.Message}"); }
-        finally { _making = false; }
+        _making = false;
     }
 
     /// <summary>En el hilo de las letras. Lo que no cambió se queda.</summary>
     (TitleArtwork[] Arts, double Ms) Make(SourceConfig draft)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int i = 0; i < _arts.Length; i++)
+        for (int i = 0; i < _arts.Length && !_closed; i++)
         {
             draft.Settings[Titles.Key] = Titles.Styles[i].Id;
             _arts[i] = TitleArt.Build(draft, _pxW / (double)Titles.Width, _arts[i], Loop);
