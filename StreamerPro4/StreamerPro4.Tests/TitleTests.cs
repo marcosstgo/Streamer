@@ -116,4 +116,20 @@ public class TitleTests
         Assert.Null(VerticalMath.FindGame(new[] { t, cam }, cam));
         Assert.False(VerticalMath.LooksLikeFrame(t, cam));
     }
+
+    /// <summary>Lo grande entra escondido en el vertical para no tapar el juego; un título no, ni aunque haya otro en el mismo sitio.</summary>
+    [Fact]
+    public void En_el_vertical_entra_visible_entero_y_sin_aplastarse()
+    {
+        var one = New(); one.Transform = new SourceTransform { X = 0, Y = .15, W = 1, H = .6 };
+        var two = New(); two.Transform = one.Transform.Clone();
+        var layout = VerticalMath.Build(VerticalTemplate.CameraTop, new List<SourceConfig> { one });
+        Assert.True(VerticalMath.Sync(layout, new List<SourceConfig> { one, two }));
+        foreach (var item in new[] { layout.Get(one.Id)!, layout.Get(two.Id)! })
+        {
+            var t = item.Transform!;
+            Assert.True(item.Visible && t.X >= 0 && t.Y >= 0 && t.X + t.W <= 1 && t.Y + t.H <= 1);
+            Assert.Equal(3.0, t.W * 1080 / (t.H * 1920), 3);
+        }
+    }
 }

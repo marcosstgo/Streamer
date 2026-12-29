@@ -120,7 +120,14 @@ public sealed partial class AutoTest
             try
             {
                 q0 = ObsTitle.Renders; await Task.Delay(1500); two = (ObsTitle.Renders - q0) / 1.5;
-                CanvasShot.Grab(_vm.VerticalObsCanvas!)?.Save(Path.Combine(_o.OutDir, "98-vertical.png"));
+                var tall = CanvasShot.Grab(_vm.VerticalObsCanvas!);
+                tall?.Save(Path.Combine(_o.OutDir, "98-vertical.png"));
+                // En todo el lienzo vertical: la caja de arriba es la del horizontal.
+                int on = 0, n = 0;
+                if (tall != null) for (int y = 2; y < tall.H; y += 4) for (int x = 2; x < tall.W; x += 4) { n++; var p = tall.At(x, y); if (p.R + p.G + p.B > 200) on++; }
+                double lit = on * 100.0 / Math.Max(1, n);
+                r["vertical"] = Math.Round(lit, 2);
+                if (lit < .5) _failures.Add($"títulos: en el vertical no se ve ({lit:0.00})");
             }
             finally { _window.SelectFormat(keep); await Task.Delay(600); }
             r["dibujos_por_segundo"] = new { un_lienzo = Math.Round(one, 1), dos = Math.Round(two, 1) };

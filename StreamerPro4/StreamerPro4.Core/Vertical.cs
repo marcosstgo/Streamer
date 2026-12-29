@@ -302,6 +302,14 @@ public static class VerticalMath
                 // Lo demás que ya se acomodó en el vertical se queda como estaba al cambiar de plantilla.
                 item = old.Clone();
             }
+            else if (Titles.Is(s))
+            {
+                // Un título se pone para leerse: entra visible y casi a todo el ancho, a la misma altura que en la escena.
+                const double w = .94, h = w * 9 / 16 * Titles.Height / Titles.Width;
+                double middle = s.Transform is { } st ? st.Y + st.H / 2 : .5;
+                item.Fill = false;
+                item.Transform = new SourceTransform { X = (1 - w) / 2, Y = Math.Clamp(middle - h / 2, 0, 1 - h), W = w, H = h };
+            }
             else
             {
                 // Logos y cosas chicas: en el mismo sitio proporcional. Lo grande que no es ni la cámara ni el juego (otro
@@ -345,7 +353,7 @@ public static class VerticalMath
             }
             // Si la plantilla le daría a la fuente nueva el sitio del juego o de la cámara y ese sitio ya está ocupado
             // por otra, entra como las demás (proporcional, sin recortar) para no tapar lo que ya estaba.
-            if (layout.Items.Any(i => i.Visible && SameRegion(i.Transform, item.Transform)))
+            if (!Titles.Is(s) && layout.Items.Any(i => i.Visible && SameRegion(i.Transform, item.Transform)))
             {
                 item.Fill = false;
                 item.Style = null;
