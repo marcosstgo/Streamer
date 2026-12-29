@@ -9,7 +9,9 @@ namespace StreamerPro4.ViewModels;
 public static class Glyphs
 {
     public const string Monitor = "", Window = "", Game = "", Speaker = "", Mic = "",
-        Media = "", Music = "\uE8D6", Camera = "\uE714", Crop = "\uE7A8", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+        Media = "", Music = "\uE8D6", Camera = "\uE714", Crop = "\uE7A8", Background = "\uE790", Color = "", Image = "", Muted = "", Eye = "", EyeOff = "";
+
+    public static string For(SourceConfig c) => AnimatedBackgrounds.Is(c) ? Background : For(c.Kind);
 
     public static string For(SourceKind k) => k switch
     {
@@ -69,8 +71,8 @@ public sealed class SourceVM : ObservableObject
 
     public SourceVM(SourceConfig config, Action changed, StudioViewModel? studio = null) { Config = config; _changed = changed; _studio = studio; }
 
-    public string Glyph => Glyphs.For(Config.Kind);
-    public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
+    public string Glyph => Glyphs.For(Config);
+    public string KindText => L.T("s.tipo." + (AnimatedBackgrounds.Is(Config) ? "fondo" : Config.Kind.ToString().ToLowerInvariant()));
 
     public string Name
     {
@@ -339,7 +341,7 @@ public sealed class AudioChannelVM : ObservableObject
 
     /// <summary>Por si algún control muestra el objeto directo: que salga el nombre, no la clase.</summary>
     public override string ToString() => DeviceText;
-    public string Glyph => Config.Muted ? Glyphs.Muted : Glyphs.For(Config.Kind);
+    public string Glyph => Config.Muted ? Glyphs.Muted : Glyphs.For(Config);
     public string KindText => L.T("s.tipo." + Config.Kind.ToString().ToLowerInvariant());
 
     double _fader;
@@ -417,7 +419,7 @@ public sealed class DuckTargetVM : ObservableObject
 
     public DuckTargetVM(SourceConfig config, Action<DuckTargetVM> changed) { Config = config; _changed = changed; }
 
-    public string Glyph => Glyphs.For(Config.Kind);
+    public string Glyph => Glyphs.For(Config);
 
     string _label = "";
     /// <summary>Nombre del canal; los videos llevan además la escena («Intro · Principal»).</summary>

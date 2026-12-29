@@ -202,6 +202,8 @@ public sealed unsafe class ObsEngine : IDisposable
         catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[espejo] no se pudo registrar: {ex.Message}"); }
         try { ObsOverlay.Register(); }
         catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[anuncio] no se pudo registrar: {ex.Message}"); }
+        try { ObsBackground.Register(); }
+        catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[fondo] no se pudo registrar: {ex.Message}"); }
         SourceTypes = EnumTypes(obs_enum_source_types);
         EncoderTypes = EnumTypes(obs_enum_encoder_types);
         Emit(ObsLogLevel.Info, "[motor] codificadores: " + string.Join(", ", EncoderTypes));

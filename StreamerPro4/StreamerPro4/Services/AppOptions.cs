@@ -44,6 +44,8 @@ public sealed class AppOptions
     public bool ReplayOnly { get; set; }
     /// <summary>--solo-bordes: solo los bordes animados de la cámara.</summary>
     public bool BordersOnly { get; set; }
+    /// <summary>--solo-fondos: solo los fondos animados.</summary>
+    public bool BackgroundsOnly { get; set; }
     public bool AdOnly { get; set; }
     /// <summary>--solo-camara: solo la cámara compartida entre escenas.</summary>
     public bool SharedCameraOnly { get; set; }
@@ -113,6 +115,7 @@ public sealed class AppOptions
                 case "--solo-destinos": o.VerticalOnly = o.DestinationsOnly = true; break;
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
                 case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
+                case "--solo-fondos": o.VerticalOnly = o.BackgroundsOnly = true; break;
                 case "--solo-bordes": o.VerticalOnly = o.BordersOnly = true; break;
                 case "--windows-vc": o.WindowsRuntimeDir = Next(ref i); break;
                 case "--solo-escenas": o.VerticalOnly = o.ScenesOnly = true; break;

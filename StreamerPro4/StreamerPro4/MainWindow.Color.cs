@@ -13,7 +13,7 @@ namespace StreamerPro4;
 public partial class MainWindow
 {
     /// <summary>Fuentes que pueden llevar color: todas las de imagen menos «Color» (un color fijo) y el recorte (trae el de su fuente).</summary>
-    static bool CanColor(SourceVM s) => !s.Config.IsAudioOnly && s.Config.Kind is not (SourceKind.Color or SourceKind.Crop);
+    internal static bool CanColor(SourceVM s) => !s.Config.IsAudioOnly && s.Config.Kind is not (SourceKind.Color or SourceKind.Crop);
 
     /// <summary>Lo llama RefreshSourceBar: muestra u oculta «Color» y «Captura» para la fuente escogida.</summary>
     void RefreshColorButtons(SourceVM? s)
@@ -22,7 +22,7 @@ public partial class MainWindow
         BotonColor.Visibility = color ? Visibility.Visible : Visibility.Collapsed;
         BotonColor.Tag = color && s!.Config.Color?.IsActive == true ? "True" : "";
         BotonCaptura.Visibility = s != null && HasCaptureSettings(s) ? Visibility.Visible : Visibility.Collapsed;
-        BotonCaptura.SetResourceReference(ToolTipProperty, s?.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes");
+        BotonCaptura.SetResourceReference(ToolTipProperty, CaptureSettingsKey(s));
         if (!color) BotonColor.IsChecked = false;
         else if (PanelColor.IsOpen) ContenidoColor.Show(_vm, s);
     }
@@ -41,7 +41,10 @@ public partial class MainWindow
         if (VisualSelected is { } s) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : "";
     }
 
-    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor;
+    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor || AnimatedBackgrounds.Is(s.Config);
+
+    static string CaptureSettingsKey(SourceVM? s) => s == null ? "s.camara.ajustes"
+        : AnimatedBackgrounds.Is(s.Config) ? "s.fondo.ajustes" : s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes";
 
     void Captura_Click(object sender, RoutedEventArgs e)
     {
@@ -51,6 +54,7 @@ public partial class MainWindow
     void OpenCaptureSettings(SourceVM s)
     {
         if (s.Config.Kind == SourceKind.Monitor) OpenMonitorMethodMenu(s);
+        else if (AnimatedBackgrounds.Is(s.Config)) OpenBackgroundWindow(s);
         else OpenCameraSettings(s);
     }
 
@@ -58,6 +62,18 @@ public partial class MainWindow
     {
         if (s.Config.Kind != SourceKind.Camera) return null;
         var w = new CameraSettingsWindow(_vm, s, loadDevice) { Owner = this };
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
+
+    void MenuFondo_Click(object sender, RoutedEventArgs e) => OpenBackgroundWindow(null);
+
+    /// <summary>Escoger un fondo animado nuevo (null) o cambiar uno que ya está. Nada cambia al aire hasta aceptar.</summary>
+    public BackgroundWindow? OpenBackgroundWindow(SourceVM? s, bool modal = true)
+    {
+        if (_vm.Engine == null) return null;
+        var w = new BackgroundWindow(_vm.Engine, s?.Config) { Owner = this };
+        w.Accepted += cfg => { if (s == null) _vm.AddSource(cfg, to: ChosenTarget); else _vm.UpdateBackground(s, cfg); };
         if (modal) w.ShowDialog(); else w.Show();
         return w;
     }

@@ -539,12 +539,14 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var scene = into ?? SelectedScene;
         if (scene == null || !Scenes.Contains(scene)) return; // la borraron mientras tanto
         var vm = new SourceVM(cfg, Save, this);
-        scene.Config.Sources.Insert(0, cfg);
+        int at = AnimatedBackgrounds.Is(cfg) ? AnimatedBackgrounds.NewIndex(scene.Config.Sources) : 0; // un fondo entra detrás de todo
+        scene.Config.Sources.Insert(at, cfg);
         if (to == AddTarget.Vertical && _vCanvas != null && !GameCrop.Is(cfg)) cfg.HorizontalVisible = false;
         foreach (var c in CameraSharing.Join(Collection, cfg)) AppLog.Info($"Cámara «{c.Name}»: toma los ajustes de la nueva ({CameraSummary(c)})");
         CreateInScene(scene, vm);
         ApplyCameraDevice(cfg); // la cámara ya estaba abierta con otros ajustes
-        scene.Sources.Insert(0, vm);
+        scene.Sources.Insert(at, vm);
+        if (at > 0) vm.Item?.SetOrderPosition(scene.Sources.Skip(at + 1).Count(s => s.Item != null));
         if (to is { } target) PlaceNewIn(scene, cfg, target);
         VerticalSourcesChanged(scene);
         if (to == AddTarget.Vertical && ShowsBoth) ActiveCanvas = CanvasKind.Vertical;
@@ -580,6 +582,15 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         VerticalSourcesChanged(scene);
         SelectedSource = scene.Sources.Count == 0 ? null : scene.Sources[Math.Clamp(idx, 0, scene.Sources.Count - 1)];
         RebuildMixer();
+        Save();
+    }
+
+    /// <summary>Cambia un fondo animado que ya está en la escena (se ve en el próximo cuadro).</summary>
+    public void UpdateBackground(SourceVM s, SourceConfig from)
+    {
+        if (!AnimatedBackgrounds.Is(s.Config)) return;
+        AnimatedBackgrounds.Copy(from, s.Config);
+        s.Obs?.Update(SourceFactory.SettingsFor(s.Config));
         Save();
     }
 

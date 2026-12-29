@@ -837,4 +837,30 @@
     <sys:String x:Key="s.juego.ocupado">Another program is already capturing the game in “{0}”, and only one can at a time. Close that program (or remove the game there) and it will start here by itself.</sys:String>
     <sys:String x:Key="s.juego.ocupado.programa">Another program already has the game in “{0}”, and only one can at a time. Open now: {1}. Close it (or remove the game there) and it will start here by itself.</sys:String>
     <sys:String x:Key="s.juego.ocupado.fuente">Your source “{1}” is already capturing the game in “{0}”, and only one can at a time. Keep just one.</sys:String>
+    <!-- Fondo animado -->
+    <sys:String x:Key="s.tipo.fondo">Animated background</sys:String>
+    <sys:String x:Key="s.menu.fondo.desc">Moves on its own, behind everything</sys:String>
+    <sys:String x:Key="s.menu.fondo.ayuda">Aurora, waves, particles or neon, in your colors. Drawn by the graphics card: it is not a video.</sys:String>
+    <sys:String x:Key="s.fondo.ajustes">Change the background</sys:String>
+    <sys:String x:Key="s.fondo.titulo">Animated background</sys:String>
+    <sys:String x:Key="s.fondo.sub">Pick one. It goes behind everything else in the scene.</sys:String>
+    <sys:String x:Key="s.fondo.colores">Colors</sys:String>
+    <sys:String x:Key="s.fondo.propios">Your colors</sys:String>
+    <sys:String x:Key="s.fondo.vel">Speed</sys:String>
+    <sys:String x:Key="s.fondo.quieto">Still</sys:String>
+    <sys:String x:Key="s.fondo.nota">If the game or screen fills the frame, it covers the background: make it smaller to see it around the edges.</sys:String>
+    <sys:String x:Key="s.fondo.a">Main color</sys:String>
+    <sys:String x:Key="s.fondo.b">Background color</sys:String>
+    <sys:String x:Key="s.fondo.c">Glow</sys:String>
+    <sys:String x:Key="s.fondo.poner">Add to the scene</sys:String>
+    <sys:String x:Key="s.fondo.aurora">Aurora</sys:String>
+    <sys:String x:Key="s.fondo.ondas">Waves</sys:String>
+    <sys:String x:Key="s.fondo.particulas">Particles</sys:String>
+    <sys:String x:Key="s.fondo.neon">Gamer neon</sys:String>
+    <sys:String x:Key="s.fondo.paleta.streamerpro">Streamer Pro</sys:String>
+    <sys:String x:Key="s.fondo.paleta.neon">Neon</sys:String>
+    <sys:String x:Key="s.fondo.paleta.oceano">Ocean</sys:String>
+    <sys:String x:Key="s.fondo.paleta.bosque">Forest</sys:String>
+    <sys:String x:Key="s.fondo.paleta.fuego">Fire</sys:String>
+    <sys:String x:Key="s.fondo.paleta.hielo">Ice</sys:String>
 </ResourceDictionary>

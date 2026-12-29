@@ -21,6 +21,12 @@ public static class SourceFactory
         _ => SourceTypes.Color,
     };
 
+    public static BackgroundLook BackgroundLookOf(SourceConfig c)
+    {
+        var (kind, a, b, white, speed) = AnimatedBackgrounds.LookOf(c);
+        return new BackgroundLook(kind, a, b, white, speed);
+    }
+
     public static ObsSettings SettingsFor(SourceConfig c)
     {
         string Get(string k, string def = "") => c.Settings.TryGetValue(k, out var v) ? v : def;
@@ -80,6 +86,8 @@ public static class SourceFactory
                 s["clear_on_media_end"] = false;
                 s["hw_decode"] = false;
                 break;
+            case SourceKind.Color when AnimatedBackgrounds.Is(c):
+                return ObsBackground.Settings(BackgroundLookOf(c));
             case SourceKind.Color:
                 s["color"] = long.TryParse(Get("color", "4280687124"), out long col) ? col : 4280687124L; // 0xAABBGGRR
                 s["width"] = 1920;
@@ -156,7 +164,7 @@ public static class SourceFactory
         // Nombre interno único (en libobs dos fuentes con el mismo nombre se confunden).
         string name = internalName ?? InternalName(c);
         var real = Real(c);
-        var src = ObsSource.Create(engine, TypeFor(real.Kind), name, SettingsFor(real));
+        var src = ObsSource.Create(engine, AnimatedBackgrounds.Is(real) ? ObsBackground.TypeId : TypeFor(real.Kind), name, SettingsFor(real));
         AppLog.Info(src == null ? $"Fuente NO creada: {c.Kind} «{c.Name}»" : $"Fuente creada: {c.Kind} «{c.Name}»");
         return src;
     }
