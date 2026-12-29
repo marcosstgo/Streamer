@@ -10,8 +10,10 @@ public static class AnimatedBackgrounds
 {
     public const string Key = "fondo", ColorA = "fondo_a", ColorB = "fondo_b", ColorC = "fondo_c", Speed = "fondo_velocidad";
     public const string Aurora = "aurora", Waves = "ondas", Particles = "particulas", Neon = "neon";
+    /// <summary>El de la casa: las ondas de señal, con el logo en el centro o con el centro libre para la cámara o un título.</summary>
+    public const string Signal = "streamerpro", SignalClear = "streamerpro_libre";
     /// <summary>En orden: la posición es el número que recibe la tarjeta de video.</summary>
-    public static readonly string[] All = { Aurora, Waves, Particles, Neon };
+    public static readonly string[] All = { Aurora, Waves, Particles, Neon, Signal, SignalClear };
     public const double MaxSpeed = 2;
 
     /// <summary>Tres colores que se ven bien juntos: el cálido, el frío y el del brillo.</summary>

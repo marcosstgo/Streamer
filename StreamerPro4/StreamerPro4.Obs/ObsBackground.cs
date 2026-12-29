@@ -52,10 +52,10 @@ public static unsafe class ObsBackground
     sealed class Effect { public IntPtr Handle, Time, Alpha, Px, Size, A, B, C; public bool Failed; }
 
     static readonly ConcurrentDictionary<IntPtr, Instance> Instances = new();
-    static readonly Effect[] Effects = { new(), new(), new(), new() };
+    static readonly Effect[] Effects = { new(), new(), new(), new(), new(), new() };
     /// <summary>Solo para el registro; el orden es el de AnimatedBackgrounds.All.</summary>
-    static readonly string[] Names = { "aurora", "ondas", "particulas", "neon" };
-    static readonly string[] Bodies = { AuroraCode, WavesCode, ParticlesCode, NeonCode };
+    static readonly string[] Names = { "aurora", "ondas", "particulas", "neon", "streamerpro", "streamerpro_libre" };
+    static readonly string[] Bodies = { AuroraCode, WavesCode, ParticlesCode, NeonCode, SignalCode + SignalLogo, SignalCode + SignalOpen };
     static IntPtr _idStr, _nameStr;
     static bool _registered;
     static int _renders;
@@ -144,12 +144,12 @@ public static unsafe class ObsBackground
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     static uint GetHeight(IntPtr data) => Height;
 
-    /// <summary>Alto de la textura: el lado corto del lienzo; la mitad para los fondos suaves y cinco sextos para las ondas (el que más cuesta).</summary>
+    /// <summary>Alto de la textura: el lado corto del lienzo; la mitad para los fondos suaves y cinco sextos para las ondas y la señal sin logo.</summary>
     public static uint TextureHeight(int kind, int previewHeight, int canvasW, int canvasH)
     {
         if (previewHeight > 0) return (uint)Math.Max(36, previewHeight);
         int h = Math.Clamp(Math.Min(canvasW, canvasH), 480, 1440);
-        return (uint)(kind switch { 0 or 2 => h / 2, 1 => h * 5 / 6, _ => h });
+        return (uint)(kind switch { 0 or 2 => h / 2, 1 or 5 => h * 5 / 6, _ => h });
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -544,6 +544,96 @@ float3 paint(float2 p, float2 uv)
 	sky = lerp(sky, sun, disc * band) + col_a.rgb * (exp(max(r, 0.0) * -9.0) * (1.0 - disc) * 0.20);
 	sky = ridge(sky, p, 0.105, 3.2, 0.0, col_b.rgb);
 	return ridge(sky, p, 0.060, 5.5, 1.0, col_a.rgb);
+}
+""";
+
+    /// <summary>
+    /// Streamer Pro: del «play» del logo salen ondas que nacen con su forma y llegan redondas a la orilla, del color cálido al
+    /// frío, con una chispa que corre por cada una. LOGO: medida de un píxel del dibujo del logo (512) en alto de cuadro.
+    /// </summary>
+    const string SignalCode = """
+#define LOGO 0.00118
+
+float play(float2 p, float k)
+{
+	float2 q = float2(p.x, abs(p.y)) / (LOGO * k);
+	float2 a = q - float2(8.0, 0.0);
+	float side = length(a - float2(0.0, clamp(a.y, 0.0, 50.0)));
+	float2 b = q - float2(8.0, 50.0);
+	float2 e = float2(98.0, -50.0);
+	float tip = length(b - e * saturate(dot(b, e) / 12104.0));
+	float d = min(side, tip);
+	if (a.x > 0.0 && e.x * b.y - e.y * b.x < 0.0)
+		d = -d;
+	return (d - 8.0) * LOGO * k;
+}
+
+float3 waves(float2 p, float2 uv, float reach)
+{
+	float t = time;
+	float r = length(p);
+	float ang = atan2(p.y, p.x + 0.00001);
+	float3 col = lerp(base_col() * 0.55, col_b.rgb * 0.028 + 0.0002, exp(r * r * -2.25));
+	col += col_b.rgb * (smoothstep(0.42, 0.80, fbm3(float2(p.x * 1.2 + t * 0.03, p.y * 1.4 - t * 0.02))) * 0.26);
+	col += col_a.rgb * (smoothstep(0.50, 0.85, fbm3(float2(p.x * 1.1 - t * 0.025 + 9.0, p.y * 1.3 + t * 0.02 + 4.0))) * 0.16);
+	float k = smoothstep(0.02, 0.55, r);
+	float d = lerp(play(p, 1.0), r - 0.06, k) + 0.010 * sin(ang * 3.0 + t * 0.5) * k;
+	if (d < 0.10)
+		return col;
+	float f = d * 7.0 - t * 0.42;
+	float n = floor(f);
+	float q = abs(f - n - 0.5) / 7.0;
+	float h = hash_at(float2(n, 3.0));
+	float side = 0.5 + 0.5 * sin(ang + h * 6.28 + t * (0.25 + 0.3 * h));
+	float born = smoothstep(0.10, 0.22, d);
+	float force = born * exp(d * -reach) * (0.25 + 0.75 * side * side);
+	float w1 = max(0.0026, px * 1.8);
+	float l = (1.0 - smoothstep(0.0007, w1, q)) * 0.95 * 0.0026 / w1 + exp(q * -60.0) * 0.16;
+	col += lerp(col_a.rgb, col_b.rgb, smoothstep(0.10, 0.62, d + 0.10 * (side - 0.5))) * (l * force);
+	float run = h > 0.5 ? 1.0 : -1.0;
+	float spark = smoothstep(0.93, 1.0, 0.5 + 0.5 * cos(ang - h * 6.28 - t * (0.35 + 0.35 * h) * run));
+	float s = q / max(0.0035, px * 1.5);
+	return col + col_c.rgb * (exp(-s * s) * spark * born * exp(d * -1.2) * 1.3);
+}
+
+""";
+
+    /// <summary>Con el logo: los puntos se prenden uno tras otro y el «play» respira.</summary>
+    const string SignalLogo = """
+float3 dot_at(float3 col, float2 p, float2 at, float n, float3 c, float3 halo)
+{
+	float t = time;
+	float d = length(p - (at - float2(222.0, 256.0)) * LOGO) - 39.0 * LOGO * (1.0 + 0.03 * sin(t * 1.4 - n));
+	float on = 0.5 + 0.5 * cos(t * 1.25 - n * 1.2566371);
+	on = on * on * on;
+	on = on * on;
+	float in_dot = 1.0 - smoothstep(-px, px, d);
+	return lerp(col, c * (0.62 + 0.55 * on), in_dot) + halo * (exp(max(d, 0.0) * -30.0) * (1.0 - in_dot) * (0.05 + 0.30 * on));
+}
+
+float3 paint(float2 p, float2 uv)
+{
+	float3 col = waves(p, uv, 1.7);
+	if (dot(p, p) > 0.13)
+		return col;
+	float3 cool = lerp(col_c.rgb, col_b.rgb, 0.55);
+	col = dot_at(col, p, float2(325.0, 136.0), 0.0, col_a.rgb, col_a.rgb);
+	col = dot_at(col, p, float2(187.0, 136.0), 1.0, col_c.rgb, cool);
+	col = dot_at(col, p, float2(118.0, 256.0), 2.0, col_c.rgb, cool);
+	col = dot_at(col, p, float2(187.0, 376.0), 3.0, col_c.rgb, cool);
+	col = dot_at(col, p, float2(325.0, 376.0), 4.0, col_c.rgb, cool);
+	float beat = 0.5 + 0.5 * sin(time * 1.25);
+	float d = play(p, 1.0 + 0.025 * beat);
+	float in_play = 1.0 - smoothstep(-px, px, d);
+	return lerp(col, col_a.rgb * 1.15, in_play) + col_a.rgb * (exp(max(d, 0.0) * -17.0) * (1.0 - in_play) * (0.20 + 0.22 * beat) * (1.0 - smoothstep(0.05, 0.13, dot(p, p))));
+}
+""";
+
+    /// <summary>Con el centro libre: solo un resplandor suave donde iría el logo, y las ondas llegan con más fuerza a la orilla.</summary>
+    const string SignalOpen = """
+float3 paint(float2 p, float2 uv)
+{
+	return waves(p, uv, 1.05) + col_a.rgb * (exp(dot(p, p) * -22.0) * (0.045 + 0.02 * sin(time * 1.25)));
 }
 """;
 }

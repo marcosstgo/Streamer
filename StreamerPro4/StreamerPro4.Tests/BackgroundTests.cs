@@ -89,6 +89,8 @@ public class BackgroundTests
     [InlineData(2, 0, 1280, 720, 360)]
     [InlineData(3, 0, 1080, 1920, 1080)]
     [InlineData(3, 0, 3840, 2160, 1440)]
+    [InlineData(4, 0, 1920, 1080, 1080)]
+    [InlineData(5, 0, 1920, 1080, 900)]
     [InlineData(1, 162, 1920, 1080, 162)]
     public void La_textura_sigue_al_lienzo(int kind, int preview, int w, int h, uint expected) => Assert.Equal(expected, ObsBackground.TextureHeight(kind, preview, w, h));
 

@@ -840,7 +840,7 @@
     <!-- Fondo animado -->
     <sys:String x:Key="s.tipo.fondo">Animated background</sys:String>
     <sys:String x:Key="s.menu.fondo.desc">Moves on its own, behind everything</sys:String>
-    <sys:String x:Key="s.menu.fondo.ayuda">Aurora, waves, particles or neon, in your colors. Drawn by the graphics card: it is not a video.</sys:String>
+    <sys:String x:Key="s.menu.fondo.ayuda">Aurora, waves, particles, neon or the Streamer Pro one, in your colors. Drawn by the graphics card: it is not a video.</sys:String>
     <sys:String x:Key="s.fondo.ajustes">Change the background</sys:String>
     <sys:String x:Key="s.fondo.titulo">Animated background</sys:String>
     <sys:String x:Key="s.fondo.sub">Pick one. It goes behind everything else in the scene.</sys:String>
@@ -857,6 +857,8 @@
     <sys:String x:Key="s.fondo.ondas">Waves</sys:String>
     <sys:String x:Key="s.fondo.particulas">Particles</sys:String>
     <sys:String x:Key="s.fondo.neon">Gamer neon</sys:String>
+    <sys:String x:Key="s.fondo.streamerpro">Streamer Pro</sys:String>
+    <sys:String x:Key="s.fondo.streamerpro_libre">Streamer Pro, no logo</sys:String>
     <sys:String x:Key="s.fondo.paleta.streamerpro">Streamer Pro</sys:String>
     <sys:String x:Key="s.fondo.paleta.neon">Neon</sys:String>
     <sys:String x:Key="s.fondo.paleta.oceano">Ocean</sys:String>

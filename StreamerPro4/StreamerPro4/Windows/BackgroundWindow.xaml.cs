@@ -12,7 +12,7 @@ using StreamerPro4.ViewModels;
 namespace StreamerPro4.Windows;
 
 /// <summary>
-/// Escoger un fondo animado. Las cuatro muestras se mueven con los colores y la velocidad escogidos: las dibuja la misma tarjeta
+/// Escoger un fondo animado. Las muestras se mueven con los colores y la velocidad escogidos: las dibuja la misma tarjeta
 /// de video con el mismo efecto que sale al aire, pero chiquitas y aparte. Nada cambia en la escena hasta aceptar.
 /// </summary>
 public partial class BackgroundWindow : Window
@@ -45,7 +45,7 @@ public partial class BackgroundWindow : Window
 
     /// <summary>Cuántas veces se pintaron las muestras (autotest).</summary>
     public int Painted { get; private set; }
-    /// <summary>Lo que cuesta un cuadro de las cuatro muestras (pedirlo y pintarlo), en ms (promedio).</summary>
+    /// <summary>Lo que cuesta un cuadro de todas las muestras (pedirlo y pintarlo), en ms (promedio).</summary>
     public double CostMs => _cost;
 
     /// <param name="onAir">Transmitiendo o grabando: las muestras van a la mitad de los cuadros.</param>
