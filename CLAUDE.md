@@ -1,5 +1,6 @@
 # Streamer Pro — instrucciones para Claude
 
+- La nota para todo el equipo (rendimiento, revisiones y reglas) está en @AGENTS.md. Va primero.
 - Hablarle a Marcos siempre en español. Él trabaja dictando: pasos cortos, uno a la vez.
 - Esta carpeta (`C:\Streamer Pro\Streamer`) la crea `tools/preparar-pc.ps1` (si se clonó a mano, puede estar en otra ruta, p. ej. `C:\Proyectos\Streamer`). La app compilada queda en `C:\Streamer Pro\app\`
   (doble clic en `PROBAR STREAMER PRO.bat`). Para recompilar después de un cambio, volver a correr el script.
