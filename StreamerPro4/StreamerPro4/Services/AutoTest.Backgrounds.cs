@@ -34,6 +34,12 @@ public sealed partial class AutoTest
             for (int i = 0; i < 60 && w.Painted < 4; i++) await Task.Delay(100);
             if (w.Painted < 4) _failures.Add("fondos: las muestras de la ventana no se dibujan");
             Draw((System.Windows.FrameworkElement)w.Content, "95-ventana-fondos.png");
+            int p0 = w.Painted, screen = 0; EventHandler onScreen = (_, _) => screen++;
+            System.Windows.Media.CompositionTarget.Rendering += onScreen; await Task.Delay(2000); System.Windows.Media.CompositionTarget.Rendering -= onScreen;
+            double shown = (w.Painted - p0) / 2.0; r["pantalla_por_segundo"] = screen / 2.0;
+            r["muestras_por_segundo"] = shown; r["muestras_ms"] = Math.Round(w.CostMs, 2);
+            // Donde nada se ve (escritorio oculto, GitHub) Windows mismo pinta a unos 20 por segundo.
+            if (shown < Math.Min(screen / 2.0, 60) * 0.5) _failures.Add($"fondos: las muestras van a {shown:0} cuadros por segundo");
             w.Fondos.Children.OfType<RadioButton>().First(b => (string)b.Tag == AnimatedBackgrounds.Waves).IsChecked = true;
             w.Paletas.Children.OfType<RadioButton>().First(b => (string)b.Tag == "oceano").IsChecked = true;
             w.Velocidad.Value = 150;

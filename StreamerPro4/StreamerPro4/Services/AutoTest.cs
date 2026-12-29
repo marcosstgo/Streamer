@@ -127,7 +127,7 @@ public sealed partial class AutoTest
     {
         Directory.CreateDirectory(_o.OutDir);
         _window.Width = 1600; _window.Height = 900;
-        _window.Left = 0; _window.Top = 0;
+        _window.Left = _o.Aside ? -9000 : 0; _window.Top = 0;
 
         // Mientras el motor arranca, la vista previa se pinta sola (si no, se ve lo que hay detrás de la ventana).
         for (int i = 0; i < 20 && _window.PreviewHwnd == IntPtr.Zero; i++) await Task.Delay(50);

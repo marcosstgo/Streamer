@@ -1,9 +1,9 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
-using System.Windows.Threading;
 using StreamerPro4.Core;
 using StreamerPro4.Obs;
 using StreamerPro4.Services;
@@ -32,15 +32,19 @@ public partial class BackgroundWindow : Window
     int _stillFor;
     readonly List<WriteableBitmap> _cards = new();
     readonly List<Action> _show = new(); // ponen los controles de color según el borrador
-    readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(66) };
+    /// <summary>Tiempo entre cuadros (ms): fluidas (60 por segundo), o 30 si se está al aire.</summary>
+    readonly double _pace;
+    double _next, _cost;
     readonly int _pxW;
     bool _busy, _closed, _loading = true;
     Task _last = Task.CompletedTask;
 
     /// <summary>Cuántas veces se pintaron las muestras (autotest).</summary>
     public int Painted { get; private set; }
+    /// <summary>Lo que tarda pedir un cuadro de las cuatro muestras, en ms (promedio).</summary>
+    public double CostMs => _cost;
 
-    /// <param name="onAir">Transmitiendo o grabando: las muestras van más despacio.</param>
+    /// <param name="onAir">Transmitiendo o grabando: las muestras van a la mitad de los cuadros.</param>
     public BackgroundWindow(ObsEngine engine, SourceConfig? current, bool onAir = false)
     {
         InitializeComponent();
@@ -49,7 +53,7 @@ public partial class BackgroundWindow : Window
         if (current != null) AnimatedBackgrounds.Copy(current, Draft);
         else AnimatedBackgrounds.Set(Draft, AnimatedBackgrounds.Aurora, "", "", "", 1);
         _look = SourceFactory.BackgroundLookOf(Draft) with { Kind = 0 };
-        if (onAir) _timer.Interval = TimeSpan.FromMilliseconds(200);
+        _pace = onAir ? 1000 / 30.0 : 1000 / 60.0;
         BotonAceptar.SetResourceReference(ContentProperty, current == null ? "s.fondo.poner" : "s.guardar");
         MaxHeight = SystemParameters.WorkArea.Height - 16; // en una pantalla chica, lo del medio se desliza
         SourceInitialized += (_, _) => WindowStyling.ApplyDark(this);
@@ -74,12 +78,11 @@ public partial class BackgroundWindow : Window
         _loading = false;
         ShowAll();
 
-        Loaded += (_, _) => { _timer.Start(); Tick(); };
-        _timer.Tick += (_, _) => Tick();
+        Loaded += (_, _) => { if (!_closed) CompositionTarget.Rendering += Tick; };
         Closed += async (_, _) =>
         {
             _closed = true;
-            _timer.Stop();
+            CompositionTarget.Rendering -= Tick;
             await _last; // Paint nunca lanza
             if (_sheet is { } s) await Task.Run(s.Dispose);
         };
@@ -87,10 +90,16 @@ public partial class BackgroundWindow : Window
 
     // ================================================================ las muestras
 
-    /// <summary>Pide el próximo cuadro si el anterior ya llegó: en una PC lenta van más despacio, pero no se amontonan.</summary>
-    void Tick()
+    /// <summary>
+    /// Va con la pantalla, no con un reloj aparte: así el movimiento sale parejo. Pide el próximo cuadro si el anterior ya llegó, y si
+    /// a esta computadora le cuesta, baja sola el paso (nunca más de la cuarta parte del tiempo, ni menos de 15 por segundo).
+    /// </summary>
+    void Tick(object? sender, EventArgs e)
     {
         if (_busy || _closed || WindowState == WindowState.Minimized) return;
+        double now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency, pace = Math.Clamp(_cost * 4, _pace, 1000 / 15.0);
+        if (now < _next - 3) return; // las pantallas no caen exacto en 60
+        _next = Math.Max(_next + pace, now);
         _busy = true;
         _last = Paint();
     }
@@ -103,7 +112,7 @@ public partial class BackgroundWindow : Window
             for (int i = 0; i < _cards.Count; i++) _cards[i].WritePixels(new Int32Rect(0, 0, s.Width, s.Height), s.Pixels, s.Width * 4, i * s.Height * s.Width * 4);
             Painted++;
         }
-        catch (Exception ex) { AppLog.Warn($"[fondo] las muestras no se pudieron dibujar: {ex.Message}"); _timer.Stop(); }
+        catch (Exception ex) { AppLog.Warn($"[fondo] las muestras no se pudieron dibujar: {ex.Message}"); CompositionTarget.Rendering -= Tick; }
         finally { _busy = false; }
     }
 
@@ -116,7 +125,11 @@ public partial class BackgroundWindow : Window
         else if (_shown != look) foreach (int k in kinds) _sheet.Set(k, look with { Kind = k });
         if (_shown != look || look.Speed > 0) _stillFor = 0;
         _shown = look;
-        if (_stillFor >= 4 || !_sheet.Next()) return false; // quietas y ya pintadas: nada que hacer
+        if (_stillFor >= 4) return false; // quietas y ya pintadas: nada que hacer
+        long t = Stopwatch.GetTimestamp();
+        bool got = _sheet.Next();
+        _cost += ((Stopwatch.GetTimestamp() - t) * 1000.0 / Stopwatch.Frequency - _cost) * 0.1;
+        if (!got) return false;
         _stillFor++;
         return true;
     }

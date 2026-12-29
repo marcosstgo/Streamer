@@ -81,6 +81,7 @@ public partial class App : Application
             window = new MainWindow(studio);
             window.UseBounds(settings.Window);
             MainWindow = window;
+            if (options.AutoTest && options.Aside) { window.WindowStartupLocation = WindowStartupLocation.Manual; window.Left = -9000; window.ShowActivated = window.ShowInTaskbar = false; }
             window.Show();
         }
         catch (Exception ex)
