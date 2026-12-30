@@ -14,7 +14,9 @@ public sealed partial class AutoTest
         var src = _vm.Scenes.Count == 1 && _vm.Sources.Count == 1 ? _vm.Sources[0] : null;
         if (src == null || AnimatedBackgrounds.KindOf(src.Config) != AnimatedBackgrounds.Signal || !AnimatedBackgrounds.Is(src.Config) || src.Obs == null)
         { _failures.Add($"primera vez: {_vm.Scenes.Count} escenas y {_vm.Sources.Count} fuentes; tenía que ser una con el fondo del logo"); return; }
-        if (_vm.Mixer.Count != 2) _failures.Add($"primera vez: {_vm.Mixer.Count} canales de audio (tenían que ser 2)");
+        var audio = _vm.Mixer.Select(m => m.Config.Kind).ToList();
+        if (!audio.SequenceEqual(new[] { SourceKind.AudioOutput, SourceKind.AudioInput }) || _vm.Mixer.Any(m => m.Obs == null))
+            _failures.Add($"primera vez: el audio quedó en [{string.Join(", ", audio)}] (tenía que ser el escritorio y el micrófono, ya creados)");
         CanvasShot Grab() => CanvasShot.Grab(eng) ?? throw new InvalidOperationException("no se pudo leer el lienzo");
         static double Diff(CanvasShot a, CanvasShot b) => Enumerable.Range(0, 36 * 20).Average(i =>
         {

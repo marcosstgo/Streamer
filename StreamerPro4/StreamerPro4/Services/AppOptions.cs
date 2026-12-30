@@ -48,7 +48,7 @@ public sealed class AppOptions
     public bool BordersOnly { get; set; }
     /// <summary>--solo-fondos: solo los fondos animados.</summary>
     public bool BackgroundsOnly { get; set; }
-    /// <summary>--solo-primera: abrir sin nada guardado, como quien la usa por primera vez.</summary>
+    /// <summary>--solo-primera (con --autotest): abrir sin nada guardado, como quien la usa por primera vez.</summary>
     public bool FirstRunOnly { get; set; }
     /// <summary>--solo-titulos: solo los títulos animados.</summary>
     public bool TitlesOnly { get; set; }

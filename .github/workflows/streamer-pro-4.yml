@@ -680,8 +680,9 @@ jobs:
             '--data-dir','C:\sp4-primera-datos','--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
           $null = $p.Handle
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host 'se trancó'; exit 1 }
-          if (Test-Path "$out\autotest.json") { Get-Content "$out\autotest.json" -Raw }
-          exit $p.ExitCode
+          if (-not (Test-Path "$out\autotest.json")) { Write-Host "sin autotest.json (código $($p.ExitCode))"; exit 1 }
+          $j = Get-Content "$out\autotest.json" -Raw; $j
+          if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).primera_vez) { exit 1 }
 
       - name: Guardar capturas y registros
         if: always()

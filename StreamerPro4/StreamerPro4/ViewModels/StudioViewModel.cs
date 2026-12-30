@@ -255,7 +255,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var engine = Engine;
         StartHookWatch(); // antes de crear las fuentes: la fuente Juego empieza a intentar enseguida
         ApplyMonitoringDevice(); // «Escuchar por» antes de crear las fuentes
-        var loaded = Options.AutoTest ? null : Store.LoadScenes();
+        var loaded = Options.AutoTest && !Options.FirstRunOnly ? null : Store.LoadScenes();
         if (loaded == null)
         {
             loaded = SceneCollection.CreateDefault(L.T("s.tipo.fondo"));
