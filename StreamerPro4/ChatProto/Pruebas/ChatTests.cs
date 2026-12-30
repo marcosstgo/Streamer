@@ -83,6 +83,35 @@ public class FilterTests
         Assert.Equal("kek      ", ChatFilter.Clean("kek \u034F\u200B\U000E0000 "));
     }
 
+    [Theory]
+    [InlineData("ht\u200Btps://ejemplo.invalid")] [InlineData("pala\u200Bbra")] [InlineData("pa\u061Clabra")] [InlineData("pal\U000E0000abra")]
+    [InlineData("\u200B")] [InlineData("\u3164\u2800")] [InlineData("\u200B!orden")]
+    public void InvisibleTricksDoNotPass(string text) => Assert.False(new ChatFeed(new ChatFilter(["palabra"])).Add(M(text)));
+
+    [Fact]
+    public void LoneSurrogateAndFlagsAreSafe()
+    {
+        var f = new ChatFeed(new ChatFilter(["palabra"]));
+        Assert.True(f.Add(M("hola \uD800 ya")));
+        Assert.Equal("hola   ya", f.Snapshot()[0].Text);
+        const string scotland = "🏴\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F";
+        Assert.Equal(scotland, ChatFilter.Clean(scotland));
+    }
+
+    [Fact]
+    public void HugeChatIsCheap()
+    {
+        var f = new ChatFeed(new ChatFilter(["palabra", "otra"]));
+        var line = "@badge-info=subscriber/79;badges=subscriber/78;color=#00FF7F;display-name=Ana;emotes=25:0-4;id=ID;tmi-sent-ts=1700000000000;user-id=9 :ana!ana@ana PRIVMSG #c :Kappa qué buena jugada mano, vamos a darle otra vuelta 🔥🔥";
+        var evil = string.Concat(Enumerable.Repeat("a-", 8000));
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 20000; i++) f.Add(TwitchIrc.Message(TwitchIrc.Parse(line.Replace("ID", "" + i))!)!);
+        double each = t.Elapsed.TotalMicroseconds / 20000; t.Restart();
+        f.Add(M(evil));
+        Console.WriteLine($"MEDIDA {each:0.0} us por mensaje; el malicioso {t.Elapsed.TotalMilliseconds:0.0} ms");
+        Assert.True(each < 200 && t.ElapsedMilliseconds < 200);
+    }
+
     [Fact]
     public void FeedIsBoundedAndDeletes()
     {
@@ -196,7 +225,8 @@ public class ReaderTests
         using var _ = f; using var stop = new CancellationTokenSource();
         var feed = new ChatFeed(new ChatFilter());
         var reader = Make(f, feed); var run = reader.RunAsync(stop.Token);
-        await Wait(() => feed.Snapshot().Count == 2 && reader.State == ChatState.Live, "volvió");
+        await Wait(() => feed.Snapshot().Any(m => m.Text == "vuelta 2") && reader.State == ChatState.Live, "volvió");
+        Assert.Single(feed.Snapshot());   // lo de antes del corte no se queda: pudo haberlo borrado un moderador
         stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
     }
 
@@ -211,6 +241,18 @@ public class ReaderTests
         await Wait(() => reader.State == ChatState.Live, "entró cuando apareció");
         Assert.Equal([ChatState.NotFound, ChatState.Live], seen.Take(2));
         stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task TalkingWithoutLettingInDoesNotHang()
+    {
+        Fake f = null!;
+        f = new Fake(async (_, w, r) => { await f.Until(r, "JOIN"); while (true) { await w.WriteLineAsync(":tmi.twitch.tv 372 x :hola"); await Task.Delay(20); } });
+        using var _ = f; using var stop = new CancellationTokenSource();
+        var reader = Make(f, new ChatFeed(new ChatFilter())); var run = reader.RunAsync(stop.Token);
+        await Wait(() => reader.State == ChatState.NotFound && f.Connections >= 2, "se rindió y volvió a intentar");
+        stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(ChatState.Stopped, reader.State);
     }
 
     [Fact]

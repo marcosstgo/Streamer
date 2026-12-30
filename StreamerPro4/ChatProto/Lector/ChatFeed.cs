@@ -13,7 +13,13 @@ public sealed class ChatFeed(ChatFilter filter, int capacity = 30)
 
     public bool Add(ChatMessage m)
     {
+        // Primero se decide con el texto tal como llegó y después se limpia: así un carácter invisible no parte una palabra.
         bool ok = filter.Allows(m);
+        if (ok)
+        {
+            m = m with { User = ChatFilter.Clean(m.User), Text = ChatFilter.Clean(m.Text) };
+            ok = !string.IsNullOrWhiteSpace(m.Text);
+        }
         lock (_lock)
         {
             if (!ok) { Hidden++; return false; }

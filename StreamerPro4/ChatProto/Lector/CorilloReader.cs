@@ -21,16 +21,23 @@ public sealed partial class CorilloReader(string channel, ChatFeed feed, Uri? se
 
     public async Task RunAsync(CancellationToken ct)
     {
+        try { await LoopAsync(ct).ConfigureAwait(false); }
+        finally { Set(ChatState.Stopped); }
+    }
+
+    async Task LoopAsync(CancellationToken ct)
+    {
         int fails = 0;
         while (!ct.IsCancellationRequested)
         {
             bool live = false;
-            try { await SessionAsync(() => { live = true; Set(ChatState.Live); }, ct).ConfigureAwait(false); }
+            try { await SessionAsync(() => { live = true; feed.Clear("corillo"); Set(ChatState.Live);   /* el servidor repite lo vigente: lo borrado no vuelve */ }, ct).ConfigureAwait(false); }
             catch (Exception) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or HttpRequestException or InvalidDataException) { }
-            fails = live ? 0 : Math.Min(fails + 1, 5);
+            if (live) fails = 0;
             Set(ChatState.Retrying);
             var wait = FirstRetry * Math.Pow(2, fails) * (0.75 + Random.Shared.NextDouble() / 2);
+            fails = Math.Min(fails + 1, 5);
             try { await Task.Delay(wait, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
         }
     }
@@ -46,15 +53,18 @@ public sealed partial class CorilloReader(string channel, ChatFeed feed, Uri? se
         var buffer = new byte[4096];
         using var whole = new MemoryStream(1024);
         using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        bool hello = false;
+        long helloBy = Environment.TickCount64 + (long)OpenWait.TotalMilliseconds;
         while (true)
         {
-            quiet.CancelAfter(Quiet);   // cancelar una lectura aborta la conexión, que es justo lo que se quiere
+            if (!hello && Environment.TickCount64 >= helloBy) throw new InvalidDataException("El chat no se presentó.");
+            quiet.CancelAfter(hello || Quiet < OpenWait ? Quiet : OpenWait);   // cancelar una lectura aborta la conexión, que es justo lo que se quiere
             var r = await ws.ReceiveAsync(buffer.AsMemory(), quiet.Token).ConfigureAwait(false);
             if (r.MessageType == WebSocketMessageType.Close) return;
             whole.Write(buffer, 0, r.Count);
             if (whole.Length > MaxMessage) throw new InvalidDataException("Mensaje de chat demasiado largo.");
             if (!r.EndOfMessage) continue;
-            Apply(whole.GetBuffer().AsMemory(0, (int)whole.Length), onLive);
+            Apply(whole.GetBuffer().AsMemory(0, (int)whole.Length), () => { hello = true; onLive(); });
             whole.SetLength(0);
         }
     }
@@ -71,7 +81,7 @@ public sealed partial class CorilloReader(string channel, ChatFeed feed, Uri? se
                 case "hello": onLive(); break;
                 case "message" when Text(o, "user") is { Length: > 0 } user && Text(o, "text") is { } text:
                     // Corillo no tiene número de usuario: el nombre hace de identidad.
-                    feed.Add(new ChatMessage("corillo", Text(o, "id") ?? "", user, ChatFilter.Clean(user), ChatFilter.Clean(text), "", When(o), [],
+                    feed.Add(new ChatMessage("corillo", Text(o, "id") ?? "", user, user, text, "", When(o), [],
                         Bot: o.TryGetProperty("bot", out var b) && b.ValueKind == JsonValueKind.True));
                     break;
                 case "delete" when Text(o, "id") is { Length: > 0 } id: feed.Delete("corillo", id); break;

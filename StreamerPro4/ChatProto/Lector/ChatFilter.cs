@@ -20,11 +20,12 @@ public sealed partial class ChatFilter
 
     public bool Allows(ChatMessage m)
     {
-        if (string.IsNullOrWhiteSpace(m.Text)) return false;
+        var text = Visible(m.Text);
+        if (string.IsNullOrWhiteSpace(text)) return false;
         if (HideBots && (m.Bot || Bots.Contains(m.User))) return false;
-        if (HideCommands && m.Text[0] == '!') return false;
-        if (HideLinks && Link().IsMatch(m.Text)) return false;
-        return _words.Count == 0 || !(HasWord(m.Text) || HasWord(m.User));
+        if (HideCommands && text.AsSpan().TrimStart()[0] == '!') return false;
+        if (HideLinks && Links.IsMatch(text)) return false;
+        return _words.Count == 0 || !(HasWord(text) || HasWord(Visible(m.User)));
     }
 
     bool HasWord(string text)
@@ -50,25 +51,41 @@ public sealed partial class ChatFilter
         return sb.ToString();
     }
 
-    /// <summary>Quita lo que rompe la pantalla: controles, texto al revés y montones de acentos encima. Conserva las posiciones
-    /// de las caritas porque cambia cada carácter malo por un espacio.</summary>
+    /// <summary>Lo que se ve, sin caracteres invisibles: es lo que se compara con las palabras y los enlaces.</summary>
+    static string Visible(string text)
+    {
+        if (IsPlain(text)) return text;
+        var sb = new StringBuilder(text.Length);
+        foreach (var r in text.EnumerateRunes())
+            if (r.Value != 0xFFFD && r.Value != 0x34F && Rune.GetUnicodeCategory(r) != UnicodeCategory.Format) sb.Append(r.ToString());
+        return sb.ToString();
+    }
+
+    /// <summary>Quita lo que rompe la pantalla: controles, invisibles, texto al revés y montones de acentos encima. Cambia cada
+    /// carácter malo por un espacio para conservar las posiciones de las caritas.</summary>
     public static string Clean(string text)
     {
+        if (IsPlain(text)) return text;
         var sb = new StringBuilder(text.Length);
         int marks = 0;
-        foreach (var c in text)
+        for (int i = 0; i < text.Length;)
         {
-            var cat = CharUnicodeInfo.GetUnicodeCategory(c);
+            bool whole = Rune.TryGetRuneAt(text, i, out var r);
+            int size = whole ? r.Utf16SequenceLength : 1;
+            var cat = whole ? Rune.GetUnicodeCategory(r) : UnicodeCategory.Surrogate;
             marks = cat is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark ? marks + 1 : 0;
-            bool bad = cat is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
-                || c is (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069') or '\u200E' or '\u200F' or '\u200B' or '\u2060' or '\u034F' or '\u00AD' or '\uFEFF' or '\uDB40' || marks > 2
-                || (sb.Length > 0 && c is >= '\uDC00' and <= '\uDFFF' && text[sb.Length - 1] == '\uDB40');   // invisibles que añaden algunos programas de chat
-            sb.Append(bad ? ' ' : c);
+            // Lo invisible que sí hace falta: la unión y las banderas de los emojis (200D, E0020–E007F).
+            bool bad = cat is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate
+                || (cat == UnicodeCategory.Format && r.Value is not (0x200D or (>= 0xE0020 and <= 0xE007F)))
+                || r.Value is 0x34F or 0x3164 or 0x2800 or 0xE0000 || marks > 2;
+            if (bad) sb.Append(' ', size); else sb.Append(text, i, size);
+            i += size;
         }
         return sb.ToString();
     }
 
+    static bool IsPlain(string text) => !text.AsSpan().ContainsAnyExceptInRange(' ', '~');
+
     [GeneratedRegex(@"[\s.,;:¡¿?""'()\[\]{}<>/\\|*_~\-]+")] private static partial Regex Splitter();
-    [GeneratedRegex(@"https?://|www\.|\b[a-z0-9-]+\.(com|net|org|tv|gg|live|io|co|me|ly|xyz|link|shop|ru|app|info|online|site|store|to|cc)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Link();
+    static readonly Regex Links = new(@"https?://|www\.|\b[a-z0-9-]+\.(com|net|org|tv|gg|live|io|co|me|ly|xyz|link|shop|ru|app|info|online|site|store|to|cc)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 }

@@ -71,16 +71,28 @@ public class CorilloTests
     {
         using var f = new Fake(async (n, ws) =>
         {
-            await Fake.Send(ws, Hello); await Fake.Send(ws, Say("1", "primero"));
+            await Fake.Send(ws, Hello); await Fake.Send(ws, Say("1", "primero")); await Fake.Send(ws, Say("1", "primero"));
+            if (n == 1) await Fake.Send(ws, Say("x", "borrado durante el corte"));
             if (n > 1) { await Fake.Send(ws, Say("2", "segundo")); while (true) { await Task.Delay(100); await Fake.Send(ws, """{"type":"ping"}"""); } }
             if (how == "gigante") await Fake.Send(ws, new string('x', 50000));
             if (how != "corta") await Task.Delay(3000);
         });
         var feed = new ChatFeed(new ChatFilter());
         using var stop = new CancellationTokenSource(); var reader = Make(f, feed); var run = reader.RunAsync(stop.Token);
-        await Wait(() => feed.Snapshot().Count == 2 && reader.State == ChatState.Live, "volvió");
+        await Wait(() => feed.Snapshot().Any(m => m.Id == "2") && reader.State == ChatState.Live, "volvió");
         Assert.Equal(["primero", "segundo"], feed.Snapshot().Select(m => m.Text));
         stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task WithoutHelloItLeavesAndRetries()
+    {
+        using var f = new Fake(async (_, ws) => { while (true) { await Task.Delay(50); await Fake.Send(ws, """{"type":"ping"}"""); } });
+        var reader = new CorilloReader("c", new ChatFeed(new ChatFilter()), f.Url) { OpenWait = TimeSpan.FromMilliseconds(400), FirstRetry = TimeSpan.FromMilliseconds(20) };
+        using var stop = new CancellationTokenSource(); var run = reader.RunAsync(stop.Token);
+        await Wait(() => f.Connections >= 2, "volvió a intentar");
+        stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(ChatState.Stopped, reader.State);
     }
 
     [Theory] [InlineData("marcos", true)] [InlineData("marcos_v", true)] [InlineData("Marcos", false)] [InlineData("a/b", false)] [InlineData("a\n", false)] [InlineData("", false)]

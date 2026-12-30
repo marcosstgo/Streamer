@@ -78,7 +78,7 @@ public static partial class TwitchIrc
         var at = long.TryParse(l.Tag("tmi-sent-ts"), NumberStyles.None, CultureInfo.InvariantCulture, out var ms) && ms < 253402300799999
             ? DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime : DateTime.UtcNow;
         var color = l.Tag("color");
-        return new ChatMessage("twitch", l.Tag("id"), l.Tag("user-id"), ChatFilter.Clean(name), ChatFilter.Clean(text),
+        return new ChatMessage("twitch", l.Tag("id"), l.Tag("user-id"), name, text,
             Hex().IsMatch(color) ? color : "", at, Emotes(l.Tag("emotes"), text));
     }
 
