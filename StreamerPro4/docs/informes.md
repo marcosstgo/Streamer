@@ -29,7 +29,7 @@ Aprobado por Marcos el 19-dic-2026. Sale en la beta 7 (rama `sp4-informes`). El 
 `formato`, `version_formato`, `codigo`, `creado`, `motivo` (manual, error, cierre), `version_app`, `que_paso`,
 `cierre_anterior` (versión y hora de la sesión que se cayó, y en `windows` lo que Windows anotó de ese proceso en su
 registro de eventos: el archivo que falló con su versión, código y lugar, si se quedó trancada, o la pila de .NET; vacío =
-la cerraron desde afuera o se apagó la PC), `equipo` (Windows con su compilación, procesador, núcleos,
+la cerraron desde afuera o se apagó la PC; `windows_error` = no se pudo leer), `equipo` (Windows con su compilación, procesador, núcleos,
 memoria, tarjetas de video con driver y fecha, pantallas; del registro de Windows, sin WMI), `configuracion` (formato,
 lienzo, bitrate, codificador, plataforma sin canal ni clave, cuántas plataformas tienen clave, módulos y codificadores
 de libobs, fuentes por tipo), `transmision` (estado, números de ahora y de la última, línea de contexto y `sesion`:

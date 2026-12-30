@@ -37,7 +37,7 @@ public static class ReportService
             // Qué anotó Windows: fuera del hilo de la interfaz, y solo cuando hubo un cierre así.
             _ = Task.Run(() =>
             {
-                foreach (var c in WindowsNotes(u))
+                foreach (var c in WindowsNotes(u).Notes)
                 {
                     AppLog.Warn($"Windows anotó de ese cierre: {c.Line}");
                     Session.Add("cierre-anterior", $"Windows anotó: {c.Line}");
@@ -255,30 +255,38 @@ public static class ReportService
         new(KnownSecrets(s), Environment.UserName, Environment.MachineName);
 
     /// <summary>La sesión que se cayó y lo que Windows anotó de ella. Lee el registro de Windows: fuera del hilo de la interfaz.</summary>
-    public static JsonObject? CrashInfo(SessionInfo? u) => u == null ? null : new JsonObject
+    public static JsonObject? CrashInfo(SessionInfo? u)
     {
-        ["version"] = u.Version,
-        ["abierta"] = u.StartedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-        // Vacío = Windows no anotó nada: la cerraron desde afuera (Administrador de tareas), se apagó la PC…
-        ["windows"] = new JsonArray(WindowsNotes(u).Select(c => (JsonNode?)c.ToJson()).ToArray()),
-    };
+        if (u == null) return null;
+        var (notes, error) = WindowsNotes(u);
+        var o = new JsonObject
+        {
+            ["version"] = u.Version,
+            ["abierta"] = u.StartedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            // Vacío = Windows no anotó nada: la cerraron desde afuera (Administrador de tareas), se apagó la PC…
+            ["windows"] = new JsonArray(notes.Select(c => (JsonNode?)c.ToJson()).ToArray()),
+        };
+        if (error != null) o["windows_error"] = error; // no se pudo saber: no es lo mismo que «nada»
+        return o;
+    }
 
     /// <summary>Lo que Windows anotó de esa sesión. Se lee cada vez: Windows puede tardar unos segundos en anotarlo.</summary>
-    static List<WindowsCrash> WindowsNotes(SessionInfo u)
+    static (List<WindowsCrash> Notes, string? Error) WindowsNotes(SessionInfo u)
     {
-        if (u.Pid <= 0) return new();
+        if (u.Pid <= 0) return (new(), "marca de sesión dañada");
         try
         {
+            using var me = Process.GetCurrentProcess();
             using var log = new EventLogReader(new EventLogQuery("Application", PathType.LogName, WindowsCrash.Query(u.StartedUtc.AddSeconds(-5))) { ReverseDirection = true });
             var found = new List<WindowsCrash>();
             for (int i = 0; i < 500 && log.ReadEvent() is { } e; i++)
                 using (e) if (WindowsCrash.Parse(e.ToXml()) is { } c) found.Add(c);
-            return WindowsCrash.Of(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", found);
+            return (WindowsCrash.Of(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", found, me.StartTime.ToUniversalTime().AddMinutes(1)), null);
         }
         catch (Exception ex)
         {
             AppLog.Info($"No se pudo leer lo que Windows anotó del cierre ({ex.GetType().Name})");
-            return new();
+            return (new(), ex.GetType().Name);
         }
     }
 

@@ -17,6 +17,7 @@ public class WindowsCrashTests
             ("AppPath", @"C:\StreamerPro4\StreamerPro4.exe"), ("ModulePath", @"C:\Users\Pepe Rivera\sp\obs.dll") };
         return Ev("Application Error", 1000, when, 54152, names ? d : d.Select(x => ("", x.Item2)).ToArray());
     }
+    static readonly DateTime Until = new(2026, 12, 18, 5, 0, 0, DateTimeKind.Utc);
     static readonly SessionInfo Session = new(0x191C, new DateTime(2026, 12, 18, 4, 0, 0, DateTimeKind.Utc), "4.0.0-beta.5");
 
     [Theory]
@@ -28,7 +29,7 @@ public class WindowsCrashTests
         Assert.Equal((WindowsCrash.Crash, 0x191C, "obs.dll", "33.0.3.0", "c0000005", "000000000000540e"), (c.Kind, c.Pid, c.Module, c.ModuleVersion, c.Code, c.Offset));
         Assert.Equal(new DateTime(2026, 12, 18, 4, 35, 51), c.WhenUtc, TimeSpan.FromSeconds(1));
         Assert.Contains("obs.dll", c.Line);
-        Assert.Single(WindowsCrash.Of(Session, "streamerpro4.exe", new[] { c }));
+        Assert.Single(WindowsCrash.Of(Session, "streamerpro4.exe", new[] { c }, Until));
     }
 
     [Fact]
@@ -38,8 +39,9 @@ public class WindowsCrashTests
         Assert.Empty(WindowsCrash.Of(Session, "StreamerPro4.exe", new[]
         {
             P(Fail(true, "0x191d")), P(Fail(true, "0x191c", "otro.exe")), P(Fail(true, "0x191c", when: "2026-12-18T03:00:00Z")),
-        }));
-        Assert.Empty(WindowsCrash.Of(Session with { Pid = 0 }, "StreamerPro4.exe", new[] { P(Fail(true, "zz")) }));
+            P(Fail(true, "0x191c", when: "2026-12-18T06:00:00Z")), // el mismo número, de otra sesión más tarde
+        }, Until));
+        Assert.Empty(WindowsCrash.Of(Session with { Pid = 0 }, "StreamerPro4.exe", new[] { P(Fail(true, "zz")) }, Until));
         Assert.Contains("2026-12-18T04:00:00.000Z", WindowsCrash.Query(Session.StartedUtc));
     }
 
@@ -52,13 +54,14 @@ public class WindowsCrashTests
         Assert.Contains("AccessViolationException", net.Line);
         Assert.True(net.Text.Length <= WindowsCrash.MaxText + 1);
         Assert.Equal(new[] { WindowsCrash.DotNet, WindowsCrash.Crash, WindowsCrash.Hang },
-            WindowsCrash.Of(Session, "StreamerPro4.exe", new[] { hang, WindowsCrash.Parse(Fail(true, "0x191c"))!, net }).Select(c => c.Kind));
+            WindowsCrash.Of(Session, "StreamerPro4.exe", new[] { hang, WindowsCrash.Parse(Fail(true, "0x191c"))!, net }, Until).Select(c => c.Kind));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("<Event/>")]
     [InlineData("no es xml")]
+    [InlineData("<Event><System><Provider Name='Application Error'/><EventID>1005</EventID><TimeCreated SystemTime='2026-12-18T04:35:51Z'/></System><EventData><Data>a</Data><Data/><Data/><Data/><Data/><Data/><Data/><Data/><Data/></EventData></Event>")]
     public void Lo_raro_se_ignora(string xml) => Assert.Null(WindowsCrash.Parse(xml));
 
     [Fact]
