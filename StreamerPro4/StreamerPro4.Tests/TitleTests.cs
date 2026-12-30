@@ -121,7 +121,7 @@ public class TitleTests
             Assert.True(s.Bar.HasValue == d.Bar.HasValue && double.IsNaN(s.Shine) == double.IsNaN(d.Shine) && s.Front.HasValue == d.Front.HasValue && s.Front2.HasValue == d.Front2.HasValue && Math.Min(s.WipeX, 5000) == Math.Min(d.WipeX, 5000) && s.Edge == d.Edge && Math.Abs(s.ShakeY - d.ShakeY) < .01, $"adorno de {Titles.Styles[style].Id} a los {t:0.00}");
             if (s.Bar is { } x && d.Bar is { } y) Assert.True(Math.Abs(x.X0 - y.X0) + Math.Abs(x.X1 - y.X1) + Math.Abs(x.Y0 - y.Y0) + Math.Abs(x.Y1 - y.Y1) < .5);
         }
-        if (Titles.Styles[style].Id is not (Titles.Wave or Titles.Cheerful)) Assert.True(saved > 1000, $"{Titles.Styles[style].Id}: {saved}");
+        if (Titles.Styles[style].Id is not (Titles.Wave or Titles.Cheerful or Titles.Ribbons)) Assert.True(saved > 1000, $"{Titles.Styles[style].Id}: {saved}");
     }
 
     /// <summary>Los adornos (con su inclinación) caben en el cuadro, con una línea y con tres que lo llenan de lado a lado.</summary>
@@ -154,6 +154,84 @@ public class TitleTests
         {
             TitleMotion.Poses(Titles.Styles.ToList().FindIndex(s => s.Id == Titles.Typewriter), p, t, to);
             Assert.True(to.SkipWhile(o => o.Alpha > 0).All(o => o.Alpha == 0), $"a los {t:0.000}");
+        }
+    }
+
+    static readonly TitleClock Five = new(new[] { 400.0, 600, 960, 1300, 1500 }, 200, 220, 540, 500, 300);
+    static string Shows(double t, bool still = false) => string.Concat(Enumerable.Range(0, 5).Select(i => TitleMotion.Digit(Five, i, t, still).Now is var d && d == 10 ? ":" : d.ToString()));
+
+    [Theory]
+    [InlineData(0, "05:00")]
+    [InlineData(1.9, "05:00")]
+    [InlineData(2.1, "04:59")]
+    [InlineData(61.5, "04:00")]
+    [InlineData(300.5, "00:01")]
+    [InlineData(301.5, "00:00")]
+    [InlineData(9000, "00:00")]
+    public void La_cuenta_baja_un_numero_por_segundo_y_se_queda_en_cero(double t, string shows)
+    {
+        Assert.Equal(shows, Shows(t));
+        var p = Plan(7) with { Clock = Five };
+        Assert.Equal(shows, Shows(TitleMotion.Frame(Array.FindIndex(Titles.Styles, s => s.Counts), p, t)));
+    }
+
+    /// <summary>Solo se dibuja mientras cae un número, y lo que no se dibuja se ve igual; en cero ya no se dibuja más.</summary>
+    [Fact]
+    public void La_cuenta_solo_se_dibuja_cuando_cambia()
+    {
+        int style = Array.FindIndex(Titles.Styles, s => s.Counts);
+        var p = Plan(7) with { Clock = Five };
+        var frames = new HashSet<double>();
+        for (int i = 180; i < 60 * 400; i++)
+        {
+            double t = i / 60.0, f = TitleMotion.Frame(style, p, t);
+            frames.Add(f);
+            for (int s = 0; s < 5; s++)
+            {
+                var (a, b) = (TitleMotion.Digit(Five, s, t, false), TitleMotion.Digit(Five, s, f, false));
+                Assert.True(a.Now == b.Now && Math.Abs(a.NowOff - b.NowOff) < 1 && (a.Old < 0 || b.Old >= 0 || Math.Abs(a.OldOff) >= Five.Y1 - Five.Y0 - 1), $"{t:0.000} → {f:0.000}: {a} {b}");
+            }
+            Assert.Equal(TitleMotion.CountLeft(Five, t), TitleMotion.CountLeft(Five, f), 4);
+        }
+        Assert.True(frames.Count < 300 * 26, $"{frames.Count}");
+        Assert.Equal(TitleMotion.Frame(style, p, 320), TitleMotion.Frame(style, p, 390));
+    }
+
+    [Fact]
+    public void Sin_animacion_la_cuenta_tambien_baja()
+    {
+        var p = Plan(7) with { Clock = Five };
+        Assert.Equal(new[] { "05:00", "04:59", "00:00" }, new[] { .5, 1.5, 500 }.Select(t => Shows(TitleMotion.StillFrame(p, t), true)));
+        Assert.Equal(TitleMotion.Still, TitleMotion.StillFrame(Plan(7), 3));
+    }
+
+    [Theory]
+    [InlineData("", 5)]
+    [InlineData("12", 12)]
+    [InlineData("0", 1)]
+    [InlineData("500", 99)]
+    [InlineData("-3", 5)]
+    public void Los_minutos_se_guardan_y_se_acotan(string saved, int minutes)
+    {
+        var c = New(Titles.Countdown);
+        c.Settings[Titles.Minutes] = saved;
+        Assert.Equal(minutes, Titles.MinutesOf(c));
+        var to = new SourceConfig { Kind = SourceKind.Image };
+        Titles.Copy(c, to);
+        Assert.Equal(minutes, Titles.MinutesOf(to));
+    }
+
+    /// <summary>Las dos cintas, con su giro, caben a lo alto del cuadro y terminan cruzándolo entero.</summary>
+    [Fact]
+    public void Las_cintas_cruzan_el_cuadro_sin_salirse()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var r = TitleMotion.Ribbon(i, 3, false);
+            double reach = Titles.Width / 2 * Math.Abs(Math.Tan(r.Rot)) + 88 / Math.Cos(r.Rot);
+            Assert.True(r.Cy - reach >= 0 && r.Cy + reach <= Titles.Height, $"{i}: {r.Cy} ± {reach}");
+            Assert.True((r.To - r.From) / 2 * Math.Cos(r.Rot) > Titles.Width / 2 + 88 * Math.Abs(Math.Sin(r.Rot)));
+            Assert.True(TitleMotion.Ribbon(i, 0, false) is var s && s.To - s.From < 1);
         }
     }
 

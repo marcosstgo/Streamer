@@ -3,7 +3,8 @@
 ## [Sin publicar] (Streamer Pro 4, beta 17)
 
 ### Nuevo
-- **Títulos animados:** escribe tu frase (o usa «Gracias», «Vengo ahora», «Empezamos en varios minutos») y escoge cómo entra: Elegante, Moderno, Letrero de neón, Cine, Alegre, Impacto, Ola de color, Giro, Máquina de escribir, Bloque, Firma, Escáner, Oro, Arcade o Código. Hay 22 letras para escoger, con tus colores, animado o quieto. El tamaño y las líneas se ajustan solos para que la frase siempre quepa. Lo dibuja la tarjeta de video.
+- **Títulos animados:** escribe tu frase (o usa «Gracias», «Vengo ahora», «Empezamos en varios minutos») y escoge cómo entra: Elegante, Moderno, Letrero de neón, Cine, Alegre, Impacto, Ola de color, Giro, Máquina de escribir, Bloque, Firma, Escáner, Oro, Arcade, Código, Gamer, Tarjeta de vidrio, Cintas o Cuenta regresiva. Hay 22 letras para escoger, con tus colores, animado o quieto. El tamaño y las líneas se ajustan solos para que la frase siempre quepa. Lo dibuja la tarjeta de video.
+- **Cuenta regresiva** para la pantalla de espera: escoges los minutos y empieza a contar cuando entras a la escena.
 
 ## [Sin publicar] (Streamer Pro 4, beta 16)
 

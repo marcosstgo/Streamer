@@ -72,6 +72,12 @@
                     <TextBlock Text="{DynamicResource s.titulo.texto}" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
                     <TextBox x:Name="Frase" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="3" TextChanged="Frase_Changed"/>
                     <WrapPanel x:Name="Frases" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="NotaVidrio" Text="{DynamicResource s.titulo.vidrio.nota}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <StackPanel x:Name="Cuenta">
+                        <TextBlock Text="{DynamicResource s.titulo.minutos}" Style="{StaticResource Rotulo}"/>
+                        <WrapPanel x:Name="Minutos"/>
+                        <TextBlock Text="{DynamicResource s.titulo.minutos.nota}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
                     <TextBlock Text="{DynamicResource s.titulo.letra}" Style="{StaticResource Rotulo}"/>
                     <ComboBox x:Name="Letra" SelectionChanged="Letra_Changed"/>
                     <CheckBox x:Name="Animado" Style="{StaticResource Interruptor}" Content="{DynamicResource s.titulo.animado}" Margin="0,16,0,0" Checked="Animado_Changed" Unchecked="Animado_Changed"/>

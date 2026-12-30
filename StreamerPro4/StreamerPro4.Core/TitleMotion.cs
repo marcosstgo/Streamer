@@ -3,6 +3,13 @@ namespace StreamerPro4.Core;
 /// <summary>Dónde descansa una letra: centro, ancho, línea, palabra (contando desde la primera del título) y su puesto.</summary>
 public readonly record struct TitleLetter(double Cx, double Cy, double W, int Line, int Word, int Index);
 public readonly record struct TitleLine(double X0, double X1, double Base, double Cap);
+/// <summary>El reloj de la cuenta regresiva: el centro de sus cinco puestos (dos números, los dos puntos y dos números), su caja y de cuánto sale.</summary>
+public sealed record TitleClock(double[] X, double Slot, double Y0, double Y1, double Base, int Seconds);
+/// <summary>Un puesto del reloj: el número que está (o llega) y el que se va, si hay (-1 = no). El 10 son los dos puntos. Off: corrido de su sitio.</summary>
+public readonly record struct TitleDigit(int Now, double NowOff, int Old, double OldOff, double Alpha, double Dy);
+/// <summary>Una cinta: giro, centro, desde y hasta dónde llega (a lo largo de ella) y cuánto ha corrido la frase.</summary>
+public readonly record struct TitleRibbon(double Rot, double Cy, double From, double To, double Scroll);
+
 /// <summary>Las letras ya acomodadas en el cuadro y lo que ocupan (de la mayúscula de arriba a la base de abajo).</summary>
 public sealed record TitlePlan(TitleLetter[] Letters, TitleLine[] Lines, double Size)
 {
@@ -14,6 +21,11 @@ public sealed record TitlePlan(TitleLetter[] Letters, TitleLine[] Lines, double 
     public double Low { get; init; }
     /// <summary>Hasta dónde sube la tinta (las tildes).</summary>
     public double High { get; init; }
+    /// <summary>De aquí para abajo es la línea chiquita.</summary>
+    public double SubY { get; init; } = 1e5;
+    /// <summary>Cintas: cada cuánto se repite la frase.</summary>
+    public double Repeat { get; init; }
+    public TitleClock? Clock { get; init; }
 }
 
 /// <summary>Cómo se ve una letra en un instante. Blur: 0 nítida, 1 desenfocada. Flash: destello blanco. Under: la copia de atrás.</summary>
@@ -29,12 +41,19 @@ public struct TitlePose
     public static TitlePose Rest => new() { Sx = 1, Sy = 1, Alpha = 1, Glow = 1, Under = 1, ClipY0 = -1e4, ClipY1 = 1e4 };
 }
 
+/// <summary>Cómo se pinta un adorno (el número es el que lee la tarjeta).</summary>
+public enum TitleBarLook { Plain, Fade, Stripes, Glass, Shadow }
+
 /// <summary>Un adorno: rectángulo redondeado del segundo color; Fade = se va borrando hacia los lados.</summary>
 public readonly record struct TitleBar(double X0, double Y0, double X1, double Y1, double Radius, double Alpha, bool Fade)
 {
     /// <summary>Lados inclinados (cuánto se corre en x por cada punto que baja) y si va del color oscuro del estilo.</summary>
     public double Slant { get; init; }
     public bool Dark { get; init; }
+    public TitleBarLook Look { get; init; } = Fade ? TitleBarLook.Fade : TitleBarLook.Plain;
+    /// <summary>Girado alrededor de su centro; Glint: hacia dónde está el reflejo del vidrio.</summary>
+    public double Rot { get; init; }
+    public double Glint { get; init; }
 }
 
 /// <summary>Lo que cambia para todo el título: el adorno, la franja de brillo (su x, o NaN), el temblor y la fase de la ola.</summary>
@@ -49,6 +68,10 @@ public readonly record struct TitleScene(TitleBar? Bar, double Shine, double Sha
     public double WipeSlant { get; init; }
     public double EdgeWidth { get; init; } = 1;
     public double Edge { get; init; }
+    /// <summary>Falla digital: qué parte de las franjas se corre (0..1), cuál es el sorteo y cuánto se separan los colores.</summary>
+    public double Glitch { get; init; }
+    public double GlitchSeed { get; init; }
+    public double Split { get; init; }
     public TitleScene() : this(null, double.NaN, 0, 0, 0) { }
 }
 
@@ -86,15 +109,69 @@ public static class TitleMotion
                 var (at, takes) = Shine(style);
                 return t > 3.6 && (t - at) % ShineEvery > takes;
             case Titles.Neon: return t > 1.5 && (t % 7 is < 3 or > 3.45);           // hasta que falla una letra
+            case Titles.Gamer: return t > 1 && GlitchAt(t) <= 0;                      // hasta la próxima falla
+            case Titles.Glass: return t > 2.4 && (t < 6 || (t - 6) % 9 > GlintTakes); // hasta que el reflejo da otra vuelta
             case Titles.Spin: return t > 2.6 && (t < 6 || (t - 6) % 8 > 1.9);         // hasta la próxima vuelta
             default: return false; // siguen vivos: ola, vaivén, cursor
         }
+    }
+
+    /// <summary>La falla: fuerte al entrar y un golpecito cada seis segundos.</summary>
+    static double GlitchAt(double t)
+    {
+        double hit = t < 2 ? 1 : Math.Abs((t - 2.5 + 3) % 6 - 3) / .14;
+        return t < .15 ? 0 : C(1 - (t - .15) / .75) + .7 * C(1 - hit);
+    }
+    const double GlintTakes = 2.6, GlintRest = -2.2;
+
+    // ------------------------------------------------------------------ la cuenta regresiva
+
+    /// <summary>Lo que tarda en entrar; ahí empieza a contar. Turn: lo que tarda en caer un número.</summary>
+    const double CountFrom = 1, Turn = .38;
+
+    /// <summary>El segundo que se dibuja: los números solo se mueven al principio de cada segundo, y al llegar a cero ya no.</summary>
+    static double CountFrame(TitlePlan p, double t)
+    {
+        if (p.Clock is not { } c) return Still;
+        double u = t - CountFrom, sec = Math.Floor(u);
+        return sec >= c.Seconds && u >= c.Seconds + Turn ? CountFrom + c.Seconds + .6 : u - sec >= Turn ? CountFrom + sec + .6 : t;
+    }
+    /// <summary>Sin animación también cuenta: de un número al otro, sin moverse.</summary>
+    public static double StillFrame(TitlePlan p, double t) => p.Clock is { } c ? CountFrom + Math.Min(c.Seconds, Math.Floor(t)) + .6 : Still;
+
+    /// <summary>Lo que falta en ese instante, de 1 a 0 (la línea de abajo).</summary>
+    public static double CountLeft(TitleClock c, double t)
+    {
+        double u = Math.Max(0, t - CountFrom), sec = Math.Min(c.Seconds, Math.Floor(u));
+        return C((c.Seconds - sec + (sec == 0 ? 0 : 1 - Out5((u - sec) / Turn))) / Math.Max(1, c.Seconds));
+    }
+    /// <summary>Cuánto ha entrado el reloj (0..1).</summary>
+    public static double CountIn(double t, bool still) => still ? 1 : Out5((t - .2) / .7);
+
+    public static TitleDigit Digit(TitleClock c, int slot, double t, bool still)
+    {
+        double q = still ? 1 : Out5((t - .25 - slot * .05) / .5), u = Math.Max(0, t - CountFrom), sec = Math.Min(c.Seconds, Math.Floor(u));
+        int left = c.Seconds - (int)sec, now = Place(left, slot), old = sec == 0 ? now : Place(left + 1, slot);
+        double k = Out5((u - sec) / Turn), h = c.Y1 - c.Y0;
+        return now == old || k >= 1 || still ? new(now, 0, -1, 0, q, (1 - q) * 60) : new(now, -h * (1 - k), old, h * k, q, (1 - q) * 60);
+    }
+    static int Place(int seconds, int slot) => slot switch { 0 => seconds / 600 % 10, 1 => seconds / 60 % 10, 2 => 10, 3 => seconds % 60 / 10, _ => seconds % 10 };
+
+    // ------------------------------------------------------------------ las cintas
+
+    /// <summary>De la que va atrás a la del frente. Cruzan todo el cuadro, y la frase corre en sentidos contrarios.</summary>
+    public static TitleRibbon Ribbon(int which, double t, bool still)
+    {
+        const double Half = 1100;
+        double k = still ? 1 : Out5((t - (which == 0 ? .15 : .35)) / .9), reach = -Half + 2 * Half * k, run = still ? 0 : t;
+        return which == 0 ? new(.085, Titles.Height / 2 + 62, -Half, reach, run * 150) : new(-.10, Titles.Height / 2 - 62, -reach, Half, -run * 190);
     }
 
     /// <summary>El segundo que hay que dibujar: mientras se vea igual devuelve siempre el mismo, y así no se vuelve a dibujar.</summary>
     public static double Frame(int style, TitlePlan p, double t)
     {
         if (Quiet(style, t)) return Still;
+        if (Titles.Styles[style].Counts) return t > 2.2 ? CountFrame(p, t) : t;
         // Ya escribió todo: solo prende y apaga el cursor.
         if (Titles.Styles[style].Id == Titles.Typewriter && t > (p.Letters.Length == 0 ? 0 : TypedAt(p, p.Letters.Length - 1)) + .4) return t % .9 < .5 ? 9.1 : 9.7;
         return t;
@@ -122,6 +199,23 @@ public static class TitleMotion
                     Front = ahead - behind > 1 ? new TitleBar(behind, top, ahead, low, 0, 1, false) { Slant = .06 } : null, // La orilla del texto se inclina alrededor del medio de las letras y la cinta alrededor del medio de la caja: que caigan en la misma línea.
                     WipeX = still || t > 1.4 ? 1e5 : behind + ((top + low) - (p.Y0 + p.Y1)) / 2 * .06, WipeSlant = .06,
                 };
+            }
+            case Titles.Gamer:
+            {
+                double w = (mid - p.X0 + u * .19) * Out5((t - .15) / .35), y = Math.Min(Math.Max(p.Y1 + u * .27, p.Low + u * .10), Titles.Height - 20), x0 = Math.Max(4, mid - w), x1 = Math.Min(Titles.Width - 4, mid + w);
+                double hit = still ? 0 : GlitchAt(t);
+                return new TitleScene(w > 1 ? new TitleBar(x0, y - u * .024, x1, y + u * .024, 0, 1, false) { Look = TitleBarLook.Stripes } : null, double.NaN, 0, 0, 0)
+                {
+                    Glitch = .75 * Math.Min(1, hit), GlitchSeed = hit > 0 ? Math.Floor(t * 24) % 997 : 0, Split = u * (.019 + .12 * Math.Min(1, hit)),
+                };
+            }
+            case Titles.Glass when p.Letters.Length > 0:
+            {
+                double k = Out5((t - .15) / .8), dy = 60 * (1 - k), side = Math.Min(90, u * .6), room = Math.Min(60, u * .42);
+                if (k <= 0) break;
+                double turn = still || t < 6 ? 0 : Smooth((t - 6) % 9 / GlintTakes) * Math.PI * 2;
+                double y0 = Math.Max(20, Math.Min(p.Y0, p.High) - room), y1 = Math.Min(Titles.Height - 20, Math.Max(p.Y1, p.Low) + room);
+                return new TitleScene(new TitleBar(Math.Max(20, p.X0 - side), Math.Min(y0 + dy, Titles.Height - 40), Math.Min(Titles.Width - 20, p.X1 + side), Math.Min(y1 + dy, Titles.Height - 20), Math.Min(46, (y1 - y0) / 2), k, false) { Look = TitleBarLook.Glass, Dark = true, Glint = GlintRest + turn }, double.NaN, 0, 0, 0);
             }
             case Titles.Signature when !still && t < 2.3:
             {
@@ -254,6 +348,24 @@ public static class TitleMotion
                     o.Alpha = o.Under = t > .2 ? 1 : 0; // las descubre la orilla
                     if (Titles.Styles[style].Id == Titles.Scanner) o.Tint = .75 * (1 - C((t - .45 - .9 * C((l.Cx - p.X0) / Math.Max(1, p.X1 - p.X0))) / .8));
                     break;
+                case Titles.Gamer:
+                    o.Alpha = o.Under = t > .15 ? 1 : 0;
+                    break;
+                case Titles.Glass:
+                {
+                    double k = Out((t - .45 - i * Step(.025, n)) / .6);
+                    o.Dy = 34 * (1 - k); o.Alpha = o.Under = k; o.Blur = 1 - k;
+                    break;
+                }
+                case Titles.Ribbons:
+                    o.Alpha = o.Under = C((t - .15) / .5); // el sitio de cada una lo da su cinta
+                    break;
+                case Titles.Countdown:
+                {
+                    double k = Out((t - .2 - i * Step(.02, n)) / .5);
+                    o.Dy = 26 * (1 - k); o.Alpha = o.Under = k;
+                    break;
+                }
                 case Titles.Gold:
                 {
                     double k = Out((t - .25 - i * Step(.08, n)) / .9);

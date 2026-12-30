@@ -85,6 +85,7 @@ public sealed partial class AutoTest
             var part = (Environment.GetEnvironmentVariable("SP4_PARTE") ?? "1/1").Split('/').Select(int.Parse).ToArray();
             foreach (var style in Titles.Styles.Where((_, i) => i % part[1] == part[0] - 1))
             {
+                bool across = style.Id == Titles.Ribbons; // cruzan el cuadro de lado a lado: ahí la orilla no dice nada
                 Put(style.Id, "Gracias"); await Task.Delay(330);
                 var entering = Grab(); entering.Save(Path.Combine(_o.OutDir, $"98-{style.Id}-entra.png"));
                 await Task.Delay(550); Grab().Save(Path.Combine(_o.OutDir, $"98-{style.Id}-medio.png"));
@@ -99,8 +100,57 @@ public sealed partial class AutoTest
                 r[style.Id] = new { entrando = Math.Round(le, 2), puesto = Math.Round(lt, 2), largo = Math.Round(lh, 2), estatico = Math.Round(ls, 2), orilla = edge, dibujos_estatico = extra, tarjeta_ms = Math.Round(cost, 4) };
                 if (lt < 1 || lh < 1 || ls < 1) _failures.Add($"títulos: «{style.Id}» no se ve ({lt:0.0} / {lh:0.0} / {ls:0.0})");
                 if (Math.Abs(le - lt) < .02) _failures.Add($"títulos: «{style.Id}» no entra animado");
-                if (edge > 26) _failures.Add($"títulos: «{style.Id}» llega a la orilla ({edge:0})");
-                if (extra != 0) _failures.Add($"títulos: «{style.Id}» estático se dibujó {extra} veces");
+                if (edge > 26 && !across) _failures.Add($"títulos: «{style.Id}» llega a la orilla ({edge:0})");
+                if (extra > (style.Counts ? 1 : 0)) _failures.Add($"títulos: «{style.Id}» estático se dibujó {extra} veces");
+            }
+
+            // Partido, lo que sigue va una sola vez: en la última parte.
+            if (part[0] == part[1]) await Extras();
+            async Task Extras()
+            {
+            // La cuenta: baja un número por segundo, casi no se dibuja, otro color no la devuelve y salir un momento tampoco.
+            void Count(int minutes, string a = "") { var c = new SourceConfig { Kind = SourceKind.Image }; Titles.Set(c, Titles.Countdown, "Empezamos en", a: a, minutes: minutes); _vm.UpdateTitle(title, c); }
+            Count(5); await Task.Delay(3600);
+            double t0 = ObsTitle.TimeOf(title.Config.Id); int d0 = ObsTitle.Renders; var clock2 = System.Diagnostics.Stopwatch.StartNew();
+            await Task.Delay(3000);
+            double ran = ObsTitle.TimeOf(title.Config.Id) - t0, passed = clock2.Elapsed.TotalSeconds, per = (ObsTitle.Renders - d0) / passed;
+            Grab().Save(Path.Combine(_o.OutDir, "98-cuenta-corriendo.png"));
+            Count(5, "#22D3EE"); await Task.Delay(300); double colored = ObsTitle.TimeOf(title.Config.Id);
+            title.Visible = false; await Task.Delay(1200); title.Visible = true; await Task.Delay(300); double returned = ObsTitle.TimeOf(title.Config.Id);
+            Count(1); await Task.Delay(300); double again = ObsTitle.TimeOf(title.Config.Id);
+            r["cuenta_corre"] = new { segundos = Math.Round(ran, 2), reloj = Math.Round(passed, 2), dibujos_por_segundo = Math.Round(per, 1), otro_color = Math.Round(colored, 1), al_volver = Math.Round(returned, 1), otros_minutos = Math.Round(again, 1) };
+            if (Math.Abs(ran - passed) > .25) _failures.Add($"títulos: la cuenta no va al paso del reloj ({ran:0.00} de {passed:0.00} s)");
+            if (per > _vm.Settings.Fps * .6) _failures.Add($"títulos: la cuenta se dibuja de más ({per:0} por segundo)");
+            if (colored < 6 || returned < colored + .8 || again > 1.5) _failures.Add($"títulos: la cuenta brinca (color {colored:0.0}, al volver {returned:0.0}, otros minutos {again:0.0})");
+
+            // Vidrio con segunda línea y una frase larga; cintas con una frase corta y una larga.
+            foreach (var (name, style, text) in new[] { ("vidrio-dos", Titles.Glass, "Vengo ahora\nRegreso en un momento"), ("vidrio-tres", Titles.Glass, "Empezamos en varios minutos\nBusca tu café y ponte cómodo\n¡Qué ñapa!"), ("cintas-larga", Titles.Ribbons, "Empezamos en varios minutos, busca tu café y ponte cómodo que esto va a estar bueno"), ("cuenta-tres", Titles.Countdown, "¡Mañana jugamos!\nÑandú\nEmpezamos en") })
+            {
+                Put(style, text); await Task.Delay(3200);
+                var shot = Grab(); shot.Save(Path.Combine(_o.OutDir, $"99-{name}.png"));
+                r[name] = new { se_ve = Math.Round(Lit(shot), 2), orilla = Edge(shot) };
+                if (Lit(shot) < 1 || Edge(shot) > 26 && style != Titles.Ribbons) _failures.Add($"títulos: {name} no se ve bien");
+            }
+            }
+
+            // Los nuevos, encima de lo que haya en la escena; y la ventana con los minutos a la vista.
+            if (part[0] == part[1])
+            {
+                foreach (var s in visible) s.Visible = true;
+                foreach (var (style, text) in new[] { (Titles.Gamer, "Vengo ahora"), (Titles.Glass, "Vengo ahora\nRegreso en un momento"), (Titles.Countdown, "Empezamos en") })
+                {
+                    Put(style, text); await Task.Delay(2800);
+                    Grab().Save(Path.Combine(_o.OutDir, $"98-{style}-encima.png"));
+                }
+                foreach (var s in visible) s.Visible = false;
+                var again = _window.OpenTitleWindow(title, modal: false)!;
+                again.Estilos.Children.OfType<RadioButton>().First(b => (string)b.Tag == Titles.Countdown).BringIntoView();
+                if (again.Cuenta.Visibility != System.Windows.Visibility.Visible) _failures.Add("títulos: la ventana no enseña los minutos");
+                again.Minutos.Children.OfType<Button>().First(b => (int)b.Tag == 10).RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+                await Task.Delay(3500);
+                Draw((System.Windows.FrameworkElement)again.Content, "97-ventana-cuenta.png");
+                again.Accept(); await Task.Delay(300);
+                if (Titles.MinutesOf(title.Config) != 10) _failures.Add($"títulos: no guardó los minutos ({Titles.MinutesOf(title.Config)})");
             }
 
             // Lo más cargado que se puede escribir: 90 letras. Y en árabe, donde las letras van pegadas.

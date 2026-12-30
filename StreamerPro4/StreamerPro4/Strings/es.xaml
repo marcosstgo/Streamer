@@ -844,7 +844,7 @@
     <sys:String x:Key="s.titulo.ajustes">Cambiar el título</sys:String>
     <sys:String x:Key="s.titulo.sub">Escribe tu frase y escoge cómo entra. El tamaño se ajusta solo.</sys:String>
     <sys:String x:Key="s.titulo.texto">Tu frase</sys:String>
-    <sys:String x:Key="s.titulo.frases">Gracias|Vengo ahora|Empezamos en varios minutos|Hasta la próxima</sys:String>
+    <sys:String x:Key="s.titulo.frases">Gracias|Vengo ahora|Empezamos en|Empezamos en varios minutos|Hasta la próxima</sys:String>
     <sys:String x:Key="s.titulo.letra">Letra</sys:String>
     <sys:String x:Key="s.titulo.delestilo">La del estilo</sys:String>
     <sys:String x:Key="s.titulo.colores">Colores</sys:String>
@@ -869,6 +869,13 @@
     <sys:String x:Key="s.titulo.oro">Oro</sys:String>
     <sys:String x:Key="s.titulo.arcade">Arcade</sys:String>
     <sys:String x:Key="s.titulo.codigo">Código</sys:String>
+    <sys:String x:Key="s.titulo.gamer">Gamer</sys:String>
+    <sys:String x:Key="s.titulo.vidrio">Tarjeta de vidrio</sys:String>
+    <sys:String x:Key="s.titulo.cintas">Cintas</sys:String>
+    <sys:String x:Key="s.titulo.cuenta">Cuenta regresiva</sys:String>
+    <sys:String x:Key="s.titulo.minutos">Minutos</sys:String>
+    <sys:String x:Key="s.titulo.minutos.nota">Empieza a contar cuando entras a la escena. Si sales y vuelves antes de 10 segundos, sigue por donde iba.</sys:String>
+    <sys:String x:Key="s.titulo.vidrio.nota">Lo que escribas en la segunda línea sale más pequeño, debajo del título.</sys:String>
     <sys:String x:Key="s.tipo.fondo">Fondo animado</sys:String>
     <sys:String x:Key="s.menu.fondo.desc">Se mueve solo, detrás de todo</sys:String>
     <sys:String x:Key="s.menu.fondo.ayuda">Aurora, ondas, partículas, neón o el de Streamer Pro, con tus colores. Lo dibuja la tarjeta de video: no es un video.</sys:String>

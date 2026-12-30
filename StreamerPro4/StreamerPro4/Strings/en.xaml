@@ -844,7 +844,7 @@
     <sys:String x:Key="s.titulo.ajustes">Change the title</sys:String>
     <sys:String x:Key="s.titulo.sub">Type your words and pick how they come in. The size adjusts itself.</sys:String>
     <sys:String x:Key="s.titulo.texto">Your words</sys:String>
-    <sys:String x:Key="s.titulo.frases">Thank you|Be right back|Starting in a few minutes|See you next time</sys:String>
+    <sys:String x:Key="s.titulo.frases">Thank you|Be right back|Starting in|Starting in a few minutes|See you next time</sys:String>
     <sys:String x:Key="s.titulo.letra">Font</sys:String>
     <sys:String x:Key="s.titulo.delestilo">The style’s own</sys:String>
     <sys:String x:Key="s.titulo.colores">Colors</sys:String>
@@ -869,6 +869,13 @@
     <sys:String x:Key="s.titulo.oro">Gold</sys:String>
     <sys:String x:Key="s.titulo.arcade">Arcade</sys:String>
     <sys:String x:Key="s.titulo.codigo">Code</sys:String>
+    <sys:String x:Key="s.titulo.gamer">Gamer</sys:String>
+    <sys:String x:Key="s.titulo.vidrio">Glass card</sys:String>
+    <sys:String x:Key="s.titulo.cintas">Ribbons</sys:String>
+    <sys:String x:Key="s.titulo.cuenta">Countdown</sys:String>
+    <sys:String x:Key="s.titulo.minutos">Minutes</sys:String>
+    <sys:String x:Key="s.titulo.minutos.nota">It starts counting when you switch to the scene. If you leave and come back within 10 seconds, it carries on.</sys:String>
+    <sys:String x:Key="s.titulo.vidrio.nota">Whatever you type on the second line comes out smaller, under the title.</sys:String>
     <sys:String x:Key="s.tipo.fondo">Animated background</sys:String>
     <sys:String x:Key="s.menu.fondo.desc">Moves on its own, behind everything</sys:String>
     <sys:String x:Key="s.menu.fondo.ayuda">Aurora, waves, particles, neon or the Streamer Pro one, in your colors. Drawn by the graphics card: it is not a video.</sys:String>

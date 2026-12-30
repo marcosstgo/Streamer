@@ -18,6 +18,8 @@ public readonly record struct TitleGlyph(int X, int Y, int W, int H, float Left,
 /// </summary>
 public sealed record TitleArtwork(int Style, TitlePlan Plan, TitleGlyph[] Glyphs, int Width, int Height, byte[] Sheet, float Density, int A, int B, int C, bool Animated, string SheetKey, double Loop = 0)
 {
+    /// <summary>Los números del reloj (0 a 9 y los dos puntos), medidos desde el centro de su puesto y su línea.</summary>
+    public TitleGlyph[] Digits { get; init; } = Array.Empty<TitleGlyph>();
     public bool Equals(TitleArtwork? o) => ReferenceEquals(this, o);
     public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 }
@@ -50,7 +52,7 @@ public static unsafe class ObsTitle
     /// <summary>El dibujo más nuevo de cada título, por su clave: libobs avisa después (en su hilo) que cambió.</summary>
     static readonly ConcurrentDictionary<string, TitleArtwork> Latest = new();
     static IntPtr _idStr, _nameStr, _effect;
-    static IntPtr _pImage, _pSize, _pUv, _pCenter, _pScale, _pTurn, _pLook, _pClip, _pMode, _pColA, _pColB, _pBox, _pShine, _pLastLine, _pPx, _pExtra, _pWipe, _pEdge;
+    static IntPtr _pImage, _pSize, _pUv, _pCenter, _pScale, _pTurn, _pLook, _pClip, _pMode, _pColA, _pColB, _pBox, _pShine, _pLastLine, _pPx, _pExtra, _pWipe, _pEdge, _pGlitch;
     static bool _registered, _effectFailed;
     static int _renders, _version;
     /// <summary>Cuántas veces se dibujó un título (autotest: una por cuadro aunque salga en los dos lienzos; quieto, ninguna).</summary>
@@ -59,6 +61,8 @@ public static unsafe class ObsTitle
     public static bool Failed => _effectFailed || Instances.Values.Any(i => i.Failed);
     /// <summary>Si pasa este rato sin verse, al volver entra otra vez (segundos).</summary>
     const double Away = 0.4;
+    /// <summary>Una cuenta regresiva aguanta más: salir un momento de la escena por error no la devuelve al principio.</summary>
+    const double AwayCounting = 10;
 
     internal static void Register()
     {
@@ -157,11 +161,11 @@ public static unsafe class ObsTitle
             ulong now = obs_get_video_frame_time();
             if (now != inst.LastFrame)
             {
-                double dt = inst.LastFrame == 0 || now < inst.LastFrame ? Away + 1 : (now - inst.LastFrame) / 1e9;
+                double away = art.Plan.Clock != null ? AwayCounting : Away, dt = inst.LastFrame == 0 || now < inst.LastFrame ? away + 1 : (now - inst.LastFrame) / 1e9;
                 inst.LastFrame = now;
-                inst.Time = dt > Away || art.Loop > 0 && inst.Time > art.Loop ? 0 : inst.Time + dt;
+                inst.Time = dt > away || art.Loop > 0 && inst.Time > art.Loop ? 0 : inst.Time + dt;
             }
-            double t = art.Animated ? TitleMotion.Frame(art.Style, art.Plan, inst.Time) : TitleMotion.Still;
+            double t = art.Animated ? TitleMotion.Frame(art.Style, art.Plan, inst.Time) : TitleMotion.StillFrame(art.Plan, inst.Time);
             var want = (art, t);
             uint w = (uint)MathF.Round(Titles.Width * art.Density), h = (uint)MathF.Round(Titles.Height * art.Density);
             if (inst.Drawn != want)
@@ -218,7 +222,7 @@ public static unsafe class ObsTitle
         // Todo en una sola pasada del efecto: al terminarla, libobs olvida los valores; entre dibujos, los que no cambian se quedan.
         try
         {
-            fixed (byte* tech = "Draw\0"u8) while (gs_effect_loop(_effect, tech)) Pieces(inst, art, style, plan, scene, n);
+            fixed (byte* tech = "Draw\0"u8) while (gs_effect_loop(_effect, tech)) Pieces(inst, art, style, plan, scene, n, t);
         }
         finally
         {
@@ -227,27 +231,111 @@ public static unsafe class ObsTitle
         }
     }
 
-    static void Pieces(Instance inst, TitleArtwork art, TitleStyle style, TitlePlan plan, TitleScene scene, int n)
+    static void Pieces(Instance inst, TitleArtwork art, TitleStyle style, TitlePlan plan, TitleScene scene, int n, double t)
     {
         // Lo que no cambia de letra a letra.
         gs_effect_set_texture(_pImage, inst.Sheet);
         Rgb(_pColA, art.A); Rgb(_pColB, art.B);
         Vec4(_pBox, (float)plan.X0, (float)plan.Y0, (float)plan.X1, (float)plan.Y1);
-        gs_effect_set_float(_pLastLine, plan.Lines.Length < 2 ? 1e5f : (float)((plan.Lines[^2].Base + plan.Lines[^1].Base - plan.Lines[^1].Cap) / 2));
+        gs_effect_set_float(_pLastLine, style.Sub > 0 ? (float)plan.SubY : plan.Lines.Length < 2 ? 1e5f : (float)((plan.Lines[^2].Base + plan.Lines[^1].Base - plan.Lines[^1].Cap) / 2));
         gs_effect_set_float(_pPx, 1 / art.Density);
         var shake = ((float)scene.ShakeX, (float)scene.ShakeY);
         Vec4(_pShine, double.IsNaN(scene.Shine) ? -1e5f : (float)scene.Shine, 130, (float)scene.Phase, (float)style.Fill);
         Vec4(_pWipe, (float)scene.WipeX, (float)scene.WipeSoft, (float)scene.WipeSlant, 0);
         Vec2(_pEdge, (float)scene.EdgeWidth, (float)scene.Edge);
+        Vec4(_pGlitch, (float)(plan.Size * .36), (float)scene.GlitchSeed, (float)Math.Max(4, plan.Size * .093), (float)scene.Glitch);
+        if (plan.Repeat > 0) { Ribbons(art, plan, n, t); return; }
+        if (scene.Bar is { Look: TitleBarLook.Glass } glass) { Bar(glass with { Look = TitleBarLook.Shadow }, 0); Bar(glass, Hex(style.DropColor), art.C); }
         if (style.Shade > 0) for (int i = 0; i < n; i++) if (inst.Poses[i].Under > 0) Letter(art, i, inst.Poses[i], ModeShade, (float)(style.Shade * inst.Poses[i].Under), shake, art.C);
         float small = (float)Math.Min(1, plan.Size / style.Size); // en un texto que se achicó, el relieve también
-        if (scene.Bar is { Dark: true } box) Bar(box, Hex(style.DropColor));
+        if (scene.Bar is { Dark: true, Look: not TitleBarLook.Glass } box) Bar(box, Hex(style.DropColor));
         if (style.Drop is { } d)
             for (int i = 0; i < n; i++) if (inst.Poses[i].Under > 0) Letter(art, i, inst.Poses[i], ModeDrop, (float)inst.Poses[i].Under * (d is (0, 0) ? .55f : .9f), (shake.Item1 + (float)d.X * small, shake.Item2 + (float)d.Y * small), Hex(style.DropColor));
         if (scene.Bar is { Dark: false } bar) Bar(bar, art.B);
+        if (scene.Split > 0) // los colores separados asoman por los lados, detrás de todas las letras
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = 0; i < n; i++) if (inst.Poses[i].Alpha > 0) Letter(art, i, inst.Poses[i], ModeDrop, 1, ((float)scene.Split * side, 0), side < 0 ? art.B : art.C);
         for (int i = 0; i < n; i++) if (inst.Poses[i].Alpha > 0) Letter(art, i, inst.Poses[i], ModeFill, (float)style.Glow, shake, art.C);
         if (scene.Front is { } front) Bar(front, art.B);
         if (scene.Front2 is { } thin) Bar(thin, art.B);
+        if (plan.Clock is { } clock) Clock(art, style, clock, t);
+    }
+
+    /// <summary>Dos cintas cruzadas con la frase corriendo. Solo se dibujan las letras que caen dentro del cuadro.</summary>
+    static void Ribbons(TitleArtwork art, TitlePlan plan, int n, double t)
+    {
+        const double Half = 88, Reach = 1100;
+        double mid = plan.Lines.Length == 0 ? 0 : plan.Lines[0].Base - plan.Lines[0].Cap / 2;
+        for (int which = 0; which < 2; which++)
+        {
+            var r = TitleMotion.Ribbon(which, t, !art.Animated);
+            if (r.To - r.From < 2) continue;
+            var (cos, sin) = (Math.Cos(r.Rot), Math.Sin(r.Rot));
+            // Un pedazo de la cinta: a lo largo va de From a To, y a lo alto de v0 a v1.
+            TitleBar Piece(double v0, double v1, double alpha, TitleBarLook look)
+            {
+                double u = (r.From + r.To) / 2, v = (v0 + v1) / 2, w = (r.To - r.From) / 2, x = Titles.Width / 2 + u * cos - v * sin, y = r.Cy + u * sin + v * cos;
+                return new TitleBar(x - w, y - (v1 - v0) / 2, x + w, y + (v1 - v0) / 2, 0, alpha, false) { Rot = r.Rot, Look = look };
+            }
+            Bar(Piece(-Half, Half, 1, TitleBarLook.Shadow), 0);
+            Bar(Piece(-Half, Half, 1, TitleBarLook.Plain), which == 0 ? art.C : art.B);
+            Bar(Piece(-Half + 10, -Half + 13, .55, TitleBarLook.Plain), art.A);
+            Bar(Piece(Half - 13, Half - 10, .55, TitleBarLook.Plain), art.A);
+            double start = r.Scroll % plan.Repeat;
+            if (start > 0) start -= plan.Repeat;
+            for (double tile = start - Reach; tile < Reach; tile += plan.Repeat)
+                for (int i = 0; i < n; i++)
+                {
+                    var l = plan.Letters[i];
+                    double u = tile + l.Cx - plan.X0, v = l.Cy - mid, x = Titles.Width / 2 + u * cos - v * sin, room = l.W / 2 + 70;
+                    if (x < -room || x > Titles.Width + room) continue;
+                    double a = Math.Clamp((Math.Min(r.To - u, u - r.From) - l.W / 2) / 40, 0, 1);
+                    if (a <= 0) continue;
+                    var o = TitlePose.Rest;
+                    (o.Dx, o.Dy, o.Rot, o.Alpha) = (x - l.Cx, r.Cy + u * sin + v * cos - l.Cy, r.Rot, a);
+                    Letter(art, i, o, ModeFill, 0, (0, 0), art.A);
+                }
+        }
+    }
+
+    static void Clock(TitleArtwork art, TitleStyle style, TitleClock clock, double t)
+    {
+        if (art.Digits.Length < 11) return;
+        bool still = !art.Animated;
+        int dark = Hex(style.DropColor);
+        for (int i = 0; i < 5; i++)
+            if (i != 2 && TitleMotion.Digit(clock, i, t, still) is { Alpha: > 0 } d)
+                Bar(new TitleBar(clock.X[i] - clock.Slot / 2 + 3, clock.Y0 + d.Dy, clock.X[i] + clock.Slot / 2 - 3, clock.Y1 + d.Dy, 24, .82 * d.Alpha, false), dark);
+        // Los números bajan del color de las letras a uno con un toque del segundo.
+        Rgb(_pColB, Mix(art.A, art.B, .26));
+        Vec4(_pBox, 0, (float)clock.Y0, Titles.Width, (float)clock.Y1);
+        Vec4(_pShine, -1e5f, 130, 0, (float)TitleFill.Vertical);
+        for (int i = 0; i < 5; i++)
+        {
+            var d = TitleMotion.Digit(clock, i, t, still);
+            if (d.Alpha <= 0) continue;
+            Figure(d.Now, d.NowOff);
+            if (d.Old >= 0) Figure(d.Old, d.OldOff);
+            void Figure(int which, double off)
+            {
+                var g = art.Digits[which];
+                if (g.W <= 0 || g.H <= 0) return;
+                var o = TitlePose.Rest;
+                (o.Alpha, o.ClipY0, o.ClipY1) = (d.Alpha, clock.Y0 + d.Dy + 2, clock.Y1 + d.Dy - 2);
+                Quad(art, g, (float)clock.X[i], (float)(clock.Base + d.Dy + off), g.Left, g.Top, o, ModeFill, 0, art.A);
+            }
+        }
+        double k = TitleMotion.CountIn(t, still), x0 = clock.X[0] - clock.Slot / 2, x1 = clock.X[4] + clock.Slot / 2, y = clock.Y1 + 26;
+        if (k <= 0) return;
+        Bar(new TitleBar(x0, y, x1, y + 10, 5, .28 * k, false), art.A);
+        double left = (x1 - x0) * k * TitleMotion.CountLeft(clock, t);
+        if (left > 1) Bar(new TitleBar(x0, y, x0 + left, y + 10, Math.Min(5, left / 2), 1, false), art.B);
+    }
+
+    static int Mix(int a, int b, double k)
+    {
+        int One(int shift) => (int)Math.Round((a >> shift & 255) + ((b >> shift & 255) - (a >> shift & 255)) * k) << shift;
+        return One(16) | One(8) | One(0);
     }
 
     static int Hex(string s) => Convert.ToInt32(s[1..], 16);
@@ -263,11 +351,15 @@ public static unsafe class ObsTitle
         var l = art.Plan.Letters[from];
         float cx = (float)art.Plan.Letters[i].Cx, cy = (float)l.Cy;
         if (from != i) cy += (float)(art.Plan.Lines[art.Plan.Letters[i].Line].Base - art.Plan.Lines[l.Line].Base); // sobre su propia línea
-        float w = g.W / art.Density, h = g.H / art.Density;
-        Vec2(_pSize, w, h);
-        Vec4(_pUv, g.X / (float)art.Width, g.Y / (float)art.Height, g.W / (float)art.Width, g.H / (float)art.Height);
         // El giro y el tamaño son alrededor del centro de la letra, que no es el de su recuadro.
-        Vec4(_pCenter, cx + (float)o.Dx + shift.X, cy + (float)o.Dy + shift.Y, g.Left - (float)l.Cx, g.Top - (float)l.Cy);
+        Quad(art, g, cx + (float)o.Dx + shift.X, cy + (float)o.Dy + shift.Y, g.Left - (float)l.Cx, g.Top - (float)l.Cy, o, mode, amount, extra);
+    }
+
+    static void Quad(TitleArtwork art, in TitleGlyph g, float x, float y, float left, float top, in TitlePose o, float mode, float amount, int extra)
+    {
+        Vec2(_pSize, g.W / art.Density, g.H / art.Density);
+        Vec4(_pUv, g.X / (float)art.Width, g.Y / (float)art.Height, g.W / (float)art.Width, g.H / (float)art.Height);
+        Vec4(_pCenter, x, y, left, top);
         Vec2(_pScale, (float)o.Sx, (float)o.Sy);
         Vec2(_pTurn, MathF.Cos((float)o.Rot), MathF.Sin((float)o.Rot));
         Vec4(_pLook, (float)o.Alpha, (float)o.Blur, (float)o.Glow, (float)o.Flash);
@@ -277,19 +369,21 @@ public static unsafe class ObsTitle
         gs_draw_sprite(IntPtr.Zero, 0, 1, 1);
     }
 
-    static void Bar(in TitleBar b, int color)
+    /// <param name="rim">El reflejo de la orilla del vidrio.</param>
+    static void Bar(in TitleBar b, int color, int rim = 0)
     {
         float w = (float)(b.X1 - b.X0), h = (float)(b.Y1 - b.Y0);
         if (w <= 0 || h <= 0) return;
         float halfW = w / 2, halfH = h / 2;
-        (w, h) = (w + 4 + MathF.Abs((float)b.Slant) * h, h + 4); // dos píxeles de más por lado para el borde suave
+        float more = b.Look == TitleBarLook.Shadow ? 120 : 4; // de más, para el borde suave o la sombra
+        (w, h) = (w + more + MathF.Abs((float)b.Slant) * h, h + more);
         Vec2(_pSize, w, h);
-        Vec4(_pUv, 0, 0, 0, 0);
+        Rgb(_pUv, rim);
         Vec4(_pCenter, (float)(b.X0 + b.X1) / 2, (float)(b.Y0 + b.Y1) / 2, -w / 2, -h / 2);
-        Vec2(_pScale, 1, 1); Vec2(_pTurn, 1, 0);
+        Vec2(_pScale, 1, 1); Vec2(_pTurn, MathF.Cos((float)b.Rot), MathF.Sin((float)b.Rot));
         Vec4(_pLook, (float)b.Alpha, halfW, halfH, (float)b.Slant);
-        Vec4(_pClip, -1e4f, 1e4f, 0, 0);
-        Vec4(_pMode, ModeBar, 1, (float)b.Radius, b.Fade ? 1 : 0);
+        Vec4(_pClip, -1e4f, 1e4f, (float)b.Glint, 0);
+        Vec4(_pMode, ModeBar, 1, (float)b.Radius, (float)b.Look);
         Rgb(_pExtra, color);
         gs_draw_sprite(IntPtr.Zero, 0, 1, 1);
     }
@@ -315,12 +409,15 @@ public static unsafe class ObsTitle
         return Math.Max(0, Run(times) - one) / (times - 1);
     });
 
+    /// <summary>Pruebas: los segundos que lleva puesto ese título (-1 si no está).</summary>
+    public static double TimeOf(string key) => Instances.Values.FirstOrDefault(i => i.Key == key)?.Time ?? -1;
+
     static bool EnsureSheet(Instance inst, TitleArtwork art)
     {
         if (ReferenceEquals(inst.Loaded, art) && (inst.Sheet != IntPtr.Zero || !inst.Failed || Environment.TickCount64 < inst.RetryAt)) return inst.Sheet != IntPtr.Zero;
         bool sameLetters = inst.Loaded is { } old && ReferenceEquals(old.Sheet, art.Sheet) && inst.Sheet != IntPtr.Zero;
         // Otro texto o estilo entra de nuevo; cambiarle el color a uno que ya está no lo hace brincar. Las muestras siguen por donde iban.
-        if (art.Loop == 0 && inst.Loaded is { } was && (!sameLetters || was.Style != art.Style || was.Animated != art.Animated)) inst.LastFrame = 0;
+        if (art.Loop == 0 && inst.Loaded is { } was && (!sameLetters || was.Style != art.Style || was.Animated != art.Animated || was.Plan.Clock?.Seconds != art.Plan.Clock?.Seconds)) inst.LastFrame = 0;
         if (sameLetters) { inst.Loaded = art; return true; }
         if (inst.Sheet != IntPtr.Zero) gs_texture_destroy(inst.Sheet);
         inst.Sheet = IntPtr.Zero;
@@ -358,7 +455,7 @@ public static unsafe class ObsTitle
         (_pImage, _pSize, _pUv, _pCenter, _pScale, _pTurn) = (P("image"), P("size"), P("uv_rect"), P("spot"), P("scale"), P("turn"));
         (_pLook, _pClip, _pMode, _pColA, _pColB, _pExtra) = (P("look"), P("clip"), P("mode"), P("col_a"), P("col_b"), P("extra"));
         (_pBox, _pShine, _pLastLine, _pPx) = (P("box"), P("shine"), P("last_line"), P("px"));
-        (_pWipe, _pEdge) = (P("wipe"), P("edge"));
+        (_pWipe, _pEdge, _pGlitch) = (P("wipe"), P("edge"), P("glitch"));
         _effect = e;
         return true;
     }
@@ -386,6 +483,7 @@ uniform float4 box;
 uniform float4 shine;
 uniform float4 wipe;
 uniform float2 edge;
+uniform float4 glitch;
 uniform float last_line;
 uniform float px;
 
@@ -425,13 +523,35 @@ float4 PSMain(VertOut v_in) : TARGET
 		q.x += q.y * look.w;
 		float2 b = abs(q) - look.yz + mode.z;
 		float d = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - mode.z;
+		if (mode.w > 3.5) {
+			// Sombra: solo por fuera, y se va apagando.
+			float far = max(d, 0.0) / 26.0;
+			return float4(0.0, 0.0, 0.0, exp(-far * far) * 0.45 * look.x * saturate(d / px + 1.5));
+		}
 		float a = saturate(0.5 - d / px) * look.x;
+		if (mode.w > 2.5) {
+			// Vidrio: oscurece lo de atrás, más claro arriba, con la orilla encendida y un reflejo que la recorre.
+			float up = saturate(0.5 - q.y / look.z * 0.5);
+			float rim = saturate(0.5 - (abs(d + 1.5) - 1.5) / px);
+			float turn = 0.5 + 0.5 * cos(atan2(q.y / look.z, q.x / look.y) - clip.z);
+			float3 g = extra.rgb * 0.62 + 0.04 + 0.09 * up + rim * (0.22 + 0.30 * up) + rim * uv_rect.rgb * pow(saturate(turn), 14.0) * 1.3;
+			return float4(saturate(g) * a, saturate(0.62 + rim * 0.38) * a);
+		}
+		if (mode.w > 1.5) {
+			float s = (frac((p.x + p.y) / 26.0) - 0.35) * 26.0;
+			a *= saturate((9.0 - abs(s)) / px + 0.5);
+		}
 		float x = q.x / look.y * 1.25;
-		if (mode.w > 0.5)
+		if (mode.w > 0.5 && mode.w < 1.5)
 			a *= exp(-x * x) * saturate((1.25 - abs(x)) * 4.0);
 		return float4(extra.rgb * a, a);
 	}
 	float4 s = image.Sample(def_sampler, uv_rect.xy + v_in.uv * uv_rect.zw);
+	if (glitch.w > 0.0 && glitch.w > frac(sin(floor(p.y / glitch.z) * 12.9898 + glitch.y * 78.233) * 43758.5453)) {
+		// Falla digital: esta franja va corrida hacia un lado.
+		float jump = (frac(sin(floor(p.y / glitch.z) * 39.425 + glitch.y * 11.135) * 24634.6345) - 0.5) * 2.0 * glitch.x;
+		s.r = image.SampleLevel(def_sampler, uv_rect.xy + (v_in.uv - float2(jump / size.x, 0.0)) * uv_rect.zw, 0.0).r;
+	}
 	float inside = saturate((p.y - clip.x) / px + 0.5) * saturate((clip.y - p.y) / px + 0.5);
 	float left = wipe.x - p.x - (p.y - (box.y + box.w) * 0.5) * wipe.z;
 	if (wipe.x < 9000.0)

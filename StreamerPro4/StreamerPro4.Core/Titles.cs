@@ -17,8 +17,14 @@ public sealed record TitleStyle(string Id, string Font, double Size, double Line
     public string DropColor { get; init; } = "#1A0A3A";
     public bool Left { get; init; }
     /// <summary>¿Se ven el segundo color y el del brillo? (La ventana solo ofrece los que hacen algo.)</summary>
-    public bool UsesB => Fill != TitleFill.Solid || Id is Titles.Elegant or Titles.Modern or Titles.Typewriter or Titles.Block or Titles.Scanner;
-    public bool UsesC => Glow > 0;
+    public bool UsesB => Fill != TitleFill.Solid || Id is Titles.Elegant or Titles.Modern or Titles.Typewriter or Titles.Block or Titles.Scanner or Titles.Gamer or Titles.Ribbons or Titles.Countdown;
+    public bool UsesC => Glow > 0 || Id is Titles.Glass or Titles.Ribbons;
+    /// <summary>Siempre en mayúsculas.</summary>
+    public bool Upper { get; init; }
+    /// <summary>Tamaño de lo que se escribe después de la primera línea (veces el del título); 0 = todo igual.</summary>
+    public double Sub { get; init; }
+    /// <summary>Lleva un reloj que cuenta hacia atrás.</summary>
+    public bool Counts => Id == Titles.Countdown;
 }
 
 /// <summary>
@@ -27,12 +33,13 @@ public sealed record TitleStyle(string Id, string Font, double Size, double Line
 /// </summary>
 public static class Titles
 {
-    public const string Key = "titulo", Text = "titulo_texto", Font = "titulo_letra", ColorA = "titulo_a", ColorB = "titulo_b", ColorC = "titulo_c", Animated = "titulo_animado";
+    public const string Key = "titulo", Text = "titulo_texto", Font = "titulo_letra", ColorA = "titulo_a", ColorB = "titulo_b", ColorC = "titulo_c", Animated = "titulo_animado", Minutes = "titulo_minutos";
     /// <summary>El cuadro del título. Es fijo: cambiar el texto o el estilo no mueve lo que ya se acomodó en la escena.</summary>
     public const int Width = 1920, Height = 640;
-    public const int MaxText = 90, MaxLines = 3;
+    public const int MaxText = 90, MaxLines = 3, MaxMinutes = 99, DefaultMinutes = 5;
     public const string Elegant = "elegante", Modern = "moderno", Neon = "neon", Cinema = "cine", Cheerful = "alegre", Impact = "impacto", Wave = "ola", Spin = "giro", Typewriter = "maquina",
-        Block = "bloque", Signature = "firma", Scanner = "escaner", Gold = "oro", Arcade = "arcade", Code = "codigo";
+        Block = "bloque", Signature = "firma", Scanner = "escaner", Gold = "oro", Arcade = "arcade", Code = "codigo",
+        Gamer = "gamer", Glass = "vidrio", Ribbons = "cintas", Countdown = "cuenta";
 
     const string White = "#FFFFFF", Orange = "#FF5A1F", Blue = "#2F63FF";
 
@@ -63,6 +70,10 @@ public static class Titles
         new(Gold, "abril", 300, 1.12, 0, TitleFill.Gold, "#FFF1C4", "#D8922E", "#FFE3A8") { Shade = .6, Glow = .12, Drop = (4, 7), DropColor = "#4A2508" },
         new(Arcade, "arcade", 190, 1.3, 0, TitleFill.Steps, "#FFE3C2", Orange, White) { Shade = .25, Drop = (15, 15), DropColor = "#1B2FA8" },
         new(Code, "sharetech", 210, 1.15, 0, TitleFill.Solid, "#F1F6FF", Orange, "#5B8CFF") { Shade = .6, Glow = .25 },
+        new(Gamer, "russo", 215, 1.2, .028, TitleFill.Solid, White, "#FF3A1A", "#1FB6FF") { Shade = .5, Glow = .22, Upper = true },
+        new(Glass, "sora", 158, 1.2, 0, TitleFill.LastLine, White, "#FFD9C6", Orange) { Shade = .3, DropColor = "#141B2B", Sub = .38 },
+        new(Ribbons, "oswald", 118, 1.2, 0, TitleFill.Solid, White, Orange, "#2450E0") { Shade = 0, Upper = true },
+        new(Countdown, "outfit", 92, 1.2, 0, TitleFill.Solid, White, Orange, White) { Shade = .4, DropColor = "#0B1024" },
     };
 
     public static bool Is(SourceConfig c) => c.Kind == SourceKind.Image && c.Settings.ContainsKey(Key);
@@ -82,6 +93,8 @@ public static class Titles
         return BorderPalette.Normalize(Get(c, key)) ?? (key == ColorA ? s.A : key == ColorB ? s.B : s.C);
     }
     public static bool IsAnimated(SourceConfig c) => Get(c, Animated) != "false";
+    /// <summary>Los minutos de la cuenta regresiva.</summary>
+    public static int MinutesOf(SourceConfig c) => int.TryParse(Get(c, Minutes), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int m) ? Math.Clamp(m, 1, MaxMinutes) : DefaultMinutes;
 
     /// <summary>Tal como se dibuja: sin espacios de más, hasta <see cref="MaxLines"/> líneas y <see cref="MaxText"/> letras (sin partir un emoji ni un acento).</summary>
     public static string Clean(string text)
@@ -94,7 +107,7 @@ public static class Titles
     }
 
     /// <summary>font y colores vacíos = los del estilo (así al cambiar de estilo cambian con él).</summary>
-    public static void Set(SourceConfig c, string style, string text, string font = "", string a = "", string b = "", string glow = "", bool animated = true)
+    public static void Set(SourceConfig c, string style, string text, string font = "", string a = "", string b = "", string glow = "", bool animated = true, int minutes = DefaultMinutes)
     {
         c.Settings[Key] = Styles.Any(s => s.Id == style) ? style : Elegant;
         c.Settings[Text] = Clean(text);
@@ -103,10 +116,11 @@ public static class Titles
         c.Settings[ColorB] = BorderPalette.Normalize(b) ?? "";
         c.Settings[ColorC] = BorderPalette.Normalize(glow) ?? "";
         c.Settings[Animated] = animated ? "true" : "false";
+        c.Settings[Minutes] = Math.Clamp(minutes, 1, MaxMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static void Copy(SourceConfig from, SourceConfig to) =>
-        Set(to, StyleOf(from).Id, Get(from, Text), Get(from, Font), Get(from, ColorA), Get(from, ColorB), Get(from, ColorC), IsAnimated(from));
+        Set(to, StyleOf(from).Id, Get(from, Text), Get(from, Font), Get(from, ColorA), Get(from, ColorB), Get(from, ColorC), IsAnimated(from), MinutesOf(from));
 }
 
 /// <summary>Reparte el texto en líneas y escoge el tamaño para que nunca se salga del cuadro.</summary>

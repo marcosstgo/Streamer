@@ -85,6 +85,7 @@ public partial class TitleWindow : Window
         ColorRow("s.titulo.a", Titles.ColorA, _ => true, "#FFFFFF", "#FFE7D6", "#FF7A3D", "#FFD23F", "#2FD39A", "#22D3EE", "#FF4FD8");
         ColorRow("s.titulo.b", Titles.ColorB, s => s.UsesB, "#FF5A1F", "#FF2D55", "#FFD23F", "#2F63FF", "#6A2BFF", "#22D3EE", "#FFFFFF");
         ColorRow("s.titulo.c", Titles.ColorC, s => s.UsesC, "#FFC9A8", "#FF7A45", "#FFD23F", "#2FD39A", "#22D3EE", "#FF4FD8", "#FFFFFF");
+        MinutesRow(1, 3, 5, 10, 15, 30);
         Frase.Text = Titles.TextOf(Draft);
         ShowAll();
         _loading = false;
@@ -156,11 +157,11 @@ public partial class TitleWindow : Window
 
     // ================================================================ lo que se escoge
 
-    void Change(string? style = null, string? font = null, string? a = null, string? b = null, string? c = null, bool? animated = null, string? text = null)
+    void Change(string? style = null, string? font = null, string? a = null, string? b = null, string? c = null, bool? animated = null, string? text = null, int? minutes = null)
     {
         if (_loading) return;
         string Now(string key) => Titles.Get(Draft, key);
-        Titles.Set(Draft, style ?? Titles.StyleOf(Draft).Id, text ?? Now(Titles.Text), font ?? Now(Titles.Font), a ?? Now(Titles.ColorA), b ?? Now(Titles.ColorB), c ?? Now(Titles.ColorC), animated ?? Titles.IsAnimated(Draft));
+        Titles.Set(Draft, style ?? Titles.StyleOf(Draft).Id, text ?? Now(Titles.Text), font ?? Now(Titles.Font), a ?? Now(Titles.ColorA), b ?? Now(Titles.ColorB), c ?? Now(Titles.ColorC), animated ?? Titles.IsAnimated(Draft), minutes ?? Titles.MinutesOf(Draft));
         if (text != null) { BotonAceptar.IsEnabled = Titles.TextOf(Draft).Length > 0; _typing.Stop(); _typing.Start(); return; }
         ShowAll();
         if (style == null) Letters(); // otro estilo no cambia las muestras: ya están todas
@@ -208,6 +209,31 @@ public partial class TitleWindow : Window
             string now = Titles.ColorOf(Draft, key);
             foreach (var b in buttons) b.Tag = (string)b.CommandParameter == now ? "True" : "";
             if (BorderPalette.Normalize(hex.Text) != now) hex.Text = now; // escribiendo no se le cambia lo escrito
+        });
+    }
+
+    /// <summary>Los minutos de la cuenta regresiva: los de siempre con un clic, o los que se escriban.</summary>
+    void MinutesRow(params int[] ready)
+    {
+        var other = new TextBox { Name = "OtrosMinutos", Width = 52, MaxLength = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
+        var buttons = new List<Button>();
+        foreach (int m in ready)
+        {
+            var b = new Button { Content = m.ToString(), Tag = m, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6) };
+            b.Click += (_, _) => Change(minutes: m);
+            buttons.Add(b);
+            Minutos.Children.Add(b);
+        }
+        other.TextChanged += (_, _) => { if (!_loading && int.TryParse(other.Text, out int m) && m is >= 1 and <= Titles.MaxMinutes) Change(minutes: m); };
+        Minutos.Children.Add(other);
+        _show.Add(() =>
+        {
+            var style = Titles.StyleOf(Draft);
+            Cuenta.Visibility = style.Counts ? Visibility.Visible : Visibility.Collapsed;
+            NotaVidrio.Visibility = style.Sub > 0 ? Visibility.Visible : Visibility.Collapsed;
+            int now = Titles.MinutesOf(Draft);
+            foreach (var b in buttons) b.Style = (Style)FindResource((int)b.Tag == now ? "BotonPrimario" : "BotonSecundario");
+            if (!int.TryParse(other.Text, out int typed) || typed != now) other.Text = now.ToString();
         });
     }
 
