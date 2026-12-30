@@ -95,6 +95,8 @@ public static class Titles
     public static bool IsAnimated(SourceConfig c) => Get(c, Animated) != "false";
     /// <summary>Los minutos de la cuenta regresiva.</summary>
     public static int MinutesOf(SourceConfig c) => int.TryParse(Get(c, Minutes), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int m) ? Math.Clamp(m, 1, MaxMinutes) : DefaultMinutes;
+    /// <summary>«#RRGGBB» a 0xRRGGBB sin crear texto nuevo: se usa al dibujar cada cuadro, letra por letra.</summary>
+    public static int Rgb(string hex) => int.Parse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Tal como se dibuja: sin espacios de más, hasta <see cref="MaxLines"/> líneas y <see cref="MaxText"/> letras (sin partir un emoji ni un acento).</summary>
     public static string Clean(string text)
