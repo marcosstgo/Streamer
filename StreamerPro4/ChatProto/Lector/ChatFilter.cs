@@ -21,7 +21,7 @@ public sealed partial class ChatFilter
     public bool Allows(ChatMessage m)
     {
         if (string.IsNullOrWhiteSpace(m.Text)) return false;
-        if (HideBots && Bots.Contains(m.User)) return false;
+        if (HideBots && (m.Bot || Bots.Contains(m.User))) return false;
         if (HideCommands && m.Text[0] == '!') return false;
         if (HideLinks && Link().IsMatch(m.Text)) return false;
         return _words.Count == 0 || !(HasWord(m.Text) || HasWord(m.User));
