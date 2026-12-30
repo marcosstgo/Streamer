@@ -761,6 +761,7 @@
     <sys:String x:Key="s.aj.ac.error">The «{0}» key is not valid. Type something like Ctrl+Alt+P: Ctrl, Alt or Win with a letter, a number or F1–F24 (F13–F24 can go alone).</sys:String>
     <sys:String x:Key="s.aj.ac.choque">The {0} key is set twice (or it is the clip key).</sys:String>
     <sys:String x:Key="s.informe.boton">Send report</sys:String>
+    <sys:String x:Key="s.informe.barra">Something went wrong? Send us a report (you can see what is in it first)</sys:String>
     <sys:String x:Key="s.informe.titulo">Send report</sys:String>
     <sys:String x:Key="s.informe.intro">It helps us see what went wrong. Nothing is sent until you press Send. Before it leaves your PC, keys, your Windows user name, personal folders, emails and IPs are blanked out.</sys:String>
     <sys:String x:Key="s.informe.quepaso">What happened? (optional)</sys:String>
@@ -776,7 +777,7 @@
     <sys:String x:Key="s.informe.noenviar">Don't send</sys:String>
     <sys:String x:Key="s.informe.enviar">Send</sys:String>
     <sys:String x:Key="s.informe.reintentar">Try again</sys:String>
-    <sys:String x:Key="s.informe.cierre">Last time Streamer Pro closed unexpectedly (version {0}, opened {1}). That session's log goes in the report.</sys:String>
+    <sys:String x:Key="s.informe.cierre">Last time Streamer Pro closed unexpectedly (version {0}, opened {1}). The report includes that session's log and what Windows noted about the crash.</sys:String>
     <sys:String x:Key="s.informe.noarranco">Streamer Pro could not open: {0}</sys:String>
     <sys:String x:Key="s.informe.tamano">This is exactly what is sent (already blanked out): {0:0} KB, {1:0} KB compressed.</sys:String>
     <sys:String x:Key="s.informe.filtro">Streamer Pro report</sys:String>

@@ -761,6 +761,7 @@
     <sys:String x:Key="s.aj.ac.error">La tecla de «{0}» no sirve. Escribe algo como Ctrl+Alt+P: Ctrl, Alt o Win con una letra, un número o F1–F24 (F13–F24 pueden ir solas).</sys:String>
     <sys:String x:Key="s.aj.ac.choque">La tecla {0} está puesta dos veces (o es la de guardar clips).</sys:String>
     <sys:String x:Key="s.informe.boton">Enviar informe</sys:String>
+    <sys:String x:Key="s.informe.barra">¿Algo falló? Envíanos un informe (antes puedes ver lo que lleva)</sys:String>
     <sys:String x:Key="s.informe.titulo">Enviar informe</sys:String>
     <sys:String x:Key="s.informe.intro">Nos ayuda a ver qué falló. No se envía nada hasta que le des a Enviar. Antes de salir de tu PC se tachan las claves, tu usuario de Windows, tus carpetas personales, correos e IP.</sys:String>
     <sys:String x:Key="s.informe.quepaso">¿Qué pasó? (opcional)</sys:String>
@@ -776,7 +777,7 @@
     <sys:String x:Key="s.informe.noenviar">No enviar</sys:String>
     <sys:String x:Key="s.informe.enviar">Enviar</sys:String>
     <sys:String x:Key="s.informe.reintentar">Intentar otra vez</sys:String>
-    <sys:String x:Key="s.informe.cierre">La última vez Streamer Pro se cerró de forma inesperada (versión {0}, abierto el {1}). El registro de esa sesión va en el informe.</sys:String>
+    <sys:String x:Key="s.informe.cierre">La última vez Streamer Pro se cerró de forma inesperada (versión {0}, abierto el {1}). En el informe va el registro de esa sesión y lo que Windows anotó del cierre.</sys:String>
     <sys:String x:Key="s.informe.noarranco">Streamer Pro no pudo abrir: {0}</sys:String>
     <sys:String x:Key="s.informe.tamano">Esto es exactamente lo que se envía (ya tachado): {0:0} KB, {1:0} KB comprimido.</sys:String>
     <sys:String x:Key="s.informe.filtro">Informe de Streamer Pro</sys:String>

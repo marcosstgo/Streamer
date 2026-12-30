@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -33,6 +34,15 @@ public static class ReportService
             var u = UncleanSession;
             AppLog.Warn($"La sesión anterior no cerró bien: versión {u.Version}, abierta {u.StartedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} (proceso {u.Pid})");
             Session.Add("cierre-anterior", $"La sesión anterior (versión {u.Version}, abierta {u.StartedUtc.ToLocalTime():yyyy-MM-dd HH:mm}) no cerró bien");
+            // Qué anotó Windows: fuera del hilo de la interfaz, y solo cuando hubo un cierre así.
+            _ = Task.Run(() =>
+            {
+                foreach (var c in WindowsNotes(u))
+                {
+                    AppLog.Warn($"Windows anotó de ese cierre: {c.Line}");
+                    Session.Add("cierre-anterior", $"Windows anotó: {c.Line}");
+                }
+            });
         }
         using var me = Process.GetCurrentProcess();
         SessionMarker.Write(dataDir, new SessionInfo(me.Id, me.StartTime.ToUniversalTime(), Updater.CurrentVersion));
@@ -244,11 +254,33 @@ public static class ReportService
     public static ReportRedactor Redactor(AppSettings s) =>
         new(KnownSecrets(s), Environment.UserName, Environment.MachineName);
 
+    /// <summary>La sesión que se cayó y lo que Windows anotó de ella. Lee el registro de Windows: fuera del hilo de la interfaz.</summary>
     public static JsonObject? CrashInfo(SessionInfo? u) => u == null ? null : new JsonObject
     {
         ["version"] = u.Version,
         ["abierta"] = u.StartedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+        // Vacío = Windows no anotó nada: la cerraron desde afuera (Administrador de tareas), se apagó la PC…
+        ["windows"] = new JsonArray(WindowsNotes(u).Select(c => (JsonNode?)c.ToJson()).ToArray()),
     };
+
+    /// <summary>Lo que Windows anotó de esa sesión. Se lee cada vez: Windows puede tardar unos segundos en anotarlo.</summary>
+    static List<WindowsCrash> WindowsNotes(SessionInfo u)
+    {
+        if (u.Pid <= 0) return new();
+        try
+        {
+            using var log = new EventLogReader(new EventLogQuery("Application", PathType.LogName, WindowsCrash.Query(u.StartedUtc.AddSeconds(-5))) { ReverseDirection = true });
+            var found = new List<WindowsCrash>();
+            for (int i = 0; i < 500 && log.ReadEvent() is { } e; i++)
+                using (e) if (WindowsCrash.Parse(e.ToXml()) is { } c) found.Add(c);
+            return WindowsCrash.Of(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", found);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Info($"No se pudo leer lo que Windows anotó del cierre ({ex.GetType().Name})");
+            return new();
+        }
+    }
 
     /// <summary>Hora en que abrió la sesión que se cayó, igual en cualquier idioma y región.</summary>
     public static string When(SessionInfo s) => s.StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");

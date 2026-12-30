@@ -47,7 +47,9 @@ public sealed class AutoTestReopen
     async Task CheckCrashPrompt()
     {
         var u = ReportService.UncleanSession;
-        _result["cierre_inesperado"] = new { detectado = u != null, version = u?.Version ?? "" };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var windows = await Task.Run(() => ReportService.CrashInfo(u)?["windows"]?.AsArray());
+        _result["cierre_inesperado"] = new { detectado = u != null, version = u?.Version ?? "", windows, windows_ms = watch.ElapsedMilliseconds };
         AppLog.Info($"Autotest (reabrir): cierre inesperado detectado = {u != null} ({u?.Version})");
         if (u == null || u.Version != "4.0.0-prueba-cierre") { _failures.Add("no se notó el cierre inesperado de la vez anterior"); return; }
         var ask = new Windows.PromptWindow(L.F("s.informe.preguntar", u.Version, ReportService.When(u)), null,

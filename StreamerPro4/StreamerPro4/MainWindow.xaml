@@ -369,6 +369,8 @@
                     </Button>
                     <Button Style="{StaticResource BotonVentana}" Content="&#xE713;" FontSize="14" Click="Ajustes_Click" ToolTip="{DynamicResource s.menu.ajustes}" Height="52"/>
                     <Button Style="{StaticResource BotonVentana}" Content="&#xE946;" FontSize="14" Click="Creditos_Click" ToolTip="{DynamicResource s.menu.creditos}" Height="52"/>
+                    <Button x:Name="InformeBarra" Style="{StaticResource BotonVentana}" Content="&#xEBE8;" FontSize="14" Click="EnviarInforme_Click"
+                            ToolTip="{DynamicResource s.informe.barra}" AutomationProperties.Name="{DynamicResource s.informe.boton}" Height="52"/>
                     <Border Width="1" Height="20" Background="{StaticResource B.Borde}" Margin="6,0" VerticalAlignment="Center"/>
                     <Button Style="{StaticResource BotonVentana}" Content="&#xE921;" Click="Minimizar_Click" Height="52"/>
                     <Button x:Name="BotonMaximizar" Style="{StaticResource BotonVentana}" Content="&#xE922;" Click="Maximizar_Click" Height="52"/>
@@ -1578,10 +1580,21 @@
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                                 <TextBlock Text="{DynamicResource s.actividad}" Style="{StaticResource T.Seccion}" VerticalAlignment="Center"/>
-                                <!-- Hubo un error: se ofrece el informe aquí, discreto (nunca una ventana encima del juego). -->
-                                <Button x:Name="InformeActividad" Style="{StaticResource BotonBase}" HorizontalAlignment="Right" Padding="6,0" FontSize="12"
-                                        Foreground="{StaticResource B.AcentoClaro}" Content="{DynamicResource s.informe.boton}" Click="EnviarInforme_Click"
-                                        Visibility="{Binding ReportSuggested, Converter={StaticResource BoolVis}}"/>
+                                <!-- Siempre a la vista; si hubo un error, resalta (nunca una ventana encima del juego). -->
+                                <Button x:Name="InformeActividad" HorizontalAlignment="Right" Padding="6,0" FontSize="12"
+                                        Content="{DynamicResource s.informe.boton}" ToolTip="{DynamicResource s.informe.barra}" Click="EnviarInforme_Click">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource BotonBase}">
+                                            <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ReportSuggested}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource B.AcentoClaro}"/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                             </Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <ItemsControl ItemsSource="{Binding Activity}" ItemTemplate="{StaticResource PlantillaActividad}" Margin="0,0,6,0"/>

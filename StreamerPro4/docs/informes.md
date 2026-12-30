@@ -5,7 +5,7 @@ Aprobado por Marcos el 19-dic-2026. Sale en la beta 7 (rama `sp4-informes`). El 
 
 ## Qué ve la persona
 
-- **Enviar informe** está en Créditos (siempre), en el aviso rojo de error y arriba de **Actividad** cuando hubo un error.
+- **Enviar informe** está siempre en la barra de arriba (el bichito), arriba de **Actividad** (resalta cuando hubo un error) y en Créditos; también en el aviso rojo de error.
   Es una ventana: «¿Qué pasó?» (opcional), cuatro interruptores de lo que va (registro, equipo, configuración, números
   de la transmisión), **Ver lo que se envía**, **Guardar en un archivo…**, **No enviar** y **Enviar**.
 - **Nada se envía solo.** Ni tras un error ni tras un cierre: siempre se ofrece y la persona decide.
@@ -27,7 +27,9 @@ Aprobado por Marcos el 19-dic-2026. Sale en la beta 7 (rama `sp4-informes`). El 
 ## Qué lleva el informe (JSON, gzip al enviar)
 
 `formato`, `version_formato`, `codigo`, `creado`, `motivo` (manual, error, cierre), `version_app`, `que_paso`,
-`cierre_anterior` (versión y hora de la sesión que se cayó), `equipo` (Windows con su compilación, procesador, núcleos,
+`cierre_anterior` (versión y hora de la sesión que se cayó, y en `windows` lo que Windows anotó de ese proceso en su
+registro de eventos: el archivo que falló con su versión, código y lugar, si se quedó trancada, o la pila de .NET; vacío =
+la cerraron desde afuera o se apagó la PC), `equipo` (Windows con su compilación, procesador, núcleos,
 memoria, tarjetas de video con driver y fecha, pantallas; del registro de Windows, sin WMI), `configuracion` (formato,
 lienzo, bitrate, codificador, plataforma sin canal ni clave, cuántas plataformas tienen clave, módulos y codificadores
 de libobs, fuentes por tipo), `transmision` (estado, números de ahora y de la última, línea de contexto y `sesion`:
