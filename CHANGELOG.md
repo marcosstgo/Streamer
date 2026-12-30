@@ -1,5 +1,14 @@
 # Changelog
 
+## [v4.0.0-beta.18] - 2026-12-30 (Streamer Pro 4, beta)
+
+### Nuevo
+- **La primera vez que abres Streamer Pro** te recibe con su fondo animado y el logo en el medio, en vez de enseñar tu escritorio. El audio del escritorio y el micrófono siguen listos; tú agregas la pantalla, el juego o la cámara cuando quieras. Si ya tienes tus escenas, no cambia nada.
+
+### Mejorado
+- **Enviar informe** está siempre a la vista: arriba, al lado de Créditos, y en Actividad.
+- Si la app se cerró de golpe, el informe dice qué parte falló, según lo que anotó Windows. Como siempre, no se envía nada sin tu permiso, puedes ver antes lo que lleva y se tachan tus claves y tu usuario.
+
 ## [v4.0.0-beta.17] - 2026-12-30 (Streamer Pro 4, beta)
 
 La beta 16 no se publicó aparte: todo lo suyo sale en esta.
