@@ -61,7 +61,8 @@ public sealed partial class ChatFilter
             var cat = CharUnicodeInfo.GetUnicodeCategory(c);
             marks = cat is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark ? marks + 1 : 0;
             bool bad = cat is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
-                || c is (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069') or '\u200E' or '\u200F' || marks > 2;
+                || c is (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069') or '\u200E' or '\u200F' or '\u200B' or '\u2060' or '\u034F' or '\u00AD' or '\uFEFF' or '\uDB40' || marks > 2
+                || (sb.Length > 0 && c is >= '\uDC00' and <= '\uDFFF' && text[sb.Length - 1] == '\uDB40');   // invisibles que añaden algunos programas de chat
             sb.Append(bad ? ' ' : c);
         }
         return sb.ToString();

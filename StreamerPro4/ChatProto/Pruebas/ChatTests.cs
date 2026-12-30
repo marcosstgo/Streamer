@@ -80,6 +80,7 @@ public class FilterTests
         Assert.DoesNotContain('\u202E', clean);
         Assert.Equal(2, clean.Count(c => c == '\u0301'));
         Assert.EndsWith("👨‍👩‍👧", clean);
+        Assert.Equal("kek      ", ChatFilter.Clean("kek \u034F\u200B\U000E0000 "));
     }
 
     [Fact]
