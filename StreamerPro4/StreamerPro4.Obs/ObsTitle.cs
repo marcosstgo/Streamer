@@ -533,8 +533,9 @@ float4 PSMain(VertOut v_in) : TARGET
 			// Vidrio: oscurece lo de atrás, más claro arriba, con la orilla encendida y un reflejo que la recorre.
 			float up = saturate(0.5 - q.y / look.z * 0.5);
 			float rim = saturate(0.5 - (abs(d + 1.5) - 1.5) / px);
-			float turn = 0.5 + 0.5 * cos(atan2(q.y / look.z, q.x / look.y) - clip.z);
-			float3 g = extra.rgb * 0.62 + 0.04 + 0.09 * up + rim * (0.22 + 0.30 * up) + rim * uv_rect.rgb * pow(saturate(turn), 14.0) * 1.3;
+			float3 g = extra.rgb * 0.62 + 0.04 + 0.09 * up + rim * (0.22 + 0.30 * up);
+			if (rim > 0.0) // el reflejo solo se calcula en la orilla
+				g += rim * uv_rect.rgb * pow(saturate(0.5 + 0.5 * cos(atan2(q.y / look.z, q.x / look.y) - clip.z)), 14.0) * 1.3;
 			return float4(saturate(g) * a, saturate(0.62 + rim * 0.38) * a);
 		}
 		if (mode.w > 1.5) {
@@ -550,7 +551,9 @@ float4 PSMain(VertOut v_in) : TARGET
 	if (glitch.w > 0.0 && glitch.w > frac(sin(floor(p.y / glitch.z) * 12.9898 + glitch.y * 78.233) * 43758.5453)) {
 		// Falla digital: esta franja va corrida hacia un lado.
 		float jump = (frac(sin(floor(p.y / glitch.z) * 39.425 + glitch.y * 11.135) * 24634.6345) - 0.5) * 2.0 * glitch.x;
-		s.r = image.SampleLevel(def_sampler, uv_rect.xy + (v_in.uv - float2(jump / size.x, 0.0)) * uv_rect.zw, 0.0).r;
+		// Fuera del recuadro de su letra no hay nada: en la hoja, ahí empieza la letra de al lado.
+		float from = v_in.uv.x - jump / size.x;
+		s.r = abs(from - 0.5) < 0.5 ? image.SampleLevel(def_sampler, uv_rect.xy + float2(from, v_in.uv.y) * uv_rect.zw, 0.0).r : 0.0;
 	}
 	float inside = saturate((p.y - clip.x) / px + 0.5) * saturate((clip.y - p.y) / px + 0.5);
 	float left = wipe.x - p.x - (p.y - (box.y + box.w) * 0.5) * wipe.z;

@@ -200,7 +200,7 @@ public static class TitleMotion
                     WipeX = still || t > 1.4 ? 1e5 : behind + ((top + low) - (p.Y0 + p.Y1)) / 2 * .06, WipeSlant = .06,
                 };
             }
-            case Titles.Gamer:
+            case Titles.Gamer when p.Letters.Length > 0:
             {
                 double w = (mid - p.X0 + u * .19) * Out5((t - .15) / .35), y = Math.Min(Math.Max(p.Y1 + u * .27, p.Low + u * .10), Titles.Height - 20), x0 = Math.Max(4, mid - w), x1 = Math.Min(Titles.Width - 4, mid + w);
                 double hit = still ? 0 : GlitchAt(t);

@@ -111,30 +111,35 @@ public sealed partial class AutoTest
             // La cuenta: baja un número por segundo, casi no se dibuja, otro color no la devuelve y salir un momento tampoco.
             void Count(int minutes, string a = "") { var c = new SourceConfig { Kind = SourceKind.Image }; Titles.Set(c, Titles.Countdown, "Empezamos en", a: a, minutes: minutes); _vm.UpdateTitle(title, c); }
             Count(5); await Task.Delay(3600);
+            var first = Grab();
             double t0 = ObsTitle.TimeOf(title.Config.Id); int d0 = ObsTitle.Renders; var clock2 = System.Diagnostics.Stopwatch.StartNew();
             await Task.Delay(3000);
             double ran = ObsTitle.TimeOf(title.Config.Id) - t0, passed = clock2.Elapsed.TotalSeconds, per = (ObsTitle.Renders - d0) / passed;
-            Grab().Save(Path.Combine(_o.OutDir, "98-cuenta-corriendo.png"));
+            var later = Grab(); later.Save(Path.Combine(_o.OutDir, "98-cuenta-corriendo.png"));
+            // Los números cambian de verdad en pantalla, y no solo por dentro.
+            int moved = 0;
+            for (double y = box.Y + 2; y < box.Y + box.H; y += 4) for (double x = box.X + 2; x < box.X + box.W; x += 4) { var (p, q) = (first.At(x, y), later.At(x, y)); if (Math.Abs(p.R + p.G + p.B - q.R - q.G - q.B) > 200) moved++; }
+            if (moved < 40) _failures.Add($"títulos: los números de la cuenta no cambian en pantalla ({moved})");
             Count(5, "#22D3EE"); await Task.Delay(300); double colored = ObsTitle.TimeOf(title.Config.Id);
             title.Visible = false; await Task.Delay(1200); title.Visible = true; await Task.Delay(300); double returned = ObsTitle.TimeOf(title.Config.Id);
             Count(1); await Task.Delay(300); double again = ObsTitle.TimeOf(title.Config.Id);
-            r["cuenta_corre"] = new { segundos = Math.Round(ran, 2), reloj = Math.Round(passed, 2), dibujos_por_segundo = Math.Round(per, 1), otro_color = Math.Round(colored, 1), al_volver = Math.Round(returned, 1), otros_minutos = Math.Round(again, 1) };
+            r["cuenta_corre"] = new { segundos = Math.Round(ran, 2), reloj = Math.Round(passed, 2), puntos_que_cambian = moved, dibujos_por_segundo = Math.Round(per, 1), otro_color = Math.Round(colored, 1), al_volver = Math.Round(returned, 1), otros_minutos = Math.Round(again, 1) };
             if (Math.Abs(ran - passed) > .25) _failures.Add($"títulos: la cuenta no va al paso del reloj ({ran:0.00} de {passed:0.00} s)");
-            if (per > _vm.Settings.Fps * .6) _failures.Add($"títulos: la cuenta se dibuja de más ({per:0} por segundo)");
-            if (colored < 6 || returned < colored + .8 || again > 1.5) _failures.Add($"títulos: la cuenta brinca (color {colored:0.0}, al volver {returned:0.0}, otros minutos {again:0.0})");
+            if (per < 1 || per > _vm.Settings.Fps * .6) _failures.Add($"títulos: la cuenta se dibuja {per:0} veces por segundo");
+            if (colored < 6 || returned < colored + .8 || again is < 0 or > 1.5) _failures.Add($"títulos: la cuenta brinca (color {colored:0.0}, al volver {returned:0.0}, otros minutos {again:0.0})");
 
             // Vidrio con segunda línea y una frase larga; cintas con una frase corta y una larga.
-            foreach (var (name, style, text) in new[] { ("vidrio-dos", Titles.Glass, "Vengo ahora\nRegreso en un momento"), ("vidrio-tres", Titles.Glass, "Empezamos en varios minutos\nBusca tu café y ponte cómodo\n¡Qué ñapa!"), ("cintas-larga", Titles.Ribbons, "Empezamos en varios minutos, busca tu café y ponte cómodo que esto va a estar bueno"), ("cuenta-tres", Titles.Countdown, "¡Mañana jugamos!\nÑandú\nEmpezamos en") })
+            foreach (var (name, style, text) in new[] { ("vidrio-dos", Titles.Glass, "Vengo ahora\nRegreso en un momento"), ("vidrio-tres", Titles.Glass, "Empezamos en varios minutos\nBusca tu café y ponte cómodo\n¡Qué ñapa!"), ("cintas-corta", Titles.Ribbons, "Ya"), ("cintas-larga", Titles.Ribbons, "Empezamos en varios minutos, busca tu café y ponte cómodo que esto va a estar bueno"), ("cuenta-tres", Titles.Countdown, "¡Mañana jugamos!\nÑandú\nEmpezamos en") })
             {
                 Put(style, text); await Task.Delay(3200);
                 var shot = Grab(); shot.Save(Path.Combine(_o.OutDir, $"99-{name}.png"));
-                r[name] = new { se_ve = Math.Round(Lit(shot), 2), orilla = Edge(shot) };
+                r[name] = new { se_ve = Math.Round(Lit(shot), 2), orilla = Edge(shot), tarjeta_ms = Math.Round(ObsTitle.GpuMs(eng, title.Config.Id, 3), 4) };
                 if (Lit(shot) < 1 || Edge(shot) > 26 && style != Titles.Ribbons) _failures.Add($"títulos: {name} no se ve bien");
             }
             }
 
             // Los nuevos, encima de lo que haya en la escena; y la ventana con los minutos a la vista.
-            if (part[0] == part[1])
+            if (part[0] == Math.Max(1, part[1] - 1)) // en otra parte que lo de arriba, para repartir el tiempo
             {
                 foreach (var s in visible) s.Visible = true;
                 foreach (var (style, text) in new[] { (Titles.Gamer, "Vengo ahora"), (Titles.Glass, "Vengo ahora\nRegreso en un momento"), (Titles.Countdown, "Empezamos en") })
