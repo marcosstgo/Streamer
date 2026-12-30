@@ -671,6 +671,18 @@ jobs:
           }
           if ($mal.Count) { Write-Host "FALLAS: $($mal -join ' | ')"; exit 1 }
 
+      - name: Primera vez — abre con el fondo animado de Streamer Pro
+        if: always() && steps.publish.outcome == 'success'
+        shell: pwsh
+        run: |
+          $out = "$env:OUT\primera-vez"
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -PassThru -WorkingDirectory $env:PKG -ArgumentList @('--autotest','--solo-primera','--seconds','5','--obs',"$env:PKG\obs",
+            '--data-dir','C:\sp4-primera-datos','--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host 'se trancó'; exit 1 }
+          if (Test-Path "$out\autotest.json") { Get-Content "$out\autotest.json" -Raw }
+          exit $p.ExitCode
+
       - name: Guardar capturas y registros
         if: always()
         uses: actions/upload-artifact@v4

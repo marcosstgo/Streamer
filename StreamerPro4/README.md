@@ -8,7 +8,7 @@ En desarrollo en la rama `streamer-pro-4`. Última beta pública: **v4.0.0-beta.
 1. En GitHub → Actions → **Streamer Pro 4** → la corrida más reciente → artefacto **StreamerPro4-pc** → descargar.
 2. Descomprimir en `C:\StreamerPro4\` (debe quedar `C:\StreamerPro4\StreamerPro4.exe` y la carpeta `C:\StreamerPro4\obs\`).
 3. Abrir `StreamerPro4.exe`. No hace falta instalar .NET ni OBS: todo va en la carpeta.
-4. La primera vez crea la escena **Principal** con la pantalla principal, el audio del escritorio y el micrófono.
+4. La primera vez crea la escena **Principal** con el fondo animado de Streamer Pro (el del logo), el audio del escritorio y el micrófono.
 5. **Ajustes** (engranaje arriba a la derecha): servidor `rtmps://media.corillo.live:1936/live` (fijo; la clave va cifrada), canal y clave.
    La clave se guarda cifrada con DPAPI (solo tu usuario de Windows la puede leer) y nunca sale en el registro.
 6. **SALIR EN VIVO**.

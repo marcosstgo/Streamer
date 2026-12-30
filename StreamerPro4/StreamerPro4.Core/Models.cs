@@ -309,16 +309,17 @@ public sealed class SceneCollection
     public DuckingConfig Ducking { get; set; } = new();
 
     /// <summary>
-    /// Primera vez: una escena «Principal» con la pantalla principal, el audio del escritorio y el micrófono.
+    /// Primera vez: una escena «Principal» con el fondo animado de Streamer Pro (el del logo), el audio del escritorio y el
+    /// micrófono. La pantalla no se enseña hasta que la persona la agregue.
     /// </summary>
-    public static SceneCollection CreateDefault(string? primaryMonitorId, string? primaryMonitorName = null)
+    public static SceneCollection CreateDefault(string backgroundName = "Fondo animado")
     {
-        var screen = new SourceConfig { Kind = SourceKind.Monitor, Name = "Pantalla" };
-        if (!string.IsNullOrEmpty(primaryMonitorId)) screen.Settings["monitor_id"] = primaryMonitorId;
-        if (!string.IsNullOrEmpty(primaryMonitorName)) screen.Settings["label"] = primaryMonitorName;
+        var background = new SourceConfig { Kind = SourceKind.Color, Name = backgroundName };
+        var p = AnimatedBackgrounds.Palettes[0];
+        AnimatedBackgrounds.Set(background, AnimatedBackgrounds.Signal, p.A, p.B, p.C, 1);
         return new SceneCollection
         {
-            Scenes = { new SceneConfig { Name = "Principal", Sources = { screen } } },
+            Scenes = { new SceneConfig { Name = "Principal", Sources = { background } } },
             CurrentScene = "Principal",
             Audio =
             {

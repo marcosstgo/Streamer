@@ -7,6 +7,34 @@ namespace StreamerPro4.Services;
 
 public sealed partial class AutoTest
 {
+    /// <summary>La primera vez que se abre: una sola escena con el fondo del logo moviéndose, los audios listos y todo guardado.</summary>
+    async Task CheckFirstRun()
+    {
+        var eng = _vm.Engine!;
+        var src = _vm.Scenes.Count == 1 && _vm.Sources.Count == 1 ? _vm.Sources[0] : null;
+        if (src == null || AnimatedBackgrounds.KindOf(src.Config) != AnimatedBackgrounds.Signal || !AnimatedBackgrounds.Is(src.Config) || src.Obs == null)
+        { _failures.Add($"primera vez: {_vm.Scenes.Count} escenas y {_vm.Sources.Count} fuentes; tenía que ser una con el fondo del logo"); return; }
+        if (_vm.Mixer.Count != 2) _failures.Add($"primera vez: {_vm.Mixer.Count} canales de audio (tenían que ser 2)");
+        CanvasShot Grab() => CanvasShot.Grab(eng) ?? throw new InvalidOperationException("no se pudo leer el lienzo");
+        static double Diff(CanvasShot a, CanvasShot b) => Enumerable.Range(0, 36 * 20).Average(i =>
+        {
+            var (x, y) = (a.At((i % 36 + 0.5) * a.W / 36, (i / 36 + 0.5) * a.H / 20), b.At((i % 36 + 0.5) * b.W / 36, (i / 36 + 0.5) * b.H / 20));
+            return (Math.Abs(x.R - y.R) + Math.Abs(x.G - y.G) + Math.Abs(x.B - y.B)) / 3.0;
+        });
+        var one = Grab(); await Task.Delay(900); var two = Grab();
+        two.Save(Path.Combine(_o.OutDir, "97-primera-vez.png"));
+        double moves = Diff(one, two), light = two.Luma(0, 0, two.W, two.H);
+        int n0 = ObsBackground.Renders; await Task.Delay(2000); double perSecond = (ObsBackground.Renders - n0) / 2.0;
+        var saved = _vm.Store.LoadScenes();
+        bool kept = saved?.Scenes is [{ Sources: [var s] }] && AnimatedBackgrounds.LookOf(s) == AnimatedBackgrounds.LookOf(src.Config);
+        _result["primera_vez"] = new { fuente = src.Name, se_mueve = Math.Round(moves, 2), luz = Math.Round(light, 1), dibujos_por_segundo = perSecond, guardado = kept,
+            tarjeta_ms_1080p = Math.Round(ObsBackground.GpuMs(eng, SourceFactory.BackgroundLookOf(src.Config), 1920, 1080), 4) };
+        if (moves < 0.4) _failures.Add($"primera vez: el fondo no se mueve ({moves:0.00})");
+        if (light < 4 || ObsBackground.AnyFailed) _failures.Add($"primera vez: el fondo no se dibuja (luz {light:0.0})");
+        if (!kept) _failures.Add("primera vez: la escena no quedó guardada");
+        Shot("97-app-primera-vez.png");
+    }
+
     /// <summary>
     /// Fondos animados, medidos en el lienzo: que se vean, se muevan (y quietos no), sigan los colores, entren detrás de todo, se
     /// dibujen una vez por cuadro, no gasten apagados, y cuánto le cuestan a la tarjeta. La ventana, por sus controles.

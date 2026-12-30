@@ -154,6 +154,7 @@ public sealed partial class AutoTest
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
         if (_vm.PreviewCreated && _window.PreviewEraseColor() != 0xFFFFFF) _failures.Add("con OBS dibujando, la vista previa borra su fondo (parpadearía al cambiar de tamaño)");
         Shot("01-estudio.png");
+        if (_o.FirstRunOnly) { await CheckFirstRun(); return _failures.Count == 0 ? 0 : 4; }
         await CheckAudioDeviceList();
 
         if (_o.VerticalOnly) { await CheckVerticalOnly(); return _failures.Count == 0 ? 0 : 4; }

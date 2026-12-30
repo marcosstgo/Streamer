@@ -258,13 +258,10 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         var loaded = Options.AutoTest ? null : Store.LoadScenes();
         if (loaded == null)
         {
-            var monitors = await Task.Run(() => ObsCatalog.Monitors(engine));
-            foreach (var m in monitors) AppLog.Info($"Monitor: {m.Label}{(m.IsPrimary ? " (principal)" : "")}");
-            var primary = MonitorInfo.PickPrimary(monitors);
-            loaded = SceneCollection.CreateDefault(primary?.Id, primary?.FriendlyName);
-            if (Options.AutoTest) AddAutoTestSources(loaded);
+            loaded = SceneCollection.CreateDefault(L.T("s.tipo.fondo"));
+            if (Options.AutoTest && !Options.FirstRunOnly) AddAutoTestSources(loaded, await Task.Run(() => ObsCatalog.Monitors(engine)));
             Store.SaveScenes(loaded);
-            AppLog.Info($"Primera vez: escena «Principal» con {(primary == null ? "pantalla sin monitor (no se encontró ninguno)" : primary.Display)}, audio del escritorio y micrófono");
+            AppLog.Info("Primera vez: escena «Principal» con el fondo animado de Streamer Pro, audio del escritorio y micrófono");
         }
         Collection = loaded;
         HarmonizeCameras();
@@ -292,9 +289,19 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _timer.Start();
     }
 
-    void AddAutoTestSources(SceneCollection c)
+    void AddAutoTestSources(SceneCollection c, IReadOnlyList<MonitorInfo> monitors)
     {
         var principal = c.Scenes[0];
+        // El autotest mide con la pantalla, no con el fondo de la primera vez (ese tiene su prueba: --solo-primera).
+        foreach (var m in monitors) AppLog.Info($"Monitor: {m.Label}{(m.IsPrimary ? " (principal)" : "")}");
+        var screen = new SourceConfig { Kind = SourceKind.Monitor, Name = "Pantalla" };
+        if (MonitorInfo.PickPrimary(monitors) is { } primary)
+        {
+            screen.Settings["monitor_id"] = primary.Id;
+            screen.Settings["label"] = primary.FriendlyName;
+        }
+        principal.Sources.Clear();
+        principal.Sources.Add(screen);
         principal.Sources.Add(new SourceConfig { Kind = SourceKind.Color, Name = "Fondo", Settings = { ["color"] = "4280687124" } });
         if (!string.IsNullOrEmpty(Options.VideoPath))
             principal.Sources.Insert(0, new SourceConfig { Kind = SourceKind.Media, Name = "Video de prueba", Settings = { ["local_file"] = Path.GetFullPath(Options.VideoPath) } });

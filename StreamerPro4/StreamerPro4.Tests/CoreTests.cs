@@ -170,15 +170,17 @@ public class SettingsTests
 public class SceneTests
 {
     [Fact]
-    public void Default_collection_has_principal_with_screen_desktop_audio_and_mic()
+    public void Default_collection_has_principal_with_logo_background_desktop_audio_and_mic()
     {
-        var c = SceneCollection.CreateDefault(@"\\?\DISPLAY#MSI#1", "MSI · 3440×1440");
+        var c = SceneCollection.CreateDefault("Animated background");
         var scene = Assert.Single(c.Scenes);
         Assert.Equal("Principal", scene.Name);
         Assert.Equal("Principal", c.CurrentScene);
-        var screen = Assert.Single(scene.Sources);
-        Assert.Equal(SourceKind.Monitor, screen.Kind);
-        Assert.Equal(@"\\?\DISPLAY#MSI#1", screen.Settings["monitor_id"]);
+        var background = Assert.Single(scene.Sources);
+        Assert.Equal("Animated background", background.Name);
+        Assert.True(AnimatedBackgrounds.Is(background));
+        Assert.Equal(AnimatedBackgrounds.Signal, AnimatedBackgrounds.KindOf(background)); // el del logo
+        Assert.Equal((4, 0xFF5A1F, 0x2458FF, 0xFFFFFF, 1.0), AnimatedBackgrounds.LookOf(background));
         Assert.Collection(c.Audio,
             a => Assert.Equal(SourceKind.AudioOutput, a.Kind),
             a => Assert.Equal(SourceKind.AudioInput, a.Kind));
@@ -190,13 +192,13 @@ public class SceneTests
         using var dir = new TempDir();
         var store = new ConfigStore(dir.Path);
         Assert.Null(store.LoadScenes());
-        var c = SceneCollection.CreateDefault("mon-1");
+        var c = SceneCollection.CreateDefault();
         c.Scenes[0].Sources.Insert(0, new SourceConfig { Kind = SourceKind.Game, Name = "Juego", Settings = { ["window"] = "BF6:Clase:bf6.exe" } });
         c.Audio[1].Muted = true;
         c.Audio[1].Volume = 0.5;
         store.SaveScenes(c);
         var back = store.LoadScenes()!;
-        Assert.Equal(new[] { "Juego", "Pantalla" }, back.Scenes[0].Sources.Select(s => s.Name));
+        Assert.Equal(new[] { "Juego", "Fondo animado" }, back.Scenes[0].Sources.Select(s => s.Name));
         Assert.Equal(SourceKind.Game, back.Scenes[0].Sources[0].Kind);
         Assert.True(back.Audio[1].Muted);
         Assert.Equal(0.5, back.Audio[1].Volume);
@@ -214,7 +216,7 @@ public class SceneTests
     [Fact]
     public void Next_scene_name_skips_taken_names()
     {
-        var c = SceneCollection.CreateDefault(null);
+        var c = SceneCollection.CreateDefault();
         c.Scenes.Add(new SceneConfig { Name = "Escena 2" });
         Assert.Equal("Escena 3", c.NextSceneName());
     }

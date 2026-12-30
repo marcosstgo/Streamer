@@ -48,6 +48,8 @@ public sealed class AppOptions
     public bool BordersOnly { get; set; }
     /// <summary>--solo-fondos: solo los fondos animados.</summary>
     public bool BackgroundsOnly { get; set; }
+    /// <summary>--solo-primera: abrir sin nada guardado, como quien la usa por primera vez.</summary>
+    public bool FirstRunOnly { get; set; }
     /// <summary>--solo-titulos: solo los títulos animados.</summary>
     public bool TitlesOnly { get; set; }
     /// <summary>--a-un-lado (con --autotest): la ventana queda fuera de la pantalla y no toma el foco. Para medir fluidez en una PC en uso.</summary>
@@ -122,6 +124,7 @@ public sealed class AppOptions
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
                 case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
                 case "--solo-titulos": o.VerticalOnly = o.TitlesOnly = true; break;
+                case "--solo-primera": o.FirstRunOnly = true; break;
                 case "--solo-fondos": o.VerticalOnly = o.BackgroundsOnly = true; break;
                 case "--a-un-lado": o.Aside = true; break;
                 case "--solo-bordes": o.VerticalOnly = o.BordersOnly = true; break;

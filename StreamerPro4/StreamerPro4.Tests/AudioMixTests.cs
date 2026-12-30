@@ -40,7 +40,7 @@ public class AudioMixTests
     [Fact]
     public void First_run_collection_uses_factory_levels_and_ducking_off()
     {
-        var c = SceneCollection.CreateDefault("m1");
+        var c = SceneCollection.CreateDefault();
         var desk = c.Audio.Single(a => a.Kind == SourceKind.AudioOutput);
         var mic = c.Audio.Single(a => a.Kind == SourceKind.AudioInput);
         Assert.Equal(AudioDefaults.Minus12Db, desk.Volume, 6);
@@ -85,7 +85,7 @@ public class AudioMixTests
     {
         using var dir = new TempDir();
         var store = new ConfigStore(dir.Path);
-        var c = SceneCollection.CreateDefault("m1");
+        var c = SceneCollection.CreateDefault();
         var mic = c.Audio.Single(a => a.Kind == SourceKind.AudioInput);
         mic.NoiseSuppression = true;
         c.Ducking = new DuckingConfig { Enabled = true, TriggerId = mic.Id, ReductionDb = 9, ReleaseMs = 800 };
@@ -195,7 +195,7 @@ public class AudioMixTests
     {
         using var dir = new TempDir();
         var store = new ConfigStore(dir.Path);
-        var c = SceneCollection.CreateDefault("m1");
+        var c = SceneCollection.CreateDefault();
         c.Audio[0].Duck = false;
         c.Scenes[0].Sources.Add(new SourceConfig { Kind = SourceKind.Media, Name = "Clip", Duck = false });
         c.Ducking.VoiceDb = -27;
