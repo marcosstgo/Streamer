@@ -85,6 +85,24 @@ public class CorilloTests
     }
 
     [Fact]
+    public async Task OutageEmptiesTheScreenAndSecondHelloDoesNot()
+    {
+        var drop = new TaskCompletionSource();
+        using var f = new Fake(async (n, ws) =>
+        {
+            if (n > 1) { await Task.Delay(3000); return; }   // vuelve a contestar, pero no se presenta
+            await Fake.Send(ws, Hello); await Fake.Send(ws, Say("1", "uno")); await Fake.Send(ws, Hello); await Fake.Send(ws, Say("2", "dos"));
+            await drop.Task;
+        });
+        var feed = new ChatFeed(new ChatFilter());
+        using var stop = new CancellationTokenSource(); var reader = new CorilloReader("c", feed, f.Url) { FirstRetry = TimeSpan.FromMilliseconds(20) }; var run = reader.RunAsync(stop.Token);
+        await Wait(() => feed.Snapshot().Count == 2, "siguen los dos");
+        drop.SetResult();
+        await Wait(() => feed.Snapshot().Count == 0 && reader.State == ChatState.Retrying, "se vació al cortarse");
+        stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
     public async Task WithoutHelloItLeavesAndRetries()
     {
         using var f = new Fake(async (_, ws) => { while (true) { await Task.Delay(50); await Fake.Send(ws, """{"type":"ping"}"""); } });

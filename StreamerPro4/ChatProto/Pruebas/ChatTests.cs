@@ -69,6 +69,7 @@ public class FilterTests
         var f = new ChatFilter(["palabra"]);
         Assert.False(f.Allows(M("hola", "xx_palabra_xx")));
         Assert.False(f.Allows(M("hola", "Nightbot")));
+        Assert.False(f.Allows(M("hola", "Night\u200Bbot")));
     }
 
     [Fact]
@@ -85,7 +86,7 @@ public class FilterTests
 
     [Theory]
     [InlineData("ht\u200Btps://ejemplo.invalid")] [InlineData("pala\u200Bbra")] [InlineData("pa\u061Clabra")] [InlineData("pal\U000E0000abra")]
-    [InlineData("\u200B")] [InlineData("\u3164\u2800")] [InlineData("\u200B!orden")]
+    [InlineData("\u200B")] [InlineData("\u3164\u2800")] [InlineData("\u200B!orden")] [InlineData("pala\u3164bra")] [InlineData("pala\u0001bra")] [InlineData("ejem\u3164plo.com")]
     public void InvisibleTricksDoNotPass(string text) => Assert.False(new ChatFeed(new ChatFilter(["palabra"])).Add(M(text)));
 
     [Fact]

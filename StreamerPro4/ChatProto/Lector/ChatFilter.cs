@@ -22,7 +22,7 @@ public sealed partial class ChatFilter
     {
         var text = Visible(m.Text);
         if (string.IsNullOrWhiteSpace(text)) return false;
-        if (HideBots && (m.Bot || Bots.Contains(m.User))) return false;
+        if (HideBots && (m.Bot || Bots.Contains(Visible(m.User)))) return false;
         if (HideCommands && text.AsSpan().TrimStart()[0] == '!') return false;
         if (HideLinks && Links.IsMatch(text)) return false;
         return _words.Count == 0 || !(HasWord(text) || HasWord(Visible(m.User)));
@@ -57,7 +57,7 @@ public sealed partial class ChatFilter
         if (IsPlain(text)) return text;
         var sb = new StringBuilder(text.Length);
         foreach (var r in text.EnumerateRunes())
-            if (r.Value != 0xFFFD && r.Value != 0x34F && Rune.GetUnicodeCategory(r) != UnicodeCategory.Format) sb.Append(r.ToString());
+            if (r.Value != 0xFFFD && r.Value != 0x200D && !Unseen(r)) sb.Append(r.ToString());
         return sb.ToString();
     }
 
@@ -75,14 +75,16 @@ public sealed partial class ChatFilter
             var cat = whole ? Rune.GetUnicodeCategory(r) : UnicodeCategory.Surrogate;
             marks = cat is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark ? marks + 1 : 0;
             // Lo invisible que sí hace falta: la unión y las banderas de los emojis (200D, E0020–E007F).
-            bool bad = cat is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate
-                || (cat == UnicodeCategory.Format && r.Value is not (0x200D or (>= 0xE0020 and <= 0xE007F)))
-                || r.Value is 0x34F or 0x3164 or 0x2800 or 0xE0000 || marks > 2;
+            bool bad = !whole || marks > 2 || (Unseen(r) && r.Value is not (0x200D or (>= 0xE0020 and <= 0xE007F)));
             if (bad) sb.Append(' ', size); else sb.Append(text, i, size);
             i += size;
         }
         return sb.ToString();
     }
+
+    /// <summary>Ocupa un lugar en el texto pero no se ve. Un solo criterio para el filtro y para la pantalla.</summary>
+    static bool Unseen(Rune r) => r.Value is 0x34F or 0x115F or 0x1160 or 0x3164 or 0xFFA0 or 0x2800 or (>= 0xE0000 and <= 0xE0FFF)
+        || Rune.GetUnicodeCategory(r) is UnicodeCategory.Format or UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     static bool IsPlain(string text) => !text.AsSpan().ContainsAnyExceptInRange(' ', '~');
 

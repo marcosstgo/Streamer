@@ -125,7 +125,7 @@ public sealed class TwitchReader(string channel, ChatFeed feed, Func<Cancellatio
                 break;
             case "CLEARCHAT":   // con usuario: expulsado o callado; sin usuario: se limpió todo el chat
                 if (l.Tag("target-user-id") is { Length: > 0 } id) feed.DeleteUser("twitch", id);
-                else feed.Clear("twitch");
+                else feed.Clear("twitch");   // si no dice a quién, mejor quitar de más que dejar algo borrado al aire
                 break;
         }
     }
