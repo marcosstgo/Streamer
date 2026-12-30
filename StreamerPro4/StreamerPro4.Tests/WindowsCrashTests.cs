@@ -42,7 +42,11 @@ public class WindowsCrashTests
             P(Fail(true, "0x191c", when: "2026-12-18T06:00:00Z")), // el mismo número, de otra sesión más tarde
         }, Until));
         Assert.Empty(WindowsCrash.Of(Session with { Pid = 0 }, "StreamerPro4.exe", new[] { P(Fail(true, "zz")) }, Until));
-        Assert.Contains("2026-12-18T04:00:00.000Z", WindowsCrash.Query(Session.StartedUtc));
+        string q = WindowsCrash.Query(Session.StartedUtc, Until);
+        Assert.Contains(">='2026-12-18T04:00:00.000Z' and @SystemTime<='2026-12-18T05:00:00.000Z'", q);
+        // Dos de la misma clase: queda el último.
+        var last = Assert.Single(WindowsCrash.Of(Session, "StreamerPro4.exe", new[] { P(Fail(true, "0x191c", when: "2026-12-18T04:50:00Z")), P(Fail(true, "0x191c")) }, Until));
+        Assert.Equal(50, last.WhenUtc.Minute);
     }
 
     [Fact]

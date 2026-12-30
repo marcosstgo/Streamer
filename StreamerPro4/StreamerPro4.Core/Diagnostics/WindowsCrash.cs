@@ -15,11 +15,12 @@ public sealed record WindowsCrash(string Kind, DateTime WhenUtc, int Pid, string
     public const string Crash = "cierre", Hang = "trancada", DotNet = "dotnet";
     public const int MaxText = 4000;
 
-    /// <summary>Los eventos que sirven, desde que abrió la sesión.</summary>
-    public static string Query(DateTime sinceUtc) =>
+    /// <summary>Los eventos que sirven, entre esas dos horas.</summary>
+    public static string Query(DateTime sinceUtc, DateTime untilUtc) =>
         "*[System[Provider[@Name='Application Error' or @Name='Application Hang' or @Name='.NET Runtime'] and " +
         "(EventID=1000 or EventID=1002 or EventID=1023 or EventID=1025 or EventID=1026) and " +
-        $"TimeCreated[@SystemTime>='{sinceUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)}']]]";
+        $"TimeCreated[@SystemTime>='{Iso(sinceUtc)}' and @SystemTime<='{Iso(untilUtc)}']]]";
+    static string Iso(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
     /// <summary>Un evento, o null si no es de estos o vino raro. Sirve con nombres en los datos (Windows 11) y sin ellos (más viejos: mismo orden).</summary>
     public static WindowsCrash? Parse(string xml)

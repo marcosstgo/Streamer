@@ -277,11 +277,12 @@ public static class ReportService
         try
         {
             using var me = Process.GetCurrentProcess();
-            using var log = new EventLogReader(new EventLogQuery("Application", PathType.LogName, WindowsCrash.Query(u.StartedUtc.AddSeconds(-5))) { ReverseDirection = true });
+            var until = me.StartTime.ToUniversalTime().AddMinutes(1);
+            using var log = new EventLogReader(new EventLogQuery("Application", PathType.LogName, WindowsCrash.Query(u.StartedUtc.AddSeconds(-5), until)) { ReverseDirection = true });
             var found = new List<WindowsCrash>();
             for (int i = 0; i < 500 && log.ReadEvent() is { } e; i++)
                 using (e) if (WindowsCrash.Parse(e.ToXml()) is { } c) found.Add(c);
-            return (WindowsCrash.Of(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", found, me.StartTime.ToUniversalTime().AddMinutes(1)), null);
+            return (WindowsCrash.Of(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", found, until), null);
         }
         catch (Exception ex)
         {
