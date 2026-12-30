@@ -1,14 +1,12 @@
 # Changelog
 
-## [Sin publicar] (Streamer Pro 4, beta 17)
+## [v4.0.0-beta.17] - 2026-12-30 (Streamer Pro 4, beta)
+
+La beta 16 no se publicó aparte: todo lo suyo sale en esta.
 
 ### Nuevo
 - **Títulos animados:** escribe tu frase (o usa «Gracias», «Vengo ahora», «Empezamos en varios minutos») y escoge cómo entra: Elegante, Moderno, Letrero de neón, Cine, Alegre, Impacto, Ola de color, Giro, Máquina de escribir, Bloque, Firma, Escáner, Oro, Arcade, Código, Gamer, Tarjeta de vidrio, Cintas o Cuenta regresiva. Hay 22 letras para escoger, con tus colores, animado o quieto. El tamaño y las líneas se ajustan solos para que la frase siempre quepa. Lo dibuja la tarjeta de video.
 - **Cuenta regresiva** para la pantalla de espera: escoges los minutos y empieza a contar cuando entras a la escena.
-
-## [Sin publicar] (Streamer Pro 4, beta 16)
-
-### Nuevo
 - **Fondos animados:** Aurora, Ondas, Partículas, Neón gamer y uno de Streamer Pro (con el logo o con el centro libre), para poner detrás de la cámara o en una escena de espera. Escoges los colores y la velocidad, y los ves moverse antes de ponerlos. Los dibuja la tarjeta de video, sin bajar videos, y si no se ven no gastan nada.
 
 ### Mejorado
