@@ -1,0 +1,49 @@
+namespace StreamerPro4.Chat;
+
+/// <summary>Los últimos mensajes que se pueden ver. Tamaño fijo: un chat loco no hace crecer la memoria.
+/// Lo escriben los lectores y lo lee quien dibuja; «Version» dice si hay algo nuevo sin copiar la lista.</summary>
+public sealed class ChatFeed(ChatFilter filter, int capacity = 30)
+{
+    readonly object _lock = new();
+    readonly LinkedList<ChatMessage> _items = new();
+    long _version;
+
+    public long Version => Interlocked.Read(ref _version);
+    public int Hidden { get; private set; }
+
+    public bool Add(ChatMessage m)
+    {
+        bool ok = filter.Allows(m);
+        lock (_lock)
+        {
+            if (!ok) { Hidden++; return false; }
+            // Al reconectar, Corillo repite los últimos mensajes.
+            if (m.Id.Length > 0 && _items.Any(x => x.Id == m.Id && x.Platform == m.Platform)) return false;
+            _items.AddLast(m);
+            if (_items.Count > capacity) _items.RemoveFirst();
+            Interlocked.Increment(ref _version);
+            return true;
+        }
+    }
+
+    public void Delete(string platform, string id) => Remove(m => m.Platform == platform && m.Id == id);
+    public void DeleteUser(string platform, string userId) => Remove(m => m.Platform == platform && m.UserId == userId);
+    public void Clear(string platform) => Remove(m => m.Platform == platform);
+
+    void Remove(Func<ChatMessage, bool> which)
+    {
+        lock (_lock)
+        {
+            bool any = false;
+            for (var n = _items.First; n != null;)
+            {
+                var next = n.Next;
+                if (which(n.Value)) { _items.Remove(n); any = true; }
+                n = next;
+            }
+            if (any) Interlocked.Increment(ref _version);
+        }
+    }
+
+    public IReadOnlyList<ChatMessage> Snapshot() { lock (_lock) return _items.ToArray(); }
+}
