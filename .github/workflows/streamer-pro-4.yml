@@ -684,6 +684,19 @@ jobs:
           $j = Get-Content "$out\autotest.json" -Raw; $j
           if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).primera_vez) { exit 1 }
 
+      - name: Chat en pantalla — mensajes, borrados, chat movido y portada (sin conectarse a nadie)
+        if: always() && steps.publish.outcome == 'success'
+        shell: pwsh
+        run: |
+          $out = "$env:OUT\chat"
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -PassThru -WorkingDirectory $env:PKG -ArgumentList @('--autotest','--solo-chat','--seconds','5','--obs',"$env:PKG\obs",
+            '--data-dir','C:\sp4-chat-datos','--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host 'se trancó'; exit 1 }
+          if (-not (Test-Path "$out\autotest.json")) { Write-Host "sin autotest.json (código $($p.ExitCode))"; exit 1 }
+          $j = Get-Content "$out\autotest.json" -Raw; $j
+          if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).chat) { exit 1 }
+
       - name: Guardar capturas y registros
         if: always()
         uses: actions/upload-artifact@v4
