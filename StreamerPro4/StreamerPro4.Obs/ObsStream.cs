@@ -220,7 +220,9 @@ public sealed unsafe class ObsStream : IDisposable
         obs_output_set_service(_output, _service);
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
         ConnectSignals();
-        unsafe { obs_output_add_packet_callback(_output, &OnPacket, IntPtr.Zero); } // se va con la salida
+        // Solo H.264, que es lo que H264Priority entiende. Se va con la salida.
+        if (Marshal.PtrToStringUTF8(obs_encoder_get_codec(_venc)) == "h264")
+            unsafe { obs_output_add_packet_callback(_output, &OnPacket, IntPtr.Zero); }
 
         ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId}{(shared ? " (compartido: sin otro codificado)" : "")} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
         if (!obs_output_start(_output))

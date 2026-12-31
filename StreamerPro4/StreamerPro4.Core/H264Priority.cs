@@ -8,24 +8,24 @@ namespace StreamerPro4.Core;
 public static class H264Priority
 {
     /// <summary>
-    /// Baja de 3 a 2 la importancia en un cuadro que no es clave (formato Annex B). Para quien lo ve es lo mismo: en H.264
-    /// solo importa que no sea 0. Un cuadro clave no se toca. Devuelve true si el paquete se puede botar.
+    /// Baja de 3 a 2 la importancia de los trozos de imagen que no son clave (formato Annex B). Para quien lo ve es lo mismo:
+    /// en H.264 solo importa que no sea 0. Los cuadros clave y sus encabezados no se tocan. Devuelve true si el paquete es
+    /// un cuadro normal, que se puede botar.
     /// </summary>
     public static bool Relax(Span<byte> packet)
     {
         ReadOnlySpan<byte> start = stackalloc byte[] { 0, 0, 1 };
+        bool normal = false;
         for (int at = 0, i; (i = packet[at..].IndexOf(start)) >= 0;)
         {
             at += i + 3;
             if (at >= packet.Length) break;
-            if ((packet[at] & 0x1F) == 5) return false;
-        }
-        for (int at = 0, i; (i = packet[at..].IndexOf(start)) >= 0;)
-        {
-            at += i + 3;
-            if (at >= packet.Length) break;
+            int type = packet[at] & 0x1F;
+            if (type == 5) return false;
+            if (type != 1) continue;
+            normal = true;
             if ((packet[at] & 0x60) == 0x60) packet[at] = (byte)(packet[at] & ~0x60 | 0x40);
         }
-        return true;
+        return normal;
     }
 }

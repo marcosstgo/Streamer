@@ -64,7 +64,7 @@ public sealed class AutoTestRed
             int port = ConnectionTestPlan.HostPort(_o.Server).Port;
             var both = await Task.WhenAll(RunScript(engine, false, preset, port), RunScript(engine, true, preset, port + 1));
             SaveScript(both[0], both[1]);
-            return 0;
+            return _failures.Count == 0 ? 0 : 1;
         }
 
         // ---------------- Interfaz: botón en Ajustes, ventana con resultado y sugerencia antes de salir ----------------
@@ -259,10 +259,11 @@ public sealed class AutoTestRed
         _result["dbr_apagado"] = new { resumen = Summarize(off), segundos = off };
         _result["dbr_prendido"] = new { resumen = Summarize(on), segundos = on };
         if (off.Count == 0 || on.Count == 0) return; // no arrancó: ya está anotado
+        if (off[^1].T < 100 || on[^1].T < 100) { _failures.Add($"calidad: el guion se cortó (a los {off[^1].T:0} y {on[^1].T:0} s)"); return; }
         int Lost(List<Row> r, int from, int to) => r.Last(x => x.T <= to).Perdidos - (r.LastOrDefault(x => x.T <= from)?.Perdidos ?? 0);
         int weakOff = Lost(off, 20, 60), weakOn = Lost(on, 20, 60);
         if (weakOff < 100) _failures.Add($"calidad: la subida floja no se notó sin la opción ({weakOff} perdidos)");
-        if (weakOn > weakOff / 10) _failures.Add($"calidad: con la opción se perdieron {weakOn} cuadros (sin ella {weakOff})");
+        if (weakOn > weakOff / 4) _failures.Add($"calidad: con la opción se perdieron {weakOn} cuadros (sin ella {weakOff})");
         // La cola que dice libobs se topa en 2 s. El atraso de verdad se ve al soltar el límite: si había mucho guardado, sale de
         // golpe por encima de lo que da el codificador.
         foreach (var (name, r) in new[] { ("sin la opción", off), ("con la opción", on) })

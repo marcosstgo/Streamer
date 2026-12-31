@@ -35,5 +35,11 @@ public class H264PriorityTests
     [InlineData(new byte[0])]
     [InlineData(new byte[] { 0, 0 })]
     [InlineData(new byte[] { 0, 0, 1 })]
-    public void Short_packets_do_not_break_it(byte[] p) => H264Priority.Relax(p);
+    [InlineData(new byte[] { 0x12, 0x00, 0x0A, 0x61 })] // otro códec: sin encabezados H.264
+    public void What_is_not_a_frame_is_left_alone(byte[] p)
+    {
+        var before = p.ToArray();
+        Assert.False(H264Priority.Relax(p));
+        Assert.Equal(before, p);
+    }
 }

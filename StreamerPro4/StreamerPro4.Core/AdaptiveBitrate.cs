@@ -12,8 +12,9 @@ public sealed class AdaptiveBitrate
     public const double HighQueueMs = 400, LowQueueMs = 100;
     /// <summary>Entre bajadas se espera a ver el efecto; para subir, la cola tiene que llevar un rato vacía.</summary>
     public const double DownEverySec = 2, FirstUpSec = 8, UpEverySec = 4;
-    /// <summary>Un nivel que ya se trabó no se vuelve a probar antes de esto; cada vez que falla, el doble.</summary>
-    public const double RetrySec = 15, MaxRetrySec = 120;
+    /// <summary>Un nivel que ya se trabó no se vuelve a probar antes de esto; cada vez que falla, el doble, con tope: si el internet mejora, no se queda
+    /// abajo minutos enteros (probar de más cuesta menos de un segundo de cola, sin botar cuadros).</summary>
+    public const double RetrySec = 10, MaxRetrySec = 30;
 
     readonly int _audio;
     double _lastDown = double.NegativeInfinity, _lastUp = double.NegativeInfinity, _calmSince = double.NaN, _lastQueue;
@@ -47,8 +48,8 @@ public sealed class AdaptiveBitrate
         {
             _calmSince = double.NaN;
             if (Current <= Floor || draining || now - _lastDown < DownEverySec) return null;
-            // La última subida fue la que lo trabó: ese nivel se deja quieto un buen rato.
-            if (Lowered && now - _lastUp < 15)
+            // La última subida fue la que lo trabó (si apenas no cabe, la cola tarda en crecer): ese nivel se deja quieto un rato.
+            if (_lastUp > _lastDown && now - _lastUp < 60)
             {
                 _retry = _blocked == Current ? Math.Min(MaxRetrySec, _retry * 2) : RetrySec;
                 _blocked = Current;
@@ -62,7 +63,9 @@ public sealed class AdaptiveBitrate
         if (queueMs > LowQueueMs) { _calmSince = double.NaN; return null; }
         if (double.IsNaN(_calmSince)) _calmSince = now;
         if (!Lowered || now - _calmSince < FirstUpSec || now - _lastUp < UpEverySec) return null;
-        int next = Math.Min(Original, Current + Math.Max(100, RoundDown(Original * 0.1)));
+        // Ya pasó el nivel que se trababa: el internet mejoró de verdad y se sube con pasos dobles.
+        double part = Current >= _blocked ? 0.2 : 0.1;
+        int next = Math.Min(Original, Current + Math.Max(100, RoundDown(Original * part)));
         if (next >= _blocked && now < _blockedUntil) return null;
         _lastUp = now;
         Current = next;

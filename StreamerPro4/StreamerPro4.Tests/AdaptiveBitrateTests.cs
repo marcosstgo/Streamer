@@ -57,6 +57,17 @@ public class AdaptiveBitrateTests
     }
 
     [Fact]
+    public void The_original_level_is_also_remembered_when_it_fails()
+    {
+        var a = new AdaptiveBitrate(4000, 160);
+        var r = Simulate(a, 300, t => t > 20 ? (t <= 30 ? 2000 : 4100) : 20000);
+        Assert.Equal(0, r.Dropped);
+        // Con 4100 de subida los 4000 (y 160 de audio) no caben nunca: después de aprenderlo, se prueban de vez en cuando y no cada pocos segundos.
+        int tries = r.Rows.Skip(1).Zip(r.Rows).Count(x => x.First.T > 100 && x.First.Kbps == 4000 && x.Second.Kbps < 4000);
+        Assert.InRange(tries, 1, 7);
+    }
+
+    [Fact]
     public void Below_the_floor_it_stops_and_frames_are_dropped_as_always()
     {
         var a = new AdaptiveBitrate(4000, 160);
