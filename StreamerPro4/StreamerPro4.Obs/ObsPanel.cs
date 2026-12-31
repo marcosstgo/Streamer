@@ -53,6 +53,8 @@ public static unsafe class ObsPanel
         public bool Settling;
         /// <summary>Lo dibujado tiene algo que ya se quitó.</summary>
         public bool Stale;
+        /// <summary>Falta por dibujar (o no se pudo: se intenta otra vez).</summary>
+        public bool Dirty;
         public bool Failed;
         public long RetryAt;
     }
@@ -221,7 +223,8 @@ public static unsafe class ObsPanel
     static void Advance(Instance inst, PanelArtwork art, double dt)
     {
         bool changed = !ReferenceEquals(inst.Drawn, art);
-        if (!changed && !inst.Stack.Moving) return;
+        if (!changed && !inst.Stack.Moving && !inst.Dirty) return;
+        inst.Dirty = true;
         // Las que ya no están en la lista se sueltan antes que nada: una borrada no sale ni un cuadro más.
         if (changed && inst.Loaded.Count > 0)
             foreach (var gone in inst.Loaded.Keys.Where(k => !art.Cards.Contains(k)).ToArray())
@@ -279,7 +282,7 @@ public static unsafe class ObsPanel
         }
         finally { gs_texrender_end(inst.Tex); }
         Interlocked.Increment(ref _renders);
-        inst.Stale = false;
+        inst.Stale = inst.Dirty = false;
         if (all) inst.Drawn = art;
         return true;
     }

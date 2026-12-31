@@ -651,6 +651,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     {
         if (ReferenceEquals(_hookNoticeSource, s)) CloseGameHookNotice();
         DisposeVertical(s);
+        if (ChatPanel.Is(s.Config)) ChatHub.Forget(s.Config.Id);
         _vLaidOutSize.Remove(s.Config.Id);
         if (_channels.Remove(s.Config.Id, out var ch)) ch.Meter?.Dispose();
         s.Player?.Dispose();

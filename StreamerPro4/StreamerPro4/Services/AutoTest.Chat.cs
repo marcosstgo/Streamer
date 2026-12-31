@@ -114,6 +114,9 @@ public sealed partial class AutoTest
             if (ChatHub.FeedOf(chat.Config)?.Snapshot().Count is null or 0) _failures.Add("chat: cambiar las palabras borró los mensajes");
             _vm.RemoveScene(cover); cover = null;
             _vm.SelectedScene = first;
+            var left = ChatHub.FeedOf(twin);
+            if (left?.Add(M("nada de esto")) != true) _failures.Add("chat: al quitar una fuente sus palabras escondidas siguieron activas");
+            if (left?.Add(M("esto es feo")) != false) _failures.Add("chat: la que se queda perdió sus palabras escondidas");
             if (first.Sources.FirstOrDefault(s => s.Config.Id == twin.Id) is { } t) _vm.RemoveSource(t);
             if (!await Until(() => ChatHub.Count == 0, 9000)) _failures.Add($"chat: quedaron {ChatHub.Count} conexiones al quitarlo");
             // A mano, con internet: SP4_CHAT_CANAL=canal enseña el chat de verdad, con sus caritas.

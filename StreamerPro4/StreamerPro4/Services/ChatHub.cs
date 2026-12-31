@@ -50,6 +50,7 @@ public static class ChatHub
         lock (Lock)
         {
             string key = KeyOf(c);
+            foreach (var other in Rooms.Values) if (other.Key != key) other.Forget(c.Id); // cambió de canal
             if (!Rooms.TryGetValue(key, out var room))
             {
                 Rooms[key] = room = new Room(key, ChatPanel.TwitchOf(c), ChatPanel.CorilloOf(c));
@@ -61,6 +62,9 @@ public static class ChatHub
             return ObsPanel.Settings(key, room.Art);
         }
     }
+
+    /// <summary>Se quitó esa fuente: sus palabras escondidas se van con ella, aunque otra siga con el mismo chat.</summary>
+    public static void Forget(string sourceId) { lock (Lock) foreach (var r in Rooms.Values) r.Forget(sourceId); }
 
     public static void StopAll()
     {
@@ -78,7 +82,7 @@ public static class ChatHub
 
     sealed class Room(string key, string twitch, string corillo)
     {
-        public readonly string Twitch = twitch, Corillo = corillo;
+        public readonly string Key = key, Twitch = twitch, Corillo = corillo;
         public readonly ChatFeed Feed = new(new ChatFilter());
         readonly Dictionary<string, string> _words = new(); // por fuente; bajo el candado
         public PanelArtwork Art = null!;
@@ -99,6 +103,8 @@ public static class ChatHub
             _words[c.Id] = words;
             Feed.Use(ChatPanel.FilterOf(_words.Values));
         }
+
+        public void Forget(string id) { if (_words.Remove(id)) Feed.Use(ChatPanel.FilterOf(_words.Values)); }
 
         // Desde la interfaz: se pinta aquí mismo, sin esperar por el hilo de los mensajes.
         public void Start()
@@ -250,16 +256,16 @@ public static class ChatImages
         if (ChatHub.Offline) return Kept.GetValueOrDefault(id, (null, true));
         if (Kept.TryGetValue(id, out var got)) return got;
         // Con internet lenta y un chat lleno de caritas no se hace una fila sin fin: esa sale con su nombre.
-        if (Volatile.Read(ref _pending) >= MaxPending) return (null, true);
+        if (Interlocked.Increment(ref _pending) > MaxPending) { Interlocked.Decrement(ref _pending); return (null, true); }
         if (Kept.Count >= MaxKept) Kept.Clear();
         if (Kept.TryAdd(id, (null, false))) _ = Task.Run(() => LoadAsync(id));
+        else Interlocked.Decrement(ref _pending);
         return (null, false);
     }
 
     static async Task LoadAsync(string id)
     {
         (BitmapSource?, bool) done = (null, true);
-        Interlocked.Increment(ref _pending);
         await Two.WaitAsync().ConfigureAwait(false);
         try
         {
