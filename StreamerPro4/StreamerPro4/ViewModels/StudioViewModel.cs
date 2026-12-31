@@ -271,6 +271,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         // Crear todo en libobs fuera del hilo de la interfaz; luego llenar las listas.
         var built = await Task.Run(() => Collection.Scenes.Select(BuildScene).ToList());
         var audio = await Task.Run(() => Collection.Audio.Select(c => BuildChannel(c, true)).ToList());
+        await Task.Run(() => ApplySceneVst(built));
         foreach (var s in built) Scenes.Add(s);
         foreach (var a in audio) _channels[a.Config.Id] = a;
         AssignAudioChannels();
@@ -719,6 +720,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 s.Obs.Volume = (float)s.Config.Volume;
                 s.Obs.Muted = s.Config.Muted;
                 if (CameraKeys.AudioDelay(s.Config) != 0) s.Obs.SyncOffsetMs = CameraKeys.AudioDelay(s.Config);
+                ApplyVst(ch);
                 _channels[s.Config.Id] = ch;
             }
             wanted.Add(ch);

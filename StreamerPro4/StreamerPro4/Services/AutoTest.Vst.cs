@@ -24,6 +24,10 @@ public sealed partial class AutoTest
             // Segunda vuelta con los mismos datos: «guilty» quedó apuntado como si el programa se hubiera cerrado con él.
             var all = ch.Effects.ToList();
             if (all.Count < 4) _failures.Add($"vst: al volver a abrir hay {all.Count} efectos");
+            // También los de un video de la escena, que no es un canal fijo.
+            var video = _vm.Mixer.FirstOrDefault(c => !c.IsGlobal && c.Config.Vst is { Count: > 0 });
+            if (video == null || video.Effects.Count != video.Config.Vst!.Count) _failures.Add($"vst: los del video no volvieron ({video?.Effects.Count} de {video?.Config.Vst?.Count})");
+            else all.AddRange(video.Effects);
             var bad = all.FirstOrDefault(v => v.Effect.Id == guilty);
             if (bad is not { Enabled: false, HasProblem: true, Obs: null }) _failures.Add("vst: el que cerró el programa no entró apagado");
             foreach (var vm in all.Where(v => v.Enabled))
@@ -132,6 +136,20 @@ public sealed partial class AutoTest
             r[vm.Name + "_apagado_ms"] = t.ElapsedMilliseconds;
         }
         if (ch.Effects.Count(e => e.Enabled) != ch.Effects.Count - 2) _failures.Add("vst: al apagar los malos se apagó uno bueno");
+        // Cambiar de escena y volver: los mismos efectos, ni perdidos ni puestos dos veces.
+        var before = ch.Effects.ToList();
+        int filters = ObsFilter.CountOn(_vm.Engine!, ch.Obs!);
+        var home = _vm.SelectedScene!;
+        _vm.AddScene();
+        var away = _vm.SelectedScene!;
+        await Task.Delay(1000);
+        if (away == home || _vm.Mixer.Contains(ch)) _failures.Add("vst: no cambió de escena");
+        _vm.SelectedScene = home;
+        await Task.Delay(1000);
+        ch = _vm.Mixer.FirstOrDefault(c => c.Config == cfg);
+        if (ch == null || !ch.Effects.SequenceEqual(before)) { _failures.Add($"vst: al cambiar de escena y volver quedan {ch?.Effects.Count} efectos de {before.Count}"); return; }
+        if (ObsFilter.CountOn(_vm.Engine!, ch.Obs!) != filters) _failures.Add("vst: al volver a la escena cambiaron los filtros");
+        r["volver_a_la_escena"] = ch.Effects.Count;
         var channelWindow = new VstWindow(_vm, ch) { Owner = _window };
         channelWindow.Show();
         await until(() => channelWindow.BotonBuscar.IsEnabled && channelWindow.Rows.Count > 0, 20000);

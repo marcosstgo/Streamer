@@ -55,6 +55,11 @@ public sealed class VstVM : ObservableObject
 public sealed partial class StudioViewModel
 {
     readonly List<VstVM> _vst = new(); // los prendidos
+    /// <summary>
+    /// La lista de cada fuente. El canal de un video se suelta al cambiar de escena y se hace otro al volver; sus efectos siguen
+    /// puestos en la fuente, así que el canal nuevo toma esta misma lista.
+    /// </summary>
+    readonly Dictionary<string, ObservableCollection<VstVM>> _vstLists = new();
     VstGuard? _vstGuard;
     VstLibrary? _vstLibrary;
     bool _vstSave;
@@ -64,6 +69,8 @@ public sealed partial class StudioViewModel
 
     void ApplyVst(AudioChannelVM ch)
     {
+        if (_vstLists.TryGetValue(ch.Config.Id, out var list)) { ch.Effects = list; return; }
+        _vstLists[ch.Config.Id] = ch.Effects;
         foreach (var e in ch.Config.Vst ?? new())
         {
             var vm = new VstVM(e, ch) { Toggled = VstToggled };
@@ -203,8 +210,16 @@ public sealed partial class StudioViewModel
         return l.OrderByDescending(x => x.Item1).Select(x => x.Item2).ToList();
     }
 
+    /// <summary>Al abrir: los efectos de los videos de todas las escenas, para que ya estén listos al cambiar de escena.</summary>
+    void ApplySceneVst(IEnumerable<SceneVM> scenes)
+    {
+        foreach (var s in scenes.SelectMany(x => x.Sources))
+            if (s.Obs != null && s.Config.Vst is { Count: > 0 } && HasSceneAudio(s)) ApplyVst(new AudioChannelVM(s.Config, false, Save) { Obs = s.Obs });
+    }
+
     void RemoveVstOf(string id)
     {
+        _vstLists.Remove(id);
         foreach (var vm in _vst.Where(v => v.Channel.Config.Id == id).ToList()) Unload(vm, keepSettings: false);
     }
 
