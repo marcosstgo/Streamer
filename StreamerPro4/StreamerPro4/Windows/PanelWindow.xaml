@@ -1,0 +1,78 @@
+<Window x:Class="StreamerPro4.Windows.PanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="900" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource B.Panel}" Foreground="{StaticResource B.Texto}"
+        FontFamily="{StaticResource FuenteUI}" FontSize="13" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="64" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Rotulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+            <Setter Property="Margin" Value="0,14,0,6"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="76" Margin="24,0,10,0">
+            <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource B.AcentoSuave}" VerticalAlignment="Center">
+                <TextBlock x:Name="Icono" Style="{StaticResource T.Icono}" FontSize="18" Foreground="{StaticResource B.AcentoClaro}"/>
+            </Border>
+            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="Titular" FontSize="19" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Detalle" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+            </StackPanel>
+        </StackPanel>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.cancelar}" Click="Cancelar_Click" MinWidth="100" IsCancel="True"/>
+                    <Button x:Name="BotonAceptar" Style="{StaticResource BotonPrimario}" Click="Aceptar_Click" MinWidth="150" Margin="10,0,0,0" IsDefault="True"/>
+                </StackPanel>
+                <TextBlock x:Name="Aviso" Foreground="{StaticResource B.AcentoClaro}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            </DockPanel>
+        </Border>
+        <Grid Margin="24,0,20,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="470"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="13" BorderThickness="1" BorderBrush="{StaticResource B.Borde}" VerticalAlignment="Top" Padding="14">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#3A1A12" Offset="0"/>
+                        <GradientStop Color="#10162B" Offset=".5"/>
+                        <GradientStop Color="#142A66" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel>
+                    <Image x:Name="VistaChat" MaxHeight="440" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Image x:Name="VistaBarra" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </StackPanel>
+            </Border>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="22,0,0,0" MaxHeight="560">
+                <StackPanel>
+                    <StackPanel x:Name="Canales">
+                        <TextBlock Text="{DynamicResource s.chat.twitch}" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
+                        <TextBox x:Name="Twitch" MaxLength="120" TextChanged="Cambio"/>
+                        <TextBlock Text="{DynamicResource s.chat.corillo}" Style="{StaticResource Rotulo}"/>
+                        <TextBox x:Name="Corillo" MaxLength="120" TextChanged="Cambio"/>
+                        <TextBlock Text="{DynamicResource s.chat.canal.nota}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock Text="{DynamicResource s.chat.palabras}" Style="{StaticResource Rotulo}"/>
+                        <TextBox x:Name="Palabras" TextWrapping="Wrap" MaxLength="2000" MaxLines="3"/>
+                        <TextBlock Text="{DynamicResource s.chat.palabras.nota}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                    <StackPanel x:Name="Cuenta">
+                        <TextBlock Text="{DynamicResource s.titulo.minutos}" Style="{StaticResource Rotulo}"/>
+                        <WrapPanel x:Name="Minutos"/>
+                    </StackPanel>
+                    <StackPanel x:Name="Datos">
+                        <TextBlock x:Name="RotuloDatos" Text="{DynamicResource s.barra.datos}" Style="{StaticResource Rotulo}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

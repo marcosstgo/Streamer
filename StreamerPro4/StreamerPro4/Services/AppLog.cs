@@ -47,6 +47,13 @@ public static class AppLog
         Write("app ERROR", ex == null ? text : $"{text}: {ex.GetType().Name}: {ex.Message}");
     }
 
+    /// <summary>Error grave con la pila completa (errores no manejados y fallas al arrancar), para el informe.</summary>
+    public static void Crash(string text, Exception? ex)
+    {
+        Interlocked.Increment(ref ErrorCount);
+        Write("app ERROR", ex == null ? text : $"{text}:\n{ex}");
+    }
+
     // ---- líneas con espera: un deslizador escribe una sola línea con el valor final, no una por cada paso.
 
     static readonly Dictionary<string, (string Text, Timer Timer)> Pending = new();

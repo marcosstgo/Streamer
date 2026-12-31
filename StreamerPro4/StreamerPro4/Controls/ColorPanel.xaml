@@ -1,0 +1,108 @@
+<UserControl x:Class="StreamerPro4.Controls.ColorPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Panel «Color» de la fuente escogida: LUT (galería, intensidad, quitar), ajustes rápidos y antes / después. -->
+    <Border Width="380" Background="{StaticResource B.Elevado}" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" CornerRadius="14" Padding="16,14,16,16">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource s.color}" FontWeight="SemiBold" FontSize="14"/>
+            <TextBlock Text="{DynamicResource s.color.sub}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,12"/>
+
+            <!-- El LUT puesto -->
+            <Border Background="{StaticResource B.Tarjeta}" CornerRadius="11" Padding="12,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource B.AcentoSuave}">
+                        <TextBlock Text="&#xE790;" Style="{StaticResource T.Icono}" FontSize="15" Foreground="{StaticResource B.AcentoClaro}"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="NombreLut" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="DetalleLut" Style="{StaticResource T.Tenue}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <Button x:Name="BotonQuitar" Grid.Column="2" Style="{StaticResource BotonIcono}" Content="&#xE711;" Click="Quitar_Click"
+                            ToolTip="{DynamicResource s.color.quitar.ayuda}"/>
+                </Grid>
+            </Border>
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BotonGaleria" Style="{StaticResource BotonPrimario}" Click="Galeria_Click" Padding="12,7">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8B9;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,8,0" Foreground="White"/>
+                        <TextBlock Text="{DynamicResource s.color.galeria}"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BotonUltimo" Grid.Column="2" Style="{StaticResource BotonSecundario}" Click="Ultimo_Click" Padding="12,7" MaxWidth="170">
+                    <TextBlock x:Name="TextoUltimo" TextTrimming="CharacterEllipsis"/>
+                </Button>
+            </Grid>
+
+            <StackPanel x:Name="FilaIntensidad" Margin="0,12,0,0">
+                <Grid Margin="0,0,0,2">
+                    <TextBlock Text="{DynamicResource s.color.intensidad}" Style="{StaticResource T.Tenue}"/>
+                    <TextBlock x:Name="TextoIntensidad" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                </Grid>
+                <Slider x:Name="Intensidad" Style="{StaticResource Deslizador}" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                        IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="Slider_Changed"/>
+            </StackPanel>
+
+            <!-- Ajustes rápidos (cerrados de fábrica; solo ponen filtro si algo no está en el medio) -->
+            <Border Height="1" Background="{StaticResource B.Borde}" Margin="0,12,0,8"/>
+            <Expander x:Name="Ajustes" Style="{StaticResource Plegable}" IsExpanded="False">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="{DynamicResource s.color.ajustes}" FontSize="12.5" FontWeight="Medium"/>
+                    </Grid>
+                </Expander.Header>
+                <StackPanel Margin="0,4,0,0">
+                    <Grid Margin="0,6,0,2">
+                        <TextBlock Text="{DynamicResource s.color.exposicion}" Style="{StaticResource T.Tenue}"/>
+                        <TextBlock x:Name="TextoExposicion" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                    </Grid>
+                    <Slider x:Name="Exposicion" Style="{StaticResource Deslizador}" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" ValueChanged="Slider_Changed"/>
+                    <Grid Margin="0,6,0,2">
+                        <TextBlock Text="{DynamicResource s.color.contraste}" Style="{StaticResource T.Tenue}"/>
+                        <TextBlock x:Name="TextoContraste" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                    </Grid>
+                    <Slider x:Name="Contraste" Style="{StaticResource Deslizador}" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" ValueChanged="Slider_Changed"/>
+                    <Grid Margin="0,6,0,2">
+                        <TextBlock Text="{DynamicResource s.color.temperatura}" Style="{StaticResource T.Tenue}"/>
+                        <TextBlock x:Name="TextoTemperatura" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                    </Grid>
+                    <Slider x:Name="Temperatura" Style="{StaticResource Deslizador}" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" ValueChanged="Slider_Changed"/>
+                    <Grid Margin="0,6,0,2">
+                        <TextBlock Text="{DynamicResource s.color.saturacion}" Style="{StaticResource T.Tenue}"/>
+                        <TextBlock x:Name="TextoSaturacion" HorizontalAlignment="Right" FontSize="12" Typography.NumeralAlignment="Tabular"/>
+                    </Grid>
+                    <Slider x:Name="Saturacion" Style="{StaticResource Deslizador}" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" ValueChanged="Slider_Changed"/>
+                    <Button Style="{StaticResource BotonSecundario}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,6" Click="Restablecer_Click"
+                            Content="{DynamicResource s.color.restablecer}"/>
+                </StackPanel>
+            </Expander>
+
+            <!-- Antes / después: un clic lo deja; aguantado, vuelve al soltar -->
+            <Border Height="1" Background="{StaticResource B.Borde}" Margin="0,10,0,10"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource s.color.antesdespues.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Border x:Name="BotonAntes" Grid.Column="1" CornerRadius="9" Padding="12,7" Cursor="Hand" Background="{StaticResource B.Tarjeta}"
+                        BorderBrush="{StaticResource B.Borde}" BorderThickness="1"
+                        PreviewMouseLeftButtonDown="Antes_Down" PreviewMouseLeftButtonUp="Antes_Up" MouseLeave="Antes_Leave">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7B3;" Style="{StaticResource T.Icono}" FontSize="12" Margin="0,0,8,0" Foreground="{StaticResource B.AcentoClaro}"/>
+                        <TextBlock x:Name="TextoAntes" FontSize="12.5" FontWeight="Medium"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

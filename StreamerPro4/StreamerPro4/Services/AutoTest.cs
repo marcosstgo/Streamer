@@ -59,8 +59,8 @@ public sealed partial class AutoTest
         int code = 1;
         try
         {
-            // Vigilante: si algo se cuelga, salir con error igual.
-            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 180)).ContinueWith(_ =>
+            // Vigilante: si algo se cuelga, salir con error igual. La corrida completa del CI ya pasa de 12 minutos.
+            _ = Task.Delay(TimeSpan.FromSeconds(_o.Seconds + 900)).ContinueWith(_ =>
             {
                 AppLog.Error("Autotest: se acabó el tiempo");
                 Environment.Exit(21);
@@ -84,18 +84,66 @@ public sealed partial class AutoTest
         Environment.Exit(code == 0 ? 22 : code);
     }
 
+    /// <summary>
+    /// Abrir muchas veces la lista de «Audio del sistema»: no puede crear fuentes (libobs se quedaba apuntando a la que ya
+    /// se había borrado y la app se caía rato después, en el hilo del audio).
+    /// </summary>
+    async Task CheckAudioDeviceList()
+    {
+        int created = 0, devices = 0, noted = 0, forgotten = 0, onTime = 0;
+        void Count(Obs.ObsLogLevel level, string text)
+        {
+            if (text.Contains("sp4-catalogo")) Interlocked.Increment(ref created);
+            if (text.Contains("sp4-quitar") && text.Contains("used for audio monitoring")) Interlocked.Increment(ref noted);
+            if (text.Contains("Deduplication logic stopped")) Interlocked.Increment(ref forgotten);
+        }
+        Obs.ObsEngine.Log += Count;
+        try
+        {
+            for (int i = 0; i < 40; i++) devices = (await Task.Run(() => Obs.ObsCatalog.AudioDevices(_vm.Engine!, i % 4 != 3))).Count;
+            // Soltar un «Audio del sistema»: el hilo del audio lo tiene que haber olvidado antes. Una escena lo sujeta para
+            // que libobs no lo destruya (ahí también lo olvida, pero tarde). Se espera a que abra el aparato: win-wasapi se
+            // tranca (y con él todo lo que está por destruirse) si lo destruyen antes.
+            for (int i = 0; i < 5; i++)
+            {
+                using var holder = Obs.ObsScene.Create(_vm.Engine!, $"sp4-sujeta{i}");
+                using var src = Obs.ObsSource.Create(_vm.Engine!, Obs.SourceTypes.AudioOutput, $"sp4-quitar{i}", null, isPrivate: true);
+                if (src == null) break;
+                using var item = holder.Add(src); // sin soltarlo, la fuente llega viva al apagar y a veces libobs se cae
+                await Task.Delay(400);
+                int before = Volatile.Read(ref forgotten);
+                await Task.Run(src.Dispose); // espera al hilo del audio: al volver ya tiene que estar olvidada
+                if (Volatile.Read(ref forgotten) > before) onTime++;
+            }
+            await Task.Delay(500);
+        }
+        finally { Obs.ObsEngine.Log -= Count; }
+        _result["lista_de_aparatos"] = new { veces = 40, aparatos = devices, fuentes_de_prueba = created, apuntadas = noted, olvidadas_a_tiempo = onTime };
+        if (noted > 0 && onTime < 5) _failures.Add($"quitar «Audio del sistema»: OBS solo olvidó {onTime} de 5 antes de soltarlas");
+        if (created > 0) _failures.Add($"la lista de aparatos de audio crea fuentes ({created} avisos): OBS se queda con una borrada y la app se cae");
+    }
+
     async Task<int> RunCore()
     {
         Directory.CreateDirectory(_o.OutDir);
         _window.Width = 1600; _window.Height = 900;
-        _window.Left = 0; _window.Top = 0;
+        _window.Left = _o.Aside ? -9000 : 0; _window.Top = 0;
+
+        // Mientras el motor arranca, la vista previa se pinta sola (si no, se ve lo que hay detrás de la ventana).
+        for (int i = 0; i < 20 && _window.PreviewHwnd == IntPtr.Zero; i++) await Task.Delay(50);
+        bool early = !_vm.PreviewCreated && _window.PreviewHwnd != IntPtr.Zero;
+        uint waiting = _window.PreviewEraseColor();
+        _result["vista_esperando"] = new { antes_de_obs = early, color = waiting.ToString("X6") };
+        if (early && waiting != 0x0D0907) _failures.Add($"al abrir, la vista previa no pinta su fondo ({waiting:X6}): se ve lo que hay detrás");
 
         // 1. Motor listo
         for (int i = 0; i < 60 && _vm.EngineState == EngineState.Starting; i++) await Task.Delay(500);
         _result["motor"] = _vm.EngineState.ToString();
         _result["libobs"] = _vm.Engine?.Version ?? "";
         _result["codificadores"] = _vm.Engine?.EncoderTypes ?? (IReadOnlyList<string>)Array.Empty<string>();
+        if (_o.WindowsRuntimeDir != null && _vm.VcRuntimeNotice != null) return await CheckVcRuntimeNotice();
         if (_vm.EngineState != EngineState.Ready) { _failures.Add("el motor no arrancó"); return 2; }
+        CheckEncoderDetection();
         var monitors = await Task.Run(() => Obs.ObsCatalog.Monitors(_vm.Engine!));
         _result["monitores"] = monitors.Select(m => m.Label).ToList();
         _result["escenas"] = _vm.Scenes.Select(s => new { s.Name, fuentes = s.Sources.Select(x => $"{x.Config.Kind}:{x.Name}:{x.Obs?.Width}x{x.Obs?.Height}").ToList() }).ToList();
@@ -104,7 +152,17 @@ public sealed partial class AutoTest
         await Task.Delay(4000);
         _result["vista_previa"] = _vm.PreviewCreated;
         if (!_vm.PreviewCreated) _failures.Add("no se creó la vista previa");
+        if (_vm.PreviewCreated && _window.PreviewEraseColor() != 0xFFFFFF) _failures.Add("con OBS dibujando, la vista previa borra su fondo (parpadearía al cambiar de tamaño)");
         Shot("01-estudio.png");
+        if (_o.FirstRunOnly) { await CheckFirstRun(); return _failures.Count == 0 ? 0 : 4; }
+        await CheckAudioDeviceList();
+
+        if (_o.VerticalOnly) { await CheckVerticalOnly(); return _failures.Count == 0 ? 0 : 4; }
+
+        // Sin nivel de blanco, en un monitor HDR la vista previa sale toda negra (PC de Adrián, beta 8).
+        float blanco = _vm.Engine!.SdrWhiteLevel();
+        _result["blanco_sdr_nits"] = blanco;
+        if (blanco < 80) _failures.Add($"nivel de blanco SDR en {blanco:0} nits: con un monitor en HDR la vista previa saldría negra");
 
         // RTMPS (Kick y Facebook): la salida rtmp_output de este OBS lo tiene que hablar.
         bool rtmps = _vm.Engine!.SupportsProtocol("RTMPS");
@@ -142,6 +200,12 @@ public sealed partial class AutoTest
         if (!_vm.IsLive) { _failures.Add("no llegó a EN VIVO: " + (_vm.Banner ?? "?")); return 3; }
         AppLog.Info($"Autotest: EN VIVO en {(DateTime.Now - start).TotalSeconds:0.0} s");
         _result["segundos_hasta_envivo"] = Math.Round((DateTime.Now - start).TotalSeconds, 1);
+        // Corillo por RTMPS: tiene que salir por el 1936 (cifrado), no por el respaldo RTMP.
+        _result["servidor_usado"] = _vm.PrimaryServer ?? "";
+        _result["respaldo_rtmp"] = _vm.CorilloRtmpFallbacks.ToList();
+        AppLog.Info($"Autotest: salió por {_vm.PrimaryServer} (respaldos RTMP: {_vm.CorilloRtmpFallbacks.Count})");
+        if (StreamTarget.CorilloRtmpFallback(_o.Server) != null && _vm.CorilloRtmpFallbacks.Count > 0)
+            _failures.Add("RTMPS: no conectó por el 1936 y salió por el respaldo RTMP");
         if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
         {
             await Task.Delay(500);
@@ -154,6 +218,8 @@ public sealed partial class AutoTest
 
         // Mezcla en vivo (mientras transmite): filtro de ruido y «bajar el juego cuando hablo».
         if (!string.IsNullOrEmpty(_o.AudioTestDir)) await CheckAudioMix();
+        // Escuchar 🎧: se prende y se apaga en libobs y lo que sale al stream no cambia.
+        await CheckMonitoring();
         bool shotTaken = false;
         while ((DateTime.Now - liveStart).TotalSeconds < _o.Seconds)
         {
@@ -163,6 +229,7 @@ public sealed partial class AutoTest
             if (!shotTaken && (DateTime.Now - liveStart).TotalSeconds >= 15)
             {
                 Shot("02-en-vivo.png"); shotTaken = true;
+                await CheckHorizontalHasNoVertical("en_vivo");
                 await CheckPreviewOff();
                 await CheckCamera();
             }
@@ -184,6 +251,7 @@ public sealed partial class AutoTest
         _result["segundos"] = Math.Round(t?.Duration.TotalSeconds ?? 0, 1);
         _result["kbps_promedio"] = t == null || t.Duration.TotalSeconds <= 0 ? 0 : Math.Round(t.Bytes * 8 / 1000.0 / t.Duration.TotalSeconds);
         _result["codificador"] = t?.Encoder ?? "";
+        CheckAutoEncoderResult(t?.Encoder);
         _result["errores_registro"] = AppLog.ErrorCount;
         if (musicCh?.Music != null && !string.IsNullOrEmpty(_o.MusicDir))
         {
@@ -196,6 +264,24 @@ public sealed partial class AutoTest
         if (t != null && t.Dropped != 0) _failures.Add($"{t.Dropped} cuadros perdidos");
 
         await CheckLogDebounce();
+
+        // La misma cámara en varias escenas: un solo aparato, cada escena con su borde y su color.
+        await CheckSharedCamera();
+
+        // Color con LUT (video en S-Log3, píxeles en el lienzo, galería, costo) y capturadoras.
+        await CheckColor();
+
+        // Salida vertical (9:16): formatos, plantillas, recorte, los dos en vivo, cortar solo el vertical, solo vertical.
+        await CheckVertical();
+
+        // Grabar en esta PC y clips: sin transmitir (sin clave), los dos en vivo grabando, y vertical solo grabado.
+        await CheckRecording();
+
+        // Varias plataformas a la vez: la principal y un destino extra al canal de pruebas, un solo codificado.
+        await CheckMultiDestination();
+
+        // «Enviar informe»: sin ningún secreto, sin trabar la interfaz, y con mensaje claro si no hay servidor.
+        await CheckReport();
 
         // 4. Capturas de los diálogos
         await Task.Delay(1500);
@@ -237,6 +323,9 @@ public sealed partial class AutoTest
         await Task.Delay(1000);
         _result["mezclador_1600"] = MixerLayout();
 
+        // Monitor de lado: 1080×1920 y 720×1280 (150 %), apilada; y de vuelta a ancha, igualita.
+        await CheckAdaptiveLayout();
+
         var add = _window.AddSourceOfKind(SourceKind.Game, modal: false);
         if (add != null)
         {
@@ -276,6 +365,12 @@ public sealed partial class AutoTest
         }
         if (_vm.SelectedScene != null && _vm.Scenes.Count > 1) _vm.RemoveScene(_vm.SelectedScene);
         _result["escenas_despues"] = _vm.Scenes.Count;
+
+        // Lista de videos (en una escena aparte, sin transmitir).
+        await CheckVideoPlaylist();
+
+        // Lo último: color en la cámara de prueba, para ver que vuelve al reabrir.
+        await LeaveColorForReopen();
 
         return _failures.Count == 0 ? 0 : 10;
     }
@@ -432,6 +527,16 @@ public sealed partial class AutoTest
         double without = await Level(noise, 2.0);
         noise.NoiseSuppression = true;
         double noiseCut = Math.Round(without - withFilter, 1);
+        // En la máquina de GitHub, a veces el filtro recién prendido todavía no hace efecto en la ventana medida
+        // (2 de 17 corridas: quitó 2 y 5.4 dB; lo normal son ~60). Se mide otra vez, con más espera, antes de fallar.
+        if (noiseCut < 6)
+        {
+            mix["ruido_primera_medida_db"] = noiseCut;
+            await Task.Delay(1500);
+            withFilter = await Level(noise, 2.0);
+            noiseCut = Math.Round(without - withFilter, 1);
+            AppLog.Info($"Autotest mezcla: la primera medida del filtro de ruido dio {mix["ruido_primera_medida_db"]} dB; otra vez: {noiseCut} dB");
+        }
         mix["ruido_sin_filtro_db"] = without;
         mix["ruido_con_filtro_db"] = withFilter;
         mix["ruido_quitado_db"] = noiseCut;

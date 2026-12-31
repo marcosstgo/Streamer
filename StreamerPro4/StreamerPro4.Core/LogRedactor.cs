@@ -18,6 +18,9 @@ public sealed class LogRedactor
         }
     }
 
+    /// <summary>Las claves que la app ya conoce (para tacharlas también en los informes de diagnóstico).</summary>
+    public IReadOnlyList<string> Secrets => _secrets;
+
     public string Redact(string text)
     {
         var list = _secrets;

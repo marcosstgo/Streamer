@@ -39,6 +39,32 @@ public static class AudioDefaults
         && ((c.Settings.TryGetValue("label", out var l) && l.Contains("Sonar", StringComparison.OrdinalIgnoreCase))
             || c.Name.Contains("Sonar", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// La mezcla completa de Sonar o de Wave Link («SteelSeries Sonar - Stream», «Wave Link Stream»): suele traer también el
+    /// micrófono.
+    /// </summary>
+    public static bool IsFullMix(SourceConfig c)
+    {
+        if (c.Kind is not (SourceKind.AudioInput or SourceKind.AudioOutput)) return false;
+        return Mix(c.Name) || Mix(c.Settings.GetValueOrDefault("label") ?? "");
+
+        static bool Mix(string n) => (n.Contains("Sonar", StringComparison.OrdinalIgnoreCase) || n.Contains("Wave Link", StringComparison.OrdinalIgnoreCase))
+            && n.Contains("Stream", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Al agregar <paramref name="added"/>: ¿la voz puede salir dos veces, por la mezcla completa y por un micrófono aparte?
+    /// Devuelve cuáles son; null = no, o alguno está en silencio.
+    /// </summary>
+    public static (SourceConfig Mix, SourceConfig Mic)? VoiceTwice(IEnumerable<SourceConfig> audio, SourceConfig added)
+    {
+        static bool Mic(SourceConfig c) => c.Kind == SourceKind.AudioInput && !IsFullMix(c);
+        bool addedMix = IsFullMix(added);
+        if (added.Muted || !addedMix && !Mic(added)) return null;
+        var other = audio.FirstOrDefault(c => c != added && !c.Muted && (addedMix ? Mic(c) : IsFullMix(c)));
+        return other == null ? null : addedMix ? (added, other) : (other, added);
+    }
+
     /// <summary>Volumen de fábrica de esta fuente en particular (Sonar a 0 dB; lo demás según el tipo).</summary>
     public static double VolumeFor(SourceConfig c) => IsSonarDevice(c) ? 1.0 : VolumeFor(c.Kind);
 

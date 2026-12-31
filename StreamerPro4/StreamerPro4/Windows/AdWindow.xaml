@@ -1,0 +1,152 @@
+<Window x:Class="StreamerPro4.Windows.AdWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource s.anuncio.titulo}" Width="980" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource B.Panel}" Foreground="{StaticResource B.Texto}"
+        FontFamily="{StaticResource FuenteUI}" FontSize="13" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="64" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Rotulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+            <Setter Property="Margin" Value="0,14,0,6"/>
+        </Style>
+    </Window.Resources>
+    <!-- El anuncio en pantalla: a la izquierda cómo se ve y cuándo sale; a la derecha lo que dice. -->
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="76" Margin="24,0,10,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource B.AcentoSuave}">
+                    <TextBlock Text="&#xE789;" Style="{StaticResource T.Icono}" FontSize="18" Foreground="{StaticResource B.AcentoClaro}"/>
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource s.anuncio.titulo}" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource s.anuncio.sub}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </StackPanel>
+            <Button Style="{StaticResource BotonCerrar}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Click="Cancelar_Click"/>
+        </Grid>
+
+        <!-- Los guardados: se toca uno para cambiarlo -->
+        <DockPanel DockPanel.Dock="Top" Margin="24,0,24,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button x:Name="BotonAntes" Style="{StaticResource BotonIcono}" Content="&#xE76B;" ToolTip="{DynamicResource s.anuncio.antes}" Click="Mover_Click" Tag="-1"/>
+                <Button x:Name="BotonDespues" Style="{StaticResource BotonIcono}" Content="&#xE76C;" ToolTip="{DynamicResource s.anuncio.despues}" Click="Mover_Click" Tag="1"/>
+                <Button x:Name="BotonDuplicar" Style="{StaticResource BotonIcono}" Content="&#xE8C8;" ToolTip="{DynamicResource s.anuncio.duplicar}" Click="Duplicar_Click"/>
+                <Button x:Name="BotonBorrar" Style="{StaticResource BotonIcono}" Content="&#xE74D;" ToolTip="{DynamicResource s.anuncio.borrar}" Click="Borrar_Click"/>
+            </StackPanel>
+            <WrapPanel x:Name="Lista"/>
+        </DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.cancelar}" Click="Cancelar_Click" MinWidth="100" IsCancel="True"/>
+                    <Button x:Name="BotonGuardar" Style="{StaticResource BotonPrimario}" Content="{DynamicResource s.guardar}" Click="Guardar_Click" MinWidth="120" Margin="10,0,0,0" IsDefault="True"/>
+                </StackPanel>
+                <Button x:Name="BotonProbar" DockPanel.Dock="Left" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.anuncio.probar}" ToolTip="{DynamicResource s.anuncio.probar.ayuda}" Click="Probar_Click" MinWidth="150"/>
+                <TextBlock x:Name="Aviso" Foreground="{StaticResource B.Aviso}" VerticalAlignment="Center" Margin="14,0" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="24,0,24,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="512"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <Border Width="512" Height="290" BorderBrush="{StaticResource B.Borde}" BorderThickness="1" Background="{StaticResource B.Escenario}">
+                    <Grid x:Name="Vista" ClipToBounds="True"/>
+                </Border>
+                <Grid Margin="0,10,0,0">
+                    <StackPanel x:Name="Estilos" Orientation="Horizontal">
+                        <RadioButton x:Name="EstiloFranja" Style="{StaticResource Pastilla}" GroupName="estilo" Content="{DynamicResource s.anuncio.franja}" Checked="Cambio" Tag="franja"/>
+                        <RadioButton x:Name="EstiloTarjeta" Style="{StaticResource Pastilla}" GroupName="estilo" Content="{DynamicResource s.anuncio.tarjeta}" Checked="Cambio" Tag="tarjeta"/>
+                        <RadioButton x:Name="EstiloLogo" Style="{StaticResource Pastilla}" GroupName="estilo" Content="{DynamicResource s.anuncio.logo}" Checked="Cambio" Tag="logo"/>
+                        <RadioButton x:Name="EstiloQr" Style="{StaticResource Pastilla}" GroupName="estilo" Content="{DynamicResource s.anuncio.qr}" Checked="Cambio" Tag="qr"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <RadioButton x:Name="VerH" Style="{StaticResource Pastilla}" GroupName="ver" Content="&#x25AD;" ToolTip="{DynamicResource s.formato.horizontal}" IsChecked="True" Checked="Cambio"/>
+                        <RadioButton x:Name="VerV" Style="{StaticResource Pastilla}" GroupName="ver" Content="&#x25AF;" ToolTip="{DynamicResource s.formato.vertical}" Checked="Cambio"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock x:Name="AyudaEstilo" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="2,8,0,0" MinHeight="34"/>
+                <!-- Este anuncio -->
+                <CheckBox x:Name="Sonido" Style="{StaticResource Interruptor}" Margin="2,8,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource s.anuncio.sonido}" FontWeight="Medium"/>
+                        <TextBlock Text="{DynamicResource s.anuncio.sonido.ayuda}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </CheckBox>
+                <CheckBox x:Name="EnTurno" Style="{StaticResource Interruptor}" Margin="2,12,0,0" Click="EnTurno_Click">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource s.anuncio.turno}" FontWeight="Medium"/>
+                        <TextBlock Text="{DynamicResource s.anuncio.turno.ayuda}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </CheckBox>
+                <!-- Todos -->
+                <Border Style="{StaticResource Tarjeta}" Padding="18,12" Margin="0,14,0,0">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource s.anuncio.cada}" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource B.Texto2}"/>
+                            <TextBox x:Name="Minutos" Width="52" Margin="8,0" MaxLength="3" TextAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource s.anuncio.minutos}" VerticalAlignment="Center" Foreground="{StaticResource B.Texto2}"/>
+                        </StackPanel>
+                        <CheckBox x:Name="Solo" Style="{StaticResource Interruptor}" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource s.anuncio.solo}" FontWeight="Medium" TextWrapping="Wrap"/>
+                        </CheckBox>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Margin="24,0,0,0">
+                <StackPanel x:Name="PanelNombre">
+                    <TextBlock Text="{DynamicResource s.anuncio.nombre}" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
+                    <TextBox x:Name="Nombre" MaxLength="40" TextChanged="Texto_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="PanelTituloQr">
+                    <TextBlock Text="{DynamicResource s.anuncio.tituloqr}" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
+                    <TextBox x:Name="TituloQr" MaxLength="40" TextChanged="Texto_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="PanelTexto">
+                    <TextBlock Text="{DynamicResource s.anuncio.texto}" Style="{StaticResource Rotulo}"/>
+                    <TextBox x:Name="Texto" MaxLength="80" TextChanged="Texto_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="PanelEnlace">
+                    <TextBlock Text="{DynamicResource s.anuncio.enlace}" Style="{StaticResource Rotulo}"/>
+                    <TextBox x:Name="Enlace" MaxLength="200" TextChanged="Texto_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="PanelLogo">
+                    <TextBlock Text="{DynamicResource s.anuncio.imagen}" Style="{StaticResource Rotulo}"/>
+                    <DockPanel>
+                        <Border Width="44" Height="44" CornerRadius="8" Background="{StaticResource B.Tarjeta}">
+                            <Image x:Name="VistaLogo" Margin="4" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.anuncio.imagen.escoger}" Click="Logo_Click" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        <Button x:Name="LogoDeSP" Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.anuncio.imagen.sp}" Click="LogoDeSP_Click" Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                    </DockPanel>
+                </StackPanel>
+                <TextBlock Text="{DynamicResource s.anuncio.color}" Style="{StaticResource Rotulo}"/>
+                <WrapPanel x:Name="ColoresAcento"/>
+                <TextBlock Text="{DynamicResource s.anuncio.fondo}" Style="{StaticResource Rotulo}" Margin="0,8,0,6"/>
+                <WrapPanel x:Name="ColoresFondo"/>
+                <TextBlock Text="{DynamicResource s.anuncio.sitio}" Style="{StaticResource Rotulo}" Margin="0,8,0,6"/>
+                <WrapPanel x:Name="Sitios">
+                    <RadioButton Style="{StaticResource Pastilla}" GroupName="sitio" Checked="Cambio" x:Name="SitioAbajo" Tag="abajo-izq"/>
+                    <RadioButton Style="{StaticResource Pastilla}" GroupName="sitio" Checked="Cambio" x:Name="SitioAbajoDer" Tag="abajo-der" Content="{DynamicResource s.anuncio.sitio.ad}"/>
+                    <RadioButton Style="{StaticResource Pastilla}" GroupName="sitio" Checked="Cambio" x:Name="SitioArriba" Tag="arriba-izq"/>
+                    <RadioButton Style="{StaticResource Pastilla}" GroupName="sitio" Checked="Cambio" x:Name="SitioArribaDer" Tag="arriba-der" Content="{DynamicResource s.anuncio.sitio.rd}"/>
+                </WrapPanel>
+                <DockPanel Margin="0,14,0,0">
+                    <TextBlock Text="{DynamicResource s.anuncio.dura}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}"/>
+                    <TextBlock x:Name="SegundosTexto" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                </DockPanel>
+                <Slider x:Name="Segundos" Style="{StaticResource Deslizador}" Minimum="5" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,6,0,0" ValueChanged="Segundos_Changed"/>
+            </StackPanel>
+        </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

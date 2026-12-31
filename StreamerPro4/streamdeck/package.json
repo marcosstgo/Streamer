@@ -1,0 +1,34 @@
+{
+  "name": "streamer-pro-streamdeck",
+  "private": true,
+  "description": "Plugin de Streamer Pro 4 para Stream Deck (control local por WebSocket; ver ../docs/stream-deck.md)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c && tsc -p tsconfig.cliente.json",
+    "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart live.corillo.streamerpro\"",
+    "iconos": "node tools/iconos.mjs",
+    "validar": "streamdeck validate live.corillo.streamerpro.sdPlugin",
+    "empaquetar": "streamdeck pack live.corillo.streamerpro.sdPlugin --output dist --force --no-update-check",
+    "prueba": "node tools/prueba-control.mjs",
+    "verificar": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.8",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.10.7",
+    "@resvg/resvg-js": "^2.6.2",
+    "@rollup/plugin-commonjs": "^29.0.2",
+    "@rollup/plugin-node-resolve": "^15.2.2",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^12.1.0",
+    "@tsconfig/node24": "^24.0.6",
+    "@types/node": "~24.1.0",
+    "@types/ws": "^8.5.12",
+    "rollup": "^4.0.2",
+    "tslib": "^2.6.2",
+    "typescript": "^5.2.2"
+  }
+}

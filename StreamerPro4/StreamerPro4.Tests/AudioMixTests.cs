@@ -40,7 +40,7 @@ public class AudioMixTests
     [Fact]
     public void First_run_collection_uses_factory_levels_and_ducking_off()
     {
-        var c = SceneCollection.CreateDefault("m1");
+        var c = SceneCollection.CreateDefault();
         var desk = c.Audio.Single(a => a.Kind == SourceKind.AudioOutput);
         var mic = c.Audio.Single(a => a.Kind == SourceKind.AudioInput);
         Assert.Equal(AudioDefaults.Minus12Db, desk.Volume, 6);
@@ -85,7 +85,7 @@ public class AudioMixTests
     {
         using var dir = new TempDir();
         var store = new ConfigStore(dir.Path);
-        var c = SceneCollection.CreateDefault("m1");
+        var c = SceneCollection.CreateDefault();
         var mic = c.Audio.Single(a => a.Kind == SourceKind.AudioInput);
         mic.NoiseSuppression = true;
         c.Ducking = new DuckingConfig { Enabled = true, TriggerId = mic.Id, ReductionDb = 9, ReleaseMs = 800 };
@@ -195,7 +195,7 @@ public class AudioMixTests
     {
         using var dir = new TempDir();
         var store = new ConfigStore(dir.Path);
-        var c = SceneCollection.CreateDefault("m1");
+        var c = SceneCollection.CreateDefault();
         c.Audio[0].Duck = false;
         c.Scenes[0].Sources.Add(new SourceConfig { Kind = SourceKind.Media, Name = "Clip", Duck = false });
         c.Ducking.VoiceDb = -27;
@@ -272,5 +272,40 @@ public class AudioMixTests
         // Un golpe suelto (3 lecturas de 200) no es una voz.
         var one = Enumerable.Repeat(-100.0, 197).Concat(new[] { -20.0, -20.0, -20.0 }).ToList();
         Assert.Null(DuckingConfig.Calibrate(one));
+    }
+
+    static SourceConfig Aud(string name, SourceKind kind = SourceKind.AudioInput, bool muted = false) => new() { Kind = kind, Name = name, Muted = muted };
+
+    [Theory]
+    [InlineData("SteelSeries Sonar - Stream", true)]
+    [InlineData("Wave Link Stream (Elgato Wave:3)", true)]
+    [InlineData("SteelSeries Sonar - Microphone", false)]
+    [InlineData("Wave Link MicrophoneFX", false)]
+    [InlineData("Speakers (Streamer X Main)", false)] // «Stream» solo no basta
+    public void La_mezcla_completa_se_conoce_por_el_nombre(string device, bool mix)
+    {
+        var c = Aud("Audio", SourceKind.AudioOutput);
+        c.Settings["label"] = device;
+        Assert.Equal(mix, AudioDefaults.IsFullMix(c));
+    }
+
+    [Fact]
+    public void La_marca_y_Stream_tienen_que_ir_en_el_mismo_nombre()
+    {
+        var c = Aud("Micrófono Sonar");
+        c.Settings["label"] = "Mic (Streamer X Main)";
+        Assert.False(AudioDefaults.IsFullMix(c));
+    }
+
+    [Fact]
+    public void Voz_doble_con_la_mezcla_y_un_microfono_aparte()
+    {
+        var mic = Aud("Micrófono"); var mix = Aud("SteelSeries Sonar - Stream", SourceKind.AudioOutput); var pc = Aud("Escritorio", SourceKind.AudioOutput);
+        Assert.Equal((mix, mic), AudioDefaults.VoiceTwice(new[] { pc, mic, mix }, mix));
+        Assert.Equal((mix, mic), AudioDefaults.VoiceTwice(new[] { pc, mix, mic }, mic)); // al revés también
+        Assert.Null(AudioDefaults.VoiceTwice(new[] { pc, mix }, mix));
+        Assert.Null(AudioDefaults.VoiceTwice(new[] { mix, mic, pc }, pc));
+        mic.Muted = true;
+        Assert.Null(AudioDefaults.VoiceTwice(new[] { mic, mix }, mix));
     }
 }

@@ -1,0 +1,88 @@
+<Window x:Class="StreamerPro4.Windows.BackgroundWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource s.fondo.titulo}" Width="980" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource B.Panel}" Foreground="{StaticResource B.Texto}"
+        FontFamily="{StaticResource FuenteUI}" FontSize="13" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="64" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Rotulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+            <Setter Property="Margin" Value="0,14,0,6"/>
+        </Style>
+        <!-- Una muestra que se mueve: es a la vez el botón para escogerla -->
+        <Style x:Key="Muestra" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="GroupName" Value="fondo"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Marco" CornerRadius="13" BorderThickness="2" BorderBrush="{StaticResource B.Borde}" Padding="3">
+                            <Grid Width="288" Height="162">
+                                <Border CornerRadius="9" Background="{TemplateBinding Background}"/>
+                                <Border CornerRadius="0,0,9,9" VerticalAlignment="Bottom" Height="54">
+                                    <Border.Background>
+                                        <LinearGradientBrush EndPoint="0,1"><GradientStop Color="#00000000"/><GradientStop Color="#B0000000" Offset="1"/></LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <TextBlock Text="{TemplateBinding Content}" FontSize="13.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Bottom" Margin="12,0,0,9"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Marco" Property="BorderBrush" Value="#33405A"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Marco" Property="BorderBrush" Value="{StaticResource B.Texto2}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Marco" Property="BorderBrush" Value="{StaticResource B.Acento}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="76" Margin="24,0,10,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource B.AcentoSuave}">
+                    <TextBlock Text="&#xE790;" Style="{StaticResource T.Icono}" FontSize="18" Foreground="{StaticResource B.AcentoClaro}"/>
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource s.fondo.titulo}" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource s.fondo.sub}" Style="{StaticResource T.Tenue}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource B.Fondo}" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="0,1,0,0" Padding="24,14">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource BotonSecundario}" Content="{DynamicResource s.cancelar}" Click="Cancelar_Click" MinWidth="100" IsCancel="True"/>
+                <Button x:Name="BotonAceptar" Style="{StaticResource BotonPrimario}" Click="Aceptar_Click" MinWidth="150" Margin="10,0,0,0" IsDefault="True"/>
+            </StackPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid Margin="24,0,24,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="624"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <WrapPanel x:Name="Fondos"/>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                    <TextBlock Text="{DynamicResource s.fondo.colores}" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
+                    <WrapPanel x:Name="Paletas"/>
+                    <TextBlock Text="{DynamicResource s.fondo.propios}" Style="{StaticResource Rotulo}" Margin="0,8,0,4"/>
+                    <StackPanel x:Name="Propios"/>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="{DynamicResource s.fondo.vel}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource B.Texto2}"/>
+                        <TextBlock x:Name="VelocidadTexto" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <Slider x:Name="Velocidad" Style="{StaticResource Deslizador}" Minimum="0" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,6,0,0" ValueChanged="Velocidad_Changed"/>
+                    <TextBlock Text="{DynamicResource s.fondo.nota}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,16,0,8"/>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

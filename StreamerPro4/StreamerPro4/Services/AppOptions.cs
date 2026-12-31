@@ -26,16 +26,60 @@ public sealed class AppOptions
     public bool AutoTest { get; private set; }
     /// <summary>--autotest-reopen: abre con los datos que dejó --autotest (sin borrarlos) y revisa que la posición y el estilo se guardaron.</summary>
     public bool AutoTestReopen { get; private set; }
+    /// <summary>--red (con --autotest): en vez del autotest de siempre, la prueba de red (conexión y bitrate dinámico; ver AutoTestRed).</summary>
+    public bool Red { get; private set; }
+    /// <summary>--control (con --autotest): la prueba del control local de Stream Deck (ver AutoTestControl).</summary>
+    public bool Control { get; private set; }
+    /// <summary>--capas (con --autotest --solo-vertical): carpeta con imágenes y animaciones con transparencia; todas se tienen que ver.</summary>
+    public string? OverlayDir { get; private set; }
+    /// <summary>--juego-real juego.exe (con --autotest --solo-vertical): solo captura ese juego abierto durante --seconds y anota qué pasó.</summary>
+    public string? RealGame { get; private set; }
+    /// <summary>--solo-vertical (con --autotest): el lienzo vertical, el cuadro a mano y el mapa del juego, sin transmitir ni pedir clave.</summary>
+    public bool VerticalOnly { get; private set; }
+    /// <summary>Solo pruebas: nada más los switches de los destinos.</summary>
+    public bool DestinationsOnly { get; set; }
+    /// <summary>Solo pruebas: nada más en qué formato sale cada fuente y el orden.</summary>
+    public bool SourcesOnly { get; set; }
+    /// <summary>Solo pruebas: nada más REPLAY.</summary>
+    public bool ReplayOnly { get; set; }
+    /// <summary>--solo-repetir: poner y quitar cámaras muchas veces mientras cambia la música.</summary>
+    public bool RepeatOnly { get; set; }
+    /// <summary>--solo-bordes: solo los bordes animados de la cámara.</summary>
+    public bool BordersOnly { get; set; }
+    /// <summary>--solo-fondos: solo los fondos animados.</summary>
+    public bool BackgroundsOnly { get; set; }
+    /// <summary>--solo-primera (con --autotest): abrir sin nada guardado, como quien la usa por primera vez.</summary>
+    public bool FirstRunOnly { get; set; }
+    /// <summary>--solo-chat: solo el chat en pantalla y la portada.</summary>
+    public bool ChatOnly { get; set; }
+    /// <summary>--solo-titulos: solo los títulos animados.</summary>
+    public bool TitlesOnly { get; set; }
+    /// <summary>--a-un-lado (con --autotest): la ventana queda fuera de la pantalla y no toma el foco. Para medir fluidez en una PC en uso.</summary>
+    public bool Aside { get; set; }
+    public bool AdOnly { get; set; }
+    /// <summary>--solo-camara: solo la cámara compartida entre escenas.</summary>
+    public bool SharedCameraOnly { get; set; }
+    /// <summary>--solo-recorte: recortar por los lados, «Cuadrado» y que el menú no tape la cámara.</summary>
+    public bool CropOnly { get; set; }
+    /// <summary>--windows-vc (solo con --autotest): otra carpeta en lugar de System32, para probar un Visual C++ dañado o ausente.</summary>
+    public string? WindowsRuntimeDir { get; private set; }
+    /// <summary>--solo-escenas: solo ordenar las escenas arrastrando (y el clic que las escoge).</summary>
+    public bool ScenesOnly { get; set; }
     /// <summary>Cualquiera de las dos pruebas con la interfaz del estudio (sin preguntar nada, sin buscar actualizaciones).</summary>
     public bool StudioAutoTest => AutoTest || AutoTestReopen;
-    public string Server { get; private set; } = "rtmp://media.corillo.live/pruebas";
+    /// <summary>Canal de pruebas de Corillo por RTMPS (como sale la app de fábrica); «rtmp://media.corillo.live/pruebas» también sirve.</summary>
+    public string Server { get; private set; } = "rtmps://media.corillo.live:1936/pruebas";
     public string StreamName { get; private set; } = "sp4-prueba";
     public int Seconds { get; private set; } = 45;
     public string? VideoPath { get; private set; }
     /// <summary>Solo para pruebas: carpeta con canciones para una fuente «Música».</summary>
     public string? MusicDir { get; private set; }
+    /// <summary>--video-list CARPETA: tres videos cortos para probar la lista de videos.</summary>
+    public string? VideoListDir { get; private set; }
     /// <summary>--camera-video: video que hace de cámara en el autotest (si falta, se usa --video).</summary>
     public string? CameraVideoPath { get; private set; }
+    /// <summary>--color-video: video de prueba grabado «en S-Log3» (barras y grises) para probar los LUT en el lienzo real.</summary>
+    public string? ColorVideoPath { get; private set; }
     /// <summary>Solo para pruebas: carpeta con juego.wav, voz.wav y ruido.wav (bajar al hablar y filtro de ruido).</summary>
     public string? AudioTestDir { get; private set; }
     /// <summary>Solo para pruebas: preset de x264 (p. ej. superfast en el runner sin GPU).</summary>
@@ -43,6 +87,8 @@ public sealed class AppOptions
     public string OutDir { get; private set; } = Path.Combine(Environment.CurrentDirectory, "autotest");
 
     public string? UpdateFeed { get; private set; }
+    /// <summary>--report-url URL: adónde mandar los informes en vez de ajustes.json (pruebas: un receptor en la misma PC).</summary>
+    public string? ReportUrl { get; private set; }
     public bool AutoTestUpdate { get; private set; }
     public bool AutoTestUpdateDone { get; private set; }
     public bool ApplyUpdate { get; private set; }
@@ -71,16 +117,39 @@ public sealed class AppOptions
                 case "--obs": o.ObsRoot = Next(ref i); break;
                 case "--autotest": o.AutoTest = true; break;
                 case "--autotest-reopen": o.AutoTestReopen = true; break;
+                case "--red": o.Red = true; break;
+                case "--control": o.Control = true; break;
+                case "--capas": o.OverlayDir = Next(ref i); break;
+                case "--juego-real": o.RealGame = Next(ref i); break;
+                case "--solo-vertical": o.VerticalOnly = true; break;
+                case "--solo-destinos": o.VerticalOnly = o.DestinationsOnly = true; break;
+                case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
+                case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
+                case "--solo-chat": o.VerticalOnly = o.ChatOnly = true; break;
+                case "--solo-titulos": o.VerticalOnly = o.TitlesOnly = true; break;
+                case "--solo-primera": o.FirstRunOnly = true; break;
+                case "--solo-fondos": o.VerticalOnly = o.BackgroundsOnly = true; break;
+                case "--a-un-lado": o.Aside = true; break;
+                case "--solo-bordes": o.VerticalOnly = o.BordersOnly = true; break;
+                case "--windows-vc": o.WindowsRuntimeDir = Next(ref i); break;
+                case "--solo-escenas": o.VerticalOnly = o.ScenesOnly = true; break;
+                case "--solo-recorte": o.VerticalOnly = o.CropOnly = true; break;
+                case "--solo-camara": o.VerticalOnly = o.SharedCameraOnly = true; break;
+                case "--solo-repetir": o.VerticalOnly = o.RepeatOnly = true; break;
+                case "--solo-replay": o.VerticalOnly = o.ReplayOnly = true; break;
                 case "--server": o.Server = Next(ref i) ?? o.Server; break;
                 case "--name": o.StreamName = Next(ref i) ?? o.StreamName; break;
                 case "--seconds": if (int.TryParse(Next(ref i), out int s)) o.Seconds = Math.Clamp(s, 10, 600); break;
                 case "--video": o.VideoPath = Next(ref i); break;
                 case "--music": o.MusicDir = Next(ref i); break;
+                case "--video-list": o.VideoListDir = Next(ref i); break;
                 case "--camera-video": o.CameraVideoPath = Next(ref i); break;
+                case "--color-video": o.ColorVideoPath = Next(ref i); break;
                 case "--audio": o.AudioTestDir = Next(ref i); break;
                 case "--x264-preset": o.X264Preset = Next(ref i); break;
                 case "--out": o.OutDir = Next(ref i) ?? o.OutDir; break;
                 case "--update-feed": o.UpdateFeed = Next(ref i); break;
+                case "--report-url": o.ReportUrl = Next(ref i); break;
                 case "--autotest-update": o.AutoTestUpdate = true; break;
                 case "--autotest-update-done": o.AutoTestUpdateDone = true; break;
                 case "--apply-update": o.ApplyUpdate = true; break;

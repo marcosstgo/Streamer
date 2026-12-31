@@ -26,7 +26,7 @@ public class SettingsTests
     public void Defaults_are_Marcos_decisions()
     {
         var s = new AppSettings();
-        Assert.Equal("rtmp://media.corillo.live/live", s.ServerUrl);
+        Assert.Equal("rtmps://media.corillo.live:1936/live", s.ServerUrl);
         Assert.Equal(1920, s.Width);
         Assert.Equal(1080, s.Height);
         Assert.Equal(30, s.Fps);
@@ -68,7 +68,79 @@ public class SettingsTests
         File.WriteAllText(store.SettingsPath, "{ esto no es json");
         var s = store.LoadSettings();
         Assert.Equal(1920, s.Width);
-        Assert.True(File.Exists(store.SettingsPath + ".danado"));
+        Assert.Single(Directory.GetFiles(dir.Path, "ajustes.json.danado-*"));
+        Assert.Single(store.Damaged);
+    }
+
+    /// <summary>27-dic-2026: la beta 10 abrió escenas de una versión más nueva (con «Crop») y las cambió todas por las de fábrica.</summary>
+    [Fact]
+    public void Scenes_from_a_newer_version_lose_only_the_unknown_source()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        string original = """
+            {"Scenes":[{"Name":"Juego","Sources":[
+              {"Kind":"Camera","Name":"Cámara","Volume":0.5},
+              {"Kind":"Holograma","Name":"Algo nuevo"},
+              {"Kind":"Game","Name":"Juego","Volume":"mucho"}]},
+             {"Name":"Pausa","Sources":[{"Kind":"Image","Name":"Fondo"}]}],
+             "CurrentScene":"Pausa","Audio":[{"Kind":"Telepatía","Name":"Otro"},{"Kind":"AudioInput","Name":"Micrófono"}]}
+            """;
+        File.WriteAllText(store.ScenesPath, original);
+        var c = store.LoadScenes()!;
+        Assert.Equal(new[] { "Cámara", "Juego" }, c.Scenes[0].Sources.Select(s => s.Name));
+        Assert.Equal(0.5, c.Scenes[0].Sources[0].Volume);
+        Assert.Equal(1.0, c.Scenes[0].Sources[1].Volume); // el valor malo queda en lo de fábrica; la fuente sigue
+        Assert.Equal(SourceKind.Image, c.Scenes[1].Sources.Single().Kind);
+        Assert.Equal("Pausa", c.CurrentScene);
+        Assert.Equal("Micrófono", c.Audio.Single().Name);
+        Assert.Contains("Algo nuevo (Holograma)", store.Skipped);
+        Assert.Contains("Otro (Telepatía)", store.Skipped);
+        Assert.Equal(3, store.Skipped.Count);
+        Assert.Empty(store.Damaged);
+        Assert.Equal(original, File.ReadAllText(Directory.GetFiles(dir.Path, "escenas.json.danado-*").Single()));
+    }
+
+    [Fact]
+    public void Settings_from_a_newer_version_keep_the_rest_even_with_odd_dictionary_keys()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        File.WriteAllText(store.SettingsPath, """{"Width":1280,"Height":720,"Fps":{"nuevo":1},"ProtectedKeys":{"mi.sitio":5,"twitch":"abc"}}""");
+        var s = store.LoadSettings();
+        Assert.Equal(1280, s.Width);
+        Assert.Equal("abc", s.ProtectedKeys["twitch"]);
+        Assert.Equal(2, store.Skipped.Count);
+        Assert.Empty(store.Damaged);
+    }
+
+    [Fact]
+    public void Set_aside_copies_never_overwrite_each_other_nor_repeat()
+    {
+        using var dir = new TempDir();
+        foreach (var text in new[] { "{ malo 1", "{ malo 1", "{ malo 2" })
+        {
+            var store = new ConfigStore(dir.Path);
+            File.WriteAllText(store.ScenesPath, text);
+            Assert.Null(store.LoadScenes());
+        }
+        Assert.Equal(new[] { "{ malo 1", "{ malo 2" }, Directory.GetFiles(dir.Path, "escenas.json.danado-*").Select(File.ReadAllText).Order());
+    }
+
+    [Fact]
+    public void Test_copy_starts_with_a_copy_and_never_overwrites_its_own()
+    {
+        using var real = new TempDir();
+        using var test = new TempDir();
+        File.WriteAllText(Path.Combine(real.Path, ConfigStore.ScenesFile), "escenas 1");
+        ConfigStore.Seed(real.Path, test.Path);
+        Assert.Equal("escenas 1", File.ReadAllText(Path.Combine(test.Path, ConfigStore.ScenesFile)));
+        File.WriteAllText(Path.Combine(real.Path, ConfigStore.ScenesFile), "escenas 2");
+        File.WriteAllText(Path.Combine(real.Path, ConfigStore.SettingsFile), "ajustes"); // el que falta sí se trae
+        ConfigStore.Seed(real.Path, test.Path);
+        Assert.Equal("escenas 1", File.ReadAllText(Path.Combine(test.Path, ConfigStore.ScenesFile)));
+        Assert.Equal("ajustes", File.ReadAllText(Path.Combine(test.Path, ConfigStore.SettingsFile)));
+        Assert.Equal("escenas 2", File.ReadAllText(Path.Combine(real.Path, ConfigStore.ScenesFile)));
     }
 
     [Fact]
@@ -98,15 +170,17 @@ public class SettingsTests
 public class SceneTests
 {
     [Fact]
-    public void Default_collection_has_principal_with_screen_desktop_audio_and_mic()
+    public void Default_collection_has_principal_with_logo_background_desktop_audio_and_mic()
     {
-        var c = SceneCollection.CreateDefault(@"\\?\DISPLAY#MSI#1", "MSI · 3440×1440");
+        var c = SceneCollection.CreateDefault("Animated background");
         var scene = Assert.Single(c.Scenes);
         Assert.Equal("Principal", scene.Name);
         Assert.Equal("Principal", c.CurrentScene);
-        var screen = Assert.Single(scene.Sources);
-        Assert.Equal(SourceKind.Monitor, screen.Kind);
-        Assert.Equal(@"\\?\DISPLAY#MSI#1", screen.Settings["monitor_id"]);
+        var background = Assert.Single(scene.Sources);
+        Assert.Equal("Animated background", background.Name);
+        Assert.True(AnimatedBackgrounds.Is(background));
+        Assert.Equal(AnimatedBackgrounds.Signal, AnimatedBackgrounds.KindOf(background)); // el del logo
+        Assert.Equal((4, 0xFF5A1F, 0x2458FF, 0xFFFFFF, 1.0), AnimatedBackgrounds.LookOf(background));
         Assert.Collection(c.Audio,
             a => Assert.Equal(SourceKind.AudioOutput, a.Kind),
             a => Assert.Equal(SourceKind.AudioInput, a.Kind));
@@ -118,13 +192,13 @@ public class SceneTests
         using var dir = new TempDir();
         var store = new ConfigStore(dir.Path);
         Assert.Null(store.LoadScenes());
-        var c = SceneCollection.CreateDefault("mon-1");
+        var c = SceneCollection.CreateDefault();
         c.Scenes[0].Sources.Insert(0, new SourceConfig { Kind = SourceKind.Game, Name = "Juego", Settings = { ["window"] = "BF6:Clase:bf6.exe" } });
         c.Audio[1].Muted = true;
         c.Audio[1].Volume = 0.5;
         store.SaveScenes(c);
         var back = store.LoadScenes()!;
-        Assert.Equal(new[] { "Juego", "Pantalla" }, back.Scenes[0].Sources.Select(s => s.Name));
+        Assert.Equal(new[] { "Juego", "Fondo animado" }, back.Scenes[0].Sources.Select(s => s.Name));
         Assert.Equal(SourceKind.Game, back.Scenes[0].Sources[0].Kind);
         Assert.True(back.Audio[1].Muted);
         Assert.Equal(0.5, back.Audio[1].Volume);
@@ -142,7 +216,7 @@ public class SceneTests
     [Fact]
     public void Next_scene_name_skips_taken_names()
     {
-        var c = SceneCollection.CreateDefault(null);
+        var c = SceneCollection.CreateDefault();
         c.Scenes.Add(new SceneConfig { Name = "Escena 2" });
         Assert.Equal("Escena 3", c.NextSceneName());
     }
@@ -230,7 +304,8 @@ public class PlatformTests
         // Ajustes viejos (sin «Platform»): sale igual que antes.
         var s = new AppSettings { ServerUrl = server, Platform = null }.Normalize();
         Assert.Equal(expected, s.Platform);
-        if (server != "") Assert.Equal(StreamTarget.NormalizeServer(server), Platforms.Resolve(s).Server);
+        // El RTMP de siempre de Corillo («live») pasa al RTMPS; lo demás sale igual que antes.
+        if (server != "") Assert.Equal(StreamTarget.UpgradeCorillo(StreamTarget.NormalizeServer(server)), Platforms.Resolve(s).Server);
     }
 
     [Fact]
@@ -240,7 +315,8 @@ public class PlatformTests
         File.WriteAllText(Path.Combine(dir.Path, ConfigStore.SettingsFile), """{ "ServerUrl": "rtmp://media.corillo.live/live", "Channel": "katatonia" }""");
         var s = new ConfigStore(dir.Path).LoadSettings();
         Assert.Equal(Platforms.Corillo, s.Platform);
-        Assert.Equal(("rtmp://media.corillo.live/live", "katatonia"), Platforms.Resolve(s));
+        Assert.Equal(("rtmps://media.corillo.live:1936/live", "katatonia"), Platforms.Resolve(s));
+        Assert.Equal("rtmps://media.corillo.live:1936/live", s.ServerUrl);
         Assert.Equal("katatonia", Platforms.ShortText(s));
     }
 

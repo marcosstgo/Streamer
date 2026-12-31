@@ -1,5 +1,221 @@
 # Changelog
 
+## [v4.0.0-beta.19] - 2026-12-30 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Portada con chat:** en Escenas, toca **+** y escoge «Portada con chat». Escribes tu canal y tus datos, y sale una escena completa para esperar a tu gente: fondo animado, «¡Bienvenidos!», cuenta regresiva, el chat en vivo y una barra con lo que juegas y tus redes. Después le cambias lo que quieras. En vertical se acomoda sola.
+- **Chat en vivo de Twitch y de Corillo en pantalla,** los dos juntos y en la escena que quieras. Solo hace falta el nombre del canal: ni cuenta ni clave. Salen los emojis a color, las caritas de Twitch y la bandera de Puerto Rico.
+- **El chat sale limpio:** los enlaces, los comandos y los bots no salen, y puedes escribir las palabras que no quieres en pantalla. En Twitch, lo que borra un moderador se quita en el momento.
+- **Barra de datos:** una tarjeta a lo ancho con hasta tres cosas, como el juego de hoy, tus redes o dónde te ven.
+
+### Rendimiento
+- Cada mensaje se dibuja una sola vez y la tarjeta de video solo lo mueve. Sin mensajes nuevos, o en una escena que no se ve, el chat no gasta tarjeta de video.
+
+## [v4.0.0-beta.18] - 2026-12-30 (Streamer Pro 4, beta)
+
+### Nuevo
+- **La primera vez que abres Streamer Pro** te recibe con su fondo animado y el logo en el medio, en vez de enseñar tu escritorio. El audio del escritorio y el micrófono siguen listos; tú agregas la pantalla, el juego o la cámara cuando quieras. Si ya tienes tus escenas, no cambia nada.
+
+### Mejorado
+- **Enviar informe** está siempre a la vista: arriba, al lado de Créditos, y en Actividad.
+- Si la app se cerró de golpe, el informe dice qué parte falló, según lo que anotó Windows. Como siempre, no se envía nada sin tu permiso, puedes ver antes lo que lleva y se tachan tus claves y tu usuario.
+
+## [v4.0.0-beta.17] - 2026-12-30 (Streamer Pro 4, beta)
+
+La beta 16 no se publicó aparte: todo lo suyo sale en esta.
+
+### Nuevo
+- **Títulos animados:** escribe tu frase (o usa «Gracias», «Vengo ahora», «Empezamos en varios minutos») y escoge cómo entra: Elegante, Moderno, Letrero de neón, Cine, Alegre, Impacto, Ola de color, Giro, Máquina de escribir, Bloque, Firma, Escáner, Oro, Arcade, Código, Gamer, Tarjeta de vidrio, Cintas o Cuenta regresiva. Hay 22 letras para escoger, con tus colores, animado o quieto. El tamaño y las líneas se ajustan solos para que la frase siempre quepa. Lo dibuja la tarjeta de video.
+- **Cuenta regresiva** para la pantalla de espera: escoges los minutos y empieza a contar cuando entras a la escena.
+- **Fondos animados:** Aurora, Ondas, Partículas, Neón gamer y uno de Streamer Pro (con el logo o con el centro libre), para poner detrás de la cámara o en una escena de espera. Escoges los colores y la velocidad, y los ves moverse antes de ponerlos. Los dibuja la tarjeta de video, sin bajar videos, y si no se ven no gastan nada.
+
+### Mejorado
+- Con la app minimizada los medidores de audio no se dibujan: queda más computadora para el juego. El audio sigue igual.
+
+### Arreglado
+- Con SteelSeries Sonar, después de un silencio, el audio del sistema podía reiniciarse y toda la mezcla quedaba con casi un segundo de espera.
+
+## [v4.0.0-beta.15] - 2026-12-29 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Recortar la cámara por los lados.** Hala un lado hacia adentro y corta la imagen, sin aplastarla. También hay «Cuadrado» y «Quitar recorte», y el menú se aparta para no tapar la cámara.
+- **Las escenas se arrastran** para cambiarles el orden, igual que las fuentes.
+- **Colores «Streamer Pro» en la aurora de la cámara:** anaranjado, azul y blanco.
+- **Pantalla de inicio con el logo:** el estudio aparece completo, todo a la vez, y abre más rápido.
+- Los ajustes de la cámara se encuentran más fácil, y la app avisa antes de cambiar la resolución de la cámara en las demás escenas.
+- El mezclador dice qué micrófono está usando, y avisa si tu voz puede salir dos veces por una mezcla como la de Sonar.
+
+### Arreglado
+- **Cerrar la app mientras todavía estaba abriendo podía tumbarla.** Venía de betas anteriores.
+- Si Visual C++ de Microsoft falta o está dañado en la computadora, la app usa el que ya trae incluido; si aun así no puede abrir, lo explica claro.
+- El aviso de cuadros con retraso sale solo cuando el problema es seguido, no por el total desde que abriste.
+
+## [v4.0.0-beta.14] - 2026-12-28 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Las escenas comparten la cámara y el juego** en vez de abrirlos otra vez en cada una. Al cambiar de escena salen al instante: ya no parpadean,
+  no tardan en cargar ni salen con otro tamaño por un momento. Cada escena conserva su lugar, forma, borde y color.
+  Al salir de su escena siguen listos un minuto (cinco en vivo o grabando).
+- La resolución y los cuadros de una cámara ahora son los mismos en todas las escenas: si los cambias en una, cambian en todas.
+
+### Arreglado
+- **La app ya no se cierra de golpe después de abrir la lista de «Audio del sistema»** o de quitar uno. Pasaba pocas veces y venía
+  de betas anteriores.
+- **El micrófono entra siempre al abrir la app.** A veces se quedaba sin sonido hasta volver a abrirla.
+- Al abrir, la vista previa dice «Preparando tus escenas…» en vez de dejar ver lo que hay detrás de la ventana.
+- Cerrar la app: ya no se puede quedar trabada mientras se apaga el motor.
+- Lista de videos: tocar «siguiente» justo cuando termina un video ya no se salta dos.
+
+## [v4.0.0-beta.13] - 2026-12-27 (Streamer Pro 4, beta)
+
+### Arreglado
+- **Horizontal y vertical a la vez: la conexión cifrada con Corillo ya no choca.** Al abrir las dos en el mismo instante, a veces
+  una fallaba, salía sin cifrar y el aviso le echaba la culpa a tu red. Ahora se conectan una detrás de la otra (la segunda
+  tarda un poco más en salir). Pasaba pocas veces y venía de betas anteriores.
+- Si tocas TERMINAR mientras una salida espera para conectar, ya no arranca ni sale como error.
+
+## [v4.0.0-beta.12] - 2026-12-27 (Streamer Pro 4, beta)
+
+### Nuevo
+- **El plugin de Stream Deck viene incluido**: Ajustes → Stream Deck y botoneras → «Instalar en mi Stream Deck». Lo abre en el
+  programa de Elgato, prende el control y copia el token. Ya no hay que bajarlo aparte (sigue suelto en el release).
+  Si la PC no tiene el programa de Stream Deck, lo dice y no abre nada.
+
+### Arreglado
+- **Abrir una versión distinta ya no borra tus escenas**: si el archivo trae algo que esta versión no conoce, salta solo eso, lo
+  dice y conserva lo demás. Antes, una sola fuente desconocida (el mapa del juego de la beta 11 abierto con la beta 10)
+  cambiaba todas las escenas por las de fábrica. Protege de esta versión en adelante: la beta 11 y las anteriores siguen igual.
+- Las copias de seguridad de un archivo que no se entiende llevan fecha y no se pisan (`escenas.json.danado-AAAAMMDD-HHMMSS`).
+- Las copias de prueba guardan en su propia carpeta (`%APPDATA%\StreamerPro4-prueba`), con una copia de tus ajustes la primera vez.
+- **La app ya no se cierra de golpe al reconectar**: si la conexión cifrada con Corillo fallaba al salir en vivo, o la tarjeta
+  fallaba transmitiendo, leer las estadísticas en ese instante podía cerrar la app. Pasaba pocas veces y venía de betas anteriores.
+- El aviso «va con x264» ya no sale dos veces cuando la conexión cifrada falla y se reintenta.
+- La galería de LUTs ya no despierta la interfaz 66 veces por segundo mientras está abierta.
+
+## [v4.0.0-beta.11] - 2026-12-27 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Anuncio en pantalla**: tu página, tus redes o un auspiciador, con tu texto, enlace, logo y colores, en cuatro estilos: franja,
+  tarjeta, logo o código QR. Entra, dura unos segundos y se va; sale con el botón ANUNCIO, una tecla, el Stream Deck o solo cada
+  tantos minutos mientras transmites, con sonido o sin él. Guarda hasta 10 y se van turnando. Se ve en vivo, en la grabación y en los clips, en los dos formatos.
+- **Borde animado para la cámara** (Estilo → Borde): aurora, una luz que da la vuelta, dos colores girando, fuego, neón, arcoíris,
+  electricidad, combate, visión nocturna o que brille con tu voz, con colores, velocidad e intensidad. Sale igual en vivo, en la grabación y en los clips. De fábrica el borde sigue quieto.
+- **Stream Deck: Replay y destinos**: la tecla «Replay» lo prende sin transmitir ni grabar (antes «Clips sí / no» solo cambiaba el
+  ajuste) y «Destino» prende o apaga Corillo, Twitch o el vertical.
+- **El Replay usa el lienzo que haya en pantalla**: en «Vertical» con el formato «Horizontal» ya no se niega a prender.
+- **El audio dice qué aparato es**: al agregarlo toma su nombre («SteelSeries Sonar - Stream») y en el mezclador sale debajo del
+  nombre en los que ya estaban.
+- **Un switch por destino**: apaga Corillo, Twitch o el vertical sin borrarlo ni volver a poner la clave, desde la tarjeta de
+  Transmisión o en Ajustes. Lo apagado no sale; con todo apagado, la app no sale en vivo y lo dice.
+- **Escoge dónde sale cada fuente**: con «Horizontal + Vertical», al agregarla escoges «Los dos», «Solo horizontal» o «Solo
+  vertical», y en la lista cada una tiene dos iconitos para prenderla o apagarla en cada formato. El sonido no cambia: es
+  uno solo para los dos. Lo grande ya no entra escondido en el vertical: entra chico, abajo.
+- **Arrastra las fuentes** en la lista para cambiar cuál va encima; una raya dice dónde cae. Las flechas siguen.
+- **REPLAY** al lado de GRABAR: tiene siempre listos los últimos segundos de lo que juegas, sin transmitir ni grabar. Una
+  tecla (la escoges tú) guarda el horizontal y el vertical a la vez, de 15 segundos a 5 minutos, y sale «Clip guardado» con
+  «Ver» y «Abrir carpeta». Parar la grabación ya no vacía lo que tenía guardado.
+- **Vertical con tres franjas**: plantilla nueva con la cámara arriba, el juego completo en el medio y espacio abajo para un
+  panel. Es la de fábrica en las escenas nuevas; las que ya tienes no cambian.
+- **El cuadro del vertical se maneja a mano**: arrastrar mueve el cuadro, las orillas lo estiran sin deformar la imagen y la
+  línea entre la cámara y el juego mueve los dos. Botones «Arrastrar mueve», «Verla entera / Llenar el cuadro» y «Pegar a
+  la cámara» (un marco que se mueve con ella).
+- **Mapa del juego en el vertical**: se escoge un pedazo del juego con un marco (rectángulo, cuadrado, vertical o círculo) y
+  se pone aparte donde quieras. Sirve también para la vida, las balas o el marcador. No captura el juego dos veces.
+
+### Arreglado
+- **El vertical sin configurar ya no tranca la transmisión**: con «Horizontal + Vertical», si al vertical le falta el canal o
+  la clave (por ejemplo, configuraste Twitch y el vertical se quedó en Corillo), sale el horizontal y te avisa. Antes de
+  salir, el vertical dice «SIN CONFIGURAR». Se puede arreglar en vivo y darle a «Reintentar».
+- **Animaciones con transparencia**: desde «Imagen» se puede poner un WEBM y se mueve (antes salía congelado), y los WebP
+  animados ya se ven (antes no salía nada).
+- **Juego que no se veía y después sí**: solo un programa a la vez puede capturar un juego. Si lo tiene otro (OBS, por
+  ejemplo), ahora la app lo dice y dice cuál está abierto; al cerrarlo entra solo. Antes quedaba en negro sin explicación.
+- **Al cerrar la app se guarda el último ajuste** (estilo, color, acercar) aunque la cierres enseguida.
+- **Cerrar la app mientras termina la transmisión** ya no la deja trabada.
+- **Terminar el diagnóstico enseguida** ya no traba la app.
+
+## [v4.0.0-beta.10] - 2026-12-24 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Varias plataformas a la vez**: en Ajustes → Más destinos se agregan hasta 2 destinos más (p. ej. Twitch y YouTube además
+  de Corillo). Se codifica una sola vez y se manda a todos: no gasta más tarjeta, solo más subida (se suma). Cada destino
+  enseña su estado y su velocidad; si uno se cae, los demás siguen, y tiene su propio «Reintentar». Solo el horizontal
+  (el vertical sigue con su destino). Con más de un destino se apaga el bitrate dinámico (un destino lento bajaría a
+  todos). Probado en vivo a Corillo y Twitch a la vez.
+
+### Arreglado
+- **Video que no salía en el vertical**: al agregar un video grande con el sitio del juego del vertical ya ocupado, entra
+  escondido en el vertical para no tapar lo que había, pero no se decía y parecía que no abría. Ahora sale un aviso en
+  Actividad con cómo ponerlo (el ojo del vertical).
+- **La fuente ya no se queda pegada al ratón** si Windows le quita el ratón a la vista previa a mitad de arrastre
+  (Alt+Tab, la tecla Windows, una ventana que sale): el arrastre termina donde se ve y se guarda.
+- Un archivo `.cube` que en realidad es binario ya no echa sus bytes al registro: dice que no es un .cube de texto.
+- Ajustes: si un destino extra con clave nueva pasa a ser la plataforma principal, su clave ya no se pierde al guardar
+  (hallazgo de Codex).
+- Prueba automática del filtro de ruido: mide otra vez antes de dar un falso fallo en la máquina de GitHub.
+
+## [v4.0.0-beta.9] - 2026-12-22 (Streamer Pro 4, beta)
+
+### Arreglado
+- **Pantalla negra con el monitor en HDR** (todo negro, hasta una imagen; visto en una AMD RX 7900 GRE con HDR): la app
+  no le ponía a libobs el nivel de blanco SDR y quedaba en 0, y en HDR la vista previa se dibuja multiplicando por él.
+  Ahora pone los mismos valores que OBS Studio (300 y 1000 nits). En monitores SDR no cambia nada. La prueba automática
+  lo comprueba.
+- **Pantalla con HDR sin sobreexponer**: la app lee el «Brillo del contenido SDR» que tiene Windows en la pantalla con
+  HDR y lo usa para pasar la captura a la transmisión. Así el blanco de Windows es el blanco de la transmisión: ni
+  quemado ni oscuro (el problema que se ve al compartir pantalla con HDR en Discord). Se vuelve a leer al cambiar las
+  pantallas o al volver a la app. Sin HDR no cambia nada.
+- Créditos: «Tecnología» muestra la versión del motor de OBS que está corriendo (se actualiza sola al cambiar de OBS) y
+  menciona RTMPS y la conversión de pantallas con HDR.
+- Créditos: los probadores en el Equipo (Marco Antonio, Adrián Yaziel y Loann Javier).
+- Vista previa con dos monitores, uno en HDR y otro no: al pasar la ventana de uno a otro, o al prender o apagar el HDR
+  en Windows, la vista previa vuelve a escoger el color correcto (como OBS Studio). Solo ocurre al cambiar de monitor,
+  no gasta nada mientras se transmite.
+- La vista previa dibuja el lienzo igual que OBS Studio: lo que está vacío en el lienzo se ve negro, como sale al aire,
+  en vez del color de fondo de la ventana.
+- Vertical a Corillo con el puerto 1936 bloqueado: si se toca **Terminar** justo mientras se pasa a RTMP, el vertical ya
+  no se queda transmitiendo solo (hallazgo de Codex en #15).
+- Aviso «Cambiar a Ventana»: también reconoce fuentes Juego cuyo nombre trae `'] ` (hallazgo de DeepSeek).
+
+## [v4.0.0-beta.8] - 2026-12-21 (Streamer Pro 4, beta)
+
+### Cambiado
+- **Corillo por RTMPS**: Streamer Pro 4 transmite a Corillo por `rtmps://media.corillo.live:1936/live` (conexión cifrada)
+  con la misma clave; la clave ya no viaja en claro. Los ajustes guardados con el RTMP de siempre pasan solos al RTMPS.
+  Twitch, YouTube, Kick, Facebook y Personalizado no cambian.
+- Si tu red bloquea el puerto 1936, Streamer Pro lo intenta **una vez** por RTMP normal (1935) y te avisa arriba.
+- Rendimiento: la misma transmisión 1080p60 a 8 Mbps medida contra Corillo gastó 1.0–1.25 % de un núcleo por RTMP y
+  1.1–1.7 % por RTMPS (cliente FFmpeg/OpenSSL; libobs usa mbedTLS); en el servidor, sin diferencia medible.
+
+### Arreglado
+- **Pantalla negra con HDR**: la fuente Pantalla usa WGC cuando la pantalla está en HDR (antes, DXGI podía dejar la
+  vista negra sin avisar). En el ⚙ de la fuente se puede escoger **Método de captura: Automático / DXGI / WGC**; las
+  escenas guardadas quedan en Automático. El registro dice qué método se usó y por qué.
+- **Juegos con anti-trampas** (p. ej. Roblox): si la fuente Juego no engancha en ~10 s, sale un aviso arriba (no roba el
+  foco del juego) con **Cambiar a Ventana**, que pone una fuente Ventana del mismo juego en el mismo lugar y tamaño.
+  Antes la vista quedaba negra en silencio.
+
+## [v4.0.0-beta.7] - 2026-12-21 (Streamer Pro 4, beta)
+
+Beta 7 de **Streamer Pro 4**. Todo lo nuevo es opcional y viene apagado de fábrica.
+
+### Nuevo
+- **Stream Deck**: plugin oficial con 12 acciones (En vivo, Grabar, Clip, Marcador, Pausar grabación, Clips sí / no,
+  Captura, Escena, Micrófono / canal, Volumen, Fuente, LUT). Se prende en Ajustes → Stream Deck y botoneras; solo
+  escucha en tu PC y pide token. El `.streamDeckPlugin` va en el release.
+- **Marcador**: Ctrl+Alt+M (o el botón del Stream Deck) marca el momento chévere mientras transmites o grabas; queda como
+  capítulo dentro del MP4 y en un `.txt` al lado.
+- Teclas globales opcionales para pausar la grabación, prender/apagar clips, silenciar el micrófono y sacar captura.
+- **AMD e Intel**: Ajustes → Video → Codificador («Automático» de fábrica) usa la tarjeta AMD o Intel si la tienes, en
+  vez del procesador. Si la tarjeta falla, sigue con el procesador y avisa.
+- **Enviar informe**: si algo falla, un botón manda un informe (sin claves, usuario, correos ni IP) y te da un código
+  corto para decirlo en el Discord de Corillo. Nada se envía sin que le des a Enviar.
+- **Clips apagados**: pedir un clip con los clips apagados ya no hace nada en silencio: sale un aviso con
+  **Prender clips** (no roba el foco del juego).
+
+### Arreglado
+- 🎧 Escuchar ya no llena el registro con avisos de libobs cada vez que se toca.
+
 ## [v3.1.0] - 2026-12-17
 
 Versión de estabilidad y el nuevo tema Corillo. Cada arreglo lleva su prueba: 221 unitarias, 8 de integración con un

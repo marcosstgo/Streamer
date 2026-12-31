@@ -60,7 +60,33 @@ public sealed class ObsSource : IDisposable
         });
     }
 
+    /// <summary>Envuelve una fuente ya creada (la referencia pasa a este objeto).</summary>
+    internal static ObsSource Wrap(ObsEngine engine, IntPtr handle, string typeId, string name) => new(engine, handle, typeId, name);
+
     public bool IsAlive => Handle != IntPtr.Zero;
+
+    /// <summary>La deja sin imagen (0×0), como una cámara que se apaga. Solo pruebas.</summary>
+    public void ClearImage() => _engine.Invoke(() => { if (Handle != IntPtr.Zero) obs_source_output_video(Handle, IntPtr.Zero); });
+
+    bool _held;
+
+    /// <summary>¿libobs cree que se está viendo en algún sitio?</summary>
+    public bool Showing => Handle != IntPtr.Zero && obs_source_showing(Handle);
+
+    /// <summary>
+    /// Mantenerla prendida aunque no esté en pantalla (obs_source_inc_showing): una cámara no se suelta y un juego no se
+    /// desengancha, así vuelven al instante. Se suelta sola al quitarla.
+    /// </summary>
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (Handle == IntPtr.Zero || _held == value) return;
+            _held = value;
+            _engine.Invoke(() => { if (Handle == IntPtr.Zero) return; if (value) obs_source_inc_showing(Handle); else obs_source_dec_showing(Handle); });
+        }
+    }
 
     public void Update(ObsSettings settings) => _engine.Invoke(() =>
     {
@@ -111,10 +137,20 @@ public sealed class ObsSource : IDisposable
 
     /// <summary>Lee una propiedad de tipo lista (monitor_id, window, device_id...) tal como la da libobs.</summary>
     public IReadOnlyList<PropertyItem> GetListItems(string property) => _engine.Invoke(() =>
+        Handle == IntPtr.Zero ? Array.Empty<PropertyItem>() : ReadList(obs_source_properties(Handle), property));
+
+    /// <summary>
+    /// La lista de un tipo de fuente sin crear ninguna. Obligado para el audio del sistema: libobs apunta esa fuente si usa
+    /// el mismo aparato que «Escuchar por» (monitoring_duplicating_source) y, si se borra antes de la próxima vuelta del
+    /// audio, se queda leyendo memoria liberada: la app se cerraba de golpe minutos después de abrir la lista.
+    /// </summary>
+    internal static IReadOnlyList<PropertyItem> ListItemsOfType(ObsEngine engine, string typeId, string property) =>
+        engine.Invoke(() => ReadList(obs_get_source_properties(typeId), property));
+
+    /// <summary>Lee la lista y suelta las propiedades. En el hilo del motor.</summary>
+    static IReadOnlyList<PropertyItem> ReadList(IntPtr props, string property)
     {
         var items = new List<PropertyItem>();
-        if (Handle == IntPtr.Zero) return (IReadOnlyList<PropertyItem>)items;
-        IntPtr props = obs_source_properties(Handle);
         if (props == IntPtr.Zero) return items;
         try
         {
@@ -126,7 +162,7 @@ public sealed class ObsSource : IDisposable
         }
         finally { obs_properties_destroy(props); }
         return items;
-    });
+    }
 
     /// <summary>
     /// Lee una lista que depende de otro campo: pone <paramref name="trigger"/> = <paramref name="value"/> en unos ajustes
@@ -153,6 +189,84 @@ public sealed class ObsSource : IDisposable
         return items;
     });
 
+    /// <summary>
+    /// Modos de una cámara (dshow_input): se pone el aparato en unos ajustes aparte, se avisa a «video_device_id» (llena
+    /// las resoluciones) y, por cada resolución, a «resolution» (llena «frame_interval» y «video_format» con lo que el
+    /// aparato acepta en esa resolución). Los deshabilitados no cuentan. La fuente no cambia.
+    /// </summary>
+    public IReadOnlyList<DeviceMode> ReadCameraModes(string deviceId) => _engine.Invoke(() =>
+    {
+        var modes = new List<DeviceMode>();
+        if (Handle == IntPtr.Zero) return (IReadOnlyList<DeviceMode>)modes;
+        IntPtr props = obs_source_properties(Handle);
+        if (props == IntPtr.Zero) return modes;
+        IntPtr data = new ObsSettings
+        {
+            ["video_device_id"] = deviceId, ["last_video_device_id"] = deviceId, ["res_type"] = 1,
+            ["frame_interval"] = 0L, ["video_format"] = 0L,
+        }.ToData();
+        try
+        {
+            IntPtr pDev = obs_properties_get(props, "video_device_id"), pRes = obs_properties_get(props, "resolution");
+            IntPtr pFps = obs_properties_get(props, "frame_interval"), pFmt = obs_properties_get(props, "video_format");
+            if (pDev == IntPtr.Zero || pRes == IntPtr.Zero) return modes;
+            obs_property_modified(pDev, data);
+            var resolutions = new List<string>();
+            int n = (int)obs_property_list_item_count(pRes);
+            for (int i = 0; i < n; i++) if (Str(obs_property_list_item_string(pRes, (nuint)i)) is { Length: > 0 } r) resolutions.Add(r);
+            foreach (var res in resolutions.Distinct())
+            {
+                var wh = res.Split('x');
+                if (wh.Length != 2 || !int.TryParse(wh[0], out int w) || !int.TryParse(wh[1], out int h)) continue;
+                obs_data_set_string(data, "resolution", res);
+                obs_data_set_string(data, "last_resolution", res);
+                obs_property_modified(pRes, data);
+                var fps = new List<double>();
+                if (pFps != IntPtr.Zero)
+                    for (int i = 0, c = (int)obs_property_list_item_count(pFps); i < c; i++)
+                    {
+                        long iv = obs_property_list_item_int(pFps, (nuint)i);
+                        if (iv > 0 && !obs_property_list_item_disabled(pFps, (nuint)i)) fps.Add(Math.Round(10_000_000.0 / iv, 2));
+                    }
+                var formats = new List<long>();
+                if (pFmt != IntPtr.Zero)
+                    for (int i = 0, c = (int)obs_property_list_item_count(pFmt); i < c; i++)
+                    {
+                        long f = obs_property_list_item_int(pFmt, (nuint)i);
+                        if (f > 1 && !obs_property_list_item_disabled(pFmt, (nuint)i)) formats.Add(f);
+                    }
+                modes.Add(new DeviceMode(w, h, fps.Distinct().OrderByDescending(x => x).ToList(), formats.Distinct().ToList()));
+            }
+        }
+        finally { obs_data_release(data); obs_properties_destroy(props); }
+        return modes;
+    });
+
+    /// <summary>
+    /// «Escuchar» (monitoreo de OBS): true = se oye en el aparato de «Escuchar por» y sigue saliendo a la transmisión
+    /// igual (lo que antes era OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT); false = nada. Usa obs_source_set/get_monitoring_enabled:
+    /// en libobs 33 las de «monitoring_type» son obsoletas y escriben un aviso en el registro cada vez que se llaman.
+    /// </summary>
+    public bool Monitoring
+    {
+        get => Handle != IntPtr.Zero && obs_source_get_monitoring_enabled(Handle);
+        set
+        {
+            var h = Handle;
+            if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_monitoring_enabled(h, value));
+        }
+    }
+
+    /// <summary>El tipo de monitoreo con los números de antes (0 nada, 2 escuchar y transmitir), para el autotest.</summary>
+    public int MonitoringType => Handle != IntPtr.Zero && obs_source_get_monitoring_enabled(Handle) ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE;
+
+    /// <summary>Retraso del audio en milisegundos (sync_offset; positivo = el audio sale más tarde, para cuadrar con una imagen atrasada).</summary>
+    public int SyncOffsetMs
+    {
+        get => Handle == IntPtr.Zero ? 0 : (int)(obs_source_get_sync_offset(Handle) / 1_000_000);
+        set { var h = Handle; if (h != IntPtr.Zero) _engine.Invoke(() => obs_source_set_sync_offset(h, value * 1_000_000L)); }
+    }
+
     /// <summary>Tamaño propio de la fuente, sin sus filtros (el filtro de estilo agranda la fuente para la sombra).</summary>
     public int BaseWidth => Handle == IntPtr.Zero ? 0 : (int)obs_source_get_base_width(Handle);
     public int BaseHeight => Handle == IntPtr.Zero ? 0 : (int)obs_source_get_base_height(Handle);
@@ -167,9 +281,26 @@ public sealed class ObsSource : IDisposable
     public void Dispose()
     {
         var h = Handle;
+        bool held = _held;
         Handle = IntPtr.Zero;
-        if (h != IntPtr.Zero) _engine.InvokeIfAlive(() => obs_source_release(h));
+        _held = false;
+        if (h != IntPtr.Zero) _engine.InvokeIfAlive(() =>
+        {
+            if (TypeId == SourceTypes.AudioOutput) ForgetInAudioThread(h);
+            if (held) obs_source_dec_showing(h);
+            obs_source_release(h);
+        });
     }
+
+    /// <summary>
+    /// Antes de soltar un «Audio del sistema», el hilo del audio lo olvida (monitoring_duplicating_source). libobs lo hace
+    /// al destruirlo, pero en la próxima vuelta del audio, cuando la fuente ya no existe. Espera esa vuelta (~20 ms).
+    /// </summary>
+    static unsafe void ForgetInAudioThread(IntPtr h) => obs_queue_task(OBS_TASK_AUDIO, &Forget, h, true);
+
+    // Dentro del hilo del audio el cambio es inmediato (obs_queue_task lo corre ahí mismo) y va detrás de los pendientes.
+    [System.Runtime.InteropServices.UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    static void Forget(IntPtr h) => obs_source_audio_output_capture_device_changed(h, IntPtr.Zero);
 
     public override string ToString() => $"{Name} ({TypeId})";
 }
