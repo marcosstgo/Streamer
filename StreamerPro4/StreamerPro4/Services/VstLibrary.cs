@@ -51,7 +51,7 @@ public sealed class VstLibrary
     public Task<(List<VstPlugin> Plugins, int Bad)> ScanAsync(bool again = false, CancellationToken stop = default) => Task.Run(async () =>
     {
         var cache = VstCache.Load(_cacheFile);
-        var files = VstFiles.Find(Folders).Where(f => VstFiles.Binary(f) != null).ToList();
+        var files = VstFiles.Find(Folders).Where(f => { stop.ThrowIfCancellationRequested(); return VstFiles.Binary(f) != null; }).ToList();
         using var turns = new SemaphoreSlim(3);
         var entries = await Task.WhenAll(files.Select(async f =>
         {
@@ -110,6 +110,9 @@ public sealed class VstLibrary
             if (p.ExitCode != 0) throw new InvalidDataException($"msiexec terminó con {p.ExitCode}");
             string bundle = Directory.GetDirectories(dir, "*.vst3", SearchOption.AllDirectories).First();
             string dest = Path.Combine(OwnFolder, Path.GetFileName(bundle));
+            stop.ThrowIfCancellationRequested();
+            var cache = VstCache.Load(_cacheFile); // que el buscador lo mire de nuevo, aunque antes no sirviera
+            if (cache.Files.Remove(dest)) cache.Save(_cacheFile);
             foreach (var f in Directory.GetFiles(bundle, "*", SearchOption.AllDirectories))
             {
                 string to = Path.Combine(dest, Path.GetRelativePath(bundle, f));

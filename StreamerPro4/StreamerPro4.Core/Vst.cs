@@ -120,9 +120,13 @@ public sealed class VstGuard
         try
         {
             if (_open.Count + Suspects.Count == 0) { File.Delete(_file); return; }
-            using var f = new FileStream(_file, FileMode.Create, FileAccess.Write);
-            f.Write(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", _open.Union(Suspects))));
-            f.Flush(true); // que quede escrito aunque el programa se caiga ahora mismo
+            string tmp = _file + ".tmp";
+            using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+            {
+                f.Write(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", _open.Union(Suspects))));
+                f.Flush(true); // que quede escrito aunque el programa se caiga ahora mismo
+            }
+            File.Move(tmp, _file, true); // nunca a medias
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

@@ -28,10 +28,10 @@ public sealed partial class AutoTest
             if (bad is not { Enabled: false, HasProblem: true, Obs: null }) _failures.Add("vst: el que cerró el programa no entró apagado");
             foreach (var vm in all.Where(v => v.Enabled))
             {
-                string state = vm.Effect.State;
+                string state = vm.Effect.State, control = vm.Effect.Control;
                 if (!await Until(() => vm.Info.Status == VstStatus.Ready, 20000)) { _failures.Add($"vst: «{vm.Name}» no volvió: {vm.Status}"); continue; }
                 vm.Obs!.Capture(2000);
-                if (state.Length > 0 && vm.Obs.Saved().State != state) _failures.Add($"vst: «{vm.Name}» volvió con otros ajustes");
+                if ((vm.Name.StartsWith("ZL ") && state.Length == 0) || vm.Obs.Saved() != (state, control)) _failures.Add($"vst: «{vm.Name}» volvió con otros ajustes");
             }
             if (all.Count(v => v.Enabled) < 2) _failures.Add("vst: al volver a abrir se apagaron de más");
             r["cargado"] = true;

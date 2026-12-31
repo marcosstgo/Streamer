@@ -58,6 +58,7 @@ public sealed partial class StudioViewModel
     VstGuard? _vstGuard;
     VstLibrary? _vstLibrary;
     bool _vstSave;
+    int _vstWait;
     VstGuard Guard => _vstGuard ??= new(Path.Combine(Store.Directory, "vst3-en-uso.txt"));
     public VstLibrary Vst => _vstLibrary ??= new(Engine!.ObsRoot, Store.Directory);
 
@@ -186,9 +187,11 @@ public sealed partial class StudioViewModel
             if (vm.Info.Version != was.Version) changing |= KeepSettings(vm);
             if (vm.Info.Status != was.Status || vm.Info.Window != was.Window || vm.Info.Latency != was.Latency) vm.Refresh();
         }
-        // Mientras mueve un control cambia cada segundo: se escribe cuando para.
-        if (changing) _vstSave = true;
-        else if (_vstSave) { _vstSave = false; Save(); }
+        // Mientras mueve un control cambia cada segundo: se escribe cuando para, o a los 10 s si no para.
+        _vstSave |= changing;
+        if (!_vstSave || (changing && ++_vstWait < 10)) return;
+        _vstSave = false; _vstWait = 0;
+        Save();
     }
 
     /// <summary>En qué orden tocan el sonido del canal (para la prueba).</summary>

@@ -69,7 +69,7 @@ public partial class VstWindow : Window
                 return;
             }
             finally { Done(); }
-            await ScanAsync(again: true);
+            await ScanAsync();
             if (_closed.IsCancellationRequested) return;
             plugin = Rows.FirstOrDefault(r => r.Plugin?.Id == offer.PluginId)?.Plugin;
             if (plugin == null) { Estado.Text = L.F("s.vst.noinstalo", offer.Name); return; }
