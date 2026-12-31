@@ -798,6 +798,7 @@
     <sys:String x:Key="s.informe.preguntar.no">No</sys:String>
     <sys:String x:Key="s.informe.saltado">Esta versión no reconoció esto y lo saltó; lo demás quedó igual y se guardó una copia completa: {0}</sys:String>
     <sys:String x:Key="s.informe.danado">Un archivo de ajustes estaba dañado y se usó lo de fábrica (se guardó una copia .danado): {0}</sys:String>
+    <sys:String x:Key="s.informe.recuperado">Las escenas estaban dañadas (¿se apagó la PC de golpe?) y se abrió la versión guardada antes; puede faltar el último cambio: {0}</sys:String>
     <sys:String x:Key="s.informe.modulos">Faltan partes de OBS en la carpeta de la app: {0}. Vuelve a descomprimir Streamer Pro 4.</sys:String>
     <!-- Vertical: el cuadro libre y el recorte del juego -->
     <sys:String x:Key="s.tipo.crop">Recorte</sys:String>

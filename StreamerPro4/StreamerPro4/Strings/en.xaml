@@ -798,6 +798,7 @@
     <sys:String x:Key="s.informe.preguntar.no">No</sys:String>
     <sys:String x:Key="s.informe.saltado">This version did not recognize this and skipped it; everything else was kept and a full copy was saved: {0}</sys:String>
     <sys:String x:Key="s.informe.danado">A settings file was damaged and the defaults were used (a .danado copy was kept): {0}</sys:String>
+    <sys:String x:Key="s.informe.recuperado">The scenes were damaged (did the PC shut down suddenly?) and the previously saved version was opened; the last change may be missing: {0}</sys:String>
     <sys:String x:Key="s.informe.modulos">Parts of OBS are missing from the app folder: {0}. Unzip Streamer Pro 4 again.</sys:String>
     <!-- Vertical: el cuadro libre y el recorte del juego -->
     <sys:String x:Key="s.tipo.crop">Cutout</sys:String>

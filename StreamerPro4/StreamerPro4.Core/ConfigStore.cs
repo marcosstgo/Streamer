@@ -10,6 +10,8 @@ namespace StreamerPro4.Core;
 /// Si algo del archivo no se entiende (lo guardó una versión más nueva, o está mal), salta solo eso y conserva lo demás.
 /// Si el archivo entero no se puede leer, empieza con valores por defecto. En los dos casos queda antes una copia
 /// con fecha del archivo como estaba (.danado-AAAAMMDD-HHMMSS).
+/// Las escenas guardan además la versión anterior (.anterior): si la PC se apaga de golpe, Windows puede dejar el archivo
+/// nuevo en ceros, y entonces se abre la anterior en vez de lo de fábrica.
 /// </summary>
 public sealed class ConfigStore
 {
@@ -58,9 +60,13 @@ public sealed class ConfigStore
 
     public string SettingsPath => Path.Combine(Directory, SettingsFile);
     public string ScenesPath => Path.Combine(Directory, ScenesFile);
+    /// <summary>Las escenas como estaban antes del último guardado.</summary>
+    public string ScenesPreviousPath => ScenesPath + ".anterior";
     public bool HasScenes => File.Exists(ScenesPath);
     /// <summary>Archivos que no se pudieron leer (dañados): se guardó una copia «.danado-fecha» y se usó lo de fábrica.</summary>
     public List<string> Damaged { get; } = new();
+    /// <summary>Archivos dañados que se recuperaron con su versión anterior (también queda la copia «.danado-fecha»).</summary>
+    public List<string> Recovered { get; } = new();
     /// <summary>Lo que esta versión no entendió y saltó (fuentes por su nombre, ajustes por su ruta); lo demás se conservó.</summary>
     public List<string> Skipped { get; } = new();
 
@@ -68,15 +74,16 @@ public sealed class ConfigStore
     public void SaveSettings(AppSettings s) => Write(SettingsPath, s);
 
     /// <summary>Las escenas guardadas, o null si no hay (primera vez).</summary>
-    public SceneCollection? LoadScenes() => Read<SceneCollection>(ScenesPath)?.Normalize();
-    public void SaveScenes(SceneCollection c) => Write(ScenesPath, c);
+    public SceneCollection? LoadScenes() => Read<SceneCollection>(ScenesPath, ScenesPreviousPath)?.Normalize();
+    public void SaveScenes(SceneCollection c) => Write(ScenesPath, c, ScenesPreviousPath);
 
     /// <summary>Tope de cosas que se saltan antes de dar el archivo entero por dañado.</summary>
     const int MaxSkips = 200;
 
-    T? Read<T>(string path) where T : class
+    /// <param name="previous">La versión anterior, si se guarda: se usa solo si este archivo existe y no hay forma de leerlo.</param>
+    T? Read<T>(string path, string? previous = null) where T : class
     {
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(path)) return null; // sin archivo es la primera vez (o se borró a propósito): no se usa la anterior
         string text = File.ReadAllText(path);
         try
         {
@@ -90,9 +97,33 @@ public sealed class ConfigStore
                 lock (Skipped) Skipped.AddRange(r.Skipped);
                 return r.Value;
             }
-            lock (Damaged) Damaged.Add($"{Path.GetFileName(path)} ({ex.GetType().Name}: {ex.Message})");
+            string what = $"{Path.GetFileName(path)} ({ex.GetType().Name}: {ex.Message})";
+            if (previous != null && ReadPrevious<T>(previous) is { } prev)
+            {
+                lock (Recovered) Recovered.Add(what);
+                return prev;
+            }
+            lock (Damaged) Damaged.Add(what);
             return null;
         }
+    }
+
+    /// <summary>La versión anterior, o null si no hay o tampoco se puede leer.</summary>
+    T? ReadPrevious<T>(string path) where T : class
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            string text = File.ReadAllText(path);
+            try { return JsonSerializer.Deserialize<T>(text, Json); }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
+            {
+                if (ReadSkipping<T>(text) is not { } r) return null;
+                lock (Skipped) Skipped.AddRange(r.Skipped);
+                return r.Value;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>
@@ -205,10 +236,17 @@ public sealed class ConfigStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    static void Write<T>(string path, T value)
+    static void Write<T>(string path, T value, string? previous = null)
     {
         string tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(value, Json));
+        if (previous != null && File.Exists(path))
+        {
+            // El que había pasa a ser la versión anterior solo con un cambio de nombre: sus datos ya están en el disco
+            // y no se escribe nada de más. Si no se puede (antivirus, permisos), se guarda como siempre.
+            try { File.Replace(tmp, path, previous); return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { }
+        }
         File.Move(tmp, path, overwrite: true);
     }
 }
