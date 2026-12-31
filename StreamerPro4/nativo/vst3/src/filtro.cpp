@@ -111,6 +111,9 @@ void load(const DataPtr &d)
 		d->status = kFallo;
 		return;
 	}
+	if (d->dead) { // lo quitaron mientras cargaba
+		return;
+	}
 	if (!d->firstState.empty()) {
 		d->lastState = fromHex(d->firstState);
 		d->lastControl = fromHex(d->firstControl);
@@ -164,13 +167,13 @@ void restarted(Data &d, int32_t flags)
 {
 	using namespace Steinberg::Vst;
 	VST3Plugin &p = *d.plugin;
-	if (flags & (kLatencyChanged | kReloadComponent | kIoChanged)) {
+	if (flags & kLatencyChanged) {
 		std::lock_guard<std::mutex> lock(d.gate);
 		p.setProcessing(false);
 		p.vstPlug->setActive(false);
-		d.latency = p.audioEffect->getLatencySamples();
 		p.vstPlug->setActive(true);
 		p.setProcessing(true);
+		d.latency = p.audioEffect->getLatencySamples();
 	}
 	if (flags & kParamValuesChanged) {
 		const int32_t n = p.editController->getParameterCount();
@@ -195,14 +198,15 @@ unsigned long tick()
 		const bool open = p.isEditorVisible();
 		if (open) {
 			d->window = 1;
-			if (now >= d->nextDrain) { // sus medidores
-				p.drainDspToGui();
-				d->nextDrain = now + 33;
-			}
-			next = std::min(next, d->nextDrain);
 		} else if (d->window == 1) {
 			d->window = 0;
 		}
+		// Lo que el efecto le avisa a su ventana (los medidores). Cerrada basta con vaciarlo, para que abra al día.
+		if (now >= d->nextDrain || (open && !d->wasOpen)) {
+			p.drainDspToGui();
+			d->nextDrain = now + (open ? 33 : 1000);
+		}
+		next = std::min(next, d->nextDrain);
 		// Los ajustes: un segundo después de un cambio, al cerrar la ventana y, con ella abierta, de vez en cuando (hay
 		// efectos que cambian sin avisar).
 		const bool dirty = d->dirty;
@@ -318,8 +322,13 @@ struct FastFloats {
 struct obs_audio_data *filterAudio(void *data, struct obs_audio_data *audio)
 {
 	Data &d = of(data);
+	if (d.status.load(std::memory_order_relaxed) != kListo) {
+		return audio;
+	}
+	// También si un pedacito pasa sin efecto: así la hora del sonido nunca brinca hacia atrás.
+	audio->timestamp -= uint64_t(d.latency.load(std::memory_order_relaxed)) * 1000000000ULL / d.sampleRate;
 	std::unique_lock<std::mutex> lock(d.gate, std::try_to_lock);
-	if (!lock || !d.plugin || d.status.load(std::memory_order_relaxed) != kListo) {
+	if (!lock || !d.plugin) {
 		return audio;
 	}
 	VST3Plugin &p = *d.plugin;
@@ -398,7 +407,6 @@ struct obs_audio_data *filterAudio(void *data, struct obs_audio_data *audio)
 		d.blocks.fetch_add(1, std::memory_order_relaxed);
 		at += n;
 	}
-	audio->timestamp -= uint64_t(d.latency.load(std::memory_order_relaxed)) * 1000000000ULL / d.sampleRate;
 	return audio;
 }
 } // namespace

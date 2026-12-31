@@ -136,13 +136,14 @@ static bool scan(const std::wstring &exe, const std::string &path, std::vector<I
 	std::wstring cmd = L"\"" + exe + L"\" \"" + wide(path) + L"\"";
 	if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return false;
 	CloseHandle(wr);
-	if (WaitForSingleObject(pi.hProcess, 20000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 1);
-	CloseHandle(pi.hProcess);
-	CloseHandle(pi.hThread);
+	std::thread limit([&] { if (WaitForSingleObject(pi.hProcess, 20000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 1); });
 	std::string out;
 	char b[4096];
 	for (DWORD n; ReadFile(rd, b, sizeof b, &n, nullptr) && n;) out.append(b, n);
+	limit.join();
 	CloseHandle(rd);
+	CloseHandle(pi.hProcess);
+	CloseHandle(pi.hThread);
 	if (out.size() < 4 || out.compare(out.size() - 4, 4, "FIN\n")) return false;
 	for (size_t at = 0, e; (e = out.find('\n', at)) != std::string::npos; at = e + 1) {
 		const std::string l = out.substr(at, e - at);
@@ -255,9 +256,17 @@ int main(int argc, char **argv)
 	logFile = fopen((out + "/obs.log").c_str(), "w");
 	base_set_log_handler(onLog, nullptr);
 
+	// Lo que libobs deja sin soltar él solo, sin nada nuestro cargado.
+	struct obs_audio_info ai = {48000, SPEAKERS_STEREO};
 	if (!obs_startup("es-ES", (out + "/config").c_str(), nullptr)) { say("obs_startup"); return 2; }
 	obs_add_data_path((root + "/data/libobs/").c_str());
-	struct obs_audio_info ai = {48000, SPEAKERS_STEREO};
+	obs_reset_audio(&ai);
+	obs_shutdown();
+	obs_remove_data_path((root + "/data/libobs/").c_str());
+	const long own = bnum_allocs();
+
+	if (!obs_startup("es-ES", (out + "/config").c_str(), nullptr)) { say("obs_startup"); return 2; }
+	obs_add_data_path((root + "/data/libobs/").c_str());
 	obs_reset_audio(&ai);
 
 	const auto t0 = std::chrono::steady_clock::now();
@@ -442,7 +451,7 @@ int main(int argc, char **argv)
 	obs_shutdown();
 	CHECK(msSince(t2) < 5000 && !editor(false), "se apaga con una ventana abierta (%.0f ms)", msSince(t2));
 	obs_remove_data_path((root + "/data/libobs/").c_str()); // libobs no la suelta solo
-	CHECK(bnum_allocs() == 0, "libobs no dejó memoria sin soltar (%ld)", bnum_allocs());
+	CHECK(bnum_allocs() <= own, "no quedó memoria sin soltar (%ld; libobs solo deja %ld)", bnum_allocs(), own);
 	say(failures ? "RESULTADO: %d fallas" : "RESULTADO: todo bien", failures);
 	fclose(logFile);
 	return failures ? 1 : 0;

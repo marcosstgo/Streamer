@@ -19,7 +19,7 @@ diff -ru a/plugins/obs-vst3/VST3ComponentHolder.cpp b/plugins/obs-vst3/VST3Compo
  
  	return kResultOk;
  }
-@@ -58,45 +62,11 @@
+@@ -58,45 +62,16 @@
  		return kInvalidArgument;
  	}
  
@@ -59,10 +59,14 @@ diff -ru a/plugins/obs-vst3/VST3ComponentHolder.cpp b/plugins/obs-vst3/VST3Compo
 -			}
 -		}
 -		handled = true;
--	}
++	// Puede venir de cualquier hilo, hasta del que procesa el sonido: solo se anota y lo hace el hilo de los efectos.
++	// Solo lo mismo que atiende OBS; a lo demás se le dice que no.
++	flags &= kLatencyChanged | kParamValuesChanged;
++	if (!flags) {
++		return kNotImplemented;
+ 	}
 -
 -	return handled ? kResultOk : kNotImplemented;
-+	// Puede venir de cualquier hilo, hasta del que procesa el sonido: solo se anota y lo hace el hilo de los efectos.
 +	plugin->filterData->restart.fetch_or(flags);
 +	plugin->filterData->dirty = true;
 +	hilo_ui::wake();

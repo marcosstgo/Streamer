@@ -94,9 +94,10 @@ jobs:
             New-Item -ItemType Directory -Force C:\baja, "C:\voz\$($e[0])" | Out-Null
             Invoke-WebRequest $e[1] -OutFile $f
             if ((Get-FileHash $f).Hash -ne $e[2]) { Write-Host "la huella de $($e[0]) no es la esperada"; exit 1 }
-            if ($f.EndsWith('.msi')) { Start-Process msiexec -ArgumentList '/a', $f, '/qn', "TARGETDIR=C:\voz\$($e[0])" -Wait } else { Expand-Archive $f "C:\voz\$($e[0])" }
+            if ($f.EndsWith('.msi')) { if ((Start-Process msiexec -ArgumentList '/a', $f, '/qn', "TARGETDIR=C:\voz\$($e[0])" -Wait -PassThru).ExitCode) { exit 1 } } else { Expand-Archive $f "C:\voz\$($e[0])" }
           }
           Get-ChildItem C:\voz -Recurse | Where-Object { $_.Name -like '*.vst3' -or $_.Name -match 'licen|copying' } | ForEach-Object { "{0,8:N1} MB  {1}" -f ($_.Length / 1MB), $_.FullName }
+          if ((Get-ChildItem C:\voz -Recurse -File -Filter *.vst3).Count -ne $lista.Count) { Write-Host 'falta un efecto'; exit 1 }
           New-Item -ItemType Directory -Force C:\sal\voz | Out-Null
           $efectos = Get-ChildItem C:\ejemplos\again.vst3, C:\vst3\prueba, C:\voz -Recurse -File -Filter *.vst3 | ForEach-Object FullName
           & C:\obs\bin\64bit\prueba-vst3.exe C:/obs C:/sal/voz @efectos
