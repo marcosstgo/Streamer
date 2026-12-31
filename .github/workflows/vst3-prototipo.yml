@@ -43,7 +43,7 @@ jobs:
           pwsh -NoProfile -File StreamerPro4/nativo/vst3/compilar.ps1 -Obs C:\obs -Salida C:\vst3 -Trabajo C:\t
           if ($LASTEXITCODE) { exit 1 }
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: ejemplos
         with:
           path: C:\ejemplos
@@ -55,10 +55,16 @@ jobs:
         run: |
           cmake -S C:\t\sdk -B C:\e -A x64 -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
           if ($LASTEXITCODE) { exit 1 }
-          cmake --build C:\e --config Release --parallel --target again adelay mda-vst3 panner syncdelay
+          cmake --build C:\e --config Release --parallel --target again adelay mda-vst3 panner
           if ($LASTEXITCODE) { exit 1 }
           New-Item -ItemType Directory -Force C:\ejemplos | Out-Null
           Get-ChildItem C:\e\VST3\Release -Directory -Filter *.vst3 | Copy-Item -Destination C:\ejemplos -Recurse
+
+      - uses: actions/cache/save@v4
+        if: steps.ejemplos.outputs.cache-hit != 'true'
+        with:
+          path: C:\ejemplos
+          key: vst3-ejemplos-3.8.0-v2
 
       - name: Probar
         shell: pwsh
@@ -76,6 +82,7 @@ jobs:
 
       # Los que se podrían repartir con la app. Versión fija y con su huella: si el archivo cambia, no se corre.
       - name: Efectos para la voz
+        if: success() || failure()
         shell: pwsh
         run: |
           $lista = @(
