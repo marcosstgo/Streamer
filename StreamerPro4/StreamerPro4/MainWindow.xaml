@@ -1307,6 +1307,11 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock x:Name="TituloTransmision" Text="{DynamicResource s.transmision}" Style="{StaticResource T.Seccion}" Margin="0,0,0,12"/>
+                            <!-- Señal con la plataforma, como las barritas de OBS -->
+                            <StackPanel x:Name="Senal" Grid.ColumnSpan="3" Margin="0,0,0,6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" ToolTip="{DynamicResource s.senal.tip}">
+                                <TextBlock Text="{Binding SignalText}" Style="{StaticResource T.Tenue}" FontSize="11.5" MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <c:SignalBars Level="{Binding SignalLevel}" VerticalAlignment="Center"/>
+                            </StackPanel>
 
                             <!-- Destino: uno por lienzo (horizontal y vertical), cada uno con su estado -->
                             <Border x:Name="TarjetaDestino" Grid.Row="1" Background="#0F131C" CornerRadius="11" BorderBrush="{StaticResource B.BordeSuave}" BorderThickness="1" Padding="12,10">

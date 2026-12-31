@@ -36,7 +36,7 @@ public sealed record StreamRequest
 public readonly record struct StreamNetStats(double CongestionRatio, double QueueMs, int VideoKbps);
 
 /// <summary>Estado de la salida en un momento.</summary>
-public readonly record struct StreamStats(bool Active, bool Reconnecting, ulong TotalBytes, int TotalFrames, int DroppedFrames, int ConnectTimeMs);
+public readonly record struct StreamStats(bool Active, bool Reconnecting, ulong TotalBytes, int TotalFrames, int DroppedFrames, int ConnectTimeMs, float Congestion);
 
 /// <summary>Lo que avisa libobs por las señales de la salida.</summary>
 public enum StreamEventKind { Started, Stopped, Reconnecting, Reconnected }
@@ -243,7 +243,8 @@ public sealed unsafe class ObsStream : IDisposable
             var o = _output;
             return o == IntPtr.Zero ? default : new StreamStats(
                 obs_output_active(o), obs_output_reconnecting(o), obs_output_get_total_bytes(o),
-                obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o));
+                obs_output_get_total_frames(o), obs_output_get_frames_dropped(o), obs_output_get_connect_time_ms(o),
+                obs_output_get_congestion(o));
         });
     }
 

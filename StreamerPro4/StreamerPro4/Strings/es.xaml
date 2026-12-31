@@ -974,4 +974,11 @@
     <sys:String x:Key="s.vst.danado">sacaba sonido dañado</sys:String>
     <sys:String x:Key="s.vst.cerro">estaba en uso cuando el programa se cerró de golpe</sys:String>
     <sys:String x:Key="s.act.vst">Efecto «{0}» apagado: {1}</sys:String>
+    <sys:String x:Key="s.senal.excellent">Excelente</sys:String>
+    <sys:String x:Key="s.senal.good">Buena</sys:String>
+    <sys:String x:Key="s.senal.mediocre">Floja</sys:String>
+    <sys:String x:Key="s.senal.bad">Mala</sys:String>
+    <sys:String x:Key="s.senal.disconnected">Reconectando</sys:String>
+    <sys:String x:Key="s.senal.tip">Señal con la plataforma: verde, todo llega; amarillo, va justa; rojo, se está trabando y se pierden cuadros</sys:String>
+    <sys:String x:Key="s.act.senal">La conexión con {0} se está trabando: se pueden ver cortes</sys:String>
 </ResourceDictionary>

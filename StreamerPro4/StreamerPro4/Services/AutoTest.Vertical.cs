@@ -118,11 +118,24 @@ public sealed partial class AutoTest
         _vm.RemoveSource(src);
     }
 
+    /// <summary>Capturas de las barritas de señal en cada nivel.</summary>
+    async Task ShowSignals()
+    {
+        var card = (System.Windows.FrameworkElement)_window.FindName("TarjetaTransmision");
+        foreach (var level in Enum.GetValues<SignalLevel>())
+        {
+            _vm.PreviewSignal(level, level is SignalLevel.Mediocre ? "Twitch" : null);
+            await Task.Delay(60);
+            Draw(card, $"97-senal-{(int)level}-{level}.png");
+        }
+        _vm.PreviewSignal(SignalLevel.Off);
+    }
+
     /// <summary>--solo-vertical: para probar en una PC sin salir en vivo (una «cámara» de video y el video de «juego»).</summary>
     async Task CheckVerticalOnly()
     {
         if (_o.RealGame != null) { await WatchRealGame(_o.RealGame); return; }
-        if (_o.VstOnly) { await CheckVst(); return; }
+        if (_o.VstOnly) { await ShowSignals(); await CheckVst(); return; }
         if (_o.ChatOnly) { await CheckChat(); return; }
         var cfg = new SourceConfig
         {

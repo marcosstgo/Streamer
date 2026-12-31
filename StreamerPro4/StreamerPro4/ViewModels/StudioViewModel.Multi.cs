@@ -279,6 +279,7 @@ public partial class StudioViewModel
             if (LiveState is LiveState.Idle or LiveState.Stopping) return;
             if (ex.FailedEncoderId != null && !ex.Busy) TryReattach(ex, now);
             var s = await Task.Run(ex.Stream.GetStats);
+            NoteSignal(ex.Stream, ex.Row.Name, s, now);
             double dt = Math.Max(0.2, now - ex.LastAt);
             int kbps = ex.LastAt > 0 && s.TotalBytes >= ex.LastBytes ? (int)Math.Round((s.TotalBytes - ex.LastBytes) * 8 / 1000.0 / dt) : 0;
             ex.LastBytes = s.TotalBytes; ex.LastAt = now;

@@ -842,6 +842,7 @@ public sealed partial class StudioViewModel
         _vLastBytes = s.TotalBytes; _vLastBytesAt = now;
         if (VerticalState == VerticalLiveState.Live) VerticalKbpsText = $"{kbps:0}";
         VerticalDroppedText = $"{s.DroppedFrames}";
+        NoteSignal(stream, VerticalDestinationText, s, now);
         await AdaptQualityAsync(stream, s, now, vertical: true);
         VerticalSample?.Invoke(kbps);
     }

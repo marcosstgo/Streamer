@@ -974,4 +974,11 @@
     <sys:String x:Key="s.vst.danado">it was sending damaged sound</sys:String>
     <sys:String x:Key="s.vst.cerro">it was in use when the app closed unexpectedly</sys:String>
     <sys:String x:Key="s.act.vst">Effect “{0}” turned off: {1}</sys:String>
+    <sys:String x:Key="s.senal.excellent">Excellent</sys:String>
+    <sys:String x:Key="s.senal.good">Good</sys:String>
+    <sys:String x:Key="s.senal.mediocre">Weak</sys:String>
+    <sys:String x:Key="s.senal.bad">Bad</sys:String>
+    <sys:String x:Key="s.senal.disconnected">Reconnecting</sys:String>
+    <sys:String x:Key="s.senal.tip">Signal to the platform: green, everything arrives; yellow, barely; red, it is choking and frames are lost</sys:String>
+    <sys:String x:Key="s.act.senal">The connection to {0} is choking: viewers may see stutters</sys:String>
 </ResourceDictionary>

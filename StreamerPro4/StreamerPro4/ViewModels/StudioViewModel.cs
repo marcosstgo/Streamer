@@ -1222,7 +1222,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             TickAd(now);
             foreach (var (_, p) in AllPlayers.ToList()) p.Watch();
 
-            if (_stream == null || LiveState == LiveState.Idle) return;
+            if (_stream == null || LiveState == LiveState.Idle) { ShowSignal(); return; }
             var stream = _stream;
             while (stream.Events.TryDequeue(out var ev)) HandleStreamEvent(ev, stream);
             if (LiveState is LiveState.Idle or LiveState.Stopping) return;
@@ -1243,6 +1243,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             }
             LiveNumbers = (IsLive ? (int)Math.Round(kbps) : 0, s.DroppedFrames, s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0);
             WatchSpikes(render, now, (s.DroppedFrames, s.TotalFrames));
+            if (ReferenceEquals(src, stream)) NoteSignal(stream, PlatformText, s, now);
+            ShowSignal();
             if (ReferenceEquals(src, stream)) await AdaptQualityAsync(stream, s, now, vertical: false);
             DroppedText = $"{s.DroppedFrames}";
             DroppedPctText = $"{(s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0):0.0} %";

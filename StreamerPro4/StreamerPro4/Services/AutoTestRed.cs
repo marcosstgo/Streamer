@@ -251,12 +251,17 @@ public sealed class AutoTestRed
         muestras = r.Samples.UploadKbps.Select(x => Math.Round(x)).ToList(), error = r.Error, segundos = Math.Round(r.Seconds, 1),
     };
 
-    public sealed record Row(int T, double Limite, double Enviado, int Codificador, double ColaMs, int Perdidos, int Cuadros);
+    public sealed record Row(int T, double Limite, double Enviado, int Codificador, double ColaMs, int Perdidos, int Cuadros, SignalLevel Senal);
 
     /// <summary>Guarda las dos corridas y comprueba lo que promete la opción: con subida floja no corta, y nunca se atrasa más que hoy.</summary>
     void SaveScript(List<Row> off, List<Row> on)
     {
         _result["dbr_apagado"] = new { resumen = Summarize(off), segundos = off };
+        // Las barritas: rojas con la subida floja y verdes al volver.
+        int slow = Script.First(x => x.Kbps > 0).At, free = Script.First(x => x.At > slow && x.Kbps == 0).At;
+        if (off.Where(r => r.T > slow && r.T <= free).All(r => r.Senal != SignalLevel.Bad)) _failures.Add("señal: no se puso mala con la subida floja");
+        if (off.Where(r => r.T <= slow).Any(r => r.Senal < SignalLevel.Good)) _failures.Add("señal: salió floja con la conexión buena");
+        if (off.Where(r => r.T > free + 12 && r.T <= free + 20).Any(r => r.Senal < SignalLevel.Good)) _failures.Add("señal: no volvió a buena");
         _result["dbr_prendido"] = new { resumen = Summarize(on), segundos = on };
         if (off.Count == 0 || on.Count == 0) return; // no arrancó: ya está anotado
         if (off[^1].T < 100 || on[^1].T < 100) { _failures.Add($"calidad: el guion se cortó (a los {off[^1].T:0} y {on[^1].T:0} s)"); return; }
@@ -281,7 +286,7 @@ public sealed class AutoTestRed
 
     async Task<List<Row>> RunScript(ObsEngine engine, bool adapt, string preset, int port)
     {
-        var rows = new List<Row>();
+        var rows = new List<Row>(); var signal = new SignalWatch();
         using var proxy = new ThrottledProxy("127.0.0.1", port);
         using var stream = new ObsStream(engine);
         var req = new StreamRequest
@@ -307,7 +312,8 @@ public sealed class AutoTestRed
             var n = stream.GetNetStats();
             double sent = s.TotalBytes >= last ? (s.TotalBytes - last) * 8 / 1000.0 / Math.Max(0.2, now - lastT) : 0;
             last = s.TotalBytes; lastT = now;
-            rows.Add(new Row(t, limit, Math.Round(sent), n.VideoKbps, Math.Round(n.QueueMs), s.DroppedFrames, s.TotalFrames));
+            signal.Add(s.Congestion, s.Reconnecting, now);
+            rows.Add(new Row(t, limit, Math.Round(sent), n.VideoKbps, Math.Round(n.QueueMs), s.DroppedFrames, s.TotalFrames, signal.Level));
         }
         await Task.Run(stream.Stop);
         AppLog.Info($"Red B {(adapt ? "CON" : "SIN")}: {JsonSerializer.Serialize(Summarize(rows))}");
@@ -329,6 +335,7 @@ public sealed class AutoTestRed
             for (int k = 0; k < p.Count; k++) if (p.Skip(k).All(r => r.ColaMs < 1000)) { settle = k; break; }
             phases.Add(new
             {
+                senal_peor = p.Min(r => r.Senal).ToString(), senal_final = p.Last().Senal.ToString(),
                 desde = from, hasta = to, limite = Script[i].Kbps,
                 enviado_prom = Math.Round(p.Average(r => r.Enviado)), cola_max_ms = p.Max(r => r.ColaMs), cola_final_ms = p.Last().ColaMs,
                 codificador_min = p.Min(r => r.Codificador), codificador_final = p.Last().Codificador,
