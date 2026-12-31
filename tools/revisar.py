@@ -121,6 +121,7 @@ def main():
     a.add_argument("--pasadas", default=",".join(PASADAS), help="errores,rendimiento")
     a.add_argument("--limite", type=int, default=540, help="segundos por revisor")
     a.add_argument("--salida", help="carpeta de los informes (de fábrica, una temporal)")
+    a.add_argument("--referencia", help="carpeta con código oficial (p. ej. de OBS) para comparar; se les manda completo")
     a.add_argument("--probar", action="store_true", help="solo comprobar que contestan")
     o = a.parse_args()
     quienes, pasadas = o.quien.split(","), o.pasadas.split(",")
@@ -152,11 +153,20 @@ def main():
             nota = nota.read_text(encoding="utf-8") if nota.exists() else ""
             print(f"{base[:7]}..{cabeza[:7]}: {diff.count(chr(10)):,} líneas de diff → {salida}")
             trabajos, limite = [(q, p) for p in pasadas for q in quienes], o.limite
+            ref = ""
+            if o.referencia:
+                archivos = sorted(x for x in Path(o.referencia).rglob("*") if x.is_file())
+                if not archivos:
+                    raise Fallo(f"no hay archivos en {o.referencia}")
+                ref = ("\n\n# Código oficial de referencia\nNo es parte del cambio: sirve para comprobar. Si dices que algo no "
+                       "coincide con OBS, cita aquí el archivo y la función.\n") + "".join(
+                    f"\n## {x.name}\n```\n{x.read_text(encoding='utf-8', errors='replace')}\n```\n" for x in archivos)
+                print(f"Referencia: {len(archivos)} archivos, {len(ref):,} caracteres")
 
             def armar(p):
                 return (f"{nota}\n\n# Tu tarea\nRevisa este cambio de Streamer Pro. No modifiques nada. {PASADAS[p]}\n"
                         "Máximo 8 hallazgos, los más graves primero. Si no hay nada importante, di OK.\n\n"
-                        f"# Contexto\n{o.contexto or '(sin contexto)'}\n\n# El cambio completo\n```diff\n{diff}\n```")
+                        f"# Contexto\n{o.contexto or '(sin contexto)'}\n\n# El cambio completo\n```diff\n{diff}\n```{ref}")
     except Fallo as e:
         print(f"NO SE PUDO: {e}")
         return 1
