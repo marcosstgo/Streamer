@@ -1,0 +1,2 @@
+# El parche se aplica sobre archivos con saltos de linea de Unix.
+*.patch text eol=lf
