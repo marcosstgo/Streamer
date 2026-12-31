@@ -45,7 +45,7 @@ target_link_libraries(prueba-vst3 PRIVATE ${OBS_LIB} ole32 user32 gdi32 psapi)
 add_library(malo MODULE prueba/malo/malo.cpp
   ${S}/public.sdk/source/main/dllmain.cpp ${S}/public.sdk/source/main/pluginfactory.cpp ${S}/public.sdk/source/main/moduleinit.cpp
   ${S}/public.sdk/source/vst/vstsinglecomponenteffect.cpp
-  ${S}/public.sdk/source/vst/vstbus.cpp ${S}/public.sdk/source/vst/vstparameters.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp
+  ${S}/public.sdk/source/vst/vstcomponentbase.cpp ${S}/public.sdk/source/vst/vstbus.cpp ${S}/public.sdk/source/vst/vstparameters.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp
   ${S}/public.sdk/source/common/commoniids.cpp ${S}/public.sdk/source/common/pluginview.cpp
   ${S}/base/source/baseiids.cpp ${S}/base/source/fbuffer.cpp ${S}/base/source/fdebug.cpp ${S}/base/source/fobject.cpp
   ${S}/base/source/fstreamer.cpp ${S}/base/source/fstring.cpp ${S}/base/source/updatehandler.cpp ${S}/base/thread/source/flock.cpp
