@@ -1,5 +1,16 @@
 # Changelog
 
+## [v4.0.0-beta.19] - 2026-12-30 (Streamer Pro 4, beta)
+
+### Nuevo
+- **Portada con chat:** en Escenas, toca **+** y escoge «Portada con chat». Escribes tu canal y tus datos, y sale una escena completa para esperar a tu gente: fondo animado, «¡Bienvenidos!», cuenta regresiva, el chat en vivo y una barra con lo que juegas y tus redes. Después le cambias lo que quieras. En vertical se acomoda sola.
+- **Chat en vivo de Twitch y de Corillo en pantalla,** los dos juntos y en la escena que quieras. Solo hace falta el nombre del canal: ni cuenta ni clave. Salen los emojis a color, las caritas de Twitch y la bandera de Puerto Rico.
+- **El chat sale limpio:** los enlaces, los comandos y los bots no salen, y puedes escribir las palabras que no quieres en pantalla. En Twitch, lo que borra un moderador se quita en el momento.
+- **Barra de datos:** una tarjeta a lo ancho con hasta tres cosas, como el juego de hoy, tus redes o dónde te ven.
+
+### Rendimiento
+- Cada mensaje se dibuja una sola vez y la tarjeta de video solo lo mueve. Sin mensajes nuevos, o en una escena que no se ve, el chat no gasta tarjeta de video.
+
 ## [v4.0.0-beta.18] - 2026-12-30 (Streamer Pro 4, beta)
 
 ### Nuevo
