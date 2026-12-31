@@ -19,6 +19,24 @@ public sealed partial class AutoTest
         async Task<bool> Until(Func<bool> ok, int ms = 10000) { for (int i = 0; i < ms / 50; i++) { if (ok()) return true; await Task.Delay(50); } return ok(); }
         var ch = _vm.Mixer.FirstOrDefault(c => c.IsGlobal && c.Obs != null);
         if (ch == null) { _failures.Add("vst: no hay ningún canal"); return; }
+        if (Environment.GetEnvironmentVariable("SP4_VST_CULPABLE") is { Length: > 0 } guilty)
+        {
+            // Segunda vuelta con los mismos datos: «guilty» quedó apuntado como si el programa se hubiera cerrado con él.
+            var all = ch.Effects.ToList();
+            if (all.Count < 4) _failures.Add($"vst: al volver a abrir hay {all.Count} efectos");
+            var bad = all.FirstOrDefault(v => v.Effect.Id == guilty);
+            if (bad is not { Enabled: false, HasProblem: true, Obs: null }) _failures.Add("vst: el que cerró el programa no entró apagado");
+            foreach (var vm in all.Where(v => v.Enabled))
+            {
+                string state = vm.Effect.State;
+                if (!await Until(() => vm.Info.Status == VstStatus.Ready, 20000)) { _failures.Add($"vst: «{vm.Name}» no volvió: {vm.Status}"); continue; }
+                vm.Obs!.Capture(2000);
+                if (state.Length > 0 && vm.Obs.Saved().State != state) _failures.Add($"vst: «{vm.Name}» volvió con otros ajustes");
+            }
+            if (all.Count(v => v.Enabled) < 2) _failures.Add("vst: al volver a abrir se apagaron de más");
+            r["cargado"] = true;
+            return;
+        }
         int filters = ObsFilter.CountOn(_vm.Engine!, ch.Obs!);
         if (Environment.GetEnvironmentVariable("SP4_VST_PRUEBA") is { Length: > 0 } extra) _vm.Vst.Folders.Add(extra);
         if (!_vm.Vst.Available) { _failures.Add("vst: falta sp-vst3-lista.exe en el paquete"); return; }
@@ -53,6 +71,19 @@ public sealed partial class AutoTest
         if (ObsFilter.CountOn(_vm.Engine!, ch.Obs!) != filters || good.Status != L.T("s.vst.apagado")) _failures.Add("vst: no se apagó");
         good.Enabled = true;
         if (!await Until(() => good.Info.Status == VstStatus.Ready)) _failures.Add("vst: no volvió a prender");
+
+        // El orden: ruido, los efectos como están en la lista, y «bajar cuando hablo» de último.
+        var second = await Add("Latency");
+        bool noise = ch.NoiseSuppression;
+        ch.NoiseSuppression = true;
+        good.Enabled = false; good.Enabled = true;
+        var order = _vm.AudioFilterOrder(ch);
+        r["orden"] = order;
+        var expected = new List<string> { "ruido", good.Effect.Id, second.Effect.Id };
+        if (order.Contains("bajar")) expected.Add("bajar");
+        if (!order.SequenceEqual(expected)) _failures.Add("vst: orden equivocado");
+        ch.NoiseSuppression = noise;
+        _vm.RemoveVst(second);
 
         if (Environment.GetEnvironmentVariable("SP4_VST_INSTALAR") == "1")
             foreach (var o in VstLibrary.Offers)

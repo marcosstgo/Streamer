@@ -67,6 +67,9 @@ public sealed class ObsFilter : IDisposable
     public static int CountOn(ObsEngine engine, ObsSource source) =>
         engine.Invoke(() => source.IsAlive ? (int)obs_source_filter_count(source.Handle) : 0);
 
+    /// <summary>Su puesto: el de número más alto toca el sonido primero y el 0, de último. -1 = no está.</summary>
+    public int Index => _engine.Invoke(() => _handle != IntPtr.Zero && _parent != IntPtr.Zero ? obs_source_filter_get_index(_parent, _handle) : -1);
+
     /// <summary>Lo quita de la fuente y lo suelta. La fuente tiene que seguir viva.</summary>
     public void Remove()
     {

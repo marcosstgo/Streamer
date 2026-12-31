@@ -969,6 +969,7 @@
     <sys:String x:Key="s.vst.atraso">atrasa el sonido {0} ms</sys:String>
     <sys:String x:Key="s.vst.falta">ya no está en esta PC</sys:String>
     <sys:String x:Key="s.vst.nocarga">no se pudo cargar</sys:String>
+    <sys:String x:Key="s.vst.tardo">tardó más de un minuto en cargar</sys:String>
     <sys:String x:Key="s.vst.lento">tardaba demasiado y cortaba el sonido</sys:String>
     <sys:String x:Key="s.vst.danado">sacaba sonido dañado</sys:String>
     <sys:String x:Key="s.vst.cerro">estaba en uso cuando el programa se cerró de golpe</sys:String>

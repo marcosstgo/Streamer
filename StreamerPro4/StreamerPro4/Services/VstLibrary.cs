@@ -48,7 +48,7 @@ public sealed class VstLibrary
     public bool Available => File.Exists(_scanner);
 
     /// <summary>Los efectos de la PC y cuántos archivos no sirvieron. <paramref name="again"/>: vuelve a mirar los que fallaron.</summary>
-    public Task<(List<VstPlugin> Plugins, int Bad)> ScanAsync(bool again = false) => Task.Run(async () =>
+    public Task<(List<VstPlugin> Plugins, int Bad)> ScanAsync(bool again = false, CancellationToken stop = default) => Task.Run(async () =>
     {
         var cache = VstCache.Load(_cacheFile);
         var files = VstFiles.Find(Folders).Where(f => VstFiles.Binary(f) != null).ToList();
@@ -57,8 +57,8 @@ public sealed class VstLibrary
         {
             string stamp = VstFiles.Stamp(f);
             if (cache.Files.TryGetValue(f, out var known) && known.Stamp == stamp && !(again && known.Plugins == null)) return (f, known);
-            await turns.WaitAsync();
-            try { return (f, new VstCache.Entry(stamp, await LookAsync(f))); }
+            await turns.WaitAsync(stop);
+            try { return (f, new VstCache.Entry(stamp, await LookAsync(f, stop))); }
             finally { turns.Release(); }
         }));
         new VstCache { Files = entries.ToDictionary(e => e.f, e => e.Item2) }.Save(_cacheFile);
@@ -67,22 +67,23 @@ public sealed class VstLibrary
         return (plugins, entries.Count(e => e.Item2.Plugins == null));
     });
 
-    async Task<List<VstPlugin>?> LookAsync(string file)
+    async Task<List<VstPlugin>?> LookAsync(string file, CancellationToken stop)
     {
         var psi = new ProcessStartInfo(_scanner) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
         psi.ArgumentList.Add(file);
         try
         {
             using var p = Process.Start(psi)!;
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            limit.CancelAfter(TimeSpan.FromSeconds(20));
             var text = p.StandardOutput.ReadToEndAsync(limit.Token);
             try { await p.WaitForExitAsync(limit.Token); }
-            catch (OperationCanceledException) { p.Kill(true); }
+            catch (OperationCanceledException) { p.Kill(true); stop.ThrowIfCancellationRequested(); }
             var list = p.HasExited && p.ExitCode == 0 ? VstFiles.Parse(await text, file) : null;
             if (list == null) AppLog.Warn($"VST3: «{Path.GetFileName(file)}» no se pudo abrir");
             return list;
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or OperationCanceledException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or OperationCanceledException && !stop.IsCancellationRequested)
         {
             AppLog.Warn($"VST3: «{Path.GetFileName(file)}»: {ex.Message}");
             return null;
@@ -90,20 +91,22 @@ public sealed class VstLibrary
     }
 
     /// <summary>Baja un recomendado, comprueba su huella y saca solo el .vst3 (no instala nada en Windows). Lanza si algo falla.</summary>
-    public Task InstallAsync(VstOffer o) => Task.Run(async () =>
+    public Task InstallAsync(VstOffer o, CancellationToken stop = default) => Task.Run(async () =>
     {
         string tmp = Directory.CreateTempSubdirectory("sp4-vst3-").FullName;
         try
         {
             string msi = Path.Combine(tmp, "efecto.msi"), dir = Path.Combine(tmp, "x");
             await using (var to = File.Create(msi))
-            await using (var from = await Http.GetStreamAsync(o.Url)) await from.CopyToAsync(to);
+            await using (var from = await Http.GetStreamAsync(o.Url, stop)) await from.CopyToAsync(to, stop);
             await using (var f = File.OpenRead(msi))
                 if (Convert.ToHexString(await SHA256.HashDataAsync(f)) != o.Sha256) throw new InvalidDataException("la huella del archivo no es la esperada");
             Directory.CreateDirectory(dir);
             using var p = Process.Start(new ProcessStartInfo("msiexec.exe", $"/a \"{msi}\" /qn TARGETDIR=\"{dir}\"") { UseShellExecute = false })!;
-            using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-            await p.WaitForExitAsync(limit.Token);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            limit.CancelAfter(TimeSpan.FromMinutes(2));
+            try { await p.WaitForExitAsync(limit.Token); }
+            catch (OperationCanceledException) { p.Kill(true); await p.WaitForExitAsync(CancellationToken.None); throw; } // que suelte los archivos antes de borrarlos
             if (p.ExitCode != 0) throw new InvalidDataException($"msiexec terminó con {p.ExitCode}");
             string bundle = Directory.GetDirectories(dir, "*.vst3", SearchOption.AllDirectories).First();
             string dest = Path.Combine(OwnFolder, Path.GetFileName(bundle));

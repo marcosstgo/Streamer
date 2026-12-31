@@ -380,6 +380,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern IntPtr obs_source_get_proc_handler(IntPtr source);
     /// <summary>enum obs_order_movement: el de arriba toca el sonido primero y el de abajo, de último.</summary>
     public const int OBS_ORDER_MOVE_TOP = 2, OBS_ORDER_MOVE_BOTTOM = 3;
+    [DllImport(Lib)] public static extern int obs_source_filter_get_index(IntPtr source, IntPtr filter);
     [DllImport(Lib)] public static extern void obs_source_filter_set_order(IntPtr source, IntPtr filter, int movement);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool proc_handler_call(IntPtr handler, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, ref calldata_t data);

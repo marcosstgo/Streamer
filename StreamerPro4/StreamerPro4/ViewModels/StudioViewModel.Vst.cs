@@ -15,6 +15,8 @@ public sealed class VstVM : ObservableObject
     public ObsVst? Obs { get; set; }
     public VstInfo Info { get; set; }
     public DateTime Started { get; set; }
+    /// <summary>Hasta cuándo sigue apuntado en <see cref="VstGuard"/>, aunque ya se vea bien.</summary>
+    public DateTime RiskyUntil { get; set; }
     public Action<VstVM>? Toggled { get; set; }
     public string Name => Effect.Name;
 
@@ -55,6 +57,7 @@ public sealed partial class StudioViewModel
     readonly List<VstVM> _vst = new(); // los prendidos
     VstGuard? _vstGuard;
     VstLibrary? _vstLibrary;
+    bool _vstSave;
     VstGuard Guard => _vstGuard ??= new(Path.Combine(Store.Directory, "vst3-en-uso.txt"));
     public VstLibrary Vst => _vstLibrary ??= new(Engine!.ObsRoot, Store.Directory);
 
@@ -64,8 +67,9 @@ public sealed partial class StudioViewModel
         {
             var vm = new VstVM(e, ch) { Toggled = VstToggled };
             ch.Effects.Add(vm);
-            if (e.Enabled && Guard.Suspects.Remove(e.Id)) StopVst(vm, L.T("s.vst.cerro"));
+            if (e.Enabled && Guard.Suspects.Contains(e.Id)) StopVst(vm, L.T("s.vst.cerro"));
             else if (e.Enabled) StartVst(vm);
+            Guard.Forget(e.Id);
         }
     }
 
@@ -94,6 +98,7 @@ public sealed partial class StudioViewModel
     {
         if (!vm.CanOpen) return;
         Guard.Set(vm.Effect.Id, true);
+        vm.RiskyUntil = DateTime.UtcNow.AddSeconds(15); // abrir puede tardar
         vm.Obs!.OpenWindow();
     }
 
@@ -113,6 +118,7 @@ public sealed partial class StudioViewModel
         Guard.Set(e.Id, true);
         vm.Info = default;
         vm.Started = DateTime.UtcNow;
+        vm.RiskyUntil = vm.Started.AddSeconds(5);
         vm.Obs = ObsVst.Add(Engine, vm.Channel.Obs, e.PluginId, e.Path, vm.Channel.Name, e.State, e.Control);
         if (vm.Obs == null) { StopVst(vm, L.T("s.vst.nocarga")); return; }
         _vst.Add(vm);
@@ -137,7 +143,11 @@ public sealed partial class StudioViewModel
     {
         if (vm.Obs is { } obs)
         {
-            if (keepSettings && vm.Info.Status != VstStatus.Failed) { obs.Capture(300); KeepSettings(vm); }
+            if (keepSettings)
+            {
+                if (vm.Info.Status == VstStatus.Ready) obs.Capture(300); // uno trancado o dañado no se espera
+                KeepSettings(vm);
+            }
             obs.Remove();
             vm.Obs = null;
         }
@@ -158,7 +168,8 @@ public sealed partial class StudioViewModel
     /// <summary>Una vez por segundo; sin efectos no hace nada.</summary>
     void TickVst()
     {
-        bool save = false;
+        if (_vst.Count == 0 && !_vstSave) return;
+        bool changing = false;
         foreach (var vm in _vst.ToList())
         {
             var was = vm.Info;
@@ -168,12 +179,25 @@ public sealed partial class StudioViewModel
                 StopVst(vm, L.T(vm.Info.Status switch { VstStatus.Slow => "s.vst.lento", VstStatus.Damaged => "s.vst.danado", _ => "s.vst.nocarga" }));
                 continue;
             }
+            // Los efectos cargan en fila: si uno se tranca, los de atrás tampoco llegan.
+            if (vm.Info.Status == VstStatus.Loading && DateTime.UtcNow - vm.Started > TimeSpan.FromMinutes(1)) { StopVst(vm, L.T("s.vst.tardo")); continue; }
             // Ya sonó unos segundos y no tiene la ventana abierta: si el programa se cierra ahora, no se le echa la culpa.
-            Guard.Set(vm.Effect.Id, vm.Info.Window == 1 || vm.Info.Status != VstStatus.Ready || DateTime.UtcNow - vm.Started < TimeSpan.FromSeconds(5));
-            if (vm.Info.Version != was.Version) save |= KeepSettings(vm);
+            Guard.Set(vm.Effect.Id, vm.Info.Window == 1 || vm.Info.Status != VstStatus.Ready || DateTime.UtcNow < vm.RiskyUntil);
+            if (vm.Info.Version != was.Version) changing |= KeepSettings(vm);
             if (vm.Info.Status != was.Status || vm.Info.Window != was.Window || vm.Info.Latency != was.Latency) vm.Refresh();
         }
-        if (save) Save();
+        // Mientras mueve un control cambia cada segundo: se escribe cuando para.
+        if (changing) _vstSave = true;
+        else if (_vstSave) { _vstSave = false; Save(); }
+    }
+
+    /// <summary>En qué orden tocan el sonido del canal (para la prueba).</summary>
+    public List<string> AudioFilterOrder(AudioChannelVM ch)
+    {
+        var l = ch.Effects.Where(v => v.Obs != null).Select(v => (v.Obs!.Index, v.Effect.Id)).ToList();
+        if (_noise.TryGetValue(ch.Config.Id, out var n)) l.Add((n.Index, "ruido"));
+        if (_duck.TryGetValue(ch.Config.Id, out var d)) l.Add((d.Index, "bajar"));
+        return l.OrderByDescending(x => x.Item1).Select(x => x.Item2).ToList();
     }
 
     void RemoveVstOf(string id)
@@ -185,7 +209,7 @@ public sealed partial class StudioViewModel
     void ReleaseVst()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        bool save = false;
+        bool save = _vstSave;
         foreach (var vm in _vst)
         {
             if (vm.Info.Status == VstStatus.Ready) vm.Obs!.Capture((int)Math.Max(0, 1000 - clock.ElapsedMilliseconds));

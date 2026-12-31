@@ -732,6 +732,18 @@ jobs:
           if (-not (Test-Path "$out\autotest.json")) { Write-Host "sin autotest.json (código $($p.ExitCode))"; exit 1 }
           $j = Get-Content "$out\autotest.json" -Raw; $j
           if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).vst.cargado) { exit 1 }
+          # Otra vez con los mismos datos, como si el programa se hubiera cerrado de golpe con el compresor abierto.
+          $e = [regex]::Match((Get-Content C:\sp4-vst-datos\escenas.json -Raw), '"Id":\s*"(\w+)",\s*"PluginId":\s*"ABCDEF019182FAEB5A6C6975436F6D70"').Groups[1].Value
+          if (-not $e) { Write-Host 'el compresor no quedó guardado'; exit 1 }
+          Set-Content C:\sp4-vst-datos\vst3-en-uso.txt $e -Encoding ascii
+          $env:SP4_VST_CULPABLE = $e
+          $out = "$env:OUT\vst2"
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -PassThru -WorkingDirectory $env:PKG -ArgumentList @('--autotest','--solo-vst','--seconds','5','--obs',"$env:PKG\obs",
+            '--data-dir','C:\sp4-vst-datos','--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host 'se trancó al volver'; exit 1 }
+          $j = Get-Content "$out\autotest.json" -Raw; $j
+          if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).vst.cargado) { exit 1 }
 
       - name: Guardar capturas y registros
         if: always()

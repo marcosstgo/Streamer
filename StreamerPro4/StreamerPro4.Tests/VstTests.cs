@@ -41,9 +41,12 @@ public sealed class VstTests : IDisposable
         string f = Path.Combine(_dir, "en-uso.txt");
         var g = new VstGuard(f);
         g.Set("a", true); g.Set("b", true); g.Set("a", false);
-        Assert.Equal(new[] { "b" }, new VstGuard(f).Suspects); // se cayó aquí
-        Assert.Empty(new VstGuard(f).Suspects); // una sola vez
-        g.Set("c", true); g.Set("b", false); g.Set("c", false);
+        g = new VstGuard(f); // se cayó aquí
+        Assert.Equal(new[] { "b" }, g.Suspects);
+        g.Set("c", true); // y otra vez, antes de atender a «b»: no se pierde
+        g = new VstGuard(f);
+        Assert.Equal(new[] { "b", "c" }, g.Suspects.Order());
+        g.Forget("b"); g.Forget("c");
         Assert.False(File.Exists(f));
     }
 

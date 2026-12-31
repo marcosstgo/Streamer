@@ -66,7 +66,7 @@ public static class VstFiles
     public static string Stamp(string path)
     {
         try { return Binary(path) is { } b && new FileInfo(b) is { } f ? $"{f.Length}-{f.LastWriteTimeUtc.Ticks}" : ""; }
-        catch (IOException) { return ""; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
     }
 }
 
@@ -97,24 +97,31 @@ public sealed class VstGuard
 {
     readonly string _file;
     readonly HashSet<string> _open = new();
-    /// <summary>Los que estaban apuntados cuando el programa se cerró la última vez.</summary>
+    /// <summary>Los que estaban apuntados cuando el programa se cerró la última vez. Siguen en el disco hasta <see cref="Forget"/>.</summary>
     public HashSet<string> Suspects { get; } = new();
 
     public VstGuard(string file)
     {
         _file = file;
-        try { if (File.Exists(file)) { foreach (var l in File.ReadAllLines(file)) if (l.Length > 0) Suspects.Add(l); File.Delete(file); } }
+        try { if (File.Exists(file)) { foreach (var l in File.ReadAllLines(file)) if (l.Length > 0) Suspects.Add(l); } }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     public void Set(string id, bool risky)
     {
-        if (!(risky ? _open.Add(id) : _open.Remove(id))) return;
+        if (risky ? _open.Add(id) : _open.Remove(id)) Write();
+    }
+
+    /// <summary>Ya quedó apagado y guardado: no hace falta recordarlo.</summary>
+    public void Forget(string id) { if (Suspects.Remove(id)) Write(); }
+
+    void Write()
+    {
         try
         {
-            if (_open.Count == 0) { File.Delete(_file); return; }
+            if (_open.Count + Suspects.Count == 0) { File.Delete(_file); return; }
             using var f = new FileStream(_file, FileMode.Create, FileAccess.Write);
-            f.Write(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", _open)));
+            f.Write(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", _open.Union(Suspects))));
             f.Flush(true); // que quede escrito aunque el programa se caiga ahora mismo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

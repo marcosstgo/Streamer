@@ -12,6 +12,7 @@ public partial class VstWindow : Window
 
     readonly StudioViewModel _vm;
     readonly AudioChannelVM _channel;
+    readonly CancellationTokenSource _closed = new(); // al cerrar la ventana no queda nada trabajando
     bool _busy;
     public IReadOnlyList<Row> Rows { get; private set; } = Array.Empty<Row>();
 
@@ -23,7 +24,7 @@ public partial class VstWindow : Window
         Canal.Text = channel.Name;
         Puestos.ItemsSource = channel.Effects;
         channel.Effects.CollectionChanged += Changed;
-        Closed += (_, _) => channel.Effects.CollectionChanged -= Changed;
+        Closed += (_, _) => { _closed.Cancel(); channel.Effects.CollectionChanged -= Changed; };
         Changed(null, null);
         Loaded += async (_, _) => await ScanAsync();
     }
@@ -36,7 +37,7 @@ public partial class VstWindow : Window
         Busy(L.T("s.vst.buscando"));
         try
         {
-            var (plugins, bad) = await _vm.Vst.ScanAsync(again);
+            var (plugins, bad) = await _vm.Vst.ScanAsync(again, _closed.Token);
             string add = L.T("s.agregar"), install = L.T("s.vst.instalar");
             Rows = VstLibrary.Offers.Select(o => plugins.FirstOrDefault(p => p.Id == o.PluginId) is { } p
                     ? new Row(p.Name, L.T(o.TextKey), add, p, null)
@@ -46,6 +47,7 @@ public partial class VstWindow : Window
             Disponibles.ItemsSource = Rows;
             Estado.Text = bad > 0 ? L.F("s.vst.malos", bad) : "";
         }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested) { }
         catch (Exception ex) { AppLog.Error("VST3: al buscar", ex); Estado.Text = ex.Message; }
         finally { Done(); }
     }
@@ -58,7 +60,8 @@ public partial class VstWindow : Window
         if (plugin == null && row.Offer is { } offer)
         {
             Busy(L.F("s.vst.instalando", offer.Name));
-            try { await _vm.Vst.InstallAsync(offer); }
+            try { await _vm.Vst.InstallAsync(offer, _closed.Token); }
+            catch (OperationCanceledException) when (_closed.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
                 AppLog.Error($"VST3: al instalar «{offer.Name}»", ex);
@@ -66,7 +69,8 @@ public partial class VstWindow : Window
                 return;
             }
             finally { Done(); }
-            await ScanAsync();
+            await ScanAsync(again: true);
+            if (_closed.IsCancellationRequested) return;
             plugin = Rows.FirstOrDefault(r => r.Plugin?.Id == offer.PluginId)?.Plugin;
             if (plugin == null) { Estado.Text = L.F("s.vst.noinstalo", offer.Name); return; }
         }

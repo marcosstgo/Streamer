@@ -39,6 +39,7 @@ public sealed unsafe class ObsVst
     /// <summary>Guarda ya, esperando como mucho ese tiempo.</summary>
     public void Capture(int ms) => Call("capturar", (ref calldata_t cd) => { long v = ms; calldata_set_data(ref cd, "ms", &v, 8); }, (ref calldata_t _) => true);
 
+    public int Index => _filter.Index;
     /// <summary>Que sea el último en tocar el sonido.</summary>
     public void MoveLast() => _filter.MoveLast();
     public void Remove() => _filter.Remove();
