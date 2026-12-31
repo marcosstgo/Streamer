@@ -57,6 +57,15 @@ public sealed partial class AutoTest
             Shot("98-portada-chat.png");
             r["pintar_ms"] = Math.Round(ChatHub.LastPaintMs, 2);
 
+            // En los dos lienzos a la vez.
+            if (_window.SelectFormat(OutputFormat.Both))
+            {
+                await Task.Delay(1500);
+                if (_vm.VerticalObsCanvas is { } vc) CanvasShot.Grab(vc)?.Save(Path.Combine(_o.OutDir, "98-portada-vertical.png"));
+                _window.SelectFormat(OutputFormat.Horizontal);
+                await Task.Delay(1000);
+            }
+
             // Quieto: ni se dibuja ni se sube nada.
             int r0 = ObsPanel.Renders, u0 = ObsPanel.Uploads; await Task.Delay(1500);
             r["quieto_dibujos"] = ObsPanel.Renders - r0;
@@ -111,6 +120,9 @@ public sealed partial class AutoTest
                 var live = new SourceConfig { Kind = SourceKind.Image, Name = "real", Transform = ChatPanel.Spot() };
                 ChatPanel.Set(live, real, "", "");
                 _vm.AddSource(live, first);
+                await Task.Delay(2000);
+                ChatHub.FeedOf(live)?.Add(new("twitch", "carita", "1", "caritas", "Kappa hola PogChamp nada noexiste", "", DateTime.UtcNow, [new("25", 0, 5), new("305954156", 11, 8), new("no-existe-esta", 25, 8)]));
+                await Task.Delay(1500); Shot("98-real-caritas.png");
                 for (int i = 1; i <= 3; i++) { await Task.Delay(6000); Shot($"98-real-{i}.png"); }
                 r["real_mensajes"] = ChatHub.FeedOf(live)?.Snapshot().Count ?? -1;
                 if (first.Sources.FirstOrDefault(s => s.Config.Id == live.Id) is { } l) _vm.RemoveSource(l);

@@ -312,6 +312,21 @@ public class ChatPanelTests
     }
 
     [Fact]
+    public void CoverFitsInVertical()
+    {
+        var chat = new SourceConfig { Kind = SourceKind.Image }; ChatPanel.Set(chat, "ibai", "", "");
+        var bar = new SourceConfig { Kind = SourceKind.Image }; InfoBar.Set(bar, new[] { ("a", "b") });
+        var s = Covers.Build("p", chat, bar, 5, "hola", "ya", "1", "2", "3", "4", "5").Sources;
+        Assert.Equal(5, s.Count);
+        var v = VerticalMath.Build(VerticalTemplate.CameraTop, s);
+        var t = s.Take(3).Select(x => v.Get(x.Id)!).ToArray();
+        Assert.All(t, i => Assert.True(i.Visible));
+        Assert.True(t[0].Transform!.Y >= 0 && t[1].Transform!.Y + t[1].Transform!.H <= t[2].Transform!.Y);
+        Assert.False(v.Get(s[3].Id)!.Visible);
+        Assert.True(v.Get(s[4].Id)!.Visible);
+    }
+
+    [Fact]
     public void StackMovesUpSettlesAndDropsAtOnce()
     {
         var s = new ChatStack();

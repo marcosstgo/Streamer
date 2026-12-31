@@ -307,6 +307,7 @@ public static class VerticalMath
                 // Un título se pone para leerse: entra visible y casi a todo el ancho, a la misma altura que en la escena.
                 const double w = .94, h = w * 9 / 16 * Titles.Height / Titles.Width;
                 double middle = s.Transform is { } st ? st.Y + st.H / 2 : .5;
+                if (sources.Any(ChatPanel.Is)) middle *= .45; // el chat ocupa de la mitad para abajo: los títulos, encima
                 item.Fill = false;
                 item.Transform = new SourceTransform { X = (1 - w) / 2, Y = Math.Clamp(middle - h / 2, 0, 1 - h), W = w, H = h };
             }
