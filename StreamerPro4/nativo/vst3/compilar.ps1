@@ -14,6 +14,7 @@ function Get-Commit($url, $commit, $dir, [string[]]$paths) {
     if (Test-Path "$dir\.git") { return }
     git init -q $dir
     git -C $dir config core.autocrlf false
+    git -C $dir config core.eol lf # OBS marca sus archivos como texto: sin esto salen con saltos de Windows y el parche no entra
     git -C $dir remote add origin $url
     if ($paths) { git -C $dir sparse-checkout set --no-cone @paths }
     git -C $dir fetch -q --depth 1 --filter=blob:none origin $commit
