@@ -67,12 +67,3 @@ MALO(Latency, 3)
 MALO(SlowAudio, 4)
 MALO(Fails, 5)
 END_FACTORY
-
-bool InitModule()
-{
-	return true;
-}
-bool DeinitModule()
-{
-	return true;
-}
