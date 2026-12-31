@@ -74,6 +74,31 @@ jobs:
           Get-ChildItem C:\sal\*.bmp | ForEach-Object { $b = [Drawing.Image]::FromFile($_.FullName); $b.Save($_.FullName.Replace('.bmp', '.png')); $b.Dispose(); Remove-Item $_ }
           if ($code) { Get-Content C:\sal\obs.log -Tail 60; exit 1 }
 
+      # Los que se podrían repartir con la app. Versión fija y con su huella: si el archivo cambia, no se corre.
+      - name: Efectos para la voz
+        shell: pwsh
+        run: |
+          $lista = @(
+            @('eq', 'https://github.com/ZL-Audio/ZLEqualizer/releases/download/1.4.2/ZL.Equalizer.2-1.4.2-Windows-x86-64.msi', 'fd890296db3887443d9a0dc1133df80b0b0c504d94dc30bcd4cb85a57ffad4a9'),
+            @('compresor', 'https://github.com/ZL-Audio/ZLCompressor/releases/download/0.6.1/ZL.Compressor-0.6.1-Windows-x86-64.msi', '4e6e14da03cbd4513d890fac01889982e3cd96b2cdeb73678507a09b0c463f7f'),
+            @('todo-en-uno', 'https://github.com/trummerschlunk/master_me/releases/download/1.3.1/master_me-1.3.1-win64.zip', '0122b72259fd54f99854d038cd7f850f06f6f62d68495f6cc15f57251938fd72'))
+          foreach ($e in $lista) {
+            $f = "C:\baja\" + $e[0] + [IO.Path]::GetExtension($e[1])
+            New-Item -ItemType Directory -Force C:\baja, "C:\voz\$($e[0])" | Out-Null
+            Invoke-WebRequest $e[1] -OutFile $f
+            if ((Get-FileHash $f).Hash -ne $e[2]) { Write-Host "la huella de $($e[0]) no es la esperada"; exit 1 }
+            if ($f.EndsWith('.msi')) { Start-Process msiexec -ArgumentList '/a', $f, '/qn', "TARGETDIR=C:\voz\$($e[0])" -Wait } else { Expand-Archive $f "C:\voz\$($e[0])" }
+          }
+          Get-ChildItem C:\voz -Recurse | Where-Object { $_.Name -like '*.vst3' -or $_.Name -match 'licen|copying' } | ForEach-Object { "{0,8:N1} MB  {1}" -f ($_.Length / 1MB), $_.FullName }
+          New-Item -ItemType Directory -Force C:\sal\voz | Out-Null
+          $efectos = Get-ChildItem C:\ejemplos\again.vst3, C:\vst3\prueba, C:\voz -Recurse -File -Filter *.vst3 | ForEach-Object FullName
+          & C:\obs\bin\64bit\prueba-vst3.exe C:/obs C:/sal/voz @efectos
+          $code = $LASTEXITCODE
+          Write-Host "código $code"
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem C:\sal\voz\*.bmp | ForEach-Object { $b = [Drawing.Image]::FromFile($_.FullName); $b.Save($_.FullName.Replace('.bmp', '.png')); $b.Dispose(); Remove-Item $_ }
+          if ($code) { Get-Content C:\sal\voz\obs.log -Tail 60; exit 1 }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
