@@ -97,7 +97,7 @@ public partial class PanelWindow : Window
         foreach (Button b in Minutos.Children) b.Style = (Style)FindResource((int)b.Tag == CountMinutes ? "BotonPrimario" : "BotonSecundario");
     }
 
-    void Cambio(object sender, TextChangedEventArgs e) { if (_sample != null) { _typing.Stop(); _typing.Start(); } }
+    void Cambio(object sender, TextChangedEventArgs e) { if (_sample != null) { Check(); _typing.Stop(); _typing.Start(); } }
 
     void Read()
     {
@@ -107,7 +107,8 @@ public partial class PanelWindow : Window
         (Chat.Transform, Bar.Transform) = (ChatPanel.Spot(), InfoBar.Spot());
     }
 
-    void ShowSample()
+    /// <summary>¿Se puede aceptar? En el acto, con cada letra; el dibujo espera a que se pare de escribir.</summary>
+    void Check()
     {
         Read();
         string twitch = ChatPanel.TwitchOf(Chat), corillo = ChatPanel.CorilloOf(Chat);
@@ -115,6 +116,13 @@ public partial class PanelWindow : Window
         bool any = InfoBar.Of(Bar).Any(i => i.Value != "");
         BotonAceptar.IsEnabled = _mode == PanelMode.Bar ? any : !bad && twitch + corillo != "";
         Aviso.Text = _mode == PanelMode.Bar ? "" : bad ? L.T("s.chat.mal") : _mode == PanelMode.Cover && _onAir ? L.T("s.portada.vivo") : "";
+    }
+
+    void ShowSample()
+    {
+        Check();
+        string twitch = ChatPanel.TwitchOf(Chat), corillo = ChatPanel.CorilloOf(Chat);
+        bool any = InfoBar.Of(Bar).Any(i => i.Value != "");
         if (_mode != PanelMode.Bar)
             VistaChat.Source = PanelArt.Preview(new PanelArtwork(ChatPanel.Width, ChatPanel.Height, 1, PanelArt.ChatBack(twitch != "", corillo != "", L.T("s.chat.cabeza"), null, 1), _sample, PanelArt.Area));
         if (_mode == PanelMode.Chat) return;

@@ -24,7 +24,7 @@ public sealed partial class AutoTest
             var w = _window.OpenPanelWindow(PanelMode.Cover, null, modal: false)!;
             await Task.Delay(300);
             if (w.BotonAceptar.IsEnabled && w.Corillo.Text == "") _failures.Add("chat: deja aceptar sin ningún canal");
-            w.Twitch.Text = "no vale"; await Task.Delay(500);
+            w.Twitch.Text = "no vale";
             if (w.BotonAceptar.IsEnabled) _failures.Add("chat: acepta un canal mal escrito");
             w.Twitch.Text = "https://twitch.tv/Prueba_1"; w.Corillo.Text = "prueba"; w.Palabras.Text = "feo";
             var values = ((System.Windows.Controls.StackPanel)w.Datos).Children.OfType<System.Windows.Controls.Grid>().Select(g => (System.Windows.Controls.TextBox)g.Children[1]).ToArray();
