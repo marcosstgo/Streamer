@@ -257,13 +257,18 @@ public sealed class AutoTestRed
     void SaveScript(List<Row> off, List<Row> on)
     {
         _result["dbr_apagado"] = new { resumen = Summarize(off), segundos = off };
-        // Las barritas: rojas con la subida floja y verdes al volver.
-        int slow = Script.First(x => x.Kbps > 0).At, free = Script.First(x => x.At > slow && x.Kbps == 0).At;
-        if (off.Where(r => r.T > slow && r.T <= free).All(r => r.Senal != SignalLevel.Bad)) _failures.Add("señal: no se puso mala con la subida floja");
-        if (off.Where(r => r.T <= slow).Any(r => r.Senal < SignalLevel.Good)) _failures.Add("señal: salió floja con la conexión buena");
-        if (off.Where(r => r.T > free + 12 && r.T <= free + 20).Any(r => r.Senal < SignalLevel.Good)) _failures.Add("señal: no volvió a buena");
         _result["dbr_prendido"] = new { resumen = Summarize(on), segundos = on };
         if (off.Count == 0 || on.Count == 0) return; // no arrancó: ya está anotado
+        // Las barritas: rojas con la subida floja y verdes al volver.
+        int slow = Script.First(x => x.Kbps > 0).At, free = Script.First(x => x.At > slow && x.Kbps == 0).At;
+        void Signal(string what, int from, int to, Func<List<Row>, bool> ok)
+        {
+            var part = off.Where(r => r.T > from && r.T <= to).ToList();
+            if (part.Count == 0 || !ok(part)) _failures.Add($"señal: {what} ({part.Count} medidas)");
+        }
+        Signal("salió floja con la conexión buena", 5, slow, p => p.All(r => r.Senal >= SignalLevel.Good));
+        Signal("no se puso mala con la subida floja", slow, free, p => p.Any(r => r.Senal == SignalLevel.Bad));
+        Signal("no volvió a buena", free + 12, free + 20, p => p.All(r => r.Senal >= SignalLevel.Good));
         if (off[^1].T < 100 || on[^1].T < 100) { _failures.Add($"calidad: el guion se cortó (a los {off[^1].T:0} y {on[^1].T:0} s)"); return; }
         foreach (var r in new[] { off, on })
             if (r[^1].Cuadros < r[^11].Cuadros + 100) { _failures.Add("calidad: la transmisión se cayó antes del final"); return; }
@@ -312,7 +317,7 @@ public sealed class AutoTestRed
             var n = stream.GetNetStats();
             double sent = s.TotalBytes >= last ? (s.TotalBytes - last) * 8 / 1000.0 / Math.Max(0.2, now - lastT) : 0;
             last = s.TotalBytes; lastT = now;
-            signal.Add(s.Congestion, s.Reconnecting, now);
+            if ((s.Active || s.Reconnecting) && s.TotalFrames > 0) signal.Add(s.Congestion, s.Reconnecting, now);
             rows.Add(new Row(t, limit, Math.Round(sent), n.VideoKbps, Math.Round(n.QueueMs), s.DroppedFrames, s.TotalFrames, signal.Level));
         }
         await Task.Run(stream.Stop);

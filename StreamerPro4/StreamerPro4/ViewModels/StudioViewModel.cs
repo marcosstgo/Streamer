@@ -1225,7 +1225,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (_stream == null || LiveState == LiveState.Idle) { ShowSignal(); return; }
             var stream = _stream;
             while (stream.Events.TryDequeue(out var ev)) HandleStreamEvent(ev, stream);
-            if (LiveState is LiveState.Idle or LiveState.Stopping) return;
+            if (LiveState is LiveState.Idle or LiveState.Stopping) { _signalNow.Clear(); ShowSignal(); return; }
 
             // Si la principal se cayó y otro destino sigue en vivo, los números salen de ese.
             var src = StatsStream(stream);

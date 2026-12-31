@@ -57,6 +57,8 @@ public sealed partial class AutoTest
             r["principal"] = new { estado = main?.State.ToString(), kbps = main?.Kbps, codificador = _vm.EncoderText };
             r["extras"] = snap.Select(x => new { nombre = x.Name, estado = x.State.ToString(), bytes = x.Bytes, codificador = x.Encoder }).ToList();
             r["subida"] = _vm.UploadText;
+            r["senal"] = new { nivel = _vm.SignalLevel.ToString(), conexiones = _vm.SignalCount };
+            if (_vm.SignalCount != 2 || _vm.SignalLevel == SignalLevel.Off) _failures.Add($"varios destinos: la señal mira {_vm.SignalCount} conexiones y dice {_vm.SignalLevel}");
             AppLog.Info($"Autotest varios destinos: {JsonSerializer.Serialize(r)}");
             await Screenshot.SaveSettledAsync(_window, Path.Combine(_o.OutDir, "varios-01-en-vivo.png"));
 
@@ -78,7 +80,8 @@ public sealed partial class AutoTest
             // Un solo codificado: el extra usa el MISMO codificador que la principal.
             if (t != null && snap.Any(x => x.Encoder != t.Encoder)) _failures.Add($"varios destinos: el extra no compartió el codificador ({string.Join(", ", snap.Select(x => x.Encoder))} vs {t.Encoder})");
             if (t != null && t.Dropped > 0) _failures.Add($"varios destinos: {t.Dropped} cuadros perdidos");
-            await Task.Delay(500);
+            await Task.Delay(2500);
+            if (_vm.SignalLevel != SignalLevel.Off) _failures.Add($"varios destinos: la señal no se apagó al terminar ({_vm.SignalLevel})");
             var after = _vm.ExtraSnapshot();
             r["extras_al_terminar"] = after.Count;
             if (after.Count != 0) _failures.Add("varios destinos: quedaron destinos extra después de TERMINAR");
