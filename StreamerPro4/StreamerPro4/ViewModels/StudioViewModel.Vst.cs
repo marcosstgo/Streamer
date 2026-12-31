@@ -122,6 +122,7 @@ public sealed partial class StudioViewModel
         vm.Problem = "";
         var e = vm.Effect;
         if (Engine == null || vm.Channel.Obs == null || vm.Obs != null) return;
+        if (!_vstLists.TryGetValue(vm.Channel.Config.Id, out var list) || list != vm.Channel.Effects) return; // ya quitaron la fuente
         if (VstFiles.Binary(e.Path) == null) { StopVst(vm, L.T("s.vst.falta")); return; }
         Guard.Set(e.Id, true);
         vm.Info = default;
@@ -219,8 +220,9 @@ public sealed partial class StudioViewModel
 
     void RemoveVstOf(string id)
     {
-        _vstLists.Remove(id);
+        _vstLists.Remove(id, out var list);
         foreach (var vm in _vst.Where(v => v.Channel.Config.Id == id).ToList()) Unload(vm, keepSettings: false);
+        list?.Clear(); // una ventana que quedó abierta se vacía
     }
 
     /// <summary>Al cerrar: los últimos ajustes, con un tope para todos juntos.</summary>
