@@ -1,0 +1,86 @@
+name: Prototipo VST3
+
+# El módulo VST3 de OBS sin Qt, probado dentro de libobs 33.0.3 con los efectos de ejemplo de Steinberg.
+on:
+  push:
+    branches: [vst3-prototipo]
+  workflow_dispatch: {}
+
+concurrency:
+  group: vst3-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  vst3:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      OBS_TAG: '33.0.3'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/cache@v4
+        id: obs
+        with:
+          path: obs.zip
+          key: obs-win-x64-33.0.3
+
+      - name: OBS oficial
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not (Test-Path obs.zip)) { gh release download $env:OBS_TAG -R obsproject/obs-studio -p "OBS-Studio-*-Windows-x64.zip" -O obs.zip }
+          Expand-Archive obs.zip C:\obs-completo
+          pwsh -NoProfile -File ObsProto/medir-minimo.ps1 -Obs C:\obs-completo -Destino C:\obs
+
+      - name: Compilar el módulo
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File StreamerPro4/nativo/vst3/compilar.ps1 -Obs C:\obs -Salida C:\vst3 -Trabajo C:\t
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/cache@v4
+        id: ejemplos
+        with:
+          path: C:\ejemplos
+          key: vst3-ejemplos-3.8.0-v1
+
+      - name: Efectos de ejemplo de Steinberg
+        if: steps.ejemplos.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          cmake -S C:\t\sdk -B C:\e -A x64 -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build C:\e --config Release --parallel --target again adelay hostchecker mda-vst3
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force C:\ejemplos | Out-Null
+          Get-ChildItem C:\e\VST3\Release -Directory -Filter *.vst3 | Copy-Item -Destination C:\ejemplos -Recurse
+
+      - name: Probar
+        shell: pwsh
+        run: |
+          $vst = "$env:ProgramFiles\Common Files\VST3"
+          New-Item -ItemType Directory -Force $vst, C:\sal, C:\obs\core\obs-vst3 | Out-Null
+          Copy-Item C:\ejemplos\* $vst -Recurse -Force
+          Copy-Item C:\vst3\obs-vst3.dll, C:\vst3\data C:\obs\core\obs-vst3 -Recurse
+          Copy-Item C:\vst3\obs-vst3-scanner.exe, C:\vst3\prueba-vst3.exe C:\obs\bin\64bit
+          Get-ChildItem $vst -Recurse -File -Filter *.vst3 | ForEach-Object FullName
+          & C:\obs\bin\64bit\prueba-vst3.exe C:/obs C:/sal
+          $code = $LASTEXITCODE
+          Write-Host "código $code"
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem C:\sal\*.bmp | ForEach-Object { $b = [Drawing.Image]::FromFile($_.FullName); $b.Save($_.FullName.Replace('.bmp', '.png')); $b.Dispose(); Remove-Item $_ }
+          if ($code) { Get-Content C:\sal\obs.log -Tail 60; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vst3-prueba
+          path: |
+            C:\sal
+            C:\vst3
+          if-no-files-found: warn
