@@ -288,6 +288,9 @@ public sealed class SourceConfig
     /// <summary>Color: LUT, intensidad y ajustes rápidos (cámara, video, imagen). Falta = sin filtros de color, como siempre.</summary>
     public SourceColor? Color { get; set; }
 
+    /// <summary>Efectos VST3, en el orden en que tocan el sonido. Falta = ninguno.</summary>
+    public List<VstEffect>? Vst { get; set; }
+
     /// <summary>Solo audio: va al mezclador (suena en todas las escenas), no a la escena.</summary>
     public bool IsAudioOnly => Kind is SourceKind.AudioOutput or SourceKind.AudioInput or SourceKind.Music;
 }

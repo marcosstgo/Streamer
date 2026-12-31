@@ -184,6 +184,9 @@ public sealed class AudioChannelVM : ObservableObject
     /// <summary>Lo llama el estudio para prender o apagar el filtro en libobs.</summary>
     public Action<AudioChannelVM>? NoiseChanged { get; set; }
 
+    /// <summary>Efectos VST3 del canal, en orden.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<VstVM> Effects { get; } = new();
+
     /// <summary>Filtro de ruido RNNoise (se prende y se apaga en vivo).</summary>
     public bool NoiseSuppression
     {

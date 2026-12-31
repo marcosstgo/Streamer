@@ -316,6 +316,7 @@ public sealed partial class StudioViewModel
         f = ObsFilter.Add(Engine, ch.Obs, FilterTypes.NoiseSuppress, NoiseFilterName,
             new ObsSettings { ["method"] = "rnnoise", ["suppress_level"] = -30 });
         if (f == null) { AppLog.Warn($"No se pudo poner el filtro de ruido en «{ch.Name}»"); AddActivity(L.F("s.act.filtrofalta", ch.Name), "warn"); return; }
+        f.MoveFirst(); // el ruido se quita antes de los efectos
         _noise[id] = f;
         AppLog.Info($"Filtro de ruido (RNNoise) en «{ch.Name}»");
     }
@@ -327,6 +328,7 @@ public sealed partial class StudioViewModel
     /// <summary>Quita los filtros de una fuente antes de quitarla (la fuente tiene que seguir viva).</summary>
     void RemoveFilters(string id)
     {
+        RemoveVstOf(id);
         if (_noise.Remove(id, out var n)) n.Remove();
         if (_duck.Remove(id, out var d)) d.Remove();
     }
@@ -334,6 +336,7 @@ public sealed partial class StudioViewModel
     /// <summary>Al cerrar: soltar nuestras referencias (las fuentes se llevan sus filtros al destruirse).</summary>
     void ReleaseFilters()
     {
+        ReleaseVst();
         foreach (var f in _noise.Values.Concat(_duck.Values)) f.Dispose();
         _noise.Clear();
         _duck.Clear();

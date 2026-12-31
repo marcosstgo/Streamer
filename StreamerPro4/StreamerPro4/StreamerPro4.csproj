@@ -50,6 +50,7 @@
     <Resource Include="Assets\aurora-*.png" />
     <Resource Include="Assets\streamer.ico" />
     <None Include="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\Outfit-OFL.txt" />
+    <None Include="Assets\Licencias\*.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\%(Filename)%(Extension)" />
     <None Include="Assets\Titulos\*-OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="licencias\%(Filename)%(Extension)" />
     <!-- LUTs incluidos (generados por StreamerPro4.Core/LogCurves.cs; la prueba ColorTests revisa que sean idénticos). -->
     <None Include="luts\*.cube" CopyToOutputDirectory="PreserveNewest" />

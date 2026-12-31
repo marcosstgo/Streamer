@@ -104,6 +104,26 @@ jobs:
           }
           Get-ChildItem "$env:PKG\obs\core\obs-filters" -Recurse -File | Select-Object -First 15 | ForEach-Object { Write-Host ("  {0,8:N1} KB  {1}" -f ($_.Length/1KB), $_.FullName.Substring("$env:PKG\obs\".Length)) }
 
+      # Efectos VST3: el módulo de OBS sin su interfaz (nativo\vst3). Solo se vuelve a compilar si cambia.
+      - uses: actions/cache@v4
+        id: vst3
+        with:
+          path: C:\vst3
+          key: sp-vst3-${{ env.OBS_TAG }}-${{ hashFiles('StreamerPro4/nativo/vst3/**') }}
+
+      - name: Compilar el módulo de efectos VST3
+        if: steps.vst3.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File StreamerPro4/nativo/vst3/compilar.ps1 -Obs "$env:PKG\obs" -Salida C:\vst3 -Trabajo C:\t
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Poner el módulo de efectos en el paquete
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:PKG\obs\core\sp-vst3\data" | Out-Null
+          Copy-Item C:\vst3\sp-vst3.dll, C:\vst3\sp-vst3-lista.exe "$env:PKG\obs\core\sp-vst3" -ErrorAction Stop
+
       - name: Traer el plugin de Stream Deck (StreamerPro4.csproj lo mete en complementos\)
         uses: actions/download-artifact@v4
         with:
@@ -696,6 +716,22 @@ jobs:
           if (-not (Test-Path "$out\autotest.json")) { Write-Host "sin autotest.json (código $($p.ExitCode))"; exit 1 }
           $j = Get-Content "$out\autotest.json" -Raw; $j
           if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).chat) { exit 1 }
+
+      - name: Efectos VST3 — buscar, instalar, ajustar y los que se portan mal
+        if: always() && steps.publish.outcome == 'success'
+        shell: pwsh
+        env:
+          SP4_VST_PRUEBA: C:\vst3\prueba
+          SP4_VST_INSTALAR: '1'
+        run: |
+          $out = "$env:OUT\vst"
+          $p = Start-Process "$env:PKG\StreamerPro4.exe" -PassThru -WorkingDirectory $env:PKG -ArgumentList @('--autotest','--solo-vst','--seconds','5','--obs',"$env:PKG\obs",
+            '--data-dir','C:\sp4-vst-datos','--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Host 'se trancó'; exit 1 }
+          if (-not (Test-Path "$out\autotest.json")) { Write-Host "sin autotest.json (código $($p.ExitCode))"; exit 1 }
+          $j = Get-Content "$out\autotest.json" -Raw; $j
+          if ($p.ExitCode -ne 0 -or -not ($j | ConvertFrom-Json).vst.cargado) { exit 1 }
 
       - name: Guardar capturas y registros
         if: always()

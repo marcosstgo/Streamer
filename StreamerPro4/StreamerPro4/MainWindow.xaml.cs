@@ -521,6 +521,11 @@ public partial class MainWindow : Window
             _vm.RemoveAudio(ch);
     }
 
+    void Efectos_Click(object s, RoutedEventArgs e)
+    {
+        if ((s as FrameworkElement)?.DataContext is AudioChannelVM { Obs: not null } ch) new Windows.VstWindow(_vm, ch) { Owner = this }.ShowDialog();
+    }
+
     void BajarAjustes_Closed(object? s, EventArgs e) { BajarAjustes.IsChecked = false; _vm.DuckPanelOpen = false; }
     void BajarAjustes_Opened(object? s, EventArgs e) => _vm.DuckPanelOpen = true;
     async void Calibrar_Click(object s, RoutedEventArgs e) => await _vm.CalibrateAsync();

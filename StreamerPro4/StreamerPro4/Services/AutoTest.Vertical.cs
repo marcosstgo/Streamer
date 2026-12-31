@@ -122,6 +122,7 @@ public sealed partial class AutoTest
     async Task CheckVerticalOnly()
     {
         if (_o.RealGame != null) { await WatchRealGame(_o.RealGame); return; }
+        if (_o.VstOnly) { await CheckVst(); return; }
         if (_o.ChatOnly) { await CheckChat(); return; }
         var cfg = new SourceConfig
         {

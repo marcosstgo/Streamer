@@ -179,6 +179,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <c:LevelMeter Height="11" Margin="0,0,6,0" VerticalAlignment="Center"
                                       LeftDb="{Binding LeftDb}" RightDb="{Binding RightDb}"
@@ -190,6 +191,19 @@
                                     <Binding Path="CanDelay"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding>
                                 </ToggleButton.Visibility>
                             </ToggleButton>
+                            <!-- Efectos VST3 del canal: con alguno puesto, el icono queda del color de la app -->
+                            <Button Grid.Column="3" Content="&#xE9E9;" Click="Efectos_Click" ToolTip="{DynamicResource s.vst.ayuda}" Width="26" Height="24" Padding="0" FontSize="12">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource BotonIcono}">
+                                        <Setter Property="Foreground" Value="{StaticResource B.AcentoClaro}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Effects.Count}" Value="0">
+                                                <Setter Property="Foreground" Value="{StaticResource B.Texto2}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                             <!-- Escuchar 🎧: se oye en tus audífonos; lo que sale al stream no cambia (apagado de fábrica) -->
                             <ToggleButton Grid.Column="2" IsChecked="{Binding Monitor}" Content="&#xE7F6;" ToolTip="{DynamicResource s.mezcla.escuchar.ayuda}">
                                 <ToggleButton.Style>

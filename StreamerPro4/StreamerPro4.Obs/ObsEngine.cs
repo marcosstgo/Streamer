@@ -214,6 +214,18 @@ public sealed unsafe class ObsEngine : IDisposable
         _started = true;
     }
 
+    bool? _vst;
+    /// <summary>El módulo de los efectos VST3, la primera vez que hace falta: quien no los usa no lo paga.</summary>
+    public bool LoadVstModule() => Invoke(() =>
+    {
+        if (_vst is { } known) return known;
+        var (dll, data) = ModulePaths("sp-vst3");
+        bool ok = dll != null && obs_open_module(out IntPtr mod, dll, data!) == 0 && obs_init_module(mod);
+        Emit(ok ? ObsLogLevel.Info : ObsLogLevel.Warning, $"[motor] módulo sp-vst3: {(ok ? "cargado" : dll == null ? "no está en el paquete" : "falló")}");
+        _vst = ok;
+        return ok;
+    });
+
     (string? dll, string? data) ModulePaths(string m)
     {
         // OBS 33: core\<m>\<m>.dll y core\<m>\data. Versiones anteriores: obs-plugins\64bit + data\obs-plugins\<m>.

@@ -58,6 +58,11 @@ public sealed class ObsFilter : IDisposable
         set => _engine.Invoke(() => { if (_handle != IntPtr.Zero) obs_source_set_enabled(_handle, value); });
     }
 
+    /// <summary>Que toque el sonido antes o después que los demás filtros de la fuente.</summary>
+    public void MoveFirst() => Move(OBS_ORDER_MOVE_TOP);
+    public void MoveLast() => Move(OBS_ORDER_MOVE_BOTTOM);
+    void Move(int where) => _engine.Invoke(() => { if (_handle != IntPtr.Zero && _parent != IntPtr.Zero) obs_source_filter_set_order(_parent, _handle, where); });
+
     /// <summary>Cuántos filtros tiene la fuente (para el autotest).</summary>
     public static int CountOn(ObsEngine engine, ObsSource source) =>
         engine.Invoke(() => source.IsAlive ? (int)obs_source_filter_count(source.Handle) : 0);

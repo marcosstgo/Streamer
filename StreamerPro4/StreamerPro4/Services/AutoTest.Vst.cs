@@ -1,0 +1,79 @@
+using System.IO;
+using StreamerPro4.Core;
+using StreamerPro4.Obs;
+using StreamerPro4.ViewModels;
+using StreamerPro4.Windows;
+
+namespace StreamerPro4.Services;
+
+public sealed partial class AutoTest
+{
+    /// <summary>
+    /// Efectos VST3 dentro de la app: buscar, agregar, los que se portan mal (malo.vst3 y revienta.vst3, en SP4_VST_PRUEBA), el
+    /// orden, el que cerró el programa y, con SP4_VST_INSTALAR=1, instalar y ajustar los recomendados.
+    /// </summary>
+    async Task CheckVst()
+    {
+        var r = new Dictionary<string, object>();
+        _result["vst"] = r;
+        async Task<bool> Until(Func<bool> ok, int ms = 10000) { for (int i = 0; i < ms / 50; i++) { if (ok()) return true; await Task.Delay(50); } return ok(); }
+        var ch = _vm.Mixer.FirstOrDefault(c => c.IsGlobal && c.Obs != null);
+        if (ch == null) { _failures.Add("vst: no hay ningún canal"); return; }
+        int filters = ObsFilter.CountOn(_vm.Engine!, ch.Obs!);
+        if (Environment.GetEnvironmentVariable("SP4_VST_PRUEBA") is { Length: > 0 } extra) _vm.Vst.Folders.Add(extra);
+        if (!_vm.Vst.Available) { _failures.Add("vst: falta sp-vst3-lista.exe en el paquete"); return; }
+
+        var w = new VstWindow(_vm, ch) { Owner = _window };
+        w.Show();
+        if (!await Until(() => w.Rows.Count >= 7 && w.BotonBuscar.IsEnabled, 60000)) { _failures.Add($"vst: la lista trae {w.Rows.Count}"); w.Close(); return; }
+        if (w.Estado.Text.Length == 0) _failures.Add("vst: no avisó del archivo que revienta");
+        Draw((System.Windows.FrameworkElement)w.Content, "99-vst-lista.png");
+        VstWindow.Row Row(string name) => w.Rows.First(x => x.Name.Contains(name));
+        async Task<VstVM> Add(string name) { await w.AddAsync(Row(name)); return ch.Effects[^1]; }
+
+        // Uno bueno (avisa su retraso desde el hilo del sonido): queda listo y guardado.
+        var good = await Add("Latency");
+        if (!await Until(() => good.Info.Status == VstStatus.Ready)) _failures.Add($"vst: el bueno quedó en {good.Info.Status} ({good.Status})");
+        if (!good.Enabled || good.HasProblem) _failures.Add($"vst: el bueno se apagó: {good.Problem}");
+        // Uno que no carga: se apaga solo y se dice.
+        var fails = await Add("Fails");
+        if (!await Until(() => !fails.Enabled && fails.HasProblem)) _failures.Add("vst: el que no carga siguió prendido");
+        if (ObsFilter.CountOn(_vm.Engine!, ch.Obs!) != filters + 1) _failures.Add("vst: quedó puesto el filtro que falló");
+        // Uno que tarda 4 s: la ventana no espera por él.
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var slow = await Add("SlowLoad");
+        r["agregar_lento_ms"] = sw.ElapsedMilliseconds;
+        if (sw.ElapsedMilliseconds > 1000) _failures.Add($"vst: agregar uno lento trancó la app {sw.ElapsedMilliseconds} ms");
+        _vm.RemoveVst(slow);
+        if (!File.Exists(_vm.Store.ScenesPath) || !File.ReadAllText(_vm.Store.ScenesPath).Contains(good.Effect.Id)) _failures.Add("vst: no se guardó");
+        Draw((System.Windows.FrameworkElement)w.Content, "99-vst-puestos.png");
+
+        // Prender y apagar.
+        good.Enabled = false;
+        if (ObsFilter.CountOn(_vm.Engine!, ch.Obs!) != filters || good.Status != L.T("s.vst.apagado")) _failures.Add("vst: no se apagó");
+        good.Enabled = true;
+        if (!await Until(() => good.Info.Status == VstStatus.Ready)) _failures.Add("vst: no volvió a prender");
+
+        if (Environment.GetEnvironmentVariable("SP4_VST_INSTALAR") == "1")
+            foreach (var o in VstLibrary.Offers)
+            {
+                sw.Restart();
+                var vm = await Add(o.Name);
+                r[o.Name + "_instalar_ms"] = sw.ElapsedMilliseconds;
+                if (vm.Effect.PluginId != o.PluginId) { _failures.Add($"vst: «{o.Name}» no se instaló: {w.Estado.Text}"); continue; }
+                if (!await Until(() => vm.CanOpen, 20000)) { _failures.Add($"vst: «{o.Name}» quedó en {vm.Status}"); continue; }
+                _vm.OpenVst(vm);
+                if (!await Until(() => vm.Info.Window == 1)) _failures.Add($"vst: «{o.Name}» no abrió su ventana");
+                await Task.Delay(1500);
+                r[o.Name + "_uso"] = vm.Info.Load / 10.0;
+                vm.Obs!.OpenWindow(false);
+                if (!await Until(() => vm.Info.Window == 0)) _failures.Add($"vst: «{o.Name}» no cerró su ventana");
+                if (!await Until(() => vm.Effect.State.Length > 0)) _failures.Add($"vst: «{o.Name}» no guardó sus ajustes");
+                r[o.Name + "_ajustes"] = vm.Effect.State.Length + vm.Effect.Control.Length;
+            }
+        await Task.Delay(300);
+        Draw((System.Windows.FrameworkElement)w.Content, "99-vst-instalados.png");
+        w.Close();
+        r["cargado"] = true;
+    }
+}

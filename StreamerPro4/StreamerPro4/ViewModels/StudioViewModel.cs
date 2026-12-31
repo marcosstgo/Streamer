@@ -406,6 +406,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             if (CameraKeys.AudioDelay(cfg) != 0) ch.Obs.SyncOffsetMs = CameraKeys.AudioDelay(cfg);
             ch.Meter = ObsVolMeter.Attach(Engine!, ch.Obs);
             ApplyNoise(ch);
+            ApplyVst(ch);
             ApplySavedMonitor(ch.Obs, cfg);
         }
         return ch;
@@ -1190,6 +1191,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         _ticking = true;
         try
         {
+            TickVst();
             double now = _clock.Elapsed.TotalSeconds;
             // CPU del proceso (todos los núcleos = 100 %).
             var cpu = Process.GetCurrentProcess().TotalProcessorTime;
