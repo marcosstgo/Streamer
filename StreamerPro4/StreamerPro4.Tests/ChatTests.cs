@@ -304,7 +304,7 @@ public class ChatPanelTests
     }
 
     [Fact]
-    public void VerticalShowsChatAndHidesBar()
+    public void PanelsAreNotTheGame()
     {
         var chat = new SourceConfig { Kind = SourceKind.Image, Transform = ChatPanel.Spot() }; ChatPanel.Set(chat, "ibai", "", "");
         var bar = new SourceConfig { Kind = SourceKind.Image, Transform = InfoBar.Spot() }; InfoBar.Set(bar, new[] { ("a", "b") });
@@ -339,5 +339,24 @@ public class ChatPanelTests
         Assert.False(s.Moving); Assert.Equal(new[] { 250.0, 350.0, 450.0 }, s.Slots.Select(x => x.Y));
         s.Step(new[] { (a, 100.0), (c, 50.0) }, 500, 1 / 60.0);
         Assert.Equal(2, s.Slots.Count); // la borrada ya no se dibuja en ese mismo cuadro
+    }
+}
+
+public class ChatFeedGuardTests
+{
+    [Fact]
+    public void NoNameNoMessage() => Assert.False(new ChatFeed(new ChatFilter()).Add(new("twitch", "1", "1", "", "hola", "", DateTime.UtcNow, [])));
+
+    [Fact]
+    public void NewWordsNeverLeaveOneBehind()
+    {
+        for (int r = 0; r < 200; r++)
+        {
+            var f = new ChatFeed(new ChatFilter());
+            var add = Task.Run(() => { for (int i = 0; i < 50; i++) f.Add(new("twitch", i.ToString(), "1", "ana", "feo", "", DateTime.UtcNow, [])); });
+            f.Use(new ChatFilter(new[] { "feo" }));
+            add.Wait();
+            Assert.Empty(f.Snapshot());
+        }
     }
 }

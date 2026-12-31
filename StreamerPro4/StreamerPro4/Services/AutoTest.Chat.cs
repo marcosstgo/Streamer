@@ -24,12 +24,12 @@ public sealed partial class AutoTest
             var w = _window.OpenPanelWindow(PanelMode.Cover, null, modal: false)!;
             await Task.Delay(300);
             if (w.BotonAceptar.IsEnabled && w.Corillo.Text == "") _failures.Add("chat: deja aceptar sin ningún canal");
-            w.Twitch.Text = "no vale"; await Task.Delay(300);
+            w.Twitch.Text = "no vale"; await Task.Delay(500);
             if (w.BotonAceptar.IsEnabled) _failures.Add("chat: acepta un canal mal escrito");
             w.Twitch.Text = "https://twitch.tv/Prueba_1"; w.Corillo.Text = "prueba"; w.Palabras.Text = "feo";
             var values = ((System.Windows.Controls.StackPanel)w.Datos).Children.OfType<System.Windows.Controls.Grid>().Select(g => (System.Windows.Controls.TextBox)g.Children[1]).ToArray();
             (values[0].Text, values[1].Text, values[2].Text) = ("Fortnite", "@prueba", "corillo.live");
-            await Task.Delay(400);
+            await Task.Delay(600);
             Draw((System.Windows.FrameworkElement)w.Content, "98-ventana-portada.png");
             int scenes = _vm.Scenes.Count;
             w.Accept();
@@ -75,8 +75,11 @@ public sealed partial class AutoTest
             var bad = M("bórrame", "troll"); feed.Add(bad);
             await Until(() => Art().Cards.Count == 5);
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            var ring = Art().Cards[^1]; int before = ObsPanel.Renders;
             feed.Delete(bad.Platform, bad.Id);
             if (!await Until(() => Art().Cards.Count == 4, 1500)) _failures.Add("chat: un mensaje borrado sigue en pantalla");
+            if (Art().Cards.Contains(ring)) _failures.Add("chat: se quitó otro mensaje en vez del borrado");
+            if (!await Until(() => ObsPanel.Renders > before, 500)) _failures.Add("chat: no se volvió a dibujar al borrar");
             r["borrado_ms"] = clock.ElapsedMilliseconds;
 
             // Un chat loco: 40 por segundo durante 4 s.

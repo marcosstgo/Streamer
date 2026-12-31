@@ -23,7 +23,7 @@ public partial class PanelWindow : Window
     readonly PanelMode _mode;
     readonly bool _onAir;
     readonly List<(TextBox Label, TextBox Value)> _rows = new();
-    readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly PanelCard[] _sample;
 
     /// <param name="current">La que se cambia; null = nueva.</param>

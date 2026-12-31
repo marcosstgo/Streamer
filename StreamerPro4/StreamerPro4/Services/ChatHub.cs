@@ -40,8 +40,9 @@ public static class ChatHub
         return ready.Task.Result;
     }
 
-    /// <summary>Lo que se pide: dos fuentes iguales (en dos escenas) son el mismo chat, con una sola conexión.</summary>
-    static string KeyOf(SourceConfig c) => $"chat|{ChatPanel.TwitchOf(c)}|{ChatPanel.CorilloOf(c)}|{ChatPanel.WordsOf(c)}";
+    /// <summary>Lo que se pide: dos fuentes con los mismos canales son el mismo chat, con una sola conexión. Las palabras
+    /// escondidas de las dos se suman.</summary>
+    static string KeyOf(SourceConfig c) => $"chat|{ChatPanel.TwitchOf(c)}|{ChatPanel.CorilloOf(c)}";
 
     /// <summary>Los ajustes de libobs de un chat nuevo o que cambió.</summary>
     public static ObsSettings Settings(SourceConfig c)
@@ -51,14 +52,11 @@ public static class ChatHub
             string key = KeyOf(c);
             if (!Rooms.TryGetValue(key, out var room))
             {
-                room = new Room(key, ChatPanel.TwitchOf(c), ChatPanel.CorilloOf(c), ChatPanel.FilterOf(c));
-                // Solo cambiaron las palabras escondidas: lo que ya se había dicho se queda.
-                foreach (var old in Rooms.Values)
-                    foreach (var m in old.Feed.Snapshot())
-                        if (m.Platform == "twitch" ? old.Twitch == room.Twitch : old.Corillo == room.Corillo) room.Feed.Add(m);
-                Rooms[key] = room;
+                Rooms[key] = room = new Room(key, ChatPanel.TwitchOf(c), ChatPanel.CorilloOf(c));
+                room.Hide(c);
                 room.Start();
             }
+            else room.Hide(c);
             room.Asked = Environment.TickCount64;
             return ObsPanel.Settings(key, room.Art);
         }
@@ -78,10 +76,11 @@ public static class ChatHub
     /// <summary>Pruebas: la lista de ese chat, para escribirle mensajes.</summary>
     public static ChatFeed? FeedOf(SourceConfig c) { lock (Lock) return Rooms.GetValueOrDefault(KeyOf(c))?.Feed; }
 
-    sealed class Room(string key, string twitch, string corillo, ChatFilter filter)
+    sealed class Room(string key, string twitch, string corillo)
     {
         public readonly string Twitch = twitch, Corillo = corillo;
-        public readonly ChatFeed Feed = new(filter);
+        public readonly ChatFeed Feed = new(new ChatFilter());
+        readonly Dictionary<string, string> _words = new(); // por fuente; bajo el candado
         public PanelArtwork Art = null!;
         /// <summary>La última vez que se pidió o que alguna fuente lo usaba.</summary>
         public long Asked;
@@ -93,16 +92,26 @@ public static class ChatHub
         int _images = -1;
         bool _wasSeen;
 
+        public void Hide(SourceConfig c)
+        {
+            string words = ChatPanel.WordsOf(c);
+            if (_words.GetValueOrDefault(c.Id, "") == words) return;
+            _words[c.Id] = words;
+            Feed.Use(ChatPanel.FilterOf(_words.Values));
+        }
+
+        // Desde la interfaz: se pinta aquí mismo, sin esperar por el hilo de los mensajes.
         public void Start()
         {
             double density = TitleArt.CanvasDensity;
-            Art = new PanelArtwork(ChatPanel.Width, ChatPanel.Height, density, Back(true, density), Array.Empty<PanelCard>(), PanelArt.Area);
+            Art = new PanelArtwork(ChatPanel.Width, ChatPanel.Height, density, MakeBack(true, density), Array.Empty<PanelCard>(), PanelArt.Area);
             if (!Offline) Connect(_stop.Token);
             _ = Task.Run(() => LoopAsync(_stop.Token));
         }
 
-        PanelCard Back(bool empty, double density) =>
-            Painter.Value.Invoke(() => PanelArt.ChatBack(Twitch != "", Corillo != "", L.T("s.chat.cabeza"), empty ? L.T("s.chat.vacio") : null, density));
+        PanelCard Back(bool empty, double density) => Painter.Value.Invoke(() => MakeBack(empty, density));
+        PanelCard MakeBack(bool empty, double density) =>
+            PanelArt.ChatBack(Twitch != "", Corillo != "", L.T("s.chat.cabeza"), empty ? L.T("s.chat.vacio") : null, density);
 
         void Connect(CancellationToken ct)
         {
@@ -228,11 +237,11 @@ public static class ChatHub
 /// <summary>Las caritas de Twitch: se bajan una vez de su servidor de imágenes y se guardan en memoria.</summary>
 public static class ChatImages
 {
-    const int MaxKept = 300, MaxBytes = 400 * 1024, MaxSide = 512;
+    const int MaxPending = 40, MaxKept = 300, MaxBytes = 400 * 1024, MaxSide = 512;
     static readonly ConcurrentDictionary<string, (BitmapSource? Image, bool Failed)> Kept = new();
     static readonly SemaphoreSlim Two = new(2);
     static readonly Lazy<HttpClient> Http = new(() => new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = MaxBytes });
-    static int _version;
+    static int _version, _pending;
     /// <summary>Cambia cuando llega una (o se sabe que no va a llegar).</summary>
     public static int Version => Volatile.Read(ref _version);
 
@@ -240,6 +249,8 @@ public static class ChatImages
     {
         if (ChatHub.Offline) return Kept.GetValueOrDefault(id, (null, true));
         if (Kept.TryGetValue(id, out var got)) return got;
+        // Con internet lenta y un chat lleno de caritas no se hace una fila sin fin: esa sale con su nombre.
+        if (Volatile.Read(ref _pending) >= MaxPending) return (null, true);
         if (Kept.Count >= MaxKept) Kept.Clear();
         if (Kept.TryAdd(id, (null, false))) _ = Task.Run(() => LoadAsync(id));
         return (null, false);
@@ -248,14 +259,15 @@ public static class ChatImages
     static async Task LoadAsync(string id)
     {
         (BitmapSource?, bool) done = (null, true);
+        Interlocked.Increment(ref _pending);
         await Two.WaitAsync().ConfigureAwait(false);
         try
         {
             var bytes = await Http.Value.GetByteArrayAsync($"https://static-cdn.jtvnw.net/emoticons/v2/{Uri.EscapeDataString(id)}/static/dark/2.0").ConfigureAwait(false);
             done = (Decode(bytes), false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or NotSupportedException or IOException or ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
-        finally { Two.Release(); }
+        catch (Exception) { } // sin internet, o lo que llegó no es una imagen: sale con su nombre
+        finally { Two.Release(); Interlocked.Decrement(ref _pending); }
         Kept[id] = done;
         Interlocked.Increment(ref _version);
     }

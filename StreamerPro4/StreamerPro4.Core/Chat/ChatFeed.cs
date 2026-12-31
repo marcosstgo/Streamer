@@ -15,14 +15,17 @@ public sealed class ChatFeed(ChatFilter filter, int capacity = 30)
     public bool Add(ChatMessage m)
     {
         // Primero se decide con el texto tal como llegó y después se limpia: así un carácter invisible no parte una palabra.
-        bool ok = _filter.Allows(m);
+        var filter = _filter;
+        var raw = m;
+        bool ok = filter.Allows(m);
         if (ok)
         {
             m = m with { User = ChatFilter.Clean(m.User), Text = ChatFilter.Clean(m.Text) };
-            ok = !string.IsNullOrWhiteSpace(m.Text);
+            ok = !string.IsNullOrWhiteSpace(m.Text) && !string.IsNullOrWhiteSpace(m.User);
         }
         lock (_lock)
         {
+            if (!ReferenceEquals(filter, _filter)) ok = ok && _filter.Allows(raw); // cambiaron las palabras mientras tanto
             if (!ok) { Hidden++; return false; }
             // Al reconectar, Corillo repite los últimos mensajes.
             if (m.Id.Length > 0 && _items.Any(x => x.Id == m.Id && x.Platform == m.Platform)) return false;
@@ -34,7 +37,7 @@ public sealed class ChatFeed(ChatFilter filter, int capacity = 30)
     }
 
     /// <summary>Otras palabras escondidas: también se quita lo que ya estaba.</summary>
-    public void Use(ChatFilter filter) { _filter = filter; Remove(m => !filter.Allows(m)); }
+    public void Use(ChatFilter filter) { lock (_lock) { _filter = filter; Remove(m => !filter.Allows(m)); } }
 
     public void Delete(string platform, string id) => Remove(m => m.Platform == platform && m.Id == id);
     public void DeleteUser(string platform, string userId) => Remove(m => m.Platform == platform && m.UserId == userId);

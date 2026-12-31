@@ -68,21 +68,22 @@ public sealed partial class CorilloReader(string channel, ChatFeed feed, Uri? se
             whole.Write(buffer, 0, r.Count);
             if (whole.Length > MaxMessage) throw new InvalidDataException("Mensaje de chat demasiado largo.");
             if (!r.EndOfMessage) continue;
-            Apply(whole.GetBuffer().AsMemory(0, (int)whole.Length), () => { if (!hello) { hello = true; onLive(); } });
+            Apply(whole.GetBuffer().AsMemory(0, (int)whole.Length), hello, () => { if (!hello) { hello = true; onLive(); } });
             whole.SetLength(0);
         }
     }
 
-    void Apply(ReadOnlyMemory<byte> json, Action onLive)
+    void Apply(ReadOnlyMemory<byte> json, bool hello, Action onLive)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var o = doc.RootElement;
             if (o.ValueKind != JsonValueKind.Object) return;
-            switch (Text(o, "type"))
+            string? type = Text(o, "type");
+            if (type == "hello") onLive();
+            else if (hello) switch (type) // antes de presentarse no se le cree nada
             {
-                case "hello": onLive(); break;
                 case "message" when Text(o, "user") is { Length: > 0 } user && Text(o, "text") is { } text:
                     // Corillo no tiene número de usuario: el nombre hace de identidad.
                     feed.Add(new ChatMessage("corillo", Text(o, "id") ?? "", user, user, text, "", When(o), [],

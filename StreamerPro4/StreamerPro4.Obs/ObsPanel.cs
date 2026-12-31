@@ -35,7 +35,7 @@ public static unsafe class ObsPanel
     /// <summary>Lo que se desvanece arriba, en puntos.</summary>
     const float Fade = 90;
     /// <summary>Tarjetas que se suben por cuadro: que una ráfaga no haga brincar el juego.</summary>
-    const int UploadsPerFrame = 2;
+    const int UploadsPerFrame = 2, UploadsAtStart = 3;
 
     sealed class Instance
     {
@@ -48,6 +48,11 @@ public static unsafe class ObsPanel
         public readonly Dictionary<PanelCard, IntPtr> Loaded = new();
         public readonly ChatStack Stack = new();
         public ulong LastFrame;
+        public readonly List<(object, double)> Ready = new();
+        /// <summary>Recién aparecido: todo va a su sitio, sin animación, hasta que estén todas.</summary>
+        public bool Settling;
+        /// <summary>Lo dibujado tiene algo que ya se quitó.</summary>
+        public bool Stale;
         public bool Failed;
         public long RetryAt;
     }
@@ -217,23 +222,36 @@ public static unsafe class ObsPanel
     {
         bool changed = !ReferenceEquals(inst.Drawn, art);
         if (!changed && !inst.Stack.Moving) return;
-        if (inst.Failed && Environment.TickCount64 < inst.RetryAt) return;
+        // Las que ya no están en la lista se sueltan antes que nada: una borrada no sale ni un cuadro más.
+        if (changed && inst.Loaded.Count > 0)
+            foreach (var gone in inst.Loaded.Keys.Where(k => !art.Cards.Contains(k)).ToArray())
+                if (inst.Loaded.Remove(gone, out var old)) { gs_texture_destroy(old); inst.Stale = true; }
+        if (!Draw(inst, art, dt, changed) && inst.Stale && inst.Tex != IntPtr.Zero)
+        {
+            // No se pudo volver a dibujar: mejor nada que enseñar algo que se borró.
+            gs_texrender_destroy(inst.Tex);
+            inst.Tex = IntPtr.Zero;
+        }
+    }
+
+    static bool Draw(Instance inst, PanelArtwork art, double dt, bool changed)
+    {
+        if (inst.Failed && Environment.TickCount64 < inst.RetryAt) return false;
         // Recién aparecido (o después de no verse un rato): todo en su sitio, sin una lluvia de tarjetas.
-        bool still = dt > .4;
+        if (dt > .4) inst.Settling = true;
+        bool still = inst.Settling;
         if (!ReferenceEquals(inst.BackLoaded, art.Back))
         {
             var t = Upload(inst, art.Back);
-            if (t == IntPtr.Zero) return;
+            if (t == IntPtr.Zero) return false;
             if (inst.Back != IntPtr.Zero) gs_texture_destroy(inst.Back);
             (inst.Back, inst.BackLoaded) = (t, art.Back);
         }
-        // Las que ya no están en la lista se sueltan antes de dibujar: una borrada no sale ni un cuadro más.
-        foreach (var gone in inst.Loaded.Keys.Where(k => !art.Cards.Contains(k)).ToArray())
-            if (inst.Loaded.Remove(gone, out var t)) gs_texture_destroy(t);
-        int left = still ? int.MaxValue : UploadsPerFrame;
+        int left = still ? UploadsAtStart : UploadsPerFrame;
         bool all = true;
-        var ready = new List<(object, double)>(art.Cards.Count);
-        foreach (var card in art.Cards)
+        var ready = inst.Ready;
+        if (changed) ready.Clear();
+        if (changed) foreach (var card in art.Cards)
         {
             if (!inst.Loaded.ContainsKey(card))
             {
@@ -245,12 +263,13 @@ public static unsafe class ObsPanel
             ready.Add((card, card.Height / art.Density));
         }
         inst.Stack.Step(ready, art.Area.H, dt, still);
+        if (all) inst.Settling = false;
 
         uint w = (uint)Math.Round(art.Width * art.Density), h = (uint)Math.Round(art.Height * art.Density);
         if (inst.Tex == IntPtr.Zero) inst.Tex = gs_texrender_create(GS_RGBA, 0);
-        if (inst.Tex == IntPtr.Zero) return;
+        if (inst.Tex == IntPtr.Zero) return false;
         gs_texrender_reset(inst.Tex);
-        if (!gs_texrender_begin(inst.Tex, w, h)) return;
+        if (!gs_texrender_begin(inst.Tex, w, h)) return false;
         try
         {
             float* clear = stackalloc float[4] { 0, 0, 0, 0 };
@@ -260,7 +279,9 @@ public static unsafe class ObsPanel
         }
         finally { gs_texrender_end(inst.Tex); }
         Interlocked.Increment(ref _renders);
+        inst.Stale = false;
         if (all) inst.Drawn = art;
+        return true;
     }
 
     static void Paint(Instance inst, PanelArtwork art)

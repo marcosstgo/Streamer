@@ -18,7 +18,8 @@ public static class ChatPanel
     public static string TwitchOf(SourceConfig c) => TwitchIrc.Channel(Get(c, Twitch)) ?? "";
     public static string CorilloOf(SourceConfig c) => CorilloChannel(Get(c, Corillo)) ?? "";
     public static string WordsOf(SourceConfig c) => Get(c, Words);
-    public static ChatFilter FilterOf(SourceConfig c) => new(WordsOf(c).Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    public static ChatFilter FilterOf(SourceConfig c) => FilterOf(new[] { WordsOf(c) });
+    public static ChatFilter FilterOf(IEnumerable<string> lists) => new(lists.SelectMany(w => w.Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
 
     /// <summary>Acepta «marcos», «@Marcos», «corillo.live/marcos/» o el enlace completo. Null si no es un canal.
     /// La clave de transmitir («marcos?secret=…») nunca se guarda aquí.</summary>
@@ -82,7 +83,7 @@ public static class InfoBar
 public sealed class ChatStack
 {
     public sealed class Slot { public required object Card; public double H, Y, Alpha; internal double Target; internal bool Keep; }
-    readonly List<Slot> _slots = new();
+    readonly List<Slot> _slots = new(), _order = new();
     public IReadOnlyList<Slot> Slots => _slots;
     /// <summary>¿Queda algo moviéndose?</summary>
     public bool Moving { get; private set; }
@@ -92,10 +93,12 @@ public sealed class ChatStack
     public void Step(IReadOnlyList<(object Card, double H)> cards, double area, double dt, bool still = false)
     {
         foreach (var s in _slots) s.Keep = false;
-        var order = new List<Slot>(cards.Count);
+        var order = _order;
+        order.Clear();
         foreach (var (card, h) in cards)
         {
-            var s = _slots.Find(x => ReferenceEquals(x.Card, card));
+            Slot? s = null;
+            foreach (var x in _slots) if (ReferenceEquals(x.Card, card)) { s = x; break; }
             if (s == null) _slots.Add(s = new Slot { Card = card, Y = double.NaN });
             (s.H, s.Keep) = (h, true);
             order.Add(s);

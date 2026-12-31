@@ -15,7 +15,7 @@ public static class PanelArt
     /// <summary>Donde suben los mensajes, dentro del cuadro.</summary>
     public static readonly LayoutRect Area = new(30, 108, ChatPanel.Width - 60, ChatPanel.Height - 108 - 22);
     const double TextSize = 28, NameSize = 26, LineH = 38, Gap = 8;
-    const int MaxLines = 3;
+    const int MaxLines = 3, MaxChars = 600;
 
     static readonly FontFamily Family = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Outfit, Segoe UI, Segoe UI Emoji");
     static readonly Typeface Regular = Face(FontWeights.Normal), Medium = Face(FontWeights.Medium), Bold = Face(FontWeights.SemiBold);
@@ -88,18 +88,21 @@ public static class PanelArt
     /// <param name="emote">La imagen de una carita, o null si todavía no llega (se deja su espacio) o no se pudo (sale su nombre).</param>
     public static PanelCard Message(ChatMessage m, double density, Func<string, (BitmapSource? Image, bool Failed)> emote)
     {
-        double wide = Area.W, room = wide - 36;
+        double wide = Area.W, room = wide - 36, total = 0;
+        // Lo que no cabe en tres líneas no se mide ni se dibuja.
+        if (m.Text.Length > MaxChars) m = m with { Text = m.Text[..(char.IsHighSurrogate(m.Text[MaxChars - 1]) ? MaxChars - 1 : MaxChars)] };
         var words = new List<List<Piece>>(); // cada palabra puede llevar letras y emojis pegados
         void Text(string s)
         {
             foreach (var word in s.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
+                if (total > room * (MaxLines + 1)) return;
                 var now = new List<Piece>();
                 double w = 0;
                 void Put(Piece p)
                 {
                     if (now.Count > 0 && w + p.W > room) { words.Add(now); (now, w) = (new(), 0); } // «jajajaja…» sin espacios
-                    now.Add(p); w += p.W;
+                    now.Add(p); w += p.W; total += p.W;
                 }
                 var run = "";
                 void Flush()
@@ -119,7 +122,7 @@ public static class PanelArt
                     run = "";
                 }
                 var each = StringInfo.GetTextElementEnumerator(word);
-                while (each.MoveNext())
+                while (total <= room * (MaxLines + 1) && each.MoveNext())
                 {
                     var e = each.GetTextElement();
                     if (EmojiArt.Is(e) && EmojiArt.Get(e, (int)Math.Round(36 * density)) is { } image) { Flush(); Put(new Picture(image, 36, 36)); }
