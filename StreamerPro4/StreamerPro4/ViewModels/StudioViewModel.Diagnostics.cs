@@ -73,6 +73,12 @@ public sealed partial class StudioViewModel
                 AppLog.Error($"Archivo dañado, se usó lo de fábrica (copia en .danado): {d}");
                 AddActivity(L.F("s.informe.danado", d), "error");
             }
+        lock (Store.Recovered)
+            foreach (var d in Store.Recovered)
+            {
+                AppLog.Warn($"Archivo dañado, se usó su versión anterior (copia del dañado en .danado): {d}");
+                AddActivity(L.F("s.informe.recuperado", d), "warn");
+            }
         lock (Store.Skipped)
             if (Store.Skipped.Count > 0)
             {

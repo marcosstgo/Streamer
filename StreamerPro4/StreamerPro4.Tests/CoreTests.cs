@@ -127,6 +127,59 @@ public class SettingsTests
         Assert.Equal(new[] { "{ malo 1", "{ malo 2" }, Directory.GetFiles(dir.Path, "escenas.json.danado-*").Select(File.ReadAllText).Order());
     }
 
+    static SceneCollection Scenes(string current) => new() { Scenes = { new SceneConfig { Name = "A" }, new SceneConfig { Name = "B" } }, CurrentScene = current };
+
+    [Fact]
+    public void Saving_scenes_keeps_the_previous_version_and_settings_do_not()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        store.SaveScenes(Scenes("A"));
+        Assert.False(File.Exists(store.ScenesPreviousPath)); // la primera vez no hay anterior
+        store.SaveScenes(Scenes("B"));
+        Assert.Contains("\"B\"", File.ReadAllText(store.ScenesPath));
+        Assert.Contains("\"CurrentScene\": \"A\"", File.ReadAllText(store.ScenesPreviousPath));
+        Assert.False(File.Exists(store.ScenesPath + ".tmp"));
+        store.SaveSettings(new AppSettings());
+        store.SaveSettings(new AppSettings());
+        Assert.Equal(new[] { "ajustes.json", "escenas.json", "escenas.json.anterior" }, Directory.GetFiles(dir.Path).Select(Path.GetFileName).Order());
+    }
+
+    /// <summary>31-dic-2026: tras apagarse la PC de golpe, escenas.json quedó lleno de ceros y se perdieron todas las escenas.</summary>
+    [Fact]
+    public void Scenes_zeroed_by_a_sudden_shutdown_open_the_previous_version()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        store.SaveScenes(Scenes("A"));
+        store.SaveScenes(Scenes("B"));
+        File.WriteAllBytes(store.ScenesPath, new byte[File.ReadAllBytes(store.ScenesPath).Length]); // en ceros
+        var back = new ConfigStore(dir.Path);
+        var c = back.LoadScenes()!;
+        Assert.Equal("A", c.CurrentScene);
+        Assert.Equal(new[] { "A", "B" }, c.Scenes.Select(s => s.Name));
+        Assert.Single(back.Recovered);
+        Assert.Empty(back.Damaged);
+        Assert.Single(Directory.GetFiles(dir.Path, "escenas.json.danado-*")); // el dañado también se guarda
+    }
+
+    [Fact]
+    public void Previous_scenes_are_not_used_if_the_file_was_deleted_or_both_are_damaged()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        store.SaveScenes(Scenes("A"));
+        store.SaveScenes(Scenes("B"));
+        File.Delete(store.ScenesPath); // quien borra sus escenas quiere empezar de cero
+        Assert.Null(new ConfigStore(dir.Path).LoadScenes());
+        File.WriteAllText(store.ScenesPath, "\0\0\0");
+        File.WriteAllText(store.ScenesPreviousPath, "{ mala");
+        var both = new ConfigStore(dir.Path);
+        Assert.Null(both.LoadScenes());
+        Assert.Single(both.Damaged);
+        Assert.Empty(both.Recovered);
+    }
+
     [Fact]
     public void Test_copy_starts_with_a_copy_and_never_overwrites_its_own()
     {
