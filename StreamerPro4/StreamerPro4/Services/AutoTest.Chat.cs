@@ -119,17 +119,19 @@ public sealed partial class AutoTest
             if (left?.Add(M("esto es feo")) != false) _failures.Add("chat: la que se queda perdió sus palabras escondidas");
             if (first.Sources.FirstOrDefault(s => s.Config.Id == twin.Id) is { } t) _vm.RemoveSource(t);
             if (!await Until(() => ChatHub.Count == 0, 9000)) _failures.Add($"chat: quedaron {ChatHub.Count} conexiones al quitarlo");
-            // A mano, con internet: SP4_CHAT_CANAL=canal enseña el chat de verdad, con sus caritas.
-            if (Environment.GetEnvironmentVariable("SP4_CHAT_CANAL") is { Length: > 0 } real)
+            // A mano, con internet: SP4_CHAT_CANAL=canal (Twitch) o SP4_CHAT_CORILLO=canal enseña el chat de verdad, con sus caritas.
+            string real = Environment.GetEnvironmentVariable("SP4_CHAT_CANAL") ?? "", corillo = Environment.GetEnvironmentVariable("SP4_CHAT_CORILLO") ?? "";
+            if (real + corillo != "")
             {
                 ChatHub.Offline = false;
                 var live = new SourceConfig { Kind = SourceKind.Image, Name = "real", Transform = ChatPanel.Spot() };
-                ChatPanel.Set(live, real, "", "");
+                ChatPanel.Set(live, real, corillo, "");
                 _vm.AddSource(live, first);
                 await Task.Delay(2000);
                 ChatHub.FeedOf(live)?.Add(new("twitch", "carita", "1", "caritas", "Kappa hola PogChamp nada noexiste", "", DateTime.UtcNow, [new("25", 0, 5), new("305954156", 11, 8), new("no-existe-esta", 25, 8)]));
                 await Task.Delay(1500); Shot("98-real-caritas.png");
                 for (int i = 1; i <= 3; i++) { await Task.Delay(6000); Shot($"98-real-{i}.png"); }
+                r["real_escondidos"] = ChatHub.FeedOf(live)?.Hidden ?? -1;
                 r["real_mensajes"] = ChatHub.FeedOf(live)?.Snapshot().Count ?? -1;
                 if (first.Sources.FirstOrDefault(s => s.Config.Id == live.Id) is { } l) _vm.RemoveSource(l);
             }
