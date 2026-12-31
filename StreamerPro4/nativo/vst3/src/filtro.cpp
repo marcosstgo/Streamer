@@ -347,6 +347,19 @@ struct obs_audio_data *filterAudio(void *data, struct obs_audio_data *audio)
 				memset(in.channelBuffers32[c], 0, n * sizeof(float));
 			}
 		}
+		// Las otras entradas (el «sidechain») van en silencio: el kit no las limpia y traían lo que hubiera en la memoria.
+		for (int b = 0; b < p.processData.numInputs; ++b) {
+			auto &other = p.processData.inputs[b];
+			if (b == p.mainInputBusIndex || !other.channelBuffers32) {
+				continue;
+			}
+			for (int c = 0; c < other.numChannels; ++c) {
+				if (other.channelBuffers32[c]) {
+					memset(other.channelBuffers32[c], 0, n * sizeof(float));
+				}
+			}
+			other.silenceFlags = other.numChannels < 64 ? (1ULL << other.numChannels) - 1 : ~0ULL;
+		}
 		LARGE_INTEGER before, after;
 		QueryPerformanceCounter(&before);
 		bool ok = p.process(n);

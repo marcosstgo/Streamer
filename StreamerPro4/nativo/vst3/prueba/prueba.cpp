@@ -53,6 +53,7 @@ struct Meter {
 	std::atomic<double> rms{0};
 	std::atomic<uint64_t> packets{0}, frames{0};
 	std::atomic<bool> bad{false};
+	std::atomic<double> peak{0};
 };
 static void onAudio(void *p, obs_source_t *, const struct audio_data *d, bool)
 {
@@ -61,6 +62,7 @@ static void onAudio(void *p, obs_source_t *, const struct audio_data *d, bool)
 	double sum = 0;
 	for (uint32_t i = 0; i < d->frames; ++i) {
 		if (!std::isfinite(x[i])) m->bad = true;
+		if (std::fabs(x[i]) > m->peak) m->peak = std::fabs(x[i]);
 		sum += double(x[i]) * x[i];
 	}
 	m->rms = std::sqrt(sum / std::max(1u, d->frames));
@@ -323,6 +325,11 @@ int main(int argc, char **argv)
 		until(20000, [&] { return readLive(f).status != 0; });
 		sleepMs(1000);
 		Live v = readLive(f);
+		if (e.name == "Panner") { // solo acepta un canal: OBS tampoco lo carga
+			CHECK(v.status == 2 && level(base, 500), "[%s] no acepta estéreo: se dice y el sonido sigue", who);
+			drop(f);
+			continue;
+		}
 		CHECK(v.status == 1 && v.blocks > 20 && !v.bad, "[%s] funciona (estado %lld, %lld pedazos, %lld fallas, usa %.1f %%, tarda %lld muestras, nivel %.3f)", who, v.status, v.blocks, v.bad, v.load / 10.0, v.latency, meter.rms.load());
 		openEditor(f, true);
 		until(10000, [&] { return readLive(f).window != 0; });
@@ -340,7 +347,7 @@ int main(int argc, char **argv)
 		drop(f);
 		CHECK(until(5000, [&] { return !editor(false); }), "[%s] al quitarlo se va su ventana", who);
 	}
-	CHECK(!meter.bad, "ningún efecto sacó sonido dañado");
+	CHECK(!meter.bad && meter.peak < 20, "ningún efecto sacó sonido dañado (lo más fuerte, %.1f)", meter.peak.load());
 
 	// ---- los que se portan mal ----
 	{
@@ -434,6 +441,7 @@ int main(int argc, char **argv)
 	const auto t2 = std::chrono::steady_clock::now();
 	obs_shutdown();
 	CHECK(msSince(t2) < 5000 && !editor(false), "se apaga con una ventana abierta (%.0f ms)", msSince(t2));
+	obs_remove_data_path((root + "/data/libobs/").c_str()); // libobs no la suelta solo
 	CHECK(bnum_allocs() == 0, "libobs no dejó memoria sin soltar (%ld)", bnum_allocs());
 	say(failures ? "RESULTADO: %d fallas" : "RESULTADO: todo bien", failures);
 	fclose(logFile);
