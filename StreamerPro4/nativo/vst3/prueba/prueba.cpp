@@ -6,6 +6,7 @@
 #include <util/platform.h>
 
 #include <windows.h>
+#include <objbase.h>
 #include <psapi.h>
 
 #include <algorithm>
