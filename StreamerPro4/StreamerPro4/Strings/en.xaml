@@ -577,6 +577,13 @@
     <sys:String x:Key="s.red.titulo">Connection test</sys:String>
     <sys:String x:Key="s.red.boton">Test connection</sys:String>
     <sys:String x:Key="s.red.boton.ayuda">Measures your upload without going live and tells you what bitrate it can take.</sys:String>
+    <sys:String x:Key="s.calidad.opcion">Lower the quality if the internet struggles</sys:String>
+    <sys:String x:Key="s.calidad.ayuda">The video looks softer for a while instead of cutting out, and comes back on its own when the internet improves. Not used when you stream to several platforms at once. If you record at the same time, the recording drops too.</sys:String>
+    <sys:String x:Key="s.calidad.bajo">Your internet is struggling: quality lowered to {0} kbps so it does not cut out</sys:String>
+    <sys:String x:Key="s.calidad.volvio">Your internet improved: quality is back to normal</sys:String>
+    <sys:String x:Key="s.calidad.ahora">quality lowered: {0} kbps</sys:String>
+    <sys:String x:Key="s.calidad.vertical" xml:space="preserve"> (vertical)</sys:String>
+    <sys:String x:Key="s.calidad.tip">Your internet cannot keep up with the quality you chose. It is lowered so it does not cut out, and comes back on its own.</sys:String>
     <sys:String x:Key="s.red.destino">{0} · {1} · now: {2} kbps</sys:String>
     <sys:String x:Key="s.red.nosale">Nothing is published on your channel. Takes about 20 seconds.</sys:String>
     <sys:String x:Key="s.red.envivo">You are live: the test runs before going live, so it doesn't steal upload from your stream.</sys:String>

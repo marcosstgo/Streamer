@@ -94,6 +94,7 @@ public static class ReportService
             ["audio_kbps"] = s.AudioBitrateKbps,
             ["codificador"] = s.Encoder,
             ["reconectar"] = s.Reconnect,
+            ["calidad_automatica"] = s.AutoQuality,
             ["vista_previa"] = s.PreviewEnabled,
             ["grabar"] = new JsonObject { ["que"] = s.RecordWhat, ["al_salir_en_vivo"] = s.RecordOnLive, ["clips"] = s.ClipCanvas, ["clip_segundos"] = s.ClipSeconds },
             ["plataformas_con_clave"] = s.ProtectedKeys.Count,

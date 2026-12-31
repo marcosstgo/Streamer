@@ -28,6 +28,8 @@ public sealed class AppOptions
     public bool AutoTestReopen { get; private set; }
     /// <summary>--red (con --autotest): en vez del autotest de siempre, la prueba de red (conexión y bitrate dinámico; ver AutoTestRed).</summary>
     public bool Red { get; private set; }
+    /// <summary>--red-local: solo la calidad automática, contra dos receptores RTMP de esta PC (no sale a internet).</summary>
+    public bool RedLocal { get; private set; }
     /// <summary>--control (con --autotest): la prueba del control local de Stream Deck (ver AutoTestControl).</summary>
     public bool Control { get; private set; }
     /// <summary>--capas (con --autotest --solo-vertical): carpeta con imágenes y animaciones con transparencia; todas se tienen que ver.</summary>
@@ -118,6 +120,7 @@ public sealed class AppOptions
                 case "--autotest": o.AutoTest = true; break;
                 case "--autotest-reopen": o.AutoTestReopen = true; break;
                 case "--red": o.Red = true; break;
+                case "--red-local": o.Red = o.RedLocal = true; break;
                 case "--control": o.Control = true; break;
                 case "--capas": o.OverlayDir = Next(ref i); break;
                 case "--juego-real": o.RealGame = Next(ref i); break;

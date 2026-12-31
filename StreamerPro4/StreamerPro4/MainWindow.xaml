@@ -1029,6 +1029,8 @@
                                     </TextBlock>
                                     <TextBlock Text="{Binding LagText}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" Margin="8,0,0,0"
                                                VerticalAlignment="Center" ToolTip="{DynamicResource s.stats.retraso.tip}"/>
+                                    <TextBlock Text="{Binding QualityText}" Style="{StaticResource T.Tenue}" Foreground="{StaticResource B.Aviso}" Margin="8,0,0,0"
+                                               VerticalAlignment="Center" ToolTip="{DynamicResource s.calidad.tip}"/>
                                     <!-- Apagar la vista previa (como «Disable preview» de OBS): el stream sigue igual -->
                                     <ToggleButton x:Name="BotonVistaPrevia" IsChecked="{Binding PreviewOn}" Margin="8,0,0,0" VerticalAlignment="Center">
                                         <ToggleButton.Style>

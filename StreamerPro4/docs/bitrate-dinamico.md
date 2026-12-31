@@ -228,7 +228,20 @@ deja ponerle piso (ver tabla de riesgos), así que el piso es un **aviso**: si l
 «tu internet no da ni para X kbps» y se recomienda la prueba de conexión. Forzar el piso desde afuera pelearía con
 libobs y, como con DBR no se botan cuadros, atrasaría el directo sin límite.
 
-## 5. Alternativa propia (propuesta, NO implementada — falta el sí de Marcos)
+## 5. Alternativa propia (hecha para la beta 20, apagada de fábrica)
+
+**Estado (30-dic-2026):** `AdaptiveBitrate` (Core) decide una vez por segundo y `ObsStream.Adapt` lo aplica con
+`obs_encoder_update`. Ajustes → Video → «Bajar la calidad si el internet se traba». Piso: 25 % del bitrate, nunca menos de
+500. Con varios destinos no se usa (el codificador es de todos). `dyn_bitrate` de libobs ya no se usa en ningún lado.
+Prueba: `--autotest --red` (CI, x264) y `--autotest --red-local --server rtmp://127.0.0.1:<puerto>/live` (PC con tarjeta;
+necesita dos receptores RTMP, en ese puerto y el siguiente).
+
+**NVENC no botaba cuadros.** Midiendo con una RTX 4090 salió que, con la subida a 1500 kbps, sin la opción también había
+«0 perdidos»: NVENC sin cuadros B marca todos los cuadros con `nal_ref_idc` 3, y `rtmp-stream.c` solo bota los de menos de 3
+(`drop_frames`, línea 1584). La cola crecía sin límite y el directo se atrasaba. `H264Priority` baja esa marca a 2 en los
+que no son clave, justo antes de la salida (`obs_output_add_packet_callback`), y `rtmp-stream` vuelve a botar a los 2.5 s.
+
+La propuesta original, para la historia:
 
 Si las mediciones dicen que el de libobs no sirve, la propuesta es dejar `dyn_bitrate` apagado (así se siguen botando
 cuadros como red de seguridad) y que Streamer Pro 4 controle el bitrate desde afuera cada 500 ms:

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using StreamerPro4.Core;
 using static StreamerPro4.Obs.Interop.Native;
 
 namespace StreamerPro4.Obs;
@@ -27,11 +28,6 @@ public sealed record StreamRequest
     public ObsCanvas? Canvas { get; init; }
     /// <summary>Sufijo de los nombres de los objetos de libobs («-v» para el vertical): así se distinguen en el registro.</summary>
     public string Tag { get; init; } = "";
-    /// <summary>
-    /// Bitrate dinámico de libobs (dyn_bitrate de rtmp_output). Apagado de fábrica. Con él libobs baja el bitrate cuando la
-    /// cola pasa de 200 ms y NO bota cuadros (ver StreamerPro4/docs/bitrate-dinamico.md).
-    /// </summary>
-    public bool DynamicBitrate { get; init; }
     /// <summary>Umbral de botar cuadros (ms). 2000 en vivo; null = el de siempre.</summary>
     public int? DropThresholdMs { get; init; }
 }
@@ -153,6 +149,8 @@ public sealed unsafe class ObsStream : IDisposable
     {
         EncoderId = encoderId;
         LastError = null;
+        _adaptive = null;
+        _videoKbps = req.VideoBitrateKbps; _audioKbps = req.AudioBitrateKbps;
 
         var vs = EncoderChoice.StreamSettings(encoderId, req.VideoBitrateKbps, req.X264Preset);
         IntPtr vd = vs.ToData();
@@ -192,6 +190,7 @@ public sealed unsafe class ObsStream : IDisposable
             return false;
         }
         _venc = v; _aenc = a;
+        _adaptive = null; _videoKbps = 0; // el codificador es de la otra: esta no le cambia la calidad
         EncoderId = RequestedEncoderId = source.EncoderId;
         if (StartOutput(req, shared: true)) return true;
         ReleaseAll();
@@ -212,7 +211,6 @@ public sealed unsafe class ObsStream : IDisposable
         int dropMs = req.DropThresholdMs ?? 2000;
         _dropMs = dropMs;
         var os = new ObsSettings { ["drop_threshold_ms"] = dropMs, ["pframe_drop_threshold_ms"] = dropMs + 500 };
-        if (req.DynamicBitrate) os["dyn_bitrate"] = true; // apagado: ni se escribe (igual que antes)
         IntPtr od = os.ToData();
         _output = obs_output_create("rtmp_output", "sp4-salida" + tag, od, IntPtr.Zero);
         obs_data_release(od);
@@ -222,8 +220,9 @@ public sealed unsafe class ObsStream : IDisposable
         obs_output_set_service(_output, _service);
         obs_output_set_reconnect_settings(_output, req.Reconnect ? req.ReconnectRetries : 0, req.ReconnectDelaySec);
         ConnectSignals();
+        unsafe { obs_output_add_packet_callback(_output, &OnPacket, IntPtr.Zero); } // se va con la salida
 
-        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId}{(shared ? " (compartido: sin otro codificado)" : "")} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}{(req.DynamicBitrate ? ", bitrate dinámico" : "")}");
+        ObsEngine.Emit(ObsLogLevel.Info, $"[salida{tag}] conectando{(req.Canvas == null ? "" : $" ({req.Canvas.Width}x{req.Canvas.Height})")} con {encoderId}{(shared ? " (compartido: sin otro codificado)" : "")} a {req.VideoBitrateKbps} kbps + AAC {req.AudioBitrateKbps} kbps, reconexión {(req.Reconnect ? $"{req.ReconnectRetries}×{req.ReconnectDelaySec}s" : "no")}");
         if (!obs_output_start(_output))
         {
             LastError = Str(obs_output_get_last_error(_output)) ?? "obs_output_start falló";
@@ -285,6 +284,64 @@ public sealed unsafe class ObsStream : IDisposable
         });
     }
 
+    AdaptiveBitrate? _adaptive;
+    int _videoKbps, _audioKbps, _adaptDropped;
+    ulong _adaptBytes;
+    double _adaptAt;
+
+    /// <summary>
+    /// Un segundo de «bajar la calidad si el internet se traba» (<see cref="AdaptiveBitrate"/>). Devuelve los kbps si está
+    /// bajada, o 0 si va a la de siempre. Con <paramref name="on"/> en falso devuelve el bitrate a su sitio.
+    /// Solo para la salida dueña del codificador, no para las que lo comparten.
+    /// </summary>
+    public int Adapt(bool on, double now, StreamStats s)
+    {
+        if (!on && _adaptive == null) return 0;
+        return _engine.Invoke(() =>
+        {
+            if (_output == IntPtr.Zero || _venc == IntPtr.Zero || _videoKbps <= 0) return 0;
+            if (!on) { RestoreBitrate(); return 0; }
+            if (_adaptive == null)
+            {
+                _adaptive = new AdaptiveBitrate(_videoKbps, _audioKbps);
+                (_adaptBytes, _adaptDropped, _adaptAt) = (s.TotalBytes, s.DroppedFrames, now);
+                return 0;
+            }
+            double dt = now - _adaptAt;
+            if (dt < 0.5) return _adaptive.Lowered ? _adaptive.Current : 0;
+            // Conectando otra vez: los contadores empiezan de cero y la cola no dice nada.
+            bool measurable = s.Active && !s.Reconnecting && s.TotalBytes >= _adaptBytes && s.DroppedFrames >= _adaptDropped && dt < 5;
+            double sent = measurable ? (s.TotalBytes - _adaptBytes) * 8 / 1000.0 / dt : 0;
+            int dropped = measurable ? s.DroppedFrames - _adaptDropped : 0;
+            (_adaptBytes, _adaptDropped, _adaptAt) = (s.TotalBytes, s.DroppedFrames, now);
+            if (!measurable) _adaptive.Interrupted();
+            else
+            {
+                double queue = obs_output_get_congestion(_output) * _dropMs;
+                if (_adaptive.Step(now, queue, sent, dropped) is { } kbps)
+                {
+                    SetBitrate(kbps);
+                    ObsEngine.Emit(ObsLogLevel.Info, $"[salida] calidad a {kbps} kbps (cola {queue:0} ms, salieron {sent:0} kbps, {dropped} perdidos)");
+                }
+            }
+            return _adaptive.Lowered ? _adaptive.Current : 0;
+        });
+    }
+
+    void SetBitrate(int kbps)
+    {
+        IntPtr d = new ObsSettings { ["bitrate"] = kbps }.ToData();
+        obs_encoder_update(_venc, d);
+        obs_data_release(d);
+    }
+
+    /// <summary>La grabación puede seguir con este mismo codificador después de parar: se le devuelve su calidad.</summary>
+    void RestoreBitrate()
+    {
+        if (_adaptive is { Lowered: true } && _venc != IntPtr.Zero) SetBitrate(_videoKbps);
+        _adaptive = null;
+    }
+
     /// <summary>Error que dejó libobs cuando la salida se cayó sola.</summary>
     public string? ReadLastError() => _output == IntPtr.Zero ? LastError : _engine.Invoke(() => _output == IntPtr.Zero ? LastError : Str(obs_output_get_last_error(_output)) ?? LastError);
 
@@ -344,6 +401,20 @@ public sealed unsafe class ObsStream : IDisposable
         catch { }
     }
 
+    /// <summary>
+    /// Deja que libobs pueda botar los cuadros que no son clave (<see cref="H264Priority"/>). Los datos pueden ser también de
+    /// la grabación o de otro destino: el cambio no se nota en la imagen y hacerlo dos veces da lo mismo.
+    /// </summary>
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static unsafe void OnPacket(IntPtr output, EncoderPacket* p, IntPtr time, IntPtr param)
+    {
+        const int Video = 1; // OBS_ENCODER_VIDEO
+        if (p == null || p->Type != Video || p->Keyframe != 0 || p->Data == null || p->Size > int.MaxValue) return;
+        if (!H264Priority.Relax(new Span<byte>(p->Data, (int)p->Size))) return;
+        p->Priority = Math.Min(p->Priority, 2);
+        p->DropPriority = Math.Min(p->DropPriority, 2);
+    }
+
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     static void OnStart(IntPtr param, IntPtr cd) => Push(param, StreamEventKind.Started, 0);
 
@@ -364,6 +435,7 @@ public sealed unsafe class ObsStream : IDisposable
     void ReleaseAll()
     {
         DisconnectSignals();
+        RestoreBitrate();
         if (_output != IntPtr.Zero) { obs_output_release(_output); _output = IntPtr.Zero; }
         if (_service != IntPtr.Zero) { obs_service_release(_service); _service = IntPtr.Zero; }
         if (_venc != IntPtr.Zero) { obs_encoder_release(_venc); _venc = IntPtr.Zero; }

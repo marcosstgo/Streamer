@@ -204,7 +204,7 @@ public partial class StudioViewModel
             AppLog.Redactor.AddSecret(key);
             var (target, channel) = MultiDestinations.Resolve(d);
             var (server, streamKey) = StreamTarget.Build(target, channel, key);
-            _pendingExtras.Add((d, main with { Server = server, StreamKey = streamKey, Tag = $"-d{i++}", DynamicBitrate = false }));
+            _pendingExtras.Add((d, main with { Server = server, StreamKey = streamKey, Tag = $"-d{i++}" }));
         }
         return true;
     }

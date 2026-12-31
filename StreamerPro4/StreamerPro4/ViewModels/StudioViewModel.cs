@@ -1083,8 +1083,6 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             AddActivity(xerr!, "warn");
             return false;
         }
-        // Con más de un destino el codificador es de todos: nada de bitrate dinámico (un destino lento bajaría a todos).
-        if (req.DynamicBitrate && !MultiDestinations.DynamicBitrateAllowed(1 + _pendingExtras.Count)) req = req with { DynamicBitrate = false };
         BuildIdleRows();
         if (_mainRow != null) _mainRow.State = DestinationState.Connecting;
         bool started = await StartPrimaryAsync(req, DestinationText, vreq);
@@ -1174,6 +1172,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         LiveState = LiveState.Idle;
         TimeText = "00:00:00";
         KbpsText = "0";
+        ForgetQuality(vertical: false);
         LiveNumbers = (0, LiveNumbers.Dropped, LiveNumbers.DroppedPct);
         MusicOnLive(false);
         await ApplyRecordPlanAsync();
@@ -1242,6 +1241,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
             }
             LiveNumbers = (IsLive ? (int)Math.Round(kbps) : 0, s.DroppedFrames, s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0);
             WatchSpikes(render, now, (s.DroppedFrames, s.TotalFrames));
+            if (ReferenceEquals(src, stream)) await AdaptQualityAsync(stream, s, now, vertical: false);
             DroppedText = $"{s.DroppedFrames}";
             DroppedPctText = $"{(s.TotalFrames > 0 ? 100.0 * s.DroppedFrames / s.TotalFrames : 0):0.0} %";
             if (_liveSince.HasValue) TimeText = (DateTime.Now - _liveSince.Value).ToString(@"hh\:mm\:ss");
@@ -1333,6 +1333,7 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         MusicOnLive(false);
         TimeText = "00:00:00";
         KbpsText = "0";
+        ForgetQuality(vertical: false);
         LiveNumbers = (0, LiveNumbers.Dropped, LiveNumbers.DroppedPct);
         _ = ApplyRecordPlanAsync();
     }

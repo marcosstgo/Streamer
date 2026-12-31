@@ -13,7 +13,7 @@ namespace StreamerPro4.Services;
 /// Prueba de red sin manos para el CI (--autotest --red). Usa el motor real de la app.
 /// A) Prueba de conexión contra el canal de pruebas de Corillo, libre y con la subida limitada por <see cref="ThrottledProxy"/>,
 ///    más la subida HTTP neutral (libre y limitada).
-/// B) Bitrate dinámico de libobs: el mismo guion de congestión contra un MediaMTX local, sin y con dyn_bitrate; cada segundo
+/// B) «Bajar la calidad si el internet se traba»: el mismo guion de congestión contra un RTMP local, sin y con la opción; cada segundo
 ///    se guarda lo enviado, el bitrate del codificador, la cola y los cuadros perdidos. Escribe red.json en --out.
 /// La clave va por CORILLO_PRUEBAS_KEY; MediaMTX local en rtmp://127.0.0.1:1935 (lo arranca el workflow).
 /// </summary>
@@ -56,6 +56,16 @@ public sealed class AutoTestRed
         _result["libobs"] = engine.Version;
         await Task.Delay(3000);
         string preset = _o.X264Preset ?? "veryfast";
+
+        if (_o.RedLocal)
+        {
+            // En una PC con tarjeta: solo el guion de congestión, las dos corridas a la vez, contra dos receptores RTMP
+            // locales (el de --server y el del puerto siguiente). No sale nada a internet.
+            int port = ConnectionTestPlan.HostPort(_o.Server).Port;
+            var both = await Task.WhenAll(RunScript(engine, false, preset, port), RunScript(engine, true, preset, port + 1));
+            SaveScript(both[0], both[1]);
+            return 0;
+        }
 
         // ---------------- Interfaz: botón en Ajustes, ventana con resultado y sugerencia antes de salir ----------------
         await Screens();
@@ -116,11 +126,7 @@ public sealed class AutoTestRed
         // ---------------- B) bitrate dinámico ----------------
         if (await PortOpen("127.0.0.1", 1935))
         {
-            foreach (bool dbr in new[] { false, true })
-            {
-                var rows = await RunScript(engine, dbr, preset);
-                _result[dbr ? "dbr_prendido" : "dbr_apagado"] = new { resumen = Summarize(rows), segundos = rows };
-            }
+            SaveScript(await RunScript(engine, false, preset, 1935), await RunScript(engine, true, preset, 1935));
         }
         else _failures.Add("no hay MediaMTX local en 127.0.0.1:1935 (prueba del bitrate dinámico)");
 
@@ -247,22 +253,40 @@ public sealed class AutoTestRed
 
     public sealed record Row(int T, double Limite, double Enviado, int Codificador, double ColaMs, int Perdidos, int Cuadros);
 
-    async Task<List<Row>> RunScript(ObsEngine engine, bool dbr, string preset)
+    /// <summary>Guarda las dos corridas y comprueba lo que promete la opción: con subida floja no corta, y nunca se atrasa más que hoy.</summary>
+    void SaveScript(List<Row> off, List<Row> on)
+    {
+        _result["dbr_apagado"] = new { resumen = Summarize(off), segundos = off };
+        _result["dbr_prendido"] = new { resumen = Summarize(on), segundos = on };
+        if (off.Count == 0 || on.Count == 0) return; // no arrancó: ya está anotado
+        int Lost(List<Row> r, int from, int to) => r.Last(x => x.T <= to).Perdidos - (r.LastOrDefault(x => x.T <= from)?.Perdidos ?? 0);
+        int weakOff = Lost(off, 20, 60), weakOn = Lost(on, 20, 60);
+        if (weakOff < 100) _failures.Add($"calidad: la subida floja no se notó sin la opción ({weakOff} perdidos)");
+        if (weakOn > weakOff / 10) _failures.Add($"calidad: con la opción se perdieron {weakOn} cuadros (sin ella {weakOff})");
+        // La cola que dice libobs se topa en 2 s. El atraso de verdad se ve al soltar el límite: si había mucho guardado, sale de
+        // golpe por encima de lo que da el codificador.
+        foreach (var (name, r) in new[] { ("sin la opción", off), ("con la opción", on) })
+        {
+            double late = r.Where(x => x.T is > 60 and <= 70).Sum(x => Math.Max(0, x.Enviado - ScriptVideoKbps * 1.05 - 160)) / ScriptVideoKbps;
+            if (late > 4) _failures.Add($"calidad: {name} el directo iba {late:0} s atrasado");
+        }
+        if (on.Any(r => r.T <= 20 && r.Codificador != ScriptVideoKbps)) _failures.Add("calidad: bajó con la subida libre");
+        if (on.Where(r => r.T is > 60 and <= 90).Max(r => r.Codificador) < 2 * on.Where(r => r.T is > 30 and <= 60).Min(r => r.Codificador)) _failures.Add("calidad: no volvió a subir cuando la subida mejoró");
+    }
+
+    async Task<List<Row>> RunScript(ObsEngine engine, bool adapt, string preset, int port)
     {
         var rows = new List<Row>();
-        using var proxy = new ThrottledProxy("127.0.0.1", 1935);
+        using var proxy = new ThrottledProxy("127.0.0.1", port);
         using var stream = new ObsStream(engine);
         var req = new StreamRequest
         {
-            Server = $"rtmp://127.0.0.1:{proxy.Port}/live", StreamKey = $"dbr-{(dbr ? "si" : "no")}",
+            Server = $"rtmp://127.0.0.1:{proxy.Port}/live", StreamKey = $"dbr-{(adapt ? "si" : "no")}",
             VideoBitrateKbps = ScriptVideoKbps, AudioBitrateKbps = 160, EncoderPreference = "auto", X264Preset = preset,
-            Reconnect = true, ReconnectRetries = 5, ReconnectDelaySec = 2, DynamicBitrate = dbr, Tag = dbr ? "-dbr" : "-sin",
-            // Con DBR libobs nunca bota cuadros, así que el umbral solo sirve para medir: la congestión se topa en 1.0
-            // (obs-output.c:3188), y con 2000 ms la cola real quedaba escondida detrás de «2000». Con 15 000 se ve hasta 15 s.
-            DropThresholdMs = dbr ? 15000 : null,
+            Reconnect = true, ReconnectRetries = 5, ReconnectDelaySec = 2, Tag = adapt ? "-dbr" : "-sin",
         };
-        AppLog.Info($"Red B: guion de congestión {(dbr ? "CON" : "SIN")} bitrate dinámico");
-        if (!await Task.Run(() => stream.Start(req))) { _failures.Add($"red B ({dbr}): no arrancó ({stream.LastError})"); return rows; }
+        AppLog.Info($"Red B: guion de congestión {(adapt ? "CON" : "SIN")} calidad automática");
+        if (!await Task.Run(() => stream.Start(req))) { _failures.Add($"red B ({adapt}): no arrancó ({stream.LastError})"); return rows; }
         for (int i = 0; i < 50; i++) { var st = await Task.Run(stream.GetStats); if (st.Active && st.TotalBytes > 0) break; await Task.Delay(200); }
         var clock = Stopwatch.StartNew();
         ulong last = (await Task.Run(stream.GetStats)).TotalBytes;
@@ -273,14 +297,15 @@ public sealed class AutoTestRed
             proxy.LimitKbps = limit;
             await Task.Delay(Math.Max(0, (int)(t * 1000 - clock.Elapsed.TotalMilliseconds)));
             var s = await Task.Run(stream.GetStats);
-            var n = stream.GetNetStats();
             double now = clock.Elapsed.TotalSeconds;
+            if (adapt) await Task.Run(() => stream.Adapt(true, now, s));
+            var n = stream.GetNetStats();
             double sent = s.TotalBytes >= last ? (s.TotalBytes - last) * 8 / 1000.0 / Math.Max(0.2, now - lastT) : 0;
             last = s.TotalBytes; lastT = now;
             rows.Add(new Row(t, limit, Math.Round(sent), n.VideoKbps, Math.Round(n.QueueMs), s.DroppedFrames, s.TotalFrames));
         }
         await Task.Run(stream.Stop);
-        AppLog.Info($"Red B {(dbr ? "CON" : "SIN")}: {JsonSerializer.Serialize(Summarize(rows))}");
+        AppLog.Info($"Red B {(adapt ? "CON" : "SIN")}: {JsonSerializer.Serialize(Summarize(rows))}");
         return rows;
     }
 

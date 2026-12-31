@@ -47,6 +47,8 @@ public sealed class AppSettings
     public bool Reconnect { get; set; } = true;
     public int ReconnectRetries { get; set; } = 20;
     public int ReconnectDelaySec { get; set; } = 3;
+    /// <summary>«Bajar la calidad si el internet se traba» (<see cref="AdaptiveBitrate"/>). Apagado de fábrica, como en OBS.</summary>
+    public bool AutoQuality { get; set; }
     /// <summary>es o en.</summary>
     public string Language { get; set; } = "es";
     /// <summary>Vista previa prendida. Apagada no se dibuja (ahorra GPU); la transmisión sigue igual. Falta = prendida.</summary>
@@ -157,6 +159,7 @@ public sealed class AppSettings
     {
         nameof(Platform), nameof(ServerUrl), nameof(Channel), nameof(Width), nameof(Height), nameof(Fps), nameof(BitrateKbps),
         nameof(AudioBitrateKbps), nameof(Encoder), nameof(Reconnect), nameof(ReconnectRetries), nameof(ReconnectDelaySec),
+        nameof(AutoQuality),
         nameof(Language), nameof(MonitorDeviceId), nameof(MonitorDeviceName), nameof(VerticalPlatform), nameof(VerticalServers),
         nameof(VerticalBitrateKbps), nameof(RecordWhat), nameof(RecordOnLive), nameof(ClipCanvas), nameof(ClipSeconds), nameof(ClipHotkey), nameof(RecordFolder),
         nameof(ProtectedKey), nameof(ProtectedKeys), nameof(RemoteControl), nameof(RemoteControlPort), nameof(ProtectedRemoteToken),

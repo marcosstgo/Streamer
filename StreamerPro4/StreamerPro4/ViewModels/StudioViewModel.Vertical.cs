@@ -794,6 +794,7 @@ public sealed partial class StudioViewModel
         LastVerticalTotals = new StreamTotals(stats.TotalBytes, stats.TotalFrames, stats.DroppedFrames, TimeSpan.Zero, stream.EncoderId);
         VerticalState = reason == null ? VerticalLiveState.Off : VerticalLiveState.Failed;
         VerticalKbpsText = "0";
+        ForgetQuality(vertical: true);
         AppLog.Info($"Vertical terminado{(reason == null ? "" : $" ({reason})")}: {stats.TotalBytes} bytes, {stats.TotalFrames} cuadros, {stats.DroppedFrames} perdidos");
     }
 
@@ -841,6 +842,7 @@ public sealed partial class StudioViewModel
         _vLastBytes = s.TotalBytes; _vLastBytesAt = now;
         if (VerticalState == VerticalLiveState.Live) VerticalKbpsText = $"{kbps:0}";
         VerticalDroppedText = $"{s.DroppedFrames}";
+        await AdaptQualityAsync(stream, s, now, vertical: true);
         VerticalSample?.Invoke(kbps);
     }
 

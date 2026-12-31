@@ -80,6 +80,7 @@ public partial class SettingsWindow : Window
         Bitrate.Text = s.BitrateKbps.ToString();
         InitEncoder(s.Encoder);
         Reconectar.IsChecked = s.Reconnect;
+        CalidadAuto.IsChecked = s.AutoQuality;
         Idioma.SelectedIndex = s.Language == "en" ? 1 : 0;
 
         UpdateDiagUI();
@@ -282,6 +283,7 @@ public partial class SettingsWindow : Window
             AudioBitrateKbps = _vm.Settings.AudioBitrateKbps,
             Encoder = SelectedEncoder,
             Reconnect = Reconectar.IsChecked == true,
+            AutoQuality = CalidadAuto.IsChecked == true,
             ReconnectRetries = _vm.Settings.ReconnectRetries,
             ReconnectDelaySec = _vm.Settings.ReconnectDelaySec,
             Language = (Idioma.SelectedItem as ComboBoxItem)?.Tag as string ?? "es",

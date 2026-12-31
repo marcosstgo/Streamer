@@ -182,6 +182,12 @@
                         <Button x:Name="ProbarConexion" Style="{StaticResource BotonContorno}" Content="{DynamicResource s.red.boton}" Padding="14,6" Click="ProbarConexion_Click"/>
                         <TextBlock Text="{DynamicResource s.red.boton.ayuda}" Style="{StaticResource Ayuda}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>
+                    <CheckBox x:Name="CalidadAuto" Style="{StaticResource Interruptor}" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource s.calidad.opcion}" FontWeight="Medium"/>
+                            <TextBlock Text="{DynamicResource s.calidad.ayuda}" Style="{StaticResource T.Tenue}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </CheckBox>
 
                     <TextBlock Text="{DynamicResource s.aj.codificador}" Style="{StaticResource Etiqueta}" Margin="0,16,0,6"/>
                     <!-- Solo se ven las marcas que hay en esta PC (y la guardada, si ya no está). -->

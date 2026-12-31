@@ -577,6 +577,13 @@
     <sys:String x:Key="s.red.titulo">Prueba de conexión</sys:String>
     <sys:String x:Key="s.red.boton">Probar conexión</sys:String>
     <sys:String x:Key="s.red.boton.ayuda">Mide tu subida sin salir en vivo y te dice qué bitrate aguanta.</sys:String>
+    <sys:String x:Key="s.calidad.opcion">Bajar la calidad si el internet se traba</sys:String>
+    <sys:String x:Key="s.calidad.ayuda">El video se ve menos nítido por un rato en vez de cortarse, y vuelve solo cuando el internet mejora. No se usa si sales a varias plataformas a la vez. Si grabas a la vez, la grabación también baja.</sys:String>
+    <sys:String x:Key="s.calidad.bajo">Tu internet está flojo: bajé la calidad a {0} kbps para que no se corte</sys:String>
+    <sys:String x:Key="s.calidad.volvio">Tu internet mejoró: la calidad volvió a la de siempre</sys:String>
+    <sys:String x:Key="s.calidad.ahora">calidad bajada: {0} kbps</sys:String>
+    <sys:String x:Key="s.calidad.vertical" xml:space="preserve"> (vertical)</sys:String>
+    <sys:String x:Key="s.calidad.tip">Tu internet no da para la calidad que escogiste. Está bajada para que no se corte y vuelve sola cuando mejore.</sys:String>
     <sys:String x:Key="s.red.destino">{0} · {1} · ahora: {2} kbps</sys:String>
     <sys:String x:Key="s.red.nosale">No se publica nada en tu canal. Tarda unos 20 segundos.</sys:String>
     <sys:String x:Key="s.red.envivo">Estás en vivo: la prueba se hace antes de salir, para no robarle subida a tu transmisión.</sys:String>
