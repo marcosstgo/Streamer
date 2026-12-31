@@ -122,6 +122,7 @@ def main():
     a.add_argument("--limite", type=int, default=540, help="segundos por revisor")
     a.add_argument("--salida", help="carpeta de los informes (de fábrica, una temporal)")
     a.add_argument("--referencia", help="carpeta con código oficial (p. ej. de OBS) para comparar; se les manda completo")
+    a.add_argument("--biblioteca", help="carpeta grande (toda la documentación y el código de OBS): se copia en el clon para que Codex busque")
     a.add_argument("--probar", action="store_true", help="solo comprobar que contestan")
     o = a.parse_args()
     quienes, pasadas = o.quien.split(","), o.pasadas.split(",")
@@ -154,11 +155,15 @@ def main():
             print(f"{base[:7]}..{cabeza[:7]}: {diff.count(chr(10)):,} líneas de diff → {salida}")
             trabajos, limite = [(q, p) for p in pasadas for q in quienes], o.limite
             ref = ""
+            if o.biblioteca:
+                shutil.copytree(o.biblioteca, Path(clon, "_obs"))
+                ref = ("\n\n# Biblioteca de OBS\nEn la carpeta _obs están la documentación completa (docs/sphinx) y el código de OBS. "
+                       "Si puedes leer archivos, comprueba ahí cada afirmación sobre OBS antes de reportarla y cita archivo y línea.\n")
             if o.referencia:
                 archivos = sorted(x for x in Path(o.referencia).rglob("*") if x.is_file())
                 if not archivos:
                     raise Fallo(f"no hay archivos en {o.referencia}")
-                ref = ("\n\n# Código oficial de referencia\nNo es parte del cambio: sirve para comprobar. Si dices que algo no "
+                ref += ("\n\n# Código oficial de referencia\nNo es parte del cambio: sirve para comprobar. Si dices que algo no "
                        "coincide con OBS, cita aquí el archivo y la función.\n") + "".join(
                     f"\n## {x.name}\n```\n{x.read_text(encoding='utf-8', errors='replace')}\n```\n" for x in archivos)
                 print(f"Referencia: {len(archivos)} archivos, {len(ref):,} caracteres")
