@@ -1,0 +1,163 @@
+diff -ru a/plugins/obs-vst3/VST3ComponentHolder.cpp b/plugins/obs-vst3/VST3ComponentHolder.cpp
+--- a/plugins/obs-vst3/VST3ComponentHolder.cpp
++++ b/plugins/obs-vst3/VST3ComponentHolder.cpp
+@@ -19,6 +19,7 @@
+ 
+ #include "VST3Plugin.h"
+ #include "obs-vst3.h"
++#include "HiloUi.h"
+ 
+ #include <pluginterfaces/vst/ivstaudioprocessor.h>
+ #include <pluginterfaces/vst/ivstcomponent.h>
+@@ -43,6 +44,9 @@
+ 	if (guiToDsp) {
+ 		guiToDsp->addChange(id, valueNormalized, 0);
+ 	}
++	if (!plugin->filterData->dirty.exchange(true)) {
++		hilo_ui::wake();
++	}
+ 
+ 	return kResultOk;
+ }
+@@ -58,45 +62,16 @@
+ 		return kInvalidArgument;
+ 	}
+ 
+-	bool handled = false;
+-
+-	if (flags & kLatencyChanged) {
+-		plugin->filterData->bypass.store(true, std::memory_order_relaxed);
+-
+-		if (plugin->audioEffect) {
+-			plugin->audioEffect->setProcessing(false);
+-		}
+-
+-		if (plugin->vstPlug) {
+-			plugin->vstPlug->setActive(false);
+-			plugin->vstPlug->setActive(true);
+-		}
+-
+-		if (plugin->audioEffect) {
+-			plugin->audioEffect->setProcessing(true);
+-		}
+-
+-		uint32 latency = plugin->audioEffect ? plugin->audioEffect->getLatencySamples() : 0;
+-		infovst3plugin("Latency of the plugin is %u samples", latency);
+-
+-		plugin->filterData->bypass.store(false, std::memory_order_relaxed);
+-		handled = true;
+-	}
+-	if (flags & kParamValuesChanged) {
+-		if (plugin->editController) {
+-			int32 count = plugin->editController->getParameterCount();
+-			for (int32 i = 0; i < count; ++i) {
+-				Steinberg::Vst::ParameterInfo info{};
+-				if (plugin->editController->getParameterInfo(i, info) == kResultOk) {
+-					ParamValue value = plugin->editController->getParamNormalized(info.id);
+-					plugin->guiToDsp.addChange(info.id, value, 0);
+-				}
+-			}
+-		}
+-		handled = true;
++	// Puede venir de cualquier hilo, hasta del que procesa el sonido: solo se anota y lo hace el hilo de los efectos.
++	// Solo lo mismo que atiende OBS; a lo demás se le dice que no.
++	flags &= kLatencyChanged | kParamValuesChanged;
++	if (!flags) {
++		return kNotImplemented;
+ 	}
+-
+-	return handled ? kResultOk : kNotImplemented;
++	plugin->filterData->restart.fetch_or(flags);
++	plugin->filterData->dirty = true;
++	hilo_ui::wake();
++	return kResultOk;
+ }
+ 
+ tresult PLUGIN_API VST3ComponentHolder::notifyUnitSelection(UnitID)
+diff -ru a/plugins/obs-vst3/VST3Plugin.cpp b/plugins/obs-vst3/VST3Plugin.cpp
+--- a/plugins/obs-vst3/VST3Plugin.cpp
++++ b/plugins/obs-vst3/VST3Plugin.cpp
+@@ -38,10 +38,6 @@
+ #include <obs-module.h>
+ #include <util/platform.h>
+ 
+-#include <QCoreApplication>
+-#include <QMetaObject>
+-#include <QPointer>
+-
+ #include <algorithm>
+ #include <atomic>
+ #include <cstdint>
+@@ -384,8 +380,6 @@
+ 
+ void VST3Plugin::drainDspToGui()
+ {
+-	uiDrainScheduled.store(false, std::memory_order_release);
+-
+ 	ParamID id;
+ 	ParamValue value;
+ 	int32 sampleOffset;
+@@ -413,23 +407,6 @@
+ 	}
+ 
+ 	dspToGui.transferChangesFrom(*outputParameterChanges);
+-
+-	if (!uiDrainScheduled.exchange(true, std::memory_order_acq_rel)) {
+-		QObject *receiver = QCoreApplication::instance();
+-		if (receiver) {
+-			QPointer<VST3Plugin> self(this);
+-			QMetaObject::invokeMethod(
+-				receiver,
+-				[self] {
+-					if (self) {
+-						self->drainDspToGui();
+-					}
+-				},
+-				Qt::QueuedConnection);
+-		} else {
+-			uiDrainScheduled.store(false, std::memory_order_release);
+-		}
+-	}
+ }
+ 
+ void VST3Plugin::setProcessing(bool processing) const
+@@ -570,8 +547,7 @@
+ 		} else {
+ 			infovst3plugin("Initial editor size unavailable or invalid; using default size.");
+ 		}
+-		std::string sourceName = obs_source_get_name(filterData->context);
+-		std::string windowName = sourceName + ": VST3 Plugin - " + name;
++		std::string windowName = filterData->title.empty() ? name : name + " - " + filterData->title;
+ 
+ 		window = new VST3EditorWindow(view, windowName);
+ 
+diff -ru a/plugins/obs-vst3/VST3Plugin.h b/plugins/obs-vst3/VST3Plugin.h
+--- a/plugins/obs-vst3/VST3Plugin.h
++++ b/plugins/obs-vst3/VST3Plugin.h
+@@ -37,8 +37,6 @@
+ 
+ #include <obs-module.h>
+ 
+-#include <QObject>
+-
+ #include <atomic>
+ #include <cstdint>
+ #include <memory>
+@@ -66,8 +64,7 @@
+ 	bool setup(FUnknown *context) { return setupPlugin(context); }
+ };
+ 
+-class VST3Plugin : public QObject {
+-	Q_OBJECT
++class VST3Plugin {
+ public:
+ 	VST3Plugin();
+ 	~VST3Plugin();
+@@ -120,7 +117,6 @@
+ 	ParameterChangeTransfer dspToGui;
+ 	std::unique_ptr<ParameterChanges> inputParameterChanges;
+ 	std::unique_ptr<ParameterChanges> outputParameterChanges;
+-	std::atomic<bool> uiDrainScheduled{false};
+ 	void drainDspToGui();
+ 
+ 	int sampleRate = 0;
