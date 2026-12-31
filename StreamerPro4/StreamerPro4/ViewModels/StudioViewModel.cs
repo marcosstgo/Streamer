@@ -53,6 +53,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     public StudioViewModel(AppOptions options)
     {
         Options = options;
+        ChatHub.Offline = options.AutoTest;
+        ChatHub.Changed += ChatChanged;
         _timer.Tick += async (_, _) => await TickAsync();
     }
 
@@ -451,6 +453,23 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         AddActivity(L.F("s.act.escenanueva", cfg.Name), "info");
     }
 
+    /// <summary>La portada de espera, lista: fondo, bienvenida, cuenta regresiva, chat y barra de datos. En vivo no se cambia sola a ella.</summary>
+    public SceneVM? AddCover(SourceConfig chat, SourceConfig bar, int minutes)
+    {
+        if (Engine == null) return null;
+        var cfg = Covers.Build(L.T("s.portada.escena"), chat, bar, minutes, L.T("s.portada.bienvenida"), L.T("s.portada.empezamos"),
+            L.T("s.tipo.fondo"), L.T("s.tipo.titulo"), L.T("s.titulo.cuenta"), L.T("s.tipo.chat"), L.T("s.tipo.barra"));
+        for (int n = 2; Collection.Scenes.Any(s => s.Name == cfg.Name); n++) cfg.Name = $"{L.T("s.portada.escena")} {n}";
+        Collection.Scenes.Add(cfg);
+        var vm = BuildScene(cfg);
+        Scenes.Add(vm);
+        BuildVerticalScene(vm);
+        if (!IsLive && !RecordingOn) SelectedScene = vm;
+        Save();
+        AddActivity(L.F("s.act.escenanueva", cfg.Name), "info");
+        return vm;
+    }
+
     public bool RemoveScene(SceneVM scene)
     {
         if (Scenes.Count <= 1) { Banner = L.T("s.error.ultimaescena"); return false; }
@@ -608,6 +627,24 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
         Titles.Copy(from, s.Config);
         s.Obs?.Update(SourceFactory.SettingsFor(s.Config));
         Save();
+    }
+
+    /// <summary>Cambia un chat o una barra de datos que ya está en la escena.</summary>
+    public void UpdatePanel(SourceVM s, SourceConfig from)
+    {
+        if (ChatPanel.Is(s.Config) && ChatPanel.Is(from)) ChatPanel.Copy(from, s.Config);
+        else if (InfoBar.Is(s.Config) && InfoBar.Is(from)) InfoBar.Copy(from, s.Config);
+        else return;
+        s.Obs?.Update(SourceFactory.SettingsFor(s.Config));
+        Save();
+    }
+
+    /// <summary>El último chat que se puso, para no volver a escribir el canal.</summary>
+    public SourceConfig? AnyChat => Collection.Scenes.SelectMany(s => s.Sources).LastOrDefault(ChatPanel.Is);
+
+    void ChatChanged(string platform, string channel, ChatState state)
+    {
+        if (state == ChatState.NotFound) AddActivity(L.F("s.act.chatnoesta", channel, platform), "warn");
     }
 
     void DisposeSource(SourceVM s)
@@ -1347,6 +1384,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
                 sc.Obs?.Dispose();
             }
             DisposeCameras();
+            ChatHub.Changed -= ChatChanged;
+            ChatHub.StopAll();
             (Engine ?? _early?.Engine)?.Shutdown();
         }
         catch (Exception ex) { AppLog.Error("al cerrar", ex); }

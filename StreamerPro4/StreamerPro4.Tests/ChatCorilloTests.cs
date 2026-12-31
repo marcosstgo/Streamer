@@ -2,11 +2,14 @@ using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
-using StreamerPro4.Chat;
+using StreamerPro4.Core;
 using Xunit;
 
+namespace StreamerPro4.Tests;
+
+
 /// <summary>Contra un Corillo de mentira en esta PC, con el formato acordado con el servidor.</summary>
-public class CorilloTests
+public class ChatCorilloTests
 {
     sealed class Fake : IDisposable
     {

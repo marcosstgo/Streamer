@@ -544,7 +544,7 @@ public sealed partial class StudioViewModel
     /// <summary>La cámara a la que se le puede pegar esta imagen como marco (null = no aplica).</summary>
     public SourceVM? FrameHost(SourceVM s)
     {
-        if (!Overlays.Is(s.Config) || Titles.Is(s.Config) || s.VConfig == null || SelectedScene is not { } sc) return null;
+        if (!Overlays.Is(s.Config) || Titles.Is(s.Config) || ChatPanel.Is(s.Config) || InfoBar.Is(s.Config) || s.VConfig == null || SelectedScene is not { } sc) return null;
         var cam = VerticalMath.FindCamera(sc.Config.Sources);
         return cam == null ? null : sc.Sources.FirstOrDefault(x => x.Config == cam && x != s && x.VConfig != null);
     }

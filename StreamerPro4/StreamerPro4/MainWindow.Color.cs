@@ -41,10 +41,10 @@ public partial class MainWindow
         if (VisualSelected is { } s) BotonColor.Tag = s.Config.Color?.IsActive == true ? "True" : "";
     }
 
-    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor || AnimatedBackgrounds.Is(s.Config) || Titles.Is(s.Config);
+    static bool HasCaptureSettings(SourceVM s) => s.Config.Kind is SourceKind.Camera or SourceKind.Monitor || AnimatedBackgrounds.Is(s.Config) || Titles.Is(s.Config) || ChatPanel.Is(s.Config) || InfoBar.Is(s.Config);
 
     static string CaptureSettingsKey(SourceVM? s) => s == null ? "s.camara.ajustes"
-        : AnimatedBackgrounds.Is(s.Config) ? "s.fondo.ajustes" : Titles.Is(s.Config) ? "s.titulo.ajustes" : s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes";
+        : AnimatedBackgrounds.Is(s.Config) ? "s.fondo.ajustes" : Titles.Is(s.Config) ? "s.titulo.ajustes" : ChatPanel.Is(s.Config) ? "s.chat.ajustes" : InfoBar.Is(s.Config) ? "s.barra.ajustes" : s.Config.Kind == SourceKind.Monitor ? "s.monitor.ajustes" : "s.camara.ajustes";
 
     void Captura_Click(object sender, RoutedEventArgs e)
     {
@@ -56,6 +56,8 @@ public partial class MainWindow
         if (s.Config.Kind == SourceKind.Monitor) OpenMonitorMethodMenu(s);
         else if (AnimatedBackgrounds.Is(s.Config)) OpenBackgroundWindow(s);
         else if (Titles.Is(s.Config)) OpenTitleWindow(s);
+        else if (ChatPanel.Is(s.Config)) OpenPanelWindow(PanelMode.Chat, s);
+        else if (InfoBar.Is(s.Config)) OpenPanelWindow(PanelMode.Bar, s);
         else OpenCameraSettings(s);
     }
 
@@ -75,6 +77,26 @@ public partial class MainWindow
         if (_vm.Engine == null) return null;
         var w = new BackgroundWindow(_vm.Engine, s?.Config, onAir: _vm.IsLive || _vm.RecordingOn) { Owner = this };
         w.Accepted += cfg => { if (s == null) _vm.AddSource(cfg, to: ChosenTarget); else _vm.UpdateBackground(s, cfg); };
+        if (!modal && _vm.Options is { AutoTest: true, Aside: true }) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = Left + 100; w.Top = 100; w.ShowActivated = false; }
+        if (modal) w.ShowDialog(); else w.Show();
+        return w;
+    }
+
+    void MenuChat_Click(object sender, RoutedEventArgs e) => OpenPanelWindow(PanelMode.Chat, null);
+    void MenuBarra_Click(object sender, RoutedEventArgs e) => OpenPanelWindow(PanelMode.Bar, null);
+    void MenuPortada_Click(object sender, RoutedEventArgs e) => OpenPanelWindow(PanelMode.Cover, null);
+
+    /// <summary>El chat, la barra de datos o la portada completa. Nada cambia al aire hasta aceptar.</summary>
+    public PanelWindow? OpenPanelWindow(PanelMode mode, SourceVM? s, bool modal = true)
+    {
+        if (_vm.Engine == null) return null;
+        var w = new PanelWindow(mode, s?.Config, _vm.AnyChat, _vm.Settings.Channel, _vm.IsLive || _vm.RecordingOn) { Owner = this };
+        w.Accepted += () =>
+        {
+            if (mode == PanelMode.Cover) _vm.AddCover(w.Chat, w.Bar, w.CountMinutes);
+            else if (s == null) _vm.AddSource(mode == PanelMode.Chat ? w.Chat : w.Bar, to: ChosenTarget);
+            else _vm.UpdatePanel(s, mode == PanelMode.Chat ? w.Chat : w.Bar);
+        };
         if (!modal && _vm.Options is { AutoTest: true, Aside: true }) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = Left + 100; w.Top = 100; w.ShowActivated = false; }
         if (modal) w.ShowDialog(); else w.Show();
         return w;

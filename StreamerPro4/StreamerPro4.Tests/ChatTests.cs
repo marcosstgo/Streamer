@@ -2,10 +2,13 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using StreamerPro4.Chat;
+using StreamerPro4.Core;
 using Xunit;
 
-public class IrcTests
+namespace StreamerPro4.Tests;
+
+
+public class ChatIrcTests
 {
     [Theory]
     [InlineData("ibai", "ibai")]
@@ -47,7 +50,7 @@ public class IrcTests
     public void BrokenLinesDoNotFail(string line) { var l = TwitchIrc.Parse(line); if (l != null) Assert.Null(TwitchIrc.Message(l)); }
 }
 
-public class FilterTests
+public class ChatFilterTests
 {
     static ChatMessage M(string text, string user = "ana", string id = "1", string uid = "u") => new("twitch", id, uid, user, text, "", DateTime.UtcNow, []);
 
@@ -129,7 +132,7 @@ public class FilterTests
 }
 
 /// <summary>Contra un Twitch de mentira en esta PC: cortes, silencio, canal que no existe.</summary>
-public class ReaderTests
+public class ChatReaderTests
 {
     sealed class Fake : IDisposable
     {
@@ -265,5 +268,61 @@ public class ReaderTests
         await Wait(() => tries >= 3, "reintenta");
         Assert.Equal(ChatState.Retrying, reader.State);
         stop.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+}
+
+public class ChatPanelTests
+{
+    [Theory]
+    [InlineData("marcos", "marcos")] [InlineData("https://corillo.live/Marcos/", "marcos")] [InlineData("@marcos", "marcos")]
+    [InlineData("marcos?secret=abc", "marcos")] [InlineData("corillo.live/", null)] [InlineData("dos palabras", null)] [InlineData("", null)]
+    public void CorilloChannel(string typed, string? expected) => Assert.Equal(expected, ChatPanel.CorilloChannel(typed));
+
+    [Fact]
+    public void SavesCleanAndHidesWords()
+    {
+        var c = new SourceConfig { Kind = SourceKind.Image };
+        ChatPanel.Set(c, "https://twitch.tv/Ibai", "mal canal", "uno, dos\r\ntres;  ");
+        Assert.True(ChatPanel.Is(c));
+        Assert.False(Titles.Is(c));
+        Assert.Equal(("ibai", ""), (ChatPanel.TwitchOf(c), ChatPanel.CorilloOf(c)));
+        var f = new ChatFeed(new ChatFilter());
+        ChatMessage M(string t) => new("twitch", t, "1", "ana", t, "", DateTime.UtcNow, []);
+        f.Add(M("dos")); f.Add(M("bien"));
+        f.Use(ChatPanel.FilterOf(c));
+        Assert.Equal("bien", Assert.Single(f.Snapshot()).Text);
+        Assert.False(f.Add(M("TRES!")));
+    }
+
+    [Fact]
+    public void BarIsCut()
+    {
+        var c = new SourceConfig { Kind = SourceKind.Image };
+        InfoBar.Set(c, new[] { ("  Hoy \n jugamos ", new string('x', 90)) });
+        Assert.Equal(("Hoy jugamos", new string('x', InfoBar.MaxValue)), InfoBar.Of(c)[0]);
+        Assert.Equal(("", ""), InfoBar.Of(c)[2]);
+    }
+
+    [Fact]
+    public void VerticalShowsChatAndHidesBar()
+    {
+        var chat = new SourceConfig { Kind = SourceKind.Image, Transform = ChatPanel.Spot() }; ChatPanel.Set(chat, "ibai", "", "");
+        var bar = new SourceConfig { Kind = SourceKind.Image, Transform = InfoBar.Spot() }; InfoBar.Set(bar, new[] { ("a", "b") });
+        Assert.Null(VerticalMath.FindGame(new[] { chat, bar }, null));
+    }
+
+    [Fact]
+    public void StackMovesUpSettlesAndDropsAtOnce()
+    {
+        var s = new ChatStack();
+        object a = "a", b = "b", c = "c";
+        s.Step(new[] { (a, 100.0), (b, 100.0) }, 500, 0, still: true);
+        Assert.Equal(new[] { 300.0, 400.0 }, s.Slots.Select(x => x.Y)); Assert.False(s.Moving);
+        s.Step(new[] { (a, 100.0), (b, 100.0), (c, 50.0) }, 500, 1 / 60.0);
+        Assert.True(s.Moving); Assert.InRange(s.Slots[0].Y, 251, 299); Assert.True(s.Slots[2].Y > 480);
+        for (int i = 0; i < 120; i++) s.Step(new[] { (a, 100.0), (b, 100.0), (c, 50.0) }, 500, 1 / 60.0);
+        Assert.False(s.Moving); Assert.Equal(new[] { 250.0, 350.0, 450.0 }, s.Slots.Select(x => x.Y));
+        s.Step(new[] { (a, 100.0), (c, 50.0) }, 500, 1 / 60.0);
+        Assert.Equal(2, s.Slots.Count); // la borrada ya no se dibuja en ese mismo cuadro
     }
 }

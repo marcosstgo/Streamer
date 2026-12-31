@@ -164,7 +164,7 @@ public static class VerticalMath
     /// con más área si hay varios.</summary>
     public static SourceConfig? FindGame(IEnumerable<SourceConfig> sources, SourceConfig? camera)
     {
-        var candidates = sources.Where(s => !s.IsAudioOnly && s != camera && !Titles.Is(s)
+        var candidates = sources.Where(s => !s.IsAudioOnly && s != camera && !Titles.Is(s) && !ChatPanel.Is(s) && !InfoBar.Is(s)
             && s.Kind is SourceKind.Game or SourceKind.Monitor or SourceKind.Window or SourceKind.Media or SourceKind.Image).ToList();
         if (candidates.Count == 0) return null;
         // Lo que el público ve de fondo en el horizontal: la más grande que se ve; entre las casi igual de grandes, la de
@@ -208,7 +208,7 @@ public static class VerticalMath
     /// </summary>
     public static bool LooksLikeFrame(SourceConfig s, SourceConfig? camera)
     {
-        if (s.Kind != SourceKind.Image || Titles.Is(s) || s.Transform is not { } a || camera?.Transform is not { } b) return false;
+        if (s.Kind != SourceKind.Image || Titles.Is(s) || ChatPanel.Is(s) || InfoBar.Is(s) || s.Transform is not { } a || camera?.Transform is not { } b) return false;
         double w = Math.Min(a.X + a.W, b.X + b.W) - Math.Max(a.X, b.X), h = Math.Min(a.Y + a.H, b.Y + b.H) - Math.Max(a.Y, b.Y);
         if (w <= 0 || h <= 0) return false;
         double common = w * h, all = a.W * a.H + b.W * b.H - common;
@@ -310,6 +310,21 @@ public static class VerticalMath
                 item.Fill = false;
                 item.Transform = new SourceTransform { X = (1 - w) / 2, Y = Math.Clamp(middle - h / 2, 0, 1 - h), W = w, H = h };
             }
+            else if (ChatPanel.Is(s))
+            {
+                // El chat entra visible, centrado y en la mitad de abajo.
+                const double w = .8, h = w * 9 / 16 * ChatPanel.Height / ChatPanel.Width;
+                item.Fill = false;
+                item.Transform = new SourceTransform { X = (1 - w) / 2, Y = .42, W = w, H = h };
+            }
+            else if (InfoBar.Is(s))
+            {
+                // A lo ancho del teléfono sus letras no se leerían: empieza escondida.
+                const double w = .94;
+                item.Fill = false;
+                item.Visible = false;
+                item.Transform = new SourceTransform { X = (1 - w) / 2, Y = .9, W = w, H = w * 9 / 16 * InfoBar.Height / InfoBar.Width };
+            }
             else
             {
                 // Logos y cosas chicas: en el mismo sitio proporcional. Lo grande que no es ni la cámara ni el juego (otro
@@ -353,7 +368,7 @@ public static class VerticalMath
             }
             // Si la plantilla le daría a la fuente nueva el sitio del juego o de la cámara y ese sitio ya está ocupado
             // por otra, entra como las demás (proporcional, sin recortar) para no tapar lo que ya estaba.
-            if (!Titles.Is(s) && layout.Items.Any(i => i.Visible && SameRegion(i.Transform, item.Transform)))
+            if (!Titles.Is(s) && !ChatPanel.Is(s) && !InfoBar.Is(s) && layout.Items.Any(i => i.Visible && SameRegion(i.Transform, item.Transform)))
             {
                 item.Fill = false;
                 item.Style = null;

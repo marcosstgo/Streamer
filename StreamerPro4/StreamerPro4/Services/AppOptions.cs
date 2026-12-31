@@ -50,6 +50,8 @@ public sealed class AppOptions
     public bool BackgroundsOnly { get; set; }
     /// <summary>--solo-primera (con --autotest): abrir sin nada guardado, como quien la usa por primera vez.</summary>
     public bool FirstRunOnly { get; set; }
+    /// <summary>--solo-chat: solo el chat en pantalla y la portada.</summary>
+    public bool ChatOnly { get; set; }
     /// <summary>--solo-titulos: solo los títulos animados.</summary>
     public bool TitlesOnly { get; set; }
     /// <summary>--a-un-lado (con --autotest): la ventana queda fuera de la pantalla y no toma el foco. Para medir fluidez en una PC en uso.</summary>
@@ -123,6 +125,7 @@ public sealed class AppOptions
                 case "--solo-destinos": o.VerticalOnly = o.DestinationsOnly = true; break;
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
                 case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
+                case "--solo-chat": o.VerticalOnly = o.ChatOnly = true; break;
                 case "--solo-titulos": o.VerticalOnly = o.TitlesOnly = true; break;
                 case "--solo-primera": o.FirstRunOnly = true; break;
                 case "--solo-fondos": o.VerticalOnly = o.BackgroundsOnly = true; break;

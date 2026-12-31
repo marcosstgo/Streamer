@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace StreamerPro4.Chat;
+namespace StreamerPro4.Core;
 
 /// <summary>Decide qué mensajes pueden salir al aire. Lo dudoso se esconde: es una pantalla pública.</summary>
 public sealed partial class ChatFilter
@@ -31,7 +31,15 @@ public sealed partial class ChatFilter
     bool HasWord(string text)
     {
         foreach (var piece in Splitter().Split(text))
-            if (piece.Length > 0 && _words.Contains(Fold(piece))) return true;
+        {
+            if (piece.Length == 0) continue;
+            if (_words.Contains(Fold(piece))) return true;
+            // «palabra!!»: ese signo del final no es una «i».
+            int from = 0, to = piece.Length;
+            while (from < to && !char.IsLetterOrDigit(piece[from])) from++;
+            while (to > from && !char.IsLetterOrDigit(piece[to - 1])) to--;
+            if (to - from is > 0 and var n && n < piece.Length && _words.Contains(Fold(piece.Substring(from, n)))) return true;
+        }
         return false;
     }
 

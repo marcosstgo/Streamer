@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
 
-namespace StreamerPro4.Chat;
+namespace StreamerPro4.Core;
 
 /// <summary>Lee el chat público de un canal de Twitch sin cuenta ni clave (entrada anónima de solo lectura).
 /// Vuelve solo si se corta. No guarda nada en disco.</summary>

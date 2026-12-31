@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace StreamerPro4.Chat;
+namespace StreamerPro4.Core;
 
 /// <summary>Una línea del chat de Twitch ya separada en etiquetas, orden y texto.</summary>
 public sealed record IrcLine(IReadOnlyDictionary<string, string> Tags, string Nick, string Command, IReadOnlyList<string> Args)

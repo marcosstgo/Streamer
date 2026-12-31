@@ -1,4 +1,4 @@
-namespace StreamerPro4.Chat;
+namespace StreamerPro4.Core;
 
 /// <summary>Una carita de Twitch dentro del texto: posición y largo en caracteres de .NET.</summary>
 public sealed record ChatEmote(string Id, int Start, int Length);

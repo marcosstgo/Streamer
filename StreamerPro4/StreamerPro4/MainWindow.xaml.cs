@@ -363,7 +363,13 @@ public partial class MainWindow : Window
 
     // ================================================================ escenas
 
-    void EscenaAgregar_Click(object s, RoutedEventArgs e) => _vm.AddScene();
+    void EscenaAgregar_Click(object s, RoutedEventArgs e)
+    {
+        if (s is not Button { ContextMenu: { } menu } b) return;
+        (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (b, System.Windows.Controls.Primitives.PlacementMode.Bottom, true);
+    }
+
+    void EscenaVacia_Click(object s, RoutedEventArgs e) => _vm.AddScene();
 
     void EscenaQuitar_Click(object s, RoutedEventArgs e)
     {

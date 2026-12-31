@@ -136,6 +136,7 @@ public sealed partial class AutoTest
         if (_o.CropOnly) { await CheckSideCrop(); return; }
         if (_o.SharedCameraOnly) { await CheckSharedCamera(); return; }
         if (_o.AdOnly) { await CheckAd(); return; }
+        if (_o.ChatOnly) { await CheckChat(); return; }
         if (_o.TitlesOnly) { await CheckTitles(); return; }
         if (_o.BackgroundsOnly) { await CheckBackgrounds(); return; }
         if (_o.BordersOnly) { await CheckAnimatedBorders(); return; }

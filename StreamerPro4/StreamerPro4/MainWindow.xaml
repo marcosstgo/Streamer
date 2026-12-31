@@ -405,7 +405,20 @@
                                     <Button Style="{StaticResource BotonIcono}" Content="&#xE74B;" Click="EscenaBajar_Click" ToolTip="{DynamicResource s.bajar}"/>
                                     <Button Style="{StaticResource BotonIcono}" Content="&#xE8AC;" Click="EscenaRenombrar_Click" ToolTip="{DynamicResource s.renombrar}"/>
                                     <Button Style="{StaticResource BotonIcono}" Content="&#xE74D;" Click="EscenaQuitar_Click" ToolTip="{DynamicResource s.quitar}"/>
-                                    <Button Style="{StaticResource BotonIcono}" Content="&#xE710;" Click="EscenaAgregar_Click" ToolTip="{DynamicResource s.escena.agregar}" Foreground="{StaticResource B.AcentoClaro}"/>
+                                    <Button Style="{StaticResource BotonIcono}" Content="&#xE710;" Click="EscenaAgregar_Click" ToolTip="{DynamicResource s.escena.agregar}" Foreground="{StaticResource B.AcentoClaro}">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{DynamicResource s.escena.nueva}" InputGestureText="{DynamicResource s.escena.nueva.desc}" Click="EscenaVacia_Click"
+                                                          ToolTip="{DynamicResource s.escena.agregar}">
+                                                    <MenuItem.Icon><TextBlock Text="&#xE710;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{DynamicResource s.portada}" InputGestureText="{DynamicResource s.portada.desc}" Click="MenuPortada_Click"
+                                                          ToolTip="{DynamicResource s.portada.ayuda}">
+                                                    <MenuItem.Icon><TextBlock Text="&#xE8BD;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                                </MenuItem>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
                                 </StackPanel>
                             </Grid>
                             <Grid>
@@ -491,6 +504,14 @@
                                         <MenuItem Header="{DynamicResource s.tipo.image}" InputGestureText="{DynamicResource s.menu.imagen.desc}" Tag="Image" Click="MenuFuente_Click"
                                                   ToolTip="{DynamicResource s.menu.imagen.ayuda}">
                                             <MenuItem.Icon><TextBlock Text="&#xEB9F;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.tipo.chat}" InputGestureText="{DynamicResource s.menu.chat.desc}" Click="MenuChat_Click"
+                                                  ToolTip="{DynamicResource s.menu.chat.ayuda}">
+                                            <MenuItem.Icon><TextBlock Text="&#xE8BD;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{DynamicResource s.tipo.barra}" InputGestureText="{DynamicResource s.menu.barra.desc}" Click="MenuBarra_Click"
+                                                  ToolTip="{DynamicResource s.menu.barra.ayuda}">
+                                            <MenuItem.Icon><TextBlock Text="&#xE946;" Style="{StaticResource T.Icono}" Foreground="{StaticResource B.AcentoClaro}"/></MenuItem.Icon>
                                         </MenuItem>
                                         <MenuItem Header="{DynamicResource s.tipo.titulo}" InputGestureText="{DynamicResource s.menu.titulo.desc}" Click="MenuTitulo_Click"
                                                   ToolTip="{DynamicResource s.menu.titulo.ayuda}">

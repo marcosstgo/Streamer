@@ -2,7 +2,7 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace StreamerPro4.Chat;
+namespace StreamerPro4.Core;
 
 /// <summary>Lee el chat de un canal de Corillo por su entrada de solo lectura (no cuenta como persona en la sala).
 /// El servidor manda «ping» cada 30 s: si no llega nada en 70 s, se da por caída y se entra de nuevo.</summary>
