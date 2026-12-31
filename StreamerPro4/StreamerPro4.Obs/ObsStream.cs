@@ -287,6 +287,7 @@ public sealed unsafe class ObsStream : IDisposable
     }
 
     AdaptiveBitrate? _adaptive;
+    bool _noDynamicLogged;
     int _videoKbps, _audioKbps, _adaptDropped;
     ulong _adaptBytes;
     double _adaptAt;
@@ -302,9 +303,22 @@ public sealed unsafe class ObsStream : IDisposable
         return _engine.Invoke(() =>
         {
             if (_output == IntPtr.Zero || _venc == IntPtr.Zero || _videoKbps <= 0) return 0;
-            if (!on) { RestoreBitrate(); return 0; }
+            if (!on)
+            {
+                // Con la salida cayéndose el codificador puede estar cerrándose: se deja para la próxima vuelta o para el final.
+                if (_adaptive!.Lowered && (!obs_output_active(_output) || obs_output_reconnecting(_output))) return _adaptive.Current;
+                RestoreBitrate();
+                return 0;
+            }
             if (_adaptive == null)
             {
+                // Lo mismo que mira OBS (rtmp-stream.c, init_connect): sin esto el ajuste cambia pero el video sigue igual.
+                if ((obs_encoder_get_caps(_venc) & EncoderCapDynBitrate) == 0)
+                {
+                    if (!_noDynamicLogged) ObsEngine.Emit(ObsLogLevel.Info, $"[salida] {EncoderId} no cambia de calidad en vivo: la calidad automática no se usa");
+                    _noDynamicLogged = true;
+                    return 0;
+                }
                 _adaptive = new AdaptiveBitrate(_videoKbps, _audioKbps);
                 (_adaptBytes, _adaptDropped, _adaptAt) = (s.TotalBytes, s.DroppedFrames, now);
                 return 0;
@@ -437,8 +451,8 @@ public sealed unsafe class ObsStream : IDisposable
     void ReleaseAll()
     {
         DisconnectSignals();
-        RestoreBitrate();
         if (_output != IntPtr.Zero) { obs_output_release(_output); _output = IntPtr.Zero; }
+        RestoreBitrate(); // ya sin la salida: nadie está cerrando el codificador mientras se cambia
         if (_service != IntPtr.Zero) { obs_service_release(_service); _service = IntPtr.Zero; }
         if (_venc != IntPtr.Zero) { obs_encoder_release(_venc); _venc = IntPtr.Zero; }
         if (_aenc != IntPtr.Zero) { obs_encoder_release(_aenc); _aenc = IntPtr.Zero; }

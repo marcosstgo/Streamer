@@ -260,6 +260,8 @@ public sealed class AutoTestRed
         _result["dbr_prendido"] = new { resumen = Summarize(on), segundos = on };
         if (off.Count == 0 || on.Count == 0) return; // no arrancó: ya está anotado
         if (off[^1].T < 100 || on[^1].T < 100) { _failures.Add($"calidad: el guion se cortó (a los {off[^1].T:0} y {on[^1].T:0} s)"); return; }
+        foreach (var r in new[] { off, on })
+            if (r[^1].Cuadros < r[^11].Cuadros + 100) { _failures.Add("calidad: la transmisión se cayó antes del final"); return; }
         int Lost(List<Row> r, int from, int to) => r.Last(x => x.T <= to).Perdidos - (r.LastOrDefault(x => x.T <= from)?.Perdidos ?? 0);
         int weakOff = Lost(off, 20, 60), weakOn = Lost(on, 20, 60);
         if (weakOff < 100) _failures.Add($"calidad: la subida floja no se notó sin la opción ({weakOff} perdidos)");
@@ -273,6 +275,8 @@ public sealed class AutoTestRed
         }
         if (on.Any(r => r.T <= 20 && r.Codificador != ScriptVideoKbps)) _failures.Add("calidad: bajó con la subida libre");
         if (on.Where(r => r.T is > 60 and <= 90).Max(r => r.Codificador) < 2 * on.Where(r => r.T is > 30 and <= 60).Min(r => r.Codificador)) _failures.Add("calidad: no volvió a subir cuando la subida mejoró");
+        // Lo que sale de verdad, no el ajuste: libobs guarda el ajuste aunque el codificador no le haga caso.
+        if (on.Where(r => r.T is > 80 and <= 90).Average(r => r.Enviado) < 1.5 * on.Where(r => r.T is > 45 and <= 60).Average(r => r.Enviado)) _failures.Add("calidad: el codificador no subió de verdad");
     }
 
     async Task<List<Row>> RunScript(ObsEngine engine, bool adapt, string preset, int port)

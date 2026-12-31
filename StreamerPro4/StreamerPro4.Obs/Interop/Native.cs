@@ -339,6 +339,8 @@ internal static unsafe class Native
     /// <summary>Cola de envío / umbral de botar cuadros (0 = vacía; 1 = en el umbral). rtmp-stream.c:1786.</summary>
     [DllImport(Lib)] public static extern float obs_output_get_congestion(IntPtr output);
     [DllImport(Lib)] public static extern IntPtr obs_encoder_get_codec(IntPtr encoder);
+    [DllImport(Lib)] public static extern uint obs_encoder_get_caps(IntPtr encoder);
+    public const uint EncoderCapDynBitrate = 1 << 2; // OBS_ENCODER_CAP_DYN_BITRATE
 
     /// <summary>Cada paquete codificado pasa por aquí justo antes de la salida (hilo del codificador). obs-output.c:1747.</summary>
     [DllImport(Lib)] public static extern unsafe void obs_output_add_packet_callback(IntPtr output, delegate* unmanaged[Cdecl]<IntPtr, EncoderPacket*, IntPtr, IntPtr, void> cb, IntPtr param);
