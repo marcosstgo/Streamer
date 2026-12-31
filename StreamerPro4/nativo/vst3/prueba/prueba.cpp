@@ -1,5 +1,5 @@
 // Prueba del módulo VST3 dentro de libobs, sin la app: los mismos pasos que daría Streamer Pro.
-//   prueba-vst3.exe <carpeta obs> <carpeta salida>
+//   prueba-vst3.exe <carpeta obs> <carpeta salida> <archivo.vst3>…
 // El hilo principal es MTA y sin mensajes de Windows, como el del motor de la app.
 #include <obs-module.h>
 #include <media-io/audio-io.h>
@@ -111,32 +111,91 @@ template<class F> static bool until(int ms, F f)
 	return f();
 }
 
-struct Item { std::string name, id; };
-static std::vector<Item> effects(obs_source_t *filter)
+struct Item { std::string name, id, path; };
+static std::wstring wide(const std::string &s)
 {
-	std::vector<Item> v;
-	obs_properties_t *p = obs_source_properties(filter);
-	obs_property_t *list = obs_properties_get(p, "vst3_plugin");
-	for (size_t i = 0; i < obs_property_list_item_count(list); ++i) {
-		const char *id = obs_property_list_item_string(list, i);
-		if (id && *id) v.push_back({obs_property_list_item_name(list, i), id});
+	std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0), 0);
+	MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), int(w.size()));
+	w.resize(w.size() - 1);
+	return w;
+}
+// Lo que hará la app: un proceso por archivo, con tiempo límite. Falso = el archivo no sirve.
+static bool scan(const std::wstring &exe, const std::string &path, std::vector<Item> &list)
+{
+	SECURITY_ATTRIBUTES sa = {sizeof sa, nullptr, TRUE};
+	HANDLE rd, wr;
+	CreatePipe(&rd, &wr, &sa, 0);
+	SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+	STARTUPINFOW si = {sizeof si};
+	si.dwFlags = STARTF_USESTDHANDLES;
+	si.hStdOutput = wr;
+	si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+	PROCESS_INFORMATION pi;
+	std::wstring cmd = L"\"" + exe + L"\" \"" + wide(path) + L"\"";
+	if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return false;
+	CloseHandle(wr);
+	if (WaitForSingleObject(pi.hProcess, 20000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 1);
+	CloseHandle(pi.hProcess);
+	CloseHandle(pi.hThread);
+	std::string out;
+	char b[4096];
+	for (DWORD n; ReadFile(rd, b, sizeof b, &n, nullptr) && n;) out.append(b, n);
+	CloseHandle(rd);
+	if (out.size() < 4 || out.compare(out.size() - 4, 4, "FIN\n")) return false;
+	for (size_t at = 0, e; (e = out.find('\n', at)) != std::string::npos; at = e + 1) {
+		const std::string l = out.substr(at, e - at);
+		const size_t a = l.find('\t'), c = l.find('\t', a + 1), d = l.find('\t', c + 1);
+		if (d != std::string::npos) list.push_back({l.substr(c + 1, d - c - 1), l.substr(a + 1, c - a - 1), path});
 	}
-	obs_properties_destroy(p);
+	return true;
+}
+static obs_source_t *effect(const Item &e, const char *state = "")
+{
+	obs_data_t *d = obs_data_create();
+	obs_data_set_string(d, "id", e.id.c_str());
+	obs_data_set_string(d, "ruta", e.path.c_str());
+	obs_data_set_string(d, "titulo", "Prueba");
+	obs_data_set_string(d, "ajustes", state);
+	obs_source_t *s = obs_source_create_private("sp_vst3", "Efecto", d);
+	obs_data_release(d);
+	return s;
+}
+struct Live { long long status, window, latency, blocks, bad, load, version; };
+static Live readLive(obs_source_t *f)
+{
+	calldata_t cd = {};
+	proc_handler_call(obs_source_get_proc_handler(f), "leer", &cd);
+	const Live v = {calldata_int(&cd, "estado"), calldata_int(&cd, "ventana"), calldata_int(&cd, "latencia"), calldata_int(&cd, "pedazos"),
+			calldata_int(&cd, "fallas"), calldata_int(&cd, "uso"), calldata_int(&cd, "version")};
+	calldata_free(&cd);
 	return v;
 }
-static void pressEditor(obs_source_t *filter)
+static void openEditor(obs_source_t *f, bool open)
 {
-	obs_properties_t *p = obs_source_properties(filter);
-	obs_property_button_clicked(obs_properties_get(p, "vst3_open_gui"), filter);
-	obs_properties_destroy(p);
+	calldata_t cd = {};
+	calldata_set_bool(&cd, "abrir", open);
+	proc_handler_call(obs_source_get_proc_handler(f), "ventana", &cd);
+	calldata_free(&cd);
 }
-static bool editorButton(obs_source_t *filter)
+static std::string savedState(obs_source_t *f)
 {
-	obs_properties_t *p = obs_source_properties(filter);
-	const bool v = obs_property_visible(obs_properties_get(p, "vst3_open_gui"));
-	obs_properties_destroy(p);
-	return v;
+	calldata_t cd = {};
+	proc_handler_call(obs_source_get_proc_handler(f), "guardado", &cd);
+	const char *s = calldata_string(&cd, "ajustes");
+	std::string r = s ? s : "";
+	calldata_free(&cd);
+	return r;
 }
+static bool captureNow(obs_source_t *f, int ms)
+{
+	calldata_t cd = {};
+	calldata_set_int(&cd, "ms", ms);
+	proc_handler_call(obs_source_get_proc_handler(f), "capturar", &cd);
+	const bool ok = calldata_bool(&cd, "listo");
+	calldata_free(&cd);
+	return ok;
+}
+static double msSince(std::chrono::steady_clock::time_point t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
 static HWND editor(bool visible)
 {
 	struct A { bool visible; HWND found; } a{visible, nullptr};
@@ -185,14 +244,6 @@ static double memoryMb()
 	GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&m), sizeof m);
 	return m.PrivateUsage / 1048576.0;
 }
-static void setString(obs_source_t *s, const char *k, const std::string &v)
-{
-	obs_data_t *d = obs_data_create();
-	obs_data_set_string(d, k, v.c_str());
-	obs_source_update(s, d);
-	obs_data_release(d);
-}
-
 int main(int argc, char **argv)
 {
 	if (argc < 3) return 2;
@@ -209,11 +260,31 @@ int main(int argc, char **argv)
 
 	const auto t0 = std::chrono::steady_clock::now();
 	obs_module_t *mod = nullptr;
-	const std::string dir = root + "/core/obs-vst3";
-	CHECK(obs_open_module(&mod, (dir + "/obs-vst3.dll").c_str(), (dir + "/data").c_str()) == MODULE_SUCCESS, "abre el módulo");
+	const std::string dir = root + "/core/sp-vst3";
+	CHECK(obs_open_module(&mod, (dir + "/sp-vst3.dll").c_str(), (dir + "/data").c_str()) == MODULE_SUCCESS, "abre el módulo");
 	CHECK(mod && obs_init_module(mod), "arranca el módulo");
-	say("       cargarlo tardó %.1f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+	say("       cargarlo tardó %.1f ms", msSince(t0));
 	obs_post_load_modules();
+
+	// ---- la lista: un proceso por archivo ----
+	std::vector<Item> list, bad;
+	int broken = 0;
+	for (int i = 3; i < argc; ++i) {
+		const auto t = std::chrono::steady_clock::now();
+		const size_t before = list.size();
+		const bool ok = scan(wide(root + "/core/sp-vst3/sp-vst3-lista.exe"), argv[i], list);
+		broken += !ok;
+		say("       %4.0f ms  %s  %s", msSince(t), ok ? "bien" : "NO SIRVE", argv[i]);
+		for (size_t k = before; k < list.size(); ++k) say("                %s  %s", list[k].id.c_str(), list[k].name.c_str());
+	}
+	CHECK(broken == 1, "un efecto que revienta no daña la lista (%d malos)", broken);
+	for (size_t i = 0; i < list.size();) {
+		if (list[i].name.rfind("Malo ", 0) == 0) { bad.push_back(list[i]); list.erase(list.begin() + i); } else ++i;
+	}
+	auto find = [](const std::vector<Item> &v, const char *n) { for (const auto &e : v) if (e.name.find(n) != std::string::npos) return e; return Item(); };
+	const Item again = find(list, "AGain VST3");
+	CHECK(!again.id.empty() && bad.size() == 5, "encuentra los efectos (%zu y %zu malos)", list.size(), bad.size());
+	if (again.id.empty() || bad.size() != 5) return 1;
 
 	struct obs_source_info tone = {};
 	tone.id = "tono";
@@ -223,110 +294,138 @@ int main(int argc, char **argv)
 	tone.create = toneCreate;
 	tone.destroy = toneDestroy;
 	obs_register_source(&tone);
-
 	obs_source_t *src = obs_source_create("tono", "Tono", nullptr, nullptr);
 	Meter meter;
 	obs_source_add_audio_capture_callback(src, onAudio, &meter);
 	std::thread feeder(feed, src);
-
-	obs_source_t *f = obs_source_create_private("vst3_filter", "Efecto", nullptr);
-	CHECK(f != nullptr, "crea el filtro");
-	obs_source_filter_add(src, f);
-	std::vector<Item> list;
-	const auto t1 = std::chrono::steady_clock::now();
-	until(60000, [&] { return !(list = effects(f)).empty(); });
-	say("       buscar los efectos tardó %.0f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count());
-	for (const auto &e : list) say("       %s  %s", e.id.c_str(), e.name.c_str());
-	auto find = [&](const char *n) { for (const auto &e : list) if (e.name.find(n) != std::string::npos) return e.id; return std::string(); };
-	const std::string again = find("AGain VST3");
-	CHECK(!again.empty(), "encuentra los efectos instalados (%zu)", list.size());
 	sleepMs(300);
 	const double base = meter.rms;
-	CHECK(base > 0.3, "sin efecto escogido el sonido pasa igual (%.3f)", base);
+	CHECK(base > 0.3, "el sonido sale (%.3f)", base);
+	auto level = [&](double want, int ms) { return until(ms, [&] { return std::fabs(meter.rms - want) < base * 0.1; }); };
+	auto drop = [&](obs_source_t *f) { obs_source_filter_remove(src, f); obs_source_release(f); };
 
-	// ---- volumen a la mitad por el estado guardado: float ganancia, float reducción, int32 apagado ----
+	// ---- el ajuste guardado: float ganancia, float reducción, int32 apagado ----
 	{
-		obs_data_t *d = obs_data_create();
-		obs_data_set_string(d, "vst3_plugin", again.c_str());
-		obs_data_set_string(d, "vst3_state", "0000003f0000000000000000"); // 0.5
-		obs_source_t *g = obs_source_create_private("vst3_filter", "Mitad", d);
-		obs_data_release(d);
-		obs_source_filter_add(src, g);
-		CHECK(until(3000, [&] { return std::fabs(meter.rms - base / 2) < base * 0.1; }), "el efecto cambia el sonido y recuerda su ajuste (%.3f)", meter.rms.load());
-		obs_data_t *saved = obs_save_source(g);
-		obs_data_t *set = obs_data_get_obj(saved, "settings");
-		CHECK(std::string(obs_data_get_string(set, "vst3_state")).rfind("0000003f", 0) == 0, "guarda el ajuste (%s)", obs_data_get_string(set, "vst3_state"));
-		obs_data_release(set);
-		obs_data_release(saved);
-		obs_source_filter_remove(src, g);
-		obs_source_release(g);
-		CHECK(until(3000, [&] { return std::fabs(meter.rms - base) < base * 0.1; }), "al quitarlo el sonido vuelve (%.3f)", meter.rms.load());
+		obs_source_t *f = effect(again, "0000003f0000000000000000"); // 0.5
+		obs_source_filter_add(src, f);
+		CHECK(level(base / 2, 3000), "el efecto cambia el sonido y recuerda su ajuste (%.3f)", meter.rms.load());
+		CHECK(captureNow(f, 2000) && savedState(f).rfind("0000003f", 0) == 0, "guarda el ajuste (%s)", savedState(f).c_str());
+		drop(f);
+		CHECK(level(base, 3000), "al quitarlo el sonido vuelve (%.3f)", meter.rms.load());
 	}
 
 	// ---- cada efecto: se pone, abre su ventana, se fotografía y se cierra ----
 	int n = 0;
 	for (const auto &e : list) {
-		setString(f, "vst3_plugin", e.id);
-		sleepMs(150);
-		const uint64_t before = meter.packets;
-		CHECK(until(2000, [&] { return meter.packets > before + 5; }), "[%s] sigue saliendo sonido (%.3f)", e.name.c_str(), meter.rms.load());
-		if (!editorButton(f)) { say("       [%s] no tiene ventana", e.name.c_str()); continue; }
-		pressEditor(f);
-		HWND h = nullptr;
-		CHECK(until(8000, [&] { return (h = editor(true)) != nullptr; }), "[%s] abre su ventana", e.name.c_str());
-		if (!h) continue;
-		sleepMs(500);
-		const bool drawn = saveBmp(h, out + "/ventana-" + std::to_string(++n) + ".bmp");
-		RECT r;
-		GetClientRect(h, &r);
-		CHECK(drawn, "[%s] dibuja (%ldx%ld, ventana-%d)", e.name.c_str(), r.right, r.bottom, n);
-		PostMessageW(h, WM_CLOSE, 0, 0); // la X
-		CHECK(until(2000, [&] { return !editor(true); }), "[%s] la X la cierra", e.name.c_str());
+		obs_source_t *f = effect(e);
+		obs_source_filter_add(src, f);
+		const char *who = e.name.c_str();
+		until(20000, [&] { return readLive(f).status != 0; });
+		sleepMs(1000);
+		Live v = readLive(f);
+		CHECK(v.status == 1 && v.blocks > 20 && !v.bad, "[%s] funciona (estado %lld, %lld pedazos, %lld fallas, usa %.1f %%, tarda %lld muestras, nivel %.3f)", who, v.status, v.blocks, v.bad, v.load / 10.0, v.latency, meter.rms.load());
+		openEditor(f, true);
+		until(10000, [&] { return readLive(f).window != 0; });
+		if (readLive(f).window < 0) say("       [%s] no tiene ventana", who);
+		HWND h = editor(true);
+		if (h) {
+			sleepMs(900);
+			const bool drawn = saveBmp(h, out + "/ventana-" + std::to_string(++n) + ".bmp");
+			RECT r;
+			GetClientRect(h, &r);
+			CHECK(drawn, "[%s] dibuja (%ldx%ld, ventana-%d)", who, r.right, r.bottom, n);
+			PostMessageW(h, WM_CLOSE, 0, 0); // la X
+			CHECK(until(2000, [&] { return !editor(true) && readLive(f).window == 0; }), "[%s] la X la cierra y se sabe", who);
+		} else CHECK(readLive(f).window < 0, "[%s] dijo que abrió pero no hay ventana", who);
+		drop(f);
+		CHECK(until(5000, [&] { return !editor(false); }), "[%s] al quitarlo se va su ventana", who);
 	}
 	CHECK(!meter.bad, "ningún efecto sacó sonido dañado");
 
+	// ---- los que se portan mal ----
+	{
+		auto t = std::chrono::steady_clock::now();
+		obs_source_t *slow = effect(find(bad, "SlowLoad"));
+		obs_source_filter_add(src, slow);
+		const double created = msSince(t);
+		t = std::chrono::steady_clock::now();
+		openEditor(slow, true);
+		captureNow(slow, 200);
+		drop(slow);
+		CHECK(created < 100 && msSince(t) < 500, "uno que tarda 4 s en cargar no hace esperar a nadie (%.0f y %.0f ms)", created, msSince(t));
+		CHECK(level(base, 500), "y el sonido sigue (%.3f)", meter.rms.load());
+
+		obs_source_t *f = effect(find(bad, "Nan"));
+		obs_source_filter_add(src, f);
+		CHECK(until(10000, [&] { return readLive(f).status == 4; }), "uno que daña el sonido se apaga solo (%lld fallas)", readLive(f).bad);
+		CHECK(!meter.bad && level(base, 500), "y el sonido sale limpio (%.3f)", meter.rms.load());
+		drop(f);
+
+		f = effect(find(bad, "Latency"));
+		obs_source_filter_add(src, f);
+		CHECK(until(5000, [&] { return readLive(f).latency == 480; }) && level(base / 2, 1000), "uno que se reinicia desde el hilo del sonido sigue bien (%lld)", readLive(f).latency);
+		drop(f);
+
+		f = effect(find(bad, "Fails"));
+		obs_source_filter_add(src, f);
+		CHECK(until(5000, [&] { return readLive(f).status == 2; }) && level(base, 500), "uno que no carga se dice y el sonido sigue");
+		drop(f);
+
+		f = effect(find(bad, "SlowAudio"));
+		obs_source_filter_add(src, f);
+		CHECK(until(10000, [&] { return readLive(f).status == 3; }), "uno demasiado lento se apaga solo (usa %.0f %%)", readLive(f).load / 10.0);
+		drop(f);
+	}
+
 	// ---- aguante, con el sonido corriendo ----
-	setString(f, "vst3_plugin", again);
+	totalMs = 0;
+	worstMs = 0;
+	blocks = 0;
+	obs_source_t *f = effect(again);
+	obs_source_filter_add(src, f);
+	until(5000, [&] { return readLive(f).status == 1; });
 	bool opened = true, closed = true;
 	for (int i = 0; i < 25; ++i) {
-		pressEditor(f);
+		openEditor(f, true);
 		opened &= until(3000, [&] { return editor(true) != nullptr; });
-		pressEditor(f);
-		closed &= until(3000, [&] { return editor(true) == nullptr; });
+		openEditor(f, false);
+		closed &= until(3000, [&] { return !editor(true); });
 	}
 	CHECK(opened && closed, "abrir y cerrar la ventana 25 veces");
+	drop(f);
 
 	auto cycle = [&](int times) {
 		for (int i = 0; i < times; ++i) {
-			obs_data_t *d = obs_data_create();
-			obs_data_set_string(d, "vst3_plugin", list[size_t(i) % list.size()].id.c_str());
-			obs_source_t *g = obs_source_create_private("vst3_filter", "Ciclo", d);
-			obs_data_release(d);
+			obs_source_t *g = effect(list[size_t(i) % list.size()]);
 			obs_source_filter_add(src, g);
-			if (editorButton(g)) pressEditor(g);
+			if (i % 3) until(2000, [&] { return readLive(g).status != 0; }); // y otras veces se quita a medio cargar
+			openEditor(g, true);
 			sleepMs(20);
-			obs_source_filter_remove(src, g);
-			obs_source_release(g);
+			drop(g);
 		}
-		until(5000, [&] { return editor(false) == editor(true) || !editor(true); });
+		CHECK(until(10000, [&] { return !editor(false); }), "no queda ninguna ventana");
 		sleepMs(1000);
 	};
-	cycle(40);
+	const int round = int(list.size()) * 3;
+	cycle(round);
 	const double mem1 = memoryMb();
 	DWORD h1 = 0, h2 = 0;
 	GetProcessHandleCount(GetCurrentProcess(), &h1);
-	cycle(80);
+	cycle(round);
+	cycle(round);
 	const double mem2 = memoryMb();
 	GetProcessHandleCount(GetCurrentProcess(), &h2);
-	CHECK(mem2 - mem1 < 25, "poner y quitar efectos 120 veces con la ventana abierta: memoria %.0f -> %.0f MB", mem1, mem2);
+	CHECK(mem2 - mem1 < 25, "poner y quitar %d veces con la ventana abierta: memoria %.0f -> %.0f MB", round * 3, mem1, mem2);
 	CHECK(int(h2) - int(h1) < 60, "recursos de Windows %lu -> %lu", h1, h2);
 	const uint64_t before = meter.packets;
-	CHECK(until(2000, [&] { return meter.packets > before + 20; }), "el sonido sigue después de eso");
+	CHECK(until(2000, [&] { return meter.packets > before + 20; }) && level(base, 1000), "el sonido sigue después de eso (%.3f)", meter.rms.load());
 	say("       cada 10 ms de sonido: %.3f ms de promedio, %.2f ms el peor", totalMs / std::max<uint64_t>(1, blocks), worstMs.load());
 
 	// ---- apagar todo con una ventana abierta ----
-	pressEditor(f);
-	until(3000, [&] { return editor(true) != nullptr; });
+	f = effect(again);
+	obs_source_filter_add(src, f);
+	openEditor(f, true);
+	until(5000, [&] { return editor(true) != nullptr; });
 	feeding = false;
 	feeder.join();
 	obs_source_remove_audio_capture_callback(src, onAudio, &meter);
@@ -334,7 +433,7 @@ int main(int argc, char **argv)
 	obs_source_release(src);
 	const auto t2 = std::chrono::steady_clock::now();
 	obs_shutdown();
-	CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - t2).count() < 5, "se apaga con una ventana abierta (%.0f ms)", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t2).count());
+	CHECK(msSince(t2) < 5000 && !editor(false), "se apaga con una ventana abierta (%.0f ms)", msSince(t2));
 	CHECK(bnum_allocs() == 0, "libobs no dejó memoria sin soltar (%ld)", bnum_allocs());
 	say(failures ? "RESULTADO: %d fallas" : "RESULTADO: todo bien", failures);
 	fclose(logFile);

@@ -4,8 +4,10 @@
 #include <windows.h>
 #include <ole2.h>
 
-#include <condition_variable>
+#include <atomic>
+#include <chrono>
 #include <deque>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -13,150 +15,112 @@
 #include <util/base.h>
 
 namespace {
-constexpr UINT kWake = WM_APP + 1;
-
-std::thread worker;
-DWORD workerId = 0;
-HWND wakeWindow = nullptr;
-std::mutex mutex;
-std::condition_variable ready;
-std::deque<std::function<void()>> queue;
-bool started = false;
-bool closing = false;
+struct State {
+	std::thread worker;
+	HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+	std::mutex mutex;
+	std::deque<std::function<void()>> queue;
+	std::atomic<int> live{0};
+	unsigned long (*tick)() = nullptr;
+	bool quit = false; // solo en el hilo
+};
+// No se borra nunca: el hilo puede seguir vivo mientras la app termina de cerrar.
+State &s = *new State;
 
 void drain()
 {
 	for (;;) {
 		std::function<void()> f;
 		{
-			std::lock_guard<std::mutex> lock(mutex);
-			if (queue.empty()) {
+			std::lock_guard<std::mutex> lock(s.mutex);
+			if (s.queue.empty()) {
 				return;
 			}
-			f = std::move(queue.front());
-			queue.pop_front();
+			f = std::move(s.queue.front());
+			s.queue.pop_front();
 		}
 		f();
 	}
 }
 
-// La cola se despierta con un mensaje a una ventana (no al hilo): así también corre mientras un efecto tiene abierto su
-// propio menú o cuadro de diálogo, que lee los mensajes por su cuenta.
-LRESULT CALLBACK wakeProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
-{
-	if (msg == kWake) {
-		drain();
-		return 0;
-	}
-	return DefWindowProcW(hwnd, msg, w, l);
-}
-
 void loop()
 {
 	const HRESULT ole = OleInitialize(nullptr);
-
-	WNDCLASSW wc = {};
-	wc.lpfnWndProc = wakeProc;
-	wc.hInstance = GetModuleHandleW(nullptr);
-	wc.lpszClassName = L"StreamerProVst3Hilo";
-	RegisterClassW(&wc);
-	HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
-	{
-		std::lock_guard<std::mutex> lock(mutex);
-		workerId = GetCurrentThreadId();
-		wakeWindow = hwnd;
-		started = true;
+	for (;;) {
+		drain();
+		if (s.quit) {
+			break;
+		}
+		MsgWaitForMultipleObjectsEx(1, &s.event, s.tick(), QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+		// Pocos por vuelta: un efecto que no para de mandar mensajes no deja sin turno a la cola.
+		MSG msg;
+		for (int i = 0; i < 32 && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++i) {
+			if (msg.message != WM_QUIT) {
+				TranslateMessage(&msg);
+				DispatchMessageW(&msg);
+			}
+		}
 	}
-	ready.notify_all();
-
-	MSG msg;
-	while (hwnd && GetMessageW(&msg, nullptr, 0, 0) > 0) {
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
-	}
-	drain();
-
-	if (hwnd) {
-		DestroyWindow(hwnd);
-	}
-	UnregisterClassW(wc.lpszClassName, wc.hInstance);
 	if (SUCCEEDED(ole)) {
 		OleUninitialize();
 	}
 }
 } // namespace
 
-bool hilo_ui::start()
+bool hilo_ui::start(unsigned long (*tick)())
 {
-	worker = std::thread(loop);
-	std::unique_lock<std::mutex> lock(mutex);
-	ready.wait(lock, [] { return started; });
-	if (wakeWindow) {
-		return true;
+	if (!s.event) {
+		return false;
 	}
-	lock.unlock();
-	worker.join();
-	blog(LOG_ERROR, "[VST3] no se pudo crear el hilo de las ventanas");
-	return false;
+	s.tick = tick;
+	try {
+		s.worker = std::thread(loop);
+	} catch (const std::exception &) {
+		return false;
+	}
+	return true;
 }
 
-void hilo_ui::stop()
+bool hilo_ui::stop()
 {
-	if (!worker.joinable()) {
-		return;
+	if (!s.worker.joinable()) {
+		return true;
 	}
-	post([] { PostQuitMessage(0); });
-	{
-		std::lock_guard<std::mutex> lock(mutex);
-		closing = true;
+	auto answer = std::make_shared<std::promise<bool>>();
+	auto closed = answer->get_future();
+	post([answer] {
+		s.quit = s.live == 0;
+		answer->set_value(s.quit);
+	});
+	if (closed.wait_for(std::chrono::seconds(5)) == std::future_status::ready && closed.get()) {
+		s.worker.join();
+		return true;
 	}
-	worker.join();
-	wakeWindow = nullptr;
-	workerId = 0;
-	started = closing = false;
+	s.worker.detach();
+	blog(LOG_WARNING, "[VST3] quedan %d efectos vivos al cerrar", s.live.load());
+	return false;
 }
 
 void hilo_ui::post(std::function<void()> f)
 {
-	std::lock_guard<std::mutex> lock(mutex);
-	if (closing || !wakeWindow) {
-		blog(LOG_WARNING, "[VST3] tarea descartada: el hilo de las ventanas ya cerró");
-		return;
+	{
+		std::lock_guard<std::mutex> lock(s.mutex);
+		s.queue.push_back(std::move(f));
 	}
-	queue.push_back(std::move(f));
-	PostMessageW(wakeWindow, kWake, 0, 0);
+	SetEvent(s.event);
 }
 
-void hilo_ui::run(const std::function<void()> &f)
+void hilo_ui::wake()
 {
-	if (GetCurrentThreadId() == workerId) {
-		f();
-		return;
-	}
+	SetEvent(s.event);
+}
 
-	struct Wait {
-		std::mutex m;
-		std::condition_variable cv;
-		bool done = false;
-	};
-	auto wait = std::make_shared<Wait>();
-	// Si la tarea se descarta, la guarda también avisa: quien espera nunca se queda trancado.
-	struct Notify {
-		std::shared_ptr<Wait> wait;
-		~Notify()
-		{
-			{
-				std::lock_guard<std::mutex> lock(wait->m);
-				wait->done = true;
-			}
-			wait->cv.notify_all();
-		}
-	};
-	{
-		auto notify = std::make_shared<Notify>();
-		notify->wait = wait;
-		post([notify, &f] { f(); });
-	}
-	std::unique_lock<std::mutex> lock(wait->m);
-	wait->cv.wait(lock, [&] { return wait->done; });
+void hilo_ui::retain()
+{
+	++s.live;
+}
+
+void hilo_ui::release()
+{
+	--s.live;
 }

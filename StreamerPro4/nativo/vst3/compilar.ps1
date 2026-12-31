@@ -1,6 +1,6 @@
 # Compila el módulo VST3 para Streamer Pro. Necesita Visual Studio (C++), CMake y git: corre en GitHub, no en la PC de Marcos.
 #   -Obs     carpeta con bin\64bit\obs.dll de la versión que usa la app
-#   -Salida  donde quedan obs-vst3.dll, obs-vst3-scanner.exe y prueba-vst3.exe
+#   -Salida  donde quedan sp-vst3.dll, sp-vst3-lista.exe y, en prueba\, lo que solo sirve para probar
 param([Parameter(Mandatory)][string]$Obs, [Parameter(Mandatory)][string]$Salida, [string]$Trabajo = "$PSScriptRoot\_trabajo")
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -30,8 +30,8 @@ git -C "$Trabajo\sdk" submodule update -q --init --depth 1
 
 git -C "$Trabajo\modulo" checkout -q -- .
 git -C "$Trabajo\modulo" apply --whitespace=nowarn "$PSScriptRoot\sin-qt.patch"
-# La nuestra los reemplaza; se quitan para que nadie encuentre los de Qt.
-Remove-Item "$Trabajo\modulo\plugins\obs-vst3\VST3EditorWindow.*"
+# Los nuestros los reemplazan; se quitan para que nadie encuentre los de OBS.
+Remove-Item "$Trabajo\modulo\plugins\obs-vst3\VST3EditorWindow.*", "$Trabajo\modulo\plugins\obs-vst3\obs-vst3.*"
 
 "#pragma once`n#define OBS_DATA_PATH `"`"`n#define OBS_PLUGIN_PATH `"`"`n#define OBS_PLUGIN_DESTINATION `"`"`n#define OBS_RELEASE_CANDIDATE 0`n#define OBS_BETA 0" |
     Set-Content "$Trabajo\libobs\libobs\obsconfig.h"
@@ -46,7 +46,7 @@ if ($names.Count -lt 500) { throw "obs.dll: solo $($names.Count) funciones" }
 
 cmake -S $PSScriptRoot -B "$Trabajo\b" -A x64 "-DOBS_VST3_DIR=$($Trabajo.Replace('\','/'))/modulo/plugins/obs-vst3" "-DLIBOBS_DIR=$($Trabajo.Replace('\','/'))/libobs/libobs" "-DOBS_LIB=$($Trabajo.Replace('\','/'))/obs.lib" "-DVST3_SDK_DIR=$($Trabajo.Replace('\','/'))/sdk"
 cmake --build "$Trabajo\b" --config Release --parallel
-foreach ($f in 'obs-vst3.dll', 'obs-vst3-scanner.exe', 'prueba-vst3.exe') { Copy-Item "$Trabajo\b\Release\$f" $Salida }
-Copy-Item "$Trabajo\modulo\plugins\obs-vst3\data" "$Salida\data" -Recurse -Force
-Copy-Item "$PSScriptRoot\data\*" "$Salida\data" -Recurse -Force
+New-Item -ItemType Directory -Force "$Salida\prueba" | Out-Null
+Copy-Item "$Trabajo\b\Release\sp-vst3.dll", "$Trabajo\b\Release\sp-vst3-lista.exe" $Salida
+Copy-Item "$Trabajo\b\Release\prueba-vst3.exe", "$Trabajo\b\Release\malo.vst3", "$Trabajo\b\Release\revienta.vst3" "$Salida\prueba"
 Get-ChildItem $Salida -Recurse -File | ForEach-Object { '{0,8:N0} KB  {1}' -f ($_.Length / 1KB), $_.FullName }

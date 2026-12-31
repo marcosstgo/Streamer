@@ -1,4 +1,4 @@
-# El módulo obs-vst3 de OBS 33.1.0 sin Qt, para el libobs 33.0.3 que trae Streamer Pro. Lo llama compilar.ps1.
+# Los efectos VST3 de Streamer Pro sobre el anfitrión de OBS 33.1.0, para el libobs 33.0.3 que trae Streamer Pro. Lo llama compilar.ps1.
 cmake_minimum_required(VERSION 3.28)
 project(obs-vst3-sp LANGUAGES C CXX)
 
@@ -30,14 +30,28 @@ target_include_directories(sdk PUBLIC ${S})
 set(P ${OBS_VST3_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src ${P} ${LIBOBS_DIR})
 
-add_library(obs-vst3 MODULE
-  src/HiloUi.cpp src/VST3EditorWindow.cpp
-  ${P}/VST3ComponentHolder.cpp ${P}/VST3HostApp.cpp ${P}/VST3Plugin.cpp ${P}/VST3Scanner.cpp ${P}/obs-vst3.cpp ${P}/plugin-main.cpp)
-target_link_libraries(obs-vst3 PRIVATE sdk ${OBS_LIB} ole32 user32 gdi32 shell32)
+add_library(sp-vst3 MODULE
+  src/filtro.cpp src/HiloUi.cpp src/VST3EditorWindow.cpp
+  ${P}/VST3ComponentHolder.cpp ${P}/VST3HostApp.cpp ${P}/VST3Plugin.cpp)
+target_link_libraries(sp-vst3 PRIVATE sdk ${OBS_LIB} ole32 user32 gdi32 shell32)
 
-add_executable(obs-vst3-scanner ${P}/vst3-scan/vst3-scanner.cpp ${P}/VST3Scanner.cpp)
-target_link_libraries(obs-vst3-scanner PRIVATE sdk ${OBS_LIB} ole32 user32 shell32)
-target_link_options(obs-vst3-scanner PRIVATE /ENTRY:wmainCRTStartup)
+add_executable(sp-vst3-lista lista/lista.cpp)
+target_link_libraries(sp-vst3-lista PRIVATE sdk ole32 user32 shell32)
+target_link_options(sp-vst3-lista PRIVATE /ENTRY:wmainCRTStartup /SUBSYSTEM:CONSOLE)
 
 add_executable(prueba-vst3 prueba/prueba.cpp)
 target_link_libraries(prueba-vst3 PRIVATE ${OBS_LIB} ole32 user32 gdi32 psapi)
+
+add_library(malo MODULE prueba/malo/malo.cpp
+  ${S}/public.sdk/source/main/dllmain.cpp ${S}/public.sdk/source/main/pluginfactory.cpp ${S}/public.sdk/source/main/moduleinit.cpp
+  ${S}/public.sdk/source/vst/vstsinglecomponenteffect.cpp ${S}/public.sdk/source/vst/vsteditcontroller.cpp
+  ${S}/public.sdk/source/vst/vstbus.cpp ${S}/public.sdk/source/vst/vstparameters.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp
+  ${S}/public.sdk/source/common/commoniids.cpp ${S}/public.sdk/source/common/pluginview.cpp
+  ${S}/base/source/baseiids.cpp ${S}/base/source/fbuffer.cpp ${S}/base/source/fdebug.cpp ${S}/base/source/fobject.cpp
+  ${S}/base/source/fstreamer.cpp ${S}/base/source/fstring.cpp ${S}/base/source/updatehandler.cpp ${S}/base/thread/source/flock.cpp
+  ${S}/pluginterfaces/base/conststringtable.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp
+  ${S}/pluginterfaces/base/ustring.cpp)
+target_include_directories(malo PRIVATE ${S})
+target_link_libraries(malo PRIVATE ole32 user32)
+add_library(revienta MODULE prueba/malo/revienta.cpp)
+set_target_properties(malo revienta PROPERTIES SUFFIX .vst3)

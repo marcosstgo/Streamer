@@ -34,6 +34,7 @@ private:
 	void constrain(WPARAM edge, RECT &r) const;
 	bool updateScale();
 	void tellSize();
+	void center();
 
 	Steinberg::IPlugView *view_;
 	std::string title_;
@@ -44,5 +45,6 @@ private:
 	bool attached_ = false;
 	bool wasClosed_ = false;
 	bool resizingFromPlugin_ = false;
+	bool changingDpi_ = false;
 	float scale_ = 0;
 };

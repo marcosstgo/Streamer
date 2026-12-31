@@ -1,20 +1,104 @@
+diff -ru a/plugins/obs-vst3/VST3ComponentHolder.cpp b/plugins/obs-vst3/VST3ComponentHolder.cpp
+--- a/plugins/obs-vst3/VST3ComponentHolder.cpp
++++ b/plugins/obs-vst3/VST3ComponentHolder.cpp
+@@ -19,6 +19,7 @@
+ 
+ #include "VST3Plugin.h"
+ #include "obs-vst3.h"
++#include "HiloUi.h"
+ 
+ #include <pluginterfaces/vst/ivstaudioprocessor.h>
+ #include <pluginterfaces/vst/ivstcomponent.h>
+@@ -43,6 +44,9 @@
+ 	if (guiToDsp) {
+ 		guiToDsp->addChange(id, valueNormalized, 0);
+ 	}
++	if (!plugin->filterData->dirty.exchange(true)) {
++		hilo_ui::wake();
++	}
+ 
+ 	return kResultOk;
+ }
+@@ -58,45 +62,11 @@
+ 		return kInvalidArgument;
+ 	}
+ 
+-	bool handled = false;
+-
+-	if (flags & kLatencyChanged) {
+-		plugin->filterData->bypass.store(true, std::memory_order_relaxed);
+-
+-		if (plugin->audioEffect) {
+-			plugin->audioEffect->setProcessing(false);
+-		}
+-
+-		if (plugin->vstPlug) {
+-			plugin->vstPlug->setActive(false);
+-			plugin->vstPlug->setActive(true);
+-		}
+-
+-		if (plugin->audioEffect) {
+-			plugin->audioEffect->setProcessing(true);
+-		}
+-
+-		uint32 latency = plugin->audioEffect ? plugin->audioEffect->getLatencySamples() : 0;
+-		infovst3plugin("Latency of the plugin is %u samples", latency);
+-
+-		plugin->filterData->bypass.store(false, std::memory_order_relaxed);
+-		handled = true;
+-	}
+-	if (flags & kParamValuesChanged) {
+-		if (plugin->editController) {
+-			int32 count = plugin->editController->getParameterCount();
+-			for (int32 i = 0; i < count; ++i) {
+-				Steinberg::Vst::ParameterInfo info{};
+-				if (plugin->editController->getParameterInfo(i, info) == kResultOk) {
+-					ParamValue value = plugin->editController->getParamNormalized(info.id);
+-					plugin->guiToDsp.addChange(info.id, value, 0);
+-				}
+-			}
+-		}
+-		handled = true;
+-	}
+-
+-	return handled ? kResultOk : kNotImplemented;
++	// Puede venir de cualquier hilo, hasta del que procesa el sonido: solo se anota y lo hace el hilo de los efectos.
++	plugin->filterData->restart.fetch_or(flags);
++	plugin->filterData->dirty = true;
++	hilo_ui::wake();
++	return kResultOk;
+ }
+ 
+ tresult PLUGIN_API VST3ComponentHolder::notifyUnitSelection(UnitID)
+diff -ru a/plugins/obs-vst3/VST3Plugin.cpp b/plugins/obs-vst3/VST3Plugin.cpp
 --- a/plugins/obs-vst3/VST3Plugin.cpp
 +++ b/plugins/obs-vst3/VST3Plugin.cpp
-@@ -38,9 +38,7 @@
+@@ -38,10 +38,6 @@
  #include <obs-module.h>
  #include <util/platform.h>
  
 -#include <QCoreApplication>
 -#include <QMetaObject>
 -#include <QPointer>
-+#include "HiloUi.h"
- 
+-
  #include <algorithm>
  #include <atomic>
-@@ -415,20 +413,11 @@ void VST3Plugin::postprocess()
- 	dspToGui.transferChangesFrom(*outputParameterChanges);
+ #include <cstdint>
+@@ -384,8 +380,6 @@
  
- 	if (!uiDrainScheduled.exchange(true, std::memory_order_acq_rel)) {
+ void VST3Plugin::drainDspToGui()
+ {
+-	uiDrainScheduled.store(false, std::memory_order_release);
+-
+ 	ParamID id;
+ 	ParamValue value;
+ 	int32 sampleOffset;
+@@ -413,23 +407,6 @@
+ 	}
+ 
+ 	dspToGui.transferChangesFrom(*outputParameterChanges);
+-
+-	if (!uiDrainScheduled.exchange(true, std::memory_order_acq_rel)) {
 -		QObject *receiver = QCoreApplication::instance();
 -		if (receiver) {
 -			QPointer<VST3Plugin> self(this);
@@ -29,17 +113,24 @@
 -		} else {
 -			uiDrainScheduled.store(false, std::memory_order_release);
 -		}
-+		hilo_ui::post([weak = weak_from_this()] {
-+			if (auto self = weak.lock()) {
-+				self->drainDspToGui();
-+			}
-+		});
- 	}
+-	}
  }
  
+ void VST3Plugin::setProcessing(bool processing) const
+@@ -570,8 +547,7 @@
+ 		} else {
+ 			infovst3plugin("Initial editor size unavailable or invalid; using default size.");
+ 		}
+-		std::string sourceName = obs_source_get_name(filterData->context);
+-		std::string windowName = sourceName + ": VST3 Plugin - " + name;
++		std::string windowName = filterData->title.empty() ? name : name + " - " + filterData->title;
+ 
+ 		window = new VST3EditorWindow(view, windowName);
+ 
+diff -ru a/plugins/obs-vst3/VST3Plugin.h b/plugins/obs-vst3/VST3Plugin.h
 --- a/plugins/obs-vst3/VST3Plugin.h
 +++ b/plugins/obs-vst3/VST3Plugin.h
-@@ -37,10 +37,9 @@
+@@ -37,8 +37,6 @@
  
  #include <obs-module.h>
  
@@ -47,175 +138,22 @@
 -
  #include <atomic>
  #include <cstdint>
-+#include <functional>
  #include <memory>
- #include <string>
- #include <vector>
-@@ -66,9 +65,11 @@ public:
+@@ -66,8 +64,7 @@
  	bool setup(FUnknown *context) { return setupPlugin(context); }
  };
  
 -class VST3Plugin : public QObject {
 -	Q_OBJECT
-+class VST3Plugin : public std::enable_shared_from_this<VST3Plugin> {
++class VST3Plugin {
  public:
-+	// Corre después de borrar el efecto, en el hilo de las ventanas.
-+	std::function<void()> onDestroyed;
-+
  	VST3Plugin();
  	~VST3Plugin();
+@@ -120,7 +117,6 @@
+ 	ParameterChangeTransfer dspToGui;
+ 	std::unique_ptr<ParameterChanges> inputParameterChanges;
+ 	std::unique_ptr<ParameterChanges> outputParameterChanges;
+-	std::atomic<bool> uiDrainScheduled{false};
+ 	void drainDspToGui();
  
---- a/plugins/obs-vst3/obs-vst3.cpp
-+++ b/plugins/obs-vst3/obs-vst3.cpp
-@@ -20,6 +20,7 @@
- #ifdef __linux__
- #include "RunLoopImpl.h"
- #endif
-+#include "HiloUi.h"
- #include "VST3HostApp.h"
- #include "VST3Plugin.h"
- #include <VST3Scanner.h>
-@@ -54,6 +55,8 @@
- #include <utility>
- #include <vector>
- 
-+#include <windows.h>
-+
- #define MT_ obs_module_text
- constexpr auto S_PLUGIN = "vst3_plugin";
- constexpr auto S_EDITOR = "vst3_open_gui";
-@@ -174,9 +177,12 @@ os_process_pipe_t *vst3ScanPipe;
- 
- static os_process_pipe_t *start_pipe(const char *jsonpath)
- {
--	char *exe = os_get_executable_path_ptr(VST3_SCANNER);
--	os_process_args_t *args = os_process_args_create(exe);
--	bfree(exe);
-+	// Al lado de obs.dll, que es donde el buscador la encuentra (la app vive en otra carpeta).
-+	wchar_t dll[MAX_PATH] = {};
-+	GetModuleFileNameW(GetModuleHandleW(L"obs.dll"), dll, MAX_PATH);
-+	const std::string exe =
-+		(std::filesystem::path(dll).parent_path() / VST3_SCANNER).u8string();
-+	os_process_args_t *args = os_process_args_create(exe.c_str());
- 
- 	os_process_args_add_arg(args, jsonpath);
- 
-@@ -516,7 +522,7 @@ static void vst3Destroy(void *data)
- 		return;
- 	}
- 
--	QObject::connect(plugin.get(), &QObject::destroyed, [filterData](QObject *) { delete filterData; });
-+	plugin->onDestroyed = [filterData] { delete filterData; };
- }
- 
- static void teardownSidechain(Vst3AudioData *filterData, obs_data *settings)
-@@ -609,7 +615,13 @@ static bool createVST3Plugin(Vst3AudioData *filterData)
- 
- 	auto plugin = std::shared_ptr<VST3Plugin>(raw, [](VST3Plugin *p) {
- 		if (p) {
--			p->deleteLater();
-+			hilo_ui::post([p] {
-+				const auto after = std::move(p->onDestroyed);
-+				delete p;
-+				if (after) {
-+					after();
-+				}
-+			});
- 		}
- 	});
- 
-@@ -699,7 +711,7 @@ static void clear_vst3_state(obs_data_t *settings)
- // leveraging video_tick). We've taken great care to implement Ross Bencina's cardinal rule for audio programming.
- // http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing but for sidechain there's
- // still a mutex that's inherited from the obs-filter compressor...
--static void vst3Update(void *data, obs_data_t *settings)
-+static void vst3UpdateUi(void *data, obs_data_t *settings)
- {
- 	auto *filterData = static_cast<struct Vst3AudioData *>(data);
- 	if (!filterData) {
-@@ -784,6 +796,11 @@ static void vst3Update(void *data, obs_data_t *settings)
- 	}
- }
- 
-+static void vst3Update(void *data, obs_data_t *settings)
-+{
-+	hilo_ui::run([&] { vst3UpdateUi(data, settings); });
-+}
-+
- static void *vst3Create(obs_data_t *settings, obs_source_t *filter)
- {
- 	auto *filterData = new Vst3AudioData();
-@@ -828,7 +845,7 @@ static void *vst3Create(obs_data_t *settings, obs_source_t *filter)
- 	return filterData;
- }
- 
--void vst3Save(void *data, obs_data_t *settings)
-+static void vst3SaveUi(void *data, obs_data_t *settings)
- {
- 	auto *filterData = static_cast<Vst3AudioData *>(data);
- 	if (!filterData) {
-@@ -856,6 +873,11 @@ void vst3Save(void *data, obs_data_t *settings)
- 	}
- }
- 
-+void vst3Save(void *data, obs_data_t *settings)
-+{
-+	hilo_ui::run([&] { vst3SaveUi(data, settings); });
-+}
-+
- // -------------- audio processing (incl. sidechain) ---------------
- static inline void preprocessInput(struct Vst3AudioData *filterData, const std::shared_ptr<VST3Plugin> &plugin)
- {
-@@ -1180,11 +1202,13 @@ static bool vst3_show_gui_callback(obs_properties_t *props, obs_property_t *p, v
- 		return false;
- 	}
- 
--	if (!plugin->isEditorVisible()) {
--		plugin->showEditor();
--	} else {
--		plugin->hideEditor();
--	}
-+	hilo_ui::post([plugin] {
-+		if (!plugin->isEditorVisible()) {
-+			plugin->showEditor();
-+		} else {
-+			plugin->hideEditor();
-+		}
-+	});
- 
- 	return true;
- }
---- a/plugins/obs-vst3/plugin-main.cpp
-+++ b/plugins/obs-vst3/plugin-main.cpp
-@@ -15,7 +15,8 @@
-     along with this program.  If not, see <http://www.gnu.org/licenses/>.
- ******************************************************************************/
- 
--#include <obs-frontend-api.h>
-+#include "HiloUi.h"
-+
- #include <obs-module.h>
- #include <util/platform.h>
- 
-@@ -35,12 +36,12 @@ MODULE_EXPORT const char *obs_module_description(void)
- 
- bool obs_module_load(void)
- {
--	if (obs_frontend_is_safe_mode_enabled()) {
--		blog(LOG_INFO, "VST3 plugin disabled in safe mode");
-+	if (!hilo_ui::start()) {
- 		return false;
- 	}
- 
- 	if (!loadHost()) {
-+		hilo_ui::stop();
- 		return false;
- 	}
- 
-@@ -56,5 +57,6 @@ bool obs_module_load(void)
- void obs_module_unload()
- {
- 	freeVst3List();
-+	hilo_ui::stop(); // borra los efectos que queden; después ya nadie usa el anfitrión
- 	unloadHost();
- }
+ 	int sampleRate = 0;

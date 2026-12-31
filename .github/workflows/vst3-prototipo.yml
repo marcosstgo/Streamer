@@ -47,7 +47,7 @@ jobs:
         id: ejemplos
         with:
           path: C:\ejemplos
-          key: vst3-ejemplos-3.8.0-v1
+          key: vst3-ejemplos-3.8.0-v2
 
       - name: Efectos de ejemplo de Steinberg
         if: steps.ejemplos.outputs.cache-hit != 'true'
@@ -55,7 +55,7 @@ jobs:
         run: |
           cmake -S C:\t\sdk -B C:\e -A x64 -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
           if ($LASTEXITCODE) { exit 1 }
-          cmake --build C:\e --config Release --parallel --target again adelay hostchecker mda-vst3
+          cmake --build C:\e --config Release --parallel --target again adelay mda-vst3 panner syncdelay
           if ($LASTEXITCODE) { exit 1 }
           New-Item -ItemType Directory -Force C:\ejemplos | Out-Null
           Get-ChildItem C:\e\VST3\Release -Directory -Filter *.vst3 | Copy-Item -Destination C:\ejemplos -Recurse
@@ -63,13 +63,11 @@ jobs:
       - name: Probar
         shell: pwsh
         run: |
-          $vst = "$env:ProgramFiles\Common Files\VST3"
-          New-Item -ItemType Directory -Force $vst, C:\sal, C:\obs\core\obs-vst3 | Out-Null
-          Copy-Item C:\ejemplos\* $vst -Recurse -Force
-          Copy-Item C:\vst3\obs-vst3.dll, C:\vst3\data C:\obs\core\obs-vst3 -Recurse
-          Copy-Item C:\vst3\obs-vst3-scanner.exe, C:\vst3\prueba-vst3.exe C:\obs\bin\64bit
-          Get-ChildItem $vst -Recurse -File -Filter *.vst3 | ForEach-Object FullName
-          & C:\obs\bin\64bit\prueba-vst3.exe C:/obs C:/sal
+          New-Item -ItemType Directory -Force C:\sal, C:\obs\core\sp-vst3\data | Out-Null
+          Copy-Item C:\vst3\sp-vst3.dll, C:\vst3\sp-vst3-lista.exe C:\obs\core\sp-vst3
+          Copy-Item C:\vst3\prueba\prueba-vst3.exe C:\obs\bin\64bit
+          $efectos = Get-ChildItem C:\ejemplos, C:\vst3\prueba -Recurse -File -Filter *.vst3 | ForEach-Object FullName
+          & C:\obs\bin\64bit\prueba-vst3.exe C:/obs C:/sal @efectos
           $code = $LASTEXITCODE
           Write-Host "código $code"
           Add-Type -AssemblyName System.Drawing
