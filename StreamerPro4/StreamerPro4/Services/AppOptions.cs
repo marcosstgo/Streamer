@@ -56,6 +56,8 @@ public sealed class AppOptions
     public bool ChatOnly { get; set; }
     /// <summary>--solo-vst: solo los efectos VST3.</summary>
     public bool VstOnly { get; set; }
+    /// <summary>SP4_VST_CULPABLE: segunda vuelta de esa prueba, con las escenas que guardó la primera.</summary>
+    public static string? VstGuilty => Environment.GetEnvironmentVariable("SP4_VST_CULPABLE") is { Length: > 0 } id ? id : null;
     /// <summary>--solo-titulos: solo los títulos animados.</summary>
     public bool TitlesOnly { get; set; }
     /// <summary>--a-un-lado (con --autotest): la ventana queda fuera de la pantalla y no toma el foco. Para medir fluidez en una PC en uso.</summary>

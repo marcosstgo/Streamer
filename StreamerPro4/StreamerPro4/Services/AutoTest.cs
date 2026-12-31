@@ -37,7 +37,7 @@ public sealed partial class AutoTest
     /// <summary>Datos limpios: ajustes con el canal de pruebas y la clave cifrada con DPAPI (el mismo camino que en la PC).</summary>
     public static void PrepareData(AppOptions o, string dataDir)
     {
-        if (Directory.Exists(dataDir)) Directory.Delete(dataDir, true);
+        if (AppOptions.VstGuilty == null && Directory.Exists(dataDir)) Directory.Delete(dataDir, true);
         var store = new ConfigStore(dataDir);
         string key = Environment.GetEnvironmentVariable("CORILLO_PRUEBAS_KEY") ?? "";
         AppLog.Redactor.AddSecret(key);

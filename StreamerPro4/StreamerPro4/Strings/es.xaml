@@ -957,7 +957,7 @@
     <sys:String x:Key="s.vst.instalando">Bajando e instalando {0}…</sys:String>
     <sys:String x:Key="s.vst.noinstalo">No se pudo instalar {0}. Revisa tu internet y prueba otra vez.</sys:String>
     <sys:String x:Key="s.vst.buscando">Buscando los efectos de tu PC…</sys:String>
-    <sys:String x:Key="s.vst.malos">{0} archivos no se pudieron abrir y no salen en la lista.</sys:String>
+    <sys:String x:Key="s.vst.malos">No se pudieron abrir y no salen en la lista: {0}</sys:String>
     <sys:String x:Key="s.vst.gratis">Gratis; se baja de la página de su autor.</sys:String>
     <sys:String x:Key="s.vst.zleq">Ecualizador: quita lo que suena encajonado y le da claridad a la voz.</sys:String>
     <sys:String x:Key="s.vst.zlcomp">Compresor: empareja la voz, para que ni grites ni se pierda.</sys:String>

@@ -724,9 +724,10 @@ jobs:
           SP4_VST_PRUEBA: C:\vst3\prueba
           SP4_VST_INSTALAR: '1'
         run: |
+          $video = (Resolve-Path prueba.mp4).Path
           $out = "$env:OUT\vst"
           $p = Start-Process "$env:PKG\StreamerPro4.exe" -PassThru -WorkingDirectory $env:PKG -ArgumentList @('--autotest','--solo-vst','--seconds','5','--obs',"$env:PKG\obs",
-            '--data-dir','C:\sp4-vst-datos','--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
+            '--data-dir','C:\sp4-vst-datos','--video',"`"$video`"",'--out',"`"$out`"",'--server','rtmp://127.0.0.1:19400/x','--name','prueba')
           $null = $p.Handle
           if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Host 'se trancó'; exit 1 }
           if (-not (Test-Path "$out\autotest.json")) { Write-Host "sin autotest.json (código $($p.ExitCode))"; exit 1 }

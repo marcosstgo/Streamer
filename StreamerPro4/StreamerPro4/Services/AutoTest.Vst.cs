@@ -19,7 +19,7 @@ public sealed partial class AutoTest
         async Task<bool> Until(Func<bool> ok, int ms = 10000) { for (int i = 0; i < ms / 50; i++) { if (ok()) return true; await Task.Delay(50); } return ok(); }
         var ch = _vm.Mixer.FirstOrDefault(c => c.IsGlobal && c.Obs != null);
         if (ch == null) { _failures.Add("vst: no hay ningún canal"); return; }
-        if (Environment.GetEnvironmentVariable("SP4_VST_CULPABLE") is { Length: > 0 } guilty)
+        if (AppOptions.VstGuilty is { } guilty)
         {
             // Segunda vuelta con los mismos datos: «guilty» quedó apuntado como si el programa se hubiera cerrado con él.
             var all = ch.Effects.ToList();
@@ -38,7 +38,7 @@ public sealed partial class AutoTest
             return;
         }
         int filters = ObsFilter.CountOn(_vm.Engine!, ch.Obs!);
-        if (Environment.GetEnvironmentVariable("SP4_VST_PRUEBA") is { Length: > 0 } extra) _vm.Vst.Folders.Add(extra);
+        if (Environment.GetEnvironmentVariable("SP4_VST_PRUEBA") is { Length: > 0 } extra) { _vm.Vst.Folders.Clear(); _vm.Vst.Folders.AddRange(new[] { _vm.Vst.OwnFolder, extra }); } // no los de la PC
         if (!_vm.Vst.Available) { _failures.Add("vst: falta sp-vst3-lista.exe en el paquete"); return; }
 
         var w = new VstWindow(_vm, ch) { Owner = _window };
@@ -102,9 +102,40 @@ public sealed partial class AutoTest
                 if (!await Until(() => vm.Effect.State.Length > 0)) _failures.Add($"vst: «{o.Name}» no guardó sus ajustes");
                 r[o.Name + "_ajustes"] = vm.Effect.State.Length + vm.Effect.Control.Length;
             }
+        if (_o.VideoPath != null) await CheckVstSound(w, r, Until);
         await Task.Delay(300);
         Draw((System.Windows.FrameworkElement)w.Content, "99-vst-instalados.png");
         w.Close();
         r["cargado"] = true;
+    }
+
+    /// <summary>Con sonido de verdad (el video de prueba): los buenos lo procesan y los malos se apagan solos.</summary>
+    async Task CheckVstSound(VstWindow w, Dictionary<string, object> r, Func<Func<bool>, int, Task<bool>> until)
+    {
+        var cfg = new SourceConfig { Kind = SourceKind.Media, Name = "Video con efectos", Settings = { ["local_file"] = Path.GetFullPath(_o.VideoPath!), ["looping"] = "true" } };
+        _vm.AddSource(cfg);
+        var ch = _vm.Mixer.FirstOrDefault(c => c.Config == cfg);
+        if (ch == null) { _failures.Add("vst: el video no salió en el mezclador"); return; }
+        foreach (var row in w.Rows.Where(x => x.Plugin != null && (x.Name.StartsWith("ZL ") || x.Name.Contains("Latency"))).ToList())
+        {
+            var vm = _vm.AddVst(ch, row.Plugin!);
+            if (!await until(() => vm.Info.Blocks > 200, 20000)) _failures.Add($"vst: «{vm.Name}» no procesó sonido ({vm.Status}, {vm.Info.Blocks})");
+            if (vm.Info.Bad > 0 || vm.HasProblem) _failures.Add($"vst: «{vm.Name}» con sonido: {vm.Status}, {vm.Info.Bad} fallas");
+            if (vm.Name.Contains("Latency") && !await until(() => vm.Info.Latency == 480, 5000)) _failures.Add($"vst: no se enteró del atraso nuevo ({vm.Info.Latency})");
+            r[vm.Name + "_con_sonido"] = $"{vm.Info.Blocks} pedazos, {vm.Info.Load / 10.0:0.0} % del tiempo, {vm.Status}";
+        }
+        foreach (var (bad, why) in new[] { ("SlowAudio", "s.vst.lento"), ("Nan", "s.vst.danado") })
+        {
+            var vm = _vm.AddVst(ch, w.Rows.First(x => x.Name.Contains(bad)).Plugin!);
+            var t = System.Diagnostics.Stopwatch.StartNew();
+            if (!await until(() => vm.HasProblem, 20000) || vm.Enabled || vm.Problem != L.T(why)) _failures.Add($"vst: «{vm.Name}» no se apagó como debía ({vm.Status})");
+            r[vm.Name + "_apagado_ms"] = t.ElapsedMilliseconds;
+        }
+        if (ch.Effects.Count(e => e.Enabled) != ch.Effects.Count - 2) _failures.Add("vst: al apagar los malos se apagó uno bueno");
+        var channelWindow = new VstWindow(_vm, ch) { Owner = _window };
+        channelWindow.Show();
+        await until(() => channelWindow.BotonBuscar.IsEnabled && channelWindow.Rows.Count > 0, 20000);
+        Draw((System.Windows.FrameworkElement)channelWindow.Content, "99-vst-avisos.png");
+        channelWindow.Close();
     }
 }

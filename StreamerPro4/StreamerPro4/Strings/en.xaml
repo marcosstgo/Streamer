@@ -957,7 +957,7 @@
     <sys:String x:Key="s.vst.instalando">Downloading and installing {0}…</sys:String>
     <sys:String x:Key="s.vst.noinstalo">Could not install {0}. Check your internet and try again.</sys:String>
     <sys:String x:Key="s.vst.buscando">Looking for the effects on your PC…</sys:String>
-    <sys:String x:Key="s.vst.malos">{0} files could not be opened and are not listed.</sys:String>
+    <sys:String x:Key="s.vst.malos">Could not be opened and are not listed: {0}</sys:String>
     <sys:String x:Key="s.vst.gratis">Free; downloaded from its author’s page.</sys:String>
     <sys:String x:Key="s.vst.zleq">Equalizer: removes boxy sound and makes the voice clearer.</sys:String>
     <sys:String x:Key="s.vst.zlcomp">Compressor: evens out the voice, never too loud or too low.</sys:String>
