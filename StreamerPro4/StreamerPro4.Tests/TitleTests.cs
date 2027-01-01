@@ -268,4 +268,23 @@ public class TitleTests
             Assert.Equal(3.0, t.W * 1080 / (t.H * 1920), 3);
         }
     }
+
+    /// <summary>El color de la sombra se lee por cada letra y cada cuadro mientras el título se mueve: igual que antes, pero sin basura para el recolector.</summary>
+    [Fact]
+    public void Leer_un_color_al_dibujar_no_reserva_memoria()
+    {
+        var all = Titles.Styles.SelectMany(s => new[] { s.A, s.B, s.C, s.DropColor }).ToArray();
+        foreach (var hex in all) Assert.Equal(Convert.ToInt32(hex[1..], 16), Titles.Rgb(hex));
+        int sum = 0;
+        long Bytes()
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 10_000; i++) sum += Titles.Rgb(all[i % all.Length]);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        Bytes(); // la primera vez el JIT puede reservar algo suyo
+        // Antes eran 40 bytes por llamada: 400 000 aquí.
+        Assert.Equal(0, Bytes());
+        Assert.NotEqual(0, sum);
+    }
 }

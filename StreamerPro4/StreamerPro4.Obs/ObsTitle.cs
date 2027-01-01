@@ -338,7 +338,7 @@ public static unsafe class ObsTitle
         return One(16) | One(8) | One(0);
     }
 
-    static int Hex(string s) => Convert.ToInt32(s[1..], 16);
+    static int Hex(string s) => Titles.Rgb(s); // antes s[1..] creaba un texto por letra y por cuadro, en el hilo de gráficos
     static void Vec4(IntPtr p, float a, float b, float c, float d) { float* v = stackalloc float[4] { a, b, c, d }; gs_effect_set_vec4(p, v); }
     static void Vec2(IntPtr p, float a, float b) { float* v = stackalloc float[2] { a, b }; gs_effect_set_vec2(p, v); }
     static void Rgb(IntPtr p, int c) => Vec4(p, (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1);
