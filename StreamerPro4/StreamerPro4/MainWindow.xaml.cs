@@ -285,6 +285,8 @@ public partial class MainWindow : Window
         }
         PuntoMotor.Fill = PuntoEstado.Fill is SolidColorBrush && _vm.EngineState == EngineState.Ready ? Res("B.Bien") : _vm.EngineState == EngineState.Failed ? Res("B.Vivo") : Res("B.Aviso");
         BotonVivo.IsEnabled = _vm.EngineState == EngineState.Ready && !_vm.IsBusy;
+        // Sin motor (arrancando o falló), GRABAR y REPLAY no hacen nada: se ven apagados como EN VIVO, no como si sirvieran.
+        BotonGrabar.IsEnabled = BotonReplay.IsEnabled = _vm.EngineState == EngineState.Ready;
     }
 
     void Pulse() => PuntoEstado.BeginAnimation(OpacityProperty,

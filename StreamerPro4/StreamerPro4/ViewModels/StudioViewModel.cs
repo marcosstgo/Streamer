@@ -61,7 +61,8 @@ public sealed partial class StudioViewModel : ObservableObject, IDisposable
     // ================================================================ estado para la interfaz
 
     EngineState _engineState = EngineState.Starting;
-    public EngineState EngineState { get => _engineState; private set { if (Set(ref _engineState, value)) Raise(nameof(EngineText)); } }
+    // StatusText también: si el motor no arranca, la pastilla de arriba decía «ARRANCANDO» para siempre (con el punto ya en rojo).
+    public EngineState EngineState { get => _engineState; private set { if (Set(ref _engineState, value)) { Raise(nameof(EngineText)); Raise(nameof(StatusText)); } } }
 
     LiveState _liveState = LiveState.Idle;
     /// <summary>Cambia cada vez que una transmisión empieza o termina: la confirmación de TERMINAR desde una botonera
