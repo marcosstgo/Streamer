@@ -39,3 +39,9 @@ de retraso y la cámara volvió sola (corte de 1.3 s; 4.4 s si se congela). Con 
     dotnet build Ayudante -c Release -r win-x64 --self-contained true -o <a>
     dotnet build Prueba   -c Release -r win-x64 --self-contained true -o <b>
     <b>\prueba-camara.exe <carpeta obs> <a>\sp4-camara.exe salida.json retraso|comparar|fallas|veces|huerfano ["GoPro Webcam:"] [veces]
+
+## Con una GoPro HERO9 de verdad (2-ene-2027)
+
+- Da su pantalla de espera unos 3 s, a veces un instante de color liso, y a los ~4 s el video. Igual dentro de la app que aparte (`mirar-dentro`, `mirar-aparte`).
+- La forma de hoy, app entera: 12 arranques con la cámara libre y 5 con otra copia de la app usándola o soltándola. Ningún cierre: el fallo de la HERO10 no se ha repetido.
+- Falta: que la tenga otro programa distinto (Meld), y una HERO10.

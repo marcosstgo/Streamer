@@ -115,6 +115,24 @@ switch (cual)
         break;
     }
 
+    case "mirar-dentro": // segundo a segundo, qué sale al abrir la cámara (una GoPro da su pantalla de espera, un color liso y luego video)
+    case "mirar-aparte":
+    {
+        var s = new ObsSettings { ["video_device_id"] = camara, ["last_video_device_id"] = camara, ["res_type"] = 1, ["resolution"] = "1920x1080", ["buffering"] = 2, ["frame_interval"] = 333666L };
+        using var d = cual == "mirar-dentro" ? ObsSource.Create(motor, "dshow_input", "dentro", s) : null;
+        if (d != null) motor.SetOutputSource(0, d);
+        using var f = d == null ? new FuenteRemota(motor, exe, new(camara, 1920, 1080, 29.97), medir: true) : null;
+        var lista = new List<string>(); r["segundos"] = lista; byte[]? ayer = null;
+        for (int i = 1; i <= 18; i++)
+        {
+            Thread.Sleep(1000);
+            var x = Foto(); long dif = 0; if (x != null && ayer != null) for (int k = 0; k < ayer.Length; k++) dif += Math.Abs(ayer[k] - x.Value.Px[k]);
+            lista.Add($"{i}: brillo {x?.Brillo:0.0} {(x?.Imagen == true ? "imagen" : "liso")} cambio {(ayer == null ? 0 : (double)dif / ayer.Length):0.00} cuadros {f?.Camara.Cuadros}"); ayer = x?.Px;
+        }
+        if (d != null) motor.SetOutputSource(0, null);
+        break;
+    }
+
     case "fallas":
         foreach (string que in args.Length > 4 ? new[] { camara } : new[] { "memoria:60", "monton:60", "congela:60", "basura:60", "mentira:60" })
         {
@@ -145,8 +163,8 @@ switch (cual)
             var t = Stopwatch.StartNew(); double primero = -1;
             using var f = new FuenteRemota(motor, exe, new(camara, 1920, 1080, 29.97), medir: true);
             if (Esperar(() => f.Camara.Cuadros > 0, 6)) primero = Math.Round(t.Elapsed.TotalMilliseconds);
-            Thread.Sleep(3000);
-            var m = Cuentas(f.Camara); m["ms_primer_cuadro"] = primero; m["imagen"] = Foto()?.Imagen; l.Add(m);
+            Thread.Sleep(6000); // una GoPro tarda unos 4 s en pasar de su pantalla de espera al video
+            var m = Cuentas(f.Camara); m["ms_primer_cuadro"] = primero; m["brillo"] = Foto()?.Brillo; m["imagen"] = Foto()?.Imagen; l.Add(m);
             if (primero < 0 || !Equals(m["imagen"], true) || f.Camara.Arranques != 1) fallas.Add($"vez {i}: no abrió bien a la primera");
         }
         break;
