@@ -36,7 +36,9 @@ public sealed unsafe class Canal : IDisposable
     readonly byte* _p;
     readonly long _puesto; // bytes de cada puesto
     readonly EventWaitHandle _hay, _parar;
-    long _numero;
+    long _numero, _ultimaHora;
+    /// <summary>Cuadros con número, sello, medidas o formato imposibles que no se dejaron pasar.</summary>
+    public int Invalidos;
 
     public WaitHandle Hay => _hay;
     public WaitHandle Parar => _parar;
@@ -114,20 +116,23 @@ public sealed unsafe class Canal : IDisposable
     {
         c = default;
         long n = Volatile.Read(ref Ultimo);
-        if (n <= visto || n <= 0 || n > long.MaxValue / 4) return false;
+        if (n < 0 || n > long.MaxValue / 4) { Invalidos++; return false; }
+        if (n <= visto) return false;
         int i = (int)(n % Puestos);
         byte* fila = _p + 64 + i * Fila;
         long sello = Volatile.Read(ref *(long*)fila);
-        if (sello != 2 * n) return false;
+        if (sello != 2 * n) { Invalidos++; return false; }
         int w = *(int*)(fila + 8), h = *(int*)(fila + 12);
         var f = (Formato)(*(int*)(fila + 16));
         bool rev = *(int*)(fila + 20) == 1;
         long hora = *(long*)(fila + 24);
-        if (!Vale(f, w, h, _puesto)) return false;
+        if (!Vale(f, w, h, _puesto)) { Invalidos++; return false; }
         long ahora = Stopwatch.GetTimestamp();
-        if (hora > ahora || hora < ahora - Stopwatch.Frequency) hora = ahora; // una hora sin sentido no llega a libobs
+        if (hora > ahora || hora < ahora - Stopwatch.Frequency || hora <= _ultimaHora) hora = ahora; // una hora sin sentido no llega a libobs
         c = new Cuadro { Datos = _p + Cabecera + i * _puesto, Ancho = w, Alto = h, Paso = PasoDe(f, w), Formato = f, AlReves = rev, Hora = hora, Numero = n, Puesto = i, Sello = sello };
-        return SigueEntero(c);
+        if (!SigueEntero(c)) return false;
+        _ultimaHora = hora;
+        return true;
     }
 
     /// <summary>¿Nadie escribió encima mientras se copiaba?</summary>

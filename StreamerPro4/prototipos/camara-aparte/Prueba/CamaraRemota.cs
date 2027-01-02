@@ -55,7 +55,11 @@ public sealed unsafe class CamaraRemota : IDisposable
             if (_fin.WaitOne(0)) return;
             seguidas = vida.Elapsed > Sano ? 0 : seguidas + 1;
             QuitarVieja();
-            if (_fin.WaitOne(Esperas[Math.Min(Math.Max(seguidas, 1) - 1, Esperas.Length - 1)])) return;
+            for (int falta = Esperas[Math.Min(Math.Max(seguidas, 1) - 1, Esperas.Length - 1)]; falta > 0; falta -= 250)
+            {
+                if (_fin.WaitOne(Math.Min(falta, 250))) return;
+                QuitarVieja();
+            }
         }
     }
 
@@ -108,7 +112,6 @@ public sealed unsafe class CamaraRemota : IDisposable
                 }
                 else
                 {
-                    if (cual == 2) Rechazados++;
                     if (desde.Elapsed > (visto == 0 ? SinPrimero : SinCuadros)) { Trancadas++; return; }
                     QuitarVieja();
                 }
@@ -116,6 +119,7 @@ public sealed unsafe class CamaraRemota : IDisposable
         }
         finally
         {
+            Rechazados += canal.Invalidos;
             _proceso = null;
             canal.PedirParar();
             // Solo se espera por las buenas si se está quitando la cámara; trancado o dañado, se cierra a la fuerza.

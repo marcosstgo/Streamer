@@ -121,7 +121,7 @@ switch (cual)
             // Con números falsos en el canal la cámara puede seguir bien: basta con que los cuadros buenos sigan pasando.
             bool miente = que.StartsWith("basura") || que.StartsWith("mentira");
             // Falla en los dos primeros arranques; el tercero sale bien.
-            using var f = new FuenteRemota(motor, exe, new("sintetica", 1920, 1080, 60), n => n < 2 ? que : "");
+            var f = new FuenteRemota(motor, exe, new("sintetica", 1920, 1080, 60), n => n < 2 ? que : "");
             var a = motor.GetRenderStats(); var t = Stopwatch.StartNew(); long peor = 0;
             bool volvio = Esperar(() =>
             {
@@ -129,11 +129,11 @@ switch (cual)
                 return (f.Camara.Arranques >= 3 || miente && f.Camara.Cuadros > 300) && f.Camara.Cuadros > 0 && Stopwatch.GetTimestamp() - f.Camara.UltimoCuadro < Stopwatch.Frequency / 10;
             }, 20);
             Thread.Sleep(500);
-            var b = motor.GetRenderStats(); var m = Cuentas(f.Camara);
-            m["volvio_sola"] = volvio; m["mayor_corte_ms"] = Math.Round(peor * 1000.0 / Stopwatch.Frequency); m["cuadros_con_retraso_del_lienzo"] = b.LaggedFrames - a.LaggedFrames; m["imagen_al_final"] = Foto()?.Imagen;
+            var b = motor.GetRenderStats(); var foto = Foto(); f.Dispose(); var m = Cuentas(f.Camara);
+            m["volvio_sola"] = volvio; m["mayor_corte_ms"] = Math.Round(peor * 1000.0 / Stopwatch.Frequency); m["cuadros_con_retraso_del_lienzo"] = b.LaggedFrames - a.LaggedFrames; m["imagen_al_final"] = foto?.Imagen;
             r[que] = m;
             if (miente && f.Camara.Rechazados == 0) fallas.Add(que + ": no llegó a rechazar nada");
-            if (!volvio) fallas.Add(que + ": no volvió"); if (Foto()?.Imagen != true) fallas.Add(que + ": sin imagen al final");
+            if (!volvio) fallas.Add(que + ": no volvió"); if (foto?.Imagen != true) fallas.Add(que + ": sin imagen al final");
             if (b.TotalRendered - a.TotalRendered < t.Elapsed.TotalSeconds * 50) fallas.Add(que + ": el lienzo se detuvo");
         }
         break;

@@ -84,6 +84,13 @@ interface ISampleGrabber
     [PreserveSig] int SetCallback(ISampleGrabberCB? cb, int which);
 }
 
+[ComImport, Guid("31EFAC30-515C-11d0-A9AA-00AA0061BE93"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IKsPropertySet
+{
+    void Set(in Guid set, int id, IntPtr inst, int instLen, IntPtr data, int len);
+    [PreserveSig] int Get(in Guid set, int id, IntPtr inst, int instLen, out Guid data, int len, out int got);
+}
+
 /// <summary>Una cámara DirectShow sin comprimir (YUY2, UYVY, NV12, I420, RGB32): lo que dan las cámaras virtuales.</summary>
 sealed unsafe class CamaraDirectShow : ISampleGrabberCB
 {
@@ -139,6 +146,11 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         throw new FileNotFoundException("no está esa cámara");
     }
 
+    /// <summary>La salida de video continuo, no la de fotos ni la de vista previa. Las virtuales no siempre lo dicen.</summary>
+    static bool EsCaptura(IPin p) => p is IKsPropertySet k
+        && k.Get(new Guid("9B00F101-1567-11D1-B3F1-00AA003761C5"), 0, IntPtr.Zero, 0, out Guid clase, 16, out _) >= 0
+        && clase == new Guid("FB6C4281-0353-11D1-905F-0000C0CC16BA");
+
     /// <summary>Hay cámaras con varias salidas (audio, foto): la que ofrece video.</summary>
     static bool DaVideo(IPin p)
     {
@@ -151,14 +163,17 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
     static IPin Pin(IBaseFilter f, int dir)
     {
         Ver(f.EnumPins(out var e), "conexiones");
-        IPin? primera = null;
+        IPin? primera = null, video = null;
         while (e.Next(1, out var p, out _) == 0 && p != null)
         {
             if (p.QueryDirection(out int d) < 0 || d != dir) continue;
-            if (dir == 0 || DaVideo(p)) return p;
+            if (dir == 0) return p;
+            bool da = DaVideo(p);
+            if (da && EsCaptura(p)) return p;
+            if (da) video ??= p;
             primera ??= p;
         }
-        if (primera != null) return primera;
+        if ((video ?? primera) is { } q) return q;
         throw new InvalidOperationException("sin conexión de video");
     }
 
@@ -261,7 +276,13 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         bool puesto = Escoger(salida, w, h, fps);
         var entrada = Pin(toma, 0);
         int hr = -1;
-        IntPtr modo = puesto ? IntPtr.Zero : EscogerDeLista(salida, w, h, fps);
+        if (puesto && salida is IAMStreamConfig p && p.GetFormat(out IntPtr listo) == 0 && listo != IntPtr.Zero)
+        {
+            _toma.SetMediaType(new MediaType { Major = Video, Sub = ((MediaType*)listo)->Sub, Format = InfoVideo });
+            Soltar(listo);
+            hr = _grafo.ConnectDirect(salida, entrada, IntPtr.Zero);
+        }
+        IntPtr modo = hr >= 0 ? IntPtr.Zero : EscogerDeLista(salida, w, h, fps);
         if (modo != IntPtr.Zero)
         {
             _toma.SetMediaType(new MediaType { Major = Video, Sub = ((MediaType*)modo)->Sub, Format = InfoVideo });
@@ -302,12 +323,6 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
     {
         long ahora = Stopwatch.GetTimestamp();
         AlLlegar?.Invoke(++Cuadros);
-        // Más cuadros de los pedidos no se copian (la pantalla de espera de GoPro manda 60-87 por segundo).
-        if (_cada > 0)
-        {
-            if (ahora < _proximo - _cada / 4) return 0;
-            _proximo = Math.Max(_proximo + _cada, ahora - _cada);
-        }
         // IMediaSample por su tabla: 3 = GetPointer, 11 = GetActualDataLength. Sin crear un objeto por cuadro.
         void** tabla = *(void***)muestra;
         IntPtr nuevo = IntPtr.Zero; // 13 = GetMediaType: solo trae algo si la cámara cambió de formato sobre la marcha
@@ -315,7 +330,13 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         {
             bool sirve = Poner(*(MediaType*)nuevo);
             Soltar(nuevo);
-            if (!sirve) { Rechazados++; return 0; }
+            if (!sirve) _formato = 0; // uno que no sabemos leer: nada pasa hasta que vuelva uno conocido
+        }
+        // Más cuadros de los pedidos no se copian (la pantalla de espera de GoPro manda 60-87 por segundo).
+        if (_cada > 0)
+        {
+            if (ahora < _proximo - _cada / 4) return 0;
+            _proximo = ahora - _proximo > _cada ? ahora + _cada : _proximo + _cada;
         }
         byte* datos;
         if (((delegate* unmanaged[Stdcall]<IntPtr, byte**, int>)tabla[3])(muestra, &datos) < 0 || datos == null) return 0;
