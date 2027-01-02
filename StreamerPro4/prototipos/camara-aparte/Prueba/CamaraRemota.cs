@@ -1,0 +1,132 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+
+namespace CamaraAparte;
+
+/// <summary>
+/// El lado de la app: lanza sp4-camara.exe, pasa sus cuadros a una fuente y lo vuelve a lanzar si se cae o se tranca.
+/// Un solo hilo por cámara, dormido hasta que llega un cuadro. Un canal nuevo en cada intento: no se hereda nada dañado.
+/// </summary>
+public sealed unsafe class CamaraRemota : IDisposable
+{
+    public delegate void AlLlegar(in Cuadro c);
+
+    public sealed record Pedido(string Camara, int Ancho = 0, int Alto = 0, double Fps = 0);
+
+    static readonly TimeSpan SinPrimero = TimeSpan.FromSeconds(12), SinCuadros = TimeSpan.FromSeconds(3), Sano = TimeSpan.FromSeconds(30);
+    static readonly int[] Esperas = { 250, 1000, 2000, 5000, 10000 };
+
+    readonly string _exe;
+    readonly Pedido _pedido;
+    readonly AlLlegar _cuadro;
+    readonly Action? _sinImagen;
+    readonly Func<int, string>? _falla;
+    readonly ManualResetEvent _fin = new(false);
+    readonly Thread _hilo;
+    volatile Process? _proceso;
+
+    /// <summary>Solo pruebas: los tiempos de cada cuadro (ms entre que lo dio la cámara y libobs ya lo tiene).</summary>
+    public List<double>? Tiempos;
+    public int Arranques, Caidas, Trancadas, Cuadros, Perdidos, Rotos;
+    public int UltimaSalida, UltimoError;
+    public long UltimoCuadro;
+    public Process? Proceso => _proceso;
+
+    /// <param name="cuadro">En el hilo de la cámara; los datos solo valen durante la llamada.</param>
+    /// <param name="sinImagen">Lleva rato caída: quitar la última imagen.</param>
+    public CamaraRemota(string exe, Pedido pedido, AlLlegar cuadro, Action? sinImagen = null, Func<int, string>? falla = null)
+    {
+        (_exe, _pedido, _cuadro, _sinImagen, _falla) = (exe, pedido, cuadro, sinImagen, falla);
+        _hilo = new Thread(Vigilar) { IsBackground = true, Name = "camara aparte", Priority = ThreadPriority.AboveNormal };
+        _hilo.Start();
+    }
+
+    void Vigilar()
+    {
+        int seguidas = 0;
+        while (!_fin.WaitOne(0))
+        {
+            var vida = Stopwatch.StartNew();
+            try { UnaVez(); }
+            catch (Exception ex) { UltimoError = ex.HResult; }
+            if (_fin.WaitOne(0)) return;
+            seguidas = vida.Elapsed > Sano ? 0 : seguidas + 1;
+            if (seguidas >= 3) _sinImagen?.Invoke();
+            if (_fin.WaitOne(Esperas[Math.Min(Math.Max(seguidas, 1) - 1, Esperas.Length - 1)])) return;
+        }
+    }
+
+    void UnaVez()
+    {
+        string nombre = "sp4-cam-" + Guid.NewGuid().ToString("N");
+        // YUY2 es lo más grande que se espera; con 0 no se sabe el tamaño: se reserva para 4K (solo se gasta lo que se toca).
+        long total = _pedido.Ancho > 0 ? Canal.Total(_pedido.Ancho, _pedido.Alto) : Canal.Total(3840, 2160);
+        using var canal = Canal.Crear(nombre, total);
+        var si = new ProcessStartInfo(_exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(_exe)! };
+        foreach (string s in new[] { nombre, total.ToString(CultureInfo.InvariantCulture), Environment.ProcessId.ToString(CultureInfo.InvariantCulture), _pedido.Camara,
+            _pedido.Ancho.ToString(CultureInfo.InvariantCulture), _pedido.Alto.ToString(CultureInfo.InvariantCulture), _pedido.Fps.ToString(CultureInfo.InvariantCulture),
+            _falla?.Invoke(Arranques) ?? "" }) si.ArgumentList.Add(s);
+        using var p = Process.Start(si)!;
+        _proceso = p;
+        Arranques++;
+        try
+        {
+            Trabajo.Meter(p); // si la app muere de golpe, Windows cierra también este
+            using var murio = new ManualResetEvent(false) { SafeWaitHandle = new(p.Handle, false) };
+            var espera = new WaitHandle[] { _fin, murio, canal.Hay };
+            long visto = 0;
+            var desde = Stopwatch.StartNew();
+            while (true)
+            {
+                int cual = WaitHandle.WaitAny(espera, 250);
+                if (cual == 0) return;
+                if (cual == 1) { Caidas++; UltimaSalida = p.ExitCode; if (canal.Estado == Estado.Fallo) UltimoError = canal.Error; return; }
+                if (canal.Leer(visto, out var c))
+                {
+                    _cuadro(c);
+                    if (!canal.SigueEntero(c)) Rotos++;
+                    if (visto > 0) Perdidos += (int)Math.Min(c.Numero - visto - 1, 1000);
+                    visto = c.Numero; Cuadros++;
+                    UltimoCuadro = Stopwatch.GetTimestamp();
+                    if (Tiempos != null) lock (Tiempos) Tiempos.Add((UltimoCuadro - c.Hora) * 1000.0 / Stopwatch.Frequency);
+                    desde.Restart();
+                }
+                else if (desde.Elapsed > (visto == 0 ? SinPrimero : SinCuadros)) { Trancadas++; return; }
+            }
+        }
+        finally
+        {
+            _proceso = null;
+            canal.PedirParar();
+            // Solo se espera por las buenas si se está quitando la cámara; trancado o dañado, se cierra a la fuerza.
+            if (!p.WaitForExit(_fin.WaitOne(0) ? 1500 : 200))
+            {
+                try { p.Kill(); p.WaitForExit(2000); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+        }
+    }
+
+    /// <summary>Después de esto no se llama más a <c>cuadro</c>: la fuente ya se puede soltar.</summary>
+    public void Dispose() { _fin.Set(); _hilo.Join(); _fin.Dispose(); }
+
+    /// <summary>Grupo de procesos de Windows que se cierra con la app, aunque la app se caiga.</summary>
+    static class Trabajo
+    {
+        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateJobObjectW(IntPtr sa, string? name);
+        [DllImport("kernel32", SetLastError = true)] static extern int SetInformationJobObject(IntPtr job, int cls, void* info, int len);
+        [DllImport("kernel32", SetLastError = true)] static extern int AssignProcessToJobObject(IntPtr job, IntPtr process);
+        static readonly IntPtr Grupo = Crear();
+
+        static IntPtr Crear()
+        {
+            IntPtr j = CreateJobObjectW(IntPtr.Zero, null);
+            byte* info = stackalloc byte[144]; // JOBOBJECT_EXTENDED_LIMIT_INFORMATION (x64)
+            new Span<byte>(info, 144).Clear();
+            *(uint*)(info + 16) = 0x2000; // KILL_ON_JOB_CLOSE
+            SetInformationJobObject(j, 9, info, 144);
+            return j;
+        }
+        public static void Meter(Process p) => AssignProcessToJobObject(Grupo, p.Handle);
+    }
+}
