@@ -61,7 +61,7 @@ public sealed partial class AutoTest
 
             // ---- 2. Las fallas: dos seguidas de cada una
             var cases = new List<object>();
-            foreach (var (kind, limit) in new[] { ("memoria", 6000), ("monton", 6000), ("congela", 9000) })
+            foreach (var (kind, limit, mark) in new[] { ("memoria", 6000, "0xC0000005"), ("monton", 6000, "0xC0000374"), ("congela", 9000, "se trancó") })
             {
                 int seen;
                 lock (faults) seen = faults.Count;
@@ -80,6 +80,7 @@ public sealed partial class AutoTest
                 List<string> texts; lock (faults) texts = faults.Skip(seen).Select(f => f.Text).ToList();
                 cases.Add(new { falla = kind, anotadas = texts, volvio = back, cuadros_con_retraso = late });
                 if (!two) Fail($"{kind}: {Count()} fallas anotadas y eran 2");
+                if (texts.Any(x => !x.Contains(mark))) Fail($"{kind}: falló por otra cosa: {string.Join(" | ", texts)}");
                 if (!back) Fail($"{kind}: la cámara no volvió");
                 if (a.Obs?.BaseWidth != 1920) Fail($"{kind}: quedó sin imagen ({a.Obs?.BaseWidth})");
             }

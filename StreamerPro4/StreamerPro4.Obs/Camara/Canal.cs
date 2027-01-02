@@ -22,7 +22,7 @@ internal unsafe struct Cuadro
 
 /// <summary>
 /// La memoria compartida entre la app y el programa de la cámara: cuatro puestos, el último cuadro gana. El que escribe nunca
-/// espera al que lee: solo se pisarían si el que lee se atrasa tres cuadros dentro de una copia. Lo que llega del otro lado no es de fiar (allí puede haber memoria dañada): el que lee revisa cada
+/// espera al que lee: se salta el puesto que se está leyendo, así un cuadro nunca sale mezclado con otro. Lo que llega del otro lado no es de fiar (allí puede haber memoria dañada): el que lee revisa cada
 /// número contra el tamaño que él mismo reservó.
 /// </summary>
 internal sealed unsafe class Canal : IDisposable
@@ -73,6 +73,11 @@ internal sealed unsafe class Canal : IDisposable
     }
 
     ref long Ultimo => ref *(long*)(_p + 8);
+    /// <summary>El puesto que la app está leyendo (1 a 4; 0 = ninguno).</summary>
+    ref int Ocupado => ref *(int*)(_p + 32);
+    /// <summary>Lado de la app: ya copió el cuadro.</summary>
+    public void Soltar() => Volatile.Write(ref Ocupado, 0);
+    public bool Cabe(Formato f, int w, int h) => Vale(f, w, h, _puesto);
     public Estado Estado { get => (Estado)Volatile.Read(ref *(int*)(_p + 24)); set => Volatile.Write(ref *(int*)(_p + 24), (int)value); }
     public int Error { get => Volatile.Read(ref *(int*)(_p + 28)); set => Volatile.Write(ref *(int*)(_p + 28), value); }
     public void PedirParar() => _parar.Set();
@@ -97,11 +102,20 @@ internal sealed unsafe class Canal : IDisposable
         long bytes = BytesDe(f, w, h);
         if (largo < bytes) return false;
         long n = ++_numero;
+        // Primero se marca y después se mira si lo están leyendo; la app lo hace al revés: uno de los dos siempre se entera.
+        long antes = Volatile.Read(ref *(long*)(_p + 64 + n % Puestos * Fila));
+        Volatile.Write(ref *(long*)(_p + 64 + n % Puestos * Fila), 2 * n - 1); // impar: a medio escribir
+        Thread.MemoryBarrier();
+        if (Volatile.Read(ref Ocupado) == n % Puestos + 1)
+        {
+            Volatile.Write(ref *(long*)(_p + 64 + n % Puestos * Fila), antes);
+            n = ++_numero;
+            Volatile.Write(ref *(long*)(_p + 64 + n % Puestos * Fila), 2 * n - 1);
+            Thread.MemoryBarrier();
+        }
         int i = (int)(n % Puestos);
         byte* fila = _p + 64 + i * Fila;
         ref long sello = ref *(long*)fila;
-        Volatile.Write(ref sello, 2 * n - 1); // impar: a medio escribir
-        Thread.MemoryBarrier();
         *(int*)(fila + 8) = w; *(int*)(fila + 12) = h; *(int*)(fila + 16) = (int)f; *(int*)(fila + 20) = alReves ? 1 : 0;
         *(long*)(fila + 24) = hora;
         Buffer.MemoryCopy(datos, _p + Cabecera + i * _puesto, _puesto, bytes);
@@ -111,14 +125,26 @@ internal sealed unsafe class Canal : IDisposable
         return true;
     }
 
-    /// <summary>Lado de la app: el cuadro más nuevo, si es más nuevo que <paramref name="visto"/> y sus números tienen sentido.</summary>
+    /// <summary>
+    /// Lado de la app: el cuadro más nuevo, si es más nuevo que <paramref name="visto"/> y sus números tienen sentido. Nadie le
+    /// escribe encima hasta <see cref="Soltar"/>.
+    /// </summary>
     public bool Leer(long visto, out Cuadro c)
+    {
+        if (Tomar(visto, out c)) return true;
+        Soltar();
+        return false;
+    }
+
+    bool Tomar(long visto, out Cuadro c)
     {
         c = default;
         long n = Volatile.Read(ref Ultimo);
         if (n < 0 || n > long.MaxValue / 4) { Invalidos++; return false; }
         if (n <= visto) return false;
         int i = (int)(n % Puestos);
+        Volatile.Write(ref Ocupado, i + 1);
+        Thread.MemoryBarrier();
         byte* fila = _p + 64 + i * Fila;
         long sello = Volatile.Read(ref *(long*)fila);
         if (sello != 2 * n) { Invalidos++; return false; }

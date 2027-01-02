@@ -23,9 +23,9 @@ public unsafe class CameraAsideTests
     {
         Assert.Equal((1920, 1080, 30.0), ObsCameraAside.Size(1, "1920x1080", 333333, 60) is var (w, h, f) ? (w, h, Math.Round(f, 2)) : default);
         Assert.Equal((1280, 720, 60.0), ObsCameraAside.Size(1, "1280x720", -1, 60)); // los del lienzo
-        Assert.Equal((0, 0, 0.0), ObsCameraAside.Size(0, "1920x1080", 333333, 60)); // automático
-        Assert.Equal((0, 0, 0.0), ObsCameraAside.Size(1, "raro", 333333, 60));
-        Assert.Equal((0, 0, 0.0), ObsCameraAside.Size(1, null, 333333, 60));
+        Assert.Equal((0, 0, 60.0), ObsCameraAside.Size(0, "1920x1080", 333333, 60)); // automático
+        Assert.Equal((0, 0, 60.0), ObsCameraAside.Size(1, "raro", 333333, 60));
+        Assert.Equal((0, 0, 60.0), ObsCameraAside.Size(1, null, 333333, 60));
     }
 
     [Fact]
@@ -68,6 +68,42 @@ public unsafe class CameraAsideTests
                 Assert.False(cam.Escribir(p, 100, Formato.YUY2, 640, 480, false, 0)); // cortado
                 Assert.False(cam.Escribir(p, long.MaxValue, Formato.BGRX, 4096, 4096, false, 0)); // no cabe
             }
+        }
+    }
+
+    [Fact]
+    public void Nadie_escribe_encima_del_cuadro_que_se_esta_leyendo()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (app, cam) = Par();
+        using (app) using (cam)
+        {
+            int largo = 640 * 480 * 2, buenos = 0;
+            using var fin = new CancellationTokenSource();
+            var escribe = Task.Run(() =>
+            {
+                var datos = new byte[largo];
+                for (int n = 1; !fin.IsCancellationRequested; n++)
+                {
+                    Array.Fill(datos, (byte)n);
+                    fixed (byte* p = datos) cam.Escribir(p, largo, Formato.YUY2, 640, 480, false, Stopwatch.GetTimestamp());
+                }
+            });
+            long visto = 0;
+            for (var t = Stopwatch.StartNew(); t.ElapsedMilliseconds < 1500;)
+            {
+                if (!app.Leer(visto, out var c)) continue;
+                Assert.True(c.Numero > visto);
+                var s = new Span<byte>(c.Datos, largo);
+                byte uno = s[0];
+                if (buenos % 20 == 0) Thread.Sleep(5); // un lector atrasado muchos cuadros
+                Assert.Equal(-1, s.IndexOfAnyExcept(uno));
+                Assert.True(app.SigueEntero(c));
+                app.Soltar();
+                visto = c.Numero; buenos++;
+            }
+            fin.Cancel(); escribe.Wait();
+            Assert.True(buenos > 50, $"{buenos}");
         }
     }
 

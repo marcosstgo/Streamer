@@ -90,10 +90,10 @@ internal sealed unsafe class CamaraRemota : IDisposable
     void UnaVez()
     {
         string nombre = "sp4-cam-" + Guid.NewGuid().ToString("N");
-        // YUY2 es lo más grande que se espera; con 0 no se sabe el tamaño: se reserva para 4K (solo se gasta lo que se toca).
+        // YUY2 es lo más grande que se espera; con 0 no se sabe el tamaño: se reserva hasta 1440p (GoPro da 1080p).
         // Nunca menos de 1080p: una cámara puede no tener lo pedido y dar otro tamaño.
         bool sabe = _pedido.Ancho > 0 && (long)_pedido.Ancho * _pedido.Alto <= 3840 * 2160;
-        long total = !sabe ? Canal.Total(3840, 2160) : Math.Max(Canal.Total(_pedido.Ancho, _pedido.Alto), Canal.Total(1920, 1080));
+        long total = !sabe ? Canal.Total(2560, 1440) : Math.Max(Canal.Total(_pedido.Ancho, _pedido.Alto), Canal.Total(1920, 1080));
         using var canal = Canal.Crear(nombre, total);
         var si = new ProcessStartInfo(_exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(_exe)! };
         foreach (string s in new[] { nombre, total.ToString(CultureInfo.InvariantCulture), Environment.ProcessId.ToString(CultureInfo.InvariantCulture), _pedido.Camara,
@@ -129,6 +129,7 @@ internal sealed unsafe class CamaraRemota : IDisposable
                 {
                     _cuadro(c);
                     if (!canal.SigueEntero(c)) Rotos++;
+                    canal.Soltar();
                     if (visto > 0) Perdidos += (int)Math.Min(c.Numero - visto - 1, 1000);
                     else Avisar(Que.Abrio, p, 0, (long)Stopwatch.GetElapsedTime(UltimoCuadro > 0 ? UltimoCuadro : _nacio).TotalMilliseconds, 0, $"{c.Ancho}x{c.Alto} {c.Formato}");
                     visto = c.Numero; Cuadros++;
@@ -166,7 +167,7 @@ internal sealed unsafe class CamaraRemota : IDisposable
     public void Dispose() { _fin.Set(); _hilo.Join(); _fin.Dispose(); }
 
     /// <summary>Grupo de procesos de Windows que se cierra con la app, aunque la app se caiga.</summary>
-    static class Trabajo
+    internal static class Trabajo
     {
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateJobObjectW(IntPtr sa, string? name);
         [DllImport("kernel32", SetLastError = true)] static extern int SetInformationJobObject(IntPtr job, int cls, void* info, int len);

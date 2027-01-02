@@ -170,18 +170,20 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
     /// <summary>
     /// Las cámaras, como las da OBS (id y nombre): sin las que no cargan. Las que van aparte salen sin cargarlas.
     /// </summary>
-    public static List<(string Id, string Nombre)> Lista()
+    /// <param name="soloNombres">No carga ninguna: por si la pieza de otra cámara falla.</param>
+    public static List<(string Id, string Nombre)> Lista(bool soloNombres)
     {
         static string E(string s) => s.Replace("#", "#22").Replace(":", "#3A");
         var l = new List<(string, string)>();
         Recorrer((m, n, r) =>
         {
             string id = E(n) + ":" + E(r);
-            if (!CamaraAparte.Va(id))
+            if (!soloNombres && !CamaraAparte.Va(id))
                 try { Marshal.ReleaseComObject(Cargar(m)); } catch (Exception ex) when (ex is COMException or InvalidCastException or FileNotFoundException) { return true; }
             l.Add((id, n));
             return true;
         });
+        if (soloNombres) return l;
         // La misma excepción que hace OBS: una capturadora de Elgato que no se anota entre las cámaras de Windows.
         try { Marshal.ReleaseComObject(Nuevo("39F50F4C-99E1-464A-B6F9-D605B4FB5918")); l.Add(("Elgato Game Capture HD:__elgato", "Elgato Game Capture HD")); }
         catch (Exception ex) when (ex is COMException or InvalidCastException or FileNotFoundException) { }
@@ -334,14 +336,14 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         if (salida is IAMStreamConfig c && c.GetFormat(out IntPtr tiene) == 0 && tiene != IntPtr.Zero) { actual = ((MediaType*)tiene)->Sub; Soltar(tiene); }
         if (hr < 0) foreach (var x in Formatos.OrderByDescending(x => x.Id == actual))
         {
-            Ver(_toma.SetMediaType(new MediaType { Major = Video, Sub = x.Id, Format = InfoVideo }), "formato");
+            if (_toma.SetMediaType(new MediaType { Major = Video, Sub = x.Id, Format = InfoVideo }) < 0) continue;
             if ((hr = _grafo.ConnectDirect(salida, entrada, IntPtr.Zero)) >= 0) break;
         }
         Ver(hr, "conectar la cámara");
         Ver(_toma.GetConnectedMediaType(out var conectado), "formato conectado");
         bool sirve = Poner(conectado);
         if (conectado.FormatPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(conectado.FormatPtr);
-        if (!sirve) throw new InvalidOperationException("formato sin soporte");
+        if (!sirve || !_canal.Cabe(_formato, _w, _h)) throw new InvalidOperationException("formato sin soporte o más grande de lo que cabe");
         if (fps > 0) _cada = (long)(Stopwatch.Frequency / fps);
         Ver(_grafo.ConnectDirect(Pin(toma, 1), Pin(nada, 0), IntPtr.Zero), "conectar final");
         _toma.SetBufferSamples(0); _toma.SetOneShot(0);

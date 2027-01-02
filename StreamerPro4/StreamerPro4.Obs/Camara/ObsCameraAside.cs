@@ -74,7 +74,8 @@ public static unsafe class ObsCameraAside
     internal static IReadOnlyList<PropertyItem>? List()
     {
         if (!_registered || !File.Exists(Helper) || !Installed()) return null;
-        var l = Ask("lista")?.Select(x => x.Split('\t')).Where(x => x.Length == 2).Select(x => new PropertyItem(x[1], x[0])).ToList();
+        // Si la pieza de alguna cámara tumba o tranca la lista, solo los nombres: así no se carga ninguna.
+        var l = (Ask("lista") ?? Ask("nombres"))?.Select(x => x.Split('\t')).Where(x => x.Length == 2).Select(x => new PropertyItem(x[1], x[0])).ToList();
         return l is { Count: > 0 } ? l : null;
     }
 
@@ -102,6 +103,7 @@ public static unsafe class ObsCameraAside
             var si = new ProcessStartInfo(Helper) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = AppContext.BaseDirectory };
             foreach (var a in args) si.ArgumentList.Add(a);
             using var p = Process.Start(si)!;
+            CamaraRemota.Trabajo.Meter(p); // si la app se cierra mientras tanto, se va con ella
             var text = p.StandardOutput.ReadToEndAsync();
             if (!p.WaitForExit(8000)) { p.Kill(); ObsEngine.Emit(ObsLogLevel.Warning, $"[cámara aparte] «{args[0]}» no contestó en 8 s"); return null; }
             if (p.ExitCode != 0) { ObsEngine.Emit(ObsLogLevel.Warning, $"[cámara aparte] «{args[0]}» falló (código 0x{p.ExitCode:X8})"); return null; }
@@ -179,7 +181,7 @@ public static unsafe class ObsCameraAside
     internal static (int W, int H, double Fps) Size(long resType, string? resolution, long interval, double canvasFps)
     {
         var p = (resolution ?? "").Split('x');
-        if (resType != 1 || p.Length != 2 || !int.TryParse(p[0], out int w) || !int.TryParse(p[1], out int h) || w <= 0 || h <= 0) return (0, 0, 0);
+        if (resType != 1 || p.Length != 2 || !int.TryParse(p[0], out int w) || !int.TryParse(p[1], out int h) || w <= 0 || h <= 0) return (0, 0, canvasFps); // automático: el modo que prefiera, sin pasar más cuadros que el lienzo
         return (w, h, interval > 0 ? 1e7 / interval : canvasFps);
     }
 
@@ -213,7 +215,7 @@ public static unsafe class ObsCameraAside
         }
         new Thread(() =>
         {
-            while (true)
+            while (true) try
             {
                 CamaraRemota.Pedido? want;
                 lock (inst.State)
@@ -225,10 +227,18 @@ public static unsafe class ObsCameraAside
                 old?.Dispose();
                 inst.Camera = null;
                 inst.FaultsInRow = 0;
+                lock (inst.State) want = inst.Target; // cerrar tarda: mientras tanto la pudieron apagar o quitar
                 if (want == null) Clear(inst); // como dshow_input al soltar la cámara: sin imagen vieja
                 else inst.Camera = new CamaraRemota(Helper, want, (in Cuadro c) => Push(inst, c), () => Clear(inst), TestFault, s => Tell(inst, s));
                 if (old != null || want != null) ObsEngine.Emit(ObsLogLevel.Info, $"[cámara aparte] «{inst.Name}»: {(want == null ? "cerrada" : $"abriendo {(want.Ancho > 0 ? FormattableString.Invariant($"{want.Ancho}x{want.Alto} a {want.Fps:0.##}") : "en automático")}")}");
                 lock (inst.State) inst.Open = want;
+            }
+            catch (Exception ex) // p. ej. sin memoria para otro hilo: la app sigue, y se intenta de nuevo al rato
+            {
+                ObsEngine.Emit(ObsLogLevel.Warning, $"[cámara aparte] «{inst.Name}»: {ex.GetType().Name}: {ex.Message}");
+                inst.Camera = null;
+                lock (inst.State) inst.Open = null;
+                Thread.Sleep(5000);
             }
         }) { IsBackground = true, Name = "camara aparte: abrir" }.Start();
     }
