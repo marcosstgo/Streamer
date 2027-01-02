@@ -204,6 +204,8 @@ public sealed unsafe class ObsEngine : IDisposable
         catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[anuncio] no se pudo registrar: {ex.Message}"); }
         try { ObsPanel.Register(); } catch (Exception ex) { Emit(ObsLogLevel.Error, "[panel] no se pudo registrar: " + ex.Message); }
         try { ObsTitle.Register(); } catch (Exception ex) { Emit(ObsLogLevel.Error, "[titulo] no se pudo registrar: " + ex.Message); }
+        try { ObsCameraAside.Register(); }
+        catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[cámara aparte] no se pudo registrar: {ex.Message}"); }
         try { ObsBackground.Register(); }
         catch (Exception ex) { Emit(ObsLogLevel.Warning, $"[fondo] no se pudo registrar: {ex.Message}"); }
         SourceTypes = EnumTypes(obs_enum_source_types);

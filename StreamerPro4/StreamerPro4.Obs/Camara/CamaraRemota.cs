@@ -2,15 +2,20 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
-namespace CamaraAparte;
+namespace StreamerPro4.Camara;
 
 /// <summary>
 /// El lado de la app: lanza sp4-camara.exe, pasa sus cuadros a una fuente y lo vuelve a lanzar si se cae o se tranca.
 /// Un solo hilo por cámara, dormido hasta que llega un cuadro. Un canal nuevo en cada intento: no se hereda nada dañado.
 /// </summary>
-public sealed unsafe class CamaraRemota : IDisposable
+internal sealed unsafe class CamaraRemota : IDisposable
 {
     public delegate void AlLlegar(in Cuadro c);
+
+    public enum Que { Abrio, NoArranco, NoAbrio, SeCayo, SeTranco }
+    /// <param name="Salida">Con qué código terminó el programa, o el error al abrir.</param>
+    /// <param name="Ms">Abrio: cuánto se estuvo sin imagen. Las demás: a cuánto de arrancar dio su último cuadro (o se fue sin dar ninguno).</param>
+    public sealed record Suceso(Que Que, int Proceso, DateTime DesdeUtc, int Salida, long Ms, int Cuadros, string Imagen);
 
     public sealed record Pedido(string Camara, int Ancho = 0, int Alto = 0, double Fps = 0);
 
@@ -22,6 +27,7 @@ public sealed unsafe class CamaraRemota : IDisposable
     readonly AlLlegar _cuadro;
     readonly Action? _sinImagen;
     readonly Func<int, string>? _falla;
+    readonly Action<Suceso>? _suceso;
     readonly ManualResetEvent _fin = new(false);
     readonly Thread _hilo;
     volatile Process? _proceso;
@@ -37,9 +43,9 @@ public sealed unsafe class CamaraRemota : IDisposable
 
     /// <param name="cuadro">En el hilo de la cámara; los datos solo valen durante la llamada.</param>
     /// <param name="sinImagen">Lleva rato caída: quitar la última imagen.</param>
-    public CamaraRemota(string exe, Pedido pedido, AlLlegar cuadro, Action? sinImagen = null, Func<int, string>? falla = null)
+    public CamaraRemota(string exe, Pedido pedido, AlLlegar cuadro, Action? sinImagen = null, Func<int, string>? falla = null, Action<Suceso>? suceso = null)
     {
-        (_exe, _pedido, _cuadro, _sinImagen, _falla) = (exe, pedido, cuadro, sinImagen, falla);
+        (_exe, _pedido, _cuadro, _sinImagen, _falla, _suceso) = (exe, pedido, cuadro, sinImagen, falla, suceso);
         _hilo = new Thread(Vigilar) { IsBackground = true, Name = "camara aparte" };
         _hilo.Start();
     }
@@ -51,7 +57,7 @@ public sealed unsafe class CamaraRemota : IDisposable
         {
             var vida = Stopwatch.StartNew();
             try { UnaVez(); }
-            catch (Exception ex) { UltimoError = ex.HResult; }
+            catch (Exception ex) { UltimoError = ex.HResult; Avisar(Que.NoArranco, null, ex.HResult, vida.ElapsedMilliseconds, 0); }
             if (_fin.WaitOne(0)) return;
             seguidas = vida.Elapsed > Sano ? 0 : seguidas + 1;
             QuitarVieja();
@@ -63,6 +69,13 @@ public sealed unsafe class CamaraRemota : IDisposable
         }
     }
 
+    void Avisar(Que que, Process? p, int salida, long ms, int cuadros, string imagen = "")
+    {
+        try { _suceso?.Invoke(new(que, p?.Id ?? 0, _desdeUtc, salida, ms, cuadros, imagen)); } catch { } // contar algo nunca tumba la cámara
+    }
+
+    DateTime _desdeUtc;
+    readonly long _nacio = Stopwatch.GetTimestamp();
     static readonly TimeSpan Vieja = TimeSpan.FromSeconds(5);
     bool _hayImagen;
 
@@ -78,12 +91,15 @@ public sealed unsafe class CamaraRemota : IDisposable
     {
         string nombre = "sp4-cam-" + Guid.NewGuid().ToString("N");
         // YUY2 es lo más grande que se espera; con 0 no se sabe el tamaño: se reserva para 4K (solo se gasta lo que se toca).
-        long total = _pedido.Ancho > 0 ? Canal.Total(_pedido.Ancho, _pedido.Alto) : Canal.Total(3840, 2160);
+        // Nunca menos de 1080p: una cámara puede no tener lo pedido y dar otro tamaño.
+        bool sabe = _pedido.Ancho > 0 && (long)_pedido.Ancho * _pedido.Alto <= 3840 * 2160;
+        long total = !sabe ? Canal.Total(3840, 2160) : Math.Max(Canal.Total(_pedido.Ancho, _pedido.Alto), Canal.Total(1920, 1080));
         using var canal = Canal.Crear(nombre, total);
         var si = new ProcessStartInfo(_exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(_exe)! };
         foreach (string s in new[] { nombre, total.ToString(CultureInfo.InvariantCulture), Environment.ProcessId.ToString(CultureInfo.InvariantCulture), _pedido.Camara,
             _pedido.Ancho.ToString(CultureInfo.InvariantCulture), _pedido.Alto.ToString(CultureInfo.InvariantCulture), _pedido.Fps.ToString(CultureInfo.InvariantCulture),
             _falla?.Invoke(Arranques) ?? "" }) si.ArgumentList.Add(s);
+        _desdeUtc = DateTime.UtcNow;
         using var p = Process.Start(si)!;
         _proceso = p;
         Arranques++;
@@ -93,17 +109,28 @@ public sealed unsafe class CamaraRemota : IDisposable
             using var murio = new ManualResetEvent(false) { SafeWaitHandle = new(p.Handle, false) };
             var espera = new WaitHandle[] { _fin, murio, canal.Hay };
             long visto = 0;
+            int antes = Cuadros;
             var desde = Stopwatch.StartNew();
+            long empezo = Stopwatch.GetTimestamp();
+            long Duro() => (long)Stopwatch.GetElapsedTime(empezo, Cuadros > antes ? UltimoCuadro : Stopwatch.GetTimestamp()).TotalMilliseconds;
             while (true)
             {
                 int cual = WaitHandle.WaitAny(espera, 250);
                 if (cual == 0) return;
-                if (cual == 1) { Caidas++; UltimaSalida = p.ExitCode; if (canal.Estado == Estado.Fallo) UltimoError = canal.Error; return; }
+                if (cual == 1)
+                {
+                    Caidas++; UltimaSalida = p.ExitCode;
+                    bool noAbrio = p.ExitCode == 2 && canal.Estado == Estado.Fallo;
+                    if (noAbrio) UltimoError = canal.Error;
+                    Avisar(noAbrio ? Que.NoAbrio : Que.SeCayo, p, noAbrio ? UltimoError : p.ExitCode, Duro(), Cuadros - antes);
+                    return;
+                }
                 if (canal.Leer(visto, out var c))
                 {
                     _cuadro(c);
                     if (!canal.SigueEntero(c)) Rotos++;
                     if (visto > 0) Perdidos += (int)Math.Min(c.Numero - visto - 1, 1000);
+                    else Avisar(Que.Abrio, p, 0, (long)Stopwatch.GetElapsedTime(UltimoCuadro > 0 ? UltimoCuadro : _nacio).TotalMilliseconds, 0, $"{c.Ancho}x{c.Alto} {c.Formato}");
                     visto = c.Numero; Cuadros++;
                     UltimoCuadro = Stopwatch.GetTimestamp();
                     _hayImagen = true;
@@ -112,7 +139,12 @@ public sealed unsafe class CamaraRemota : IDisposable
                 }
                 else
                 {
-                    if (desde.Elapsed > (visto == 0 ? SinPrimero : SinCuadros)) { Trancadas++; return; }
+                    if (desde.Elapsed > (visto == 0 ? SinPrimero : SinCuadros)) 
+                    {
+                        Trancadas++;
+                        Avisar(Que.SeTranco, p, 0, Duro(), Cuadros - antes);
+                        return;
+                    }
                     QuitarVieja();
                 }
             }

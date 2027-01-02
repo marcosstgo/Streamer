@@ -76,6 +76,9 @@ internal static unsafe class Native
     public const int OBS_BOUNDS_SCALE_INNER = 2;
     public const uint OBS_SOURCE_VIDEO = 1 << 0;
     public const uint OBS_SOURCE_AUDIO = 1 << 1;
+    /// <summary>La fuente entrega cuadros cuando los tiene (obs_source_output_video).</summary>
+    public const uint OBS_SOURCE_ASYNC = 1 << 2;
+    public const uint OBS_SOURCE_DO_NOT_DUPLICATE = 1 << 7;
     public const int OBS_FADER_LOG = 2;
     public const int MAX_AUDIO_CHANNELS = 8;
 
@@ -128,6 +131,7 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_data_set_double(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double val);
     [DllImport(Lib)] public static extern void obs_data_set_bool(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.U1)] bool val);
     [DllImport(Lib)] public static extern IntPtr obs_data_get_string(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_data_get_bool(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport(Lib)] public static extern long obs_data_get_int(IntPtr data, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     // --- Fuentes ---
@@ -137,6 +141,9 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern void obs_source_remove(IntPtr source);
     [DllImport(Lib)] public static extern void obs_source_inc_showing(IntPtr source);
     [DllImport(Lib)] public static extern void obs_source_output_video(IntPtr source, IntPtr frame);
+    [DllImport(Lib)] public static extern void obs_source_set_async_unbuffered(IntPtr source, [MarshalAs(UnmanagedType.U1)] bool unbuffered);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool video_format_get_parameters_for_format(int colorSpace, int range, int format, float* matrix, float* min, float* max);
     [DllImport(Lib)] public static extern void obs_source_dec_showing(IntPtr source);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.I1)] public static extern bool obs_source_showing(IntPtr source);
     [DllImport(Lib)] public static extern uint obs_source_get_width(IntPtr source);

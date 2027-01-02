@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 
-namespace CamaraAparte;
+namespace StreamerPro4.Camara;
 
 [StructLayout(LayoutKind.Sequential)]
 struct MediaType
@@ -126,24 +126,66 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         return i < 0 ? (D(id), "") : (D(id[..i]), D(id[(i + 1)..]));
     }
 
-    static IBaseFilter Buscar(string id)
+    /// <summary>Las cámaras de Windows en su orden. <paramref name="ver"/> devuelve false para no seguir. Leer el nombre no carga la pieza de la cámara.</summary>
+    static void Recorrer(Func<IMoniker, string, string, bool> ver)
     {
-        var (nombre, ruta) = Partir(id);
         var lista = (ICreateDevEnum)Nuevo("62BE5D10-60EB-11d0-BD3B-00A0C911CE86");
         Ver(lista.CreateClassEnumerator(Entradas, out var e, 0), "lista de cámaras");
         var uno = new IMoniker[1];
         while (e != null && e.Next(1, uno, IntPtr.Zero) == 0)
         {
-            Guid bolsa = typeof(IPropertyBag).GUID, filtro = typeof(IBaseFilter).GUID;
-            uno[0].BindToStorage(null!, null, ref bolsa, out object b);
             object? n = null, r = null;
-            ((IPropertyBag)b).Read("FriendlyName", ref n, IntPtr.Zero);
-            ((IPropertyBag)b).Read("DevicePath", ref r, IntPtr.Zero);
-            if (n as string != nombre || (ruta != "" && r as string != ruta)) continue;
-            uno[0].BindToObject(null!, null, ref filtro, out object f);
-            return (IBaseFilter)f;
+            try
+            {
+                Guid bolsa = typeof(IPropertyBag).GUID;
+                uno[0].BindToStorage(null!, null, ref bolsa, out object b);
+                ((IPropertyBag)b).Read("FriendlyName", ref n, IntPtr.Zero);
+                ((IPropertyBag)b).Read("DevicePath", ref r, IntPtr.Zero);
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException) { } // una mal instalada no esconde las demás
+            if (n is string nombre && !ver(uno[0], nombre, r as string ?? "")) return;
         }
-        throw new FileNotFoundException("no está esa cámara");
+    }
+
+    static IBaseFilter Cargar(IMoniker m)
+    {
+        Guid filtro = typeof(IBaseFilter).GUID;
+        m.BindToObject(null!, null, ref filtro, out object f);
+        return (IBaseFilter)f;
+    }
+
+    static IBaseFilter Buscar(string id)
+    {
+        var (nombre, ruta) = Partir(id);
+        IBaseFilter? esta = null;
+        Recorrer((m, n, r) =>
+        {
+            if (n != nombre || (ruta != "" && r != ruta)) return true;
+            esta = Cargar(m);
+            return false;
+        });
+        return esta ?? throw new FileNotFoundException("no está esa cámara");
+    }
+
+    /// <summary>
+    /// Las cámaras, como las da OBS (id y nombre): sin las que no cargan. Las que van aparte salen sin cargarlas.
+    /// </summary>
+    public static List<(string Id, string Nombre)> Lista()
+    {
+        static string E(string s) => s.Replace("#", "#22").Replace(":", "#3A");
+        var l = new List<(string, string)>();
+        Recorrer((m, n, r) =>
+        {
+            string id = E(n) + ":" + E(r);
+            if (!CamaraAparte.Va(id))
+                try { Marshal.ReleaseComObject(Cargar(m)); } catch (Exception ex) when (ex is COMException or InvalidCastException or FileNotFoundException) { return true; }
+            l.Add((id, n));
+            return true;
+        });
+        // La misma excepción que hace OBS: una capturadora de Elgato que no se anota entre las cámaras de Windows.
+        try { Marshal.ReleaseComObject(Nuevo("39F50F4C-99E1-464A-B6F9-D605B4FB5918")); l.Add(("Elgato Game Capture HD:__elgato", "Elgato Game Capture HD")); }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or FileNotFoundException) { }
+        return l;
     }
 
     /// <summary>La salida de video continuo, no la de fotos ni la de vista previa. Las virtuales no siempre lo dicen.</summary>
@@ -220,27 +262,25 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         finally { Soltar(mejor); Marshal.FreeCoTaskMem(caps); }
     }
 
-    static string Describir(in MediaType m)
+    /// <summary>Los modos que ofrece una cámara, sin prenderla: ancho, alto, cuadros por segundo y formato.</summary>
+    public static List<(int W, int H, double Fps, Formato F)> Modos(string id)
     {
-        bool info = m.FormatSize >= 88 && m.FormatPtr != IntPtr.Zero;
-        string tipo = m.Format == InfoVideo ? "info" : m.Format.ToString();
-        return info ? $"{m.Sub} {tipo} {*(int*)(m.FormatPtr + 52)}x{*(int*)(m.FormatPtr + 56)} {*(short*)(m.FormatPtr + 62)} bits, {*(long*)(m.FormatPtr + 40)}" : $"{m.Sub} {tipo}";
-    }
-
-    public static List<string> Modos(string id)
-    {
-        var l = new List<string>();
+        var l = new List<(int, int, double, Formato)>();
+        void Anotar(IntPtr mt)
+        {
+            if (Medidas(*(MediaType*)mt, out int w, out int h, out Formato f) && *(long*)(((MediaType*)mt)->FormatPtr + 40) is > 0 and var cada) l.Add((w, Math.Abs(h), 1e7 / cada, f));
+            Soltar(mt);
+        }
         var pin = Pin(Buscar(id), 1);
         if (pin is IAMStreamConfig cfg && cfg.GetNumberOfCapabilities(out int n, out int tam) >= 0)
         {
             IntPtr caps = Marshal.AllocCoTaskMem(Math.Max(tam, 128));
-            for (int i = 0; i < n; i++)
-                if (cfg.GetStreamCaps(i, out IntPtr mt, caps) == 0) { l.Add("modo " + Describir(*(MediaType*)mt)); Soltar(mt); }
+            for (int i = 0; i < n; i++) if (cfg.GetStreamCaps(i, out IntPtr mt, caps) == 0) Anotar(mt);
             Marshal.FreeCoTaskMem(caps);
         }
         if (pin.EnumMediaTypes(out var e) >= 0 && e != null)
-            while (e.Next(1, out IntPtr mt, out _) == 0) { l.Add("ofrece " + Describir(*(MediaType*)mt)); Soltar(mt); }
-        return l;
+            for (int i = 0; i < 1000 && e.Next(1, out IntPtr mt, out _) == 0; i++) Anotar(mt);
+        return l.Distinct().ToList();
     }
 
     /// <summary>

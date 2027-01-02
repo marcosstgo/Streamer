@@ -54,6 +54,8 @@ public sealed class AppOptions
     public bool FirstRunOnly { get; set; }
     /// <summary>--solo-chat: solo el chat en pantalla y la portada.</summary>
     public bool ChatOnly { get; set; }
+    /// <summary>--solo-camara-aparte: solo la cámara que se abre en su propio programa.</summary>
+    public bool AsideOnly { get; set; }
     /// <summary>--solo-vst: solo los efectos VST3.</summary>
     public bool VstOnly { get; set; }
     /// <summary>SP4_VST_CULPABLE: segunda vuelta de esa prueba, con las escenas que guardó la primera.</summary>
@@ -132,6 +134,7 @@ public sealed class AppOptions
                 case "--solo-destinos": o.VerticalOnly = o.DestinationsOnly = true; break;
                 case "--solo-fuentes": o.VerticalOnly = o.SourcesOnly = true; break;
                 case "--solo-anuncio": o.VerticalOnly = o.AdOnly = true; break;
+                case "--solo-camara-aparte": o.VerticalOnly = o.AsideOnly = true; break;
                 case "--solo-vst": o.VerticalOnly = o.VstOnly = true; break;
                 case "--solo-chat": o.VerticalOnly = o.ChatOnly = true; break;
                 case "--solo-titulos": o.VerticalOnly = o.TitlesOnly = true; break;

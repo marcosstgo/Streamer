@@ -137,6 +137,7 @@ public sealed partial class AutoTest
         if (_o.RealGame != null) { await WatchRealGame(_o.RealGame); return; }
         if (_o.VstOnly) { await ShowSignals(); await CheckVst(); return; }
         if (_o.ChatOnly) { await CheckChat(); return; }
+        if (_o.AsideOnly) { await CheckCameraAside(); return; }
         var cfg = new SourceConfig
         {
             Kind = SourceKind.Media, Name = AutoTestNames.Camera, Muted = true,

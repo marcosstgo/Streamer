@@ -1,15 +1,15 @@
 using System.Diagnostics;
 using System.IO.MemoryMappedFiles;
 
-namespace CamaraAparte;
+namespace StreamerPro4.Camara;
 
 /// <summary>Formatos de video de libobs (enum video_format) que pasan por el canal.</summary>
-public enum Formato { I420 = 1, NV12 = 2, YUY2 = 4, UYVY = 5, BGRX = 8 }
+internal enum Formato { I420 = 1, NV12 = 2, YUY2 = 4, UYVY = 5, BGRX = 8 }
 
-public enum Estado { Arrancando, Abriendo, Corriendo, Fallo }
+internal enum Estado { Arrancando, Abriendo, Corriendo, Fallo }
 
 /// <summary>Un cuadro ya revisado: los números son una copia, no se vuelven a leer de la memoria compartida.</summary>
-public unsafe struct Cuadro
+internal unsafe struct Cuadro
 {
     public byte* Datos;
     public int Ancho, Alto, Paso;
@@ -25,7 +25,7 @@ public unsafe struct Cuadro
 /// espera al que lee: solo se pisarían si el que lee se atrasa tres cuadros dentro de una copia. Lo que llega del otro lado no es de fiar (allí puede haber memoria dañada): el que lee revisa cada
 /// número contra el tamaño que él mismo reservó.
 /// </summary>
-public sealed unsafe class Canal : IDisposable
+internal sealed unsafe class Canal : IDisposable
 {
     const uint Marca = 0x34505343; // «CSP4»
     const int Version = 1, Puestos = 4, Cabecera = 4096, Fila = 64;

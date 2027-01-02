@@ -1,17 +1,18 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace CamaraAparte;
+namespace StreamerPro4.Camara;
 
 /// <summary>
 /// sp4-camara.exe &lt;canal&gt; &lt;bytes&gt; &lt;pid de la app&gt; &lt;cámara&gt; &lt;ancho&gt; &lt;alto&gt; &lt;fps&gt; [falla]
 /// Códigos de salida: 0 pidieron parar o se fue la app; 2 no abrió la cámara.
-/// sp4-camara.exe modos &lt;cámara&gt; escribe los modos que ofrece.
+/// sp4-camara.exe lista | modos &lt;cámara&gt;: las cámaras (id, nombre) y lo que ofrece una (ancho, alto, fps, formato), con tabuladores.
 /// «sintetica» como cámara hace sus propios cuadros (pruebas). [falla] = memoria:N, monton:N, congela:N, basura:N, mentira:N.
 /// </summary>
 static unsafe class Programa
 {
     [DllImport("kernel32")] static extern uint SetErrorMode(uint m);
+    [DllImport("kernel32")] static extern int WerSetFlags(uint f);
     [DllImport("user32")] static extern uint MsgWaitForMultipleObjects(uint n, IntPtr* h, int todos, uint ms, uint que);
     [DllImport("user32")] static extern int PeekMessageW(byte* msg, IntPtr w, uint a, uint b, uint quitar);
     [DllImport("user32")] static extern int TranslateMessage(byte* msg);
@@ -26,8 +27,17 @@ static unsafe class Programa
     [STAThread]
     static int Main(string[] a)
     {
-        SetErrorMode(0x8003); // que un fallo no abra ventanas de Windows encima del juego
-        if (a.Length == 2 && a[0] == "modos") { foreach (string m in CamaraDirectShow.Modos(a[1])) Console.WriteLine(m); return 0; }
+        // Que un fallo no abra ventanas de Windows encima del juego, pero que Windows sí anote qué archivo falló (va en el informe).
+        SetErrorMode(0x8001);
+        WerSetFlags(0x21); // sin ventana y sin guardar la memoria
+        if (a.Length is 1 or 2)
+        {
+            using var sale = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+            if (a[0] == "lista") foreach (var (id, nombre) in CamaraDirectShow.Lista()) sale.WriteLine($"{id}\t{nombre}");
+            else if (a.Length == 2 && a[0] == "modos")
+                foreach (var m in CamaraDirectShow.Modos(a[1])) sale.WriteLine(FormattableString.Invariant($"{m.W}\t{m.H}\t{m.Fps:0.###}\t{(int)m.F}"));
+            return 0;
+        }
         using var canal = Canal.Abrir(a[0], long.Parse(a[1]));
         Process app;
         try { app = Process.GetProcessById(int.Parse(a[2])); } catch (ArgumentException) { return 0; }
@@ -38,7 +48,7 @@ static unsafe class Programa
         var falla = Falla(a.Length > 7 ? a[7] : "", canal);
         int w = int.Parse(a[4]), h = int.Parse(a[5]); double fps = double.Parse(a[6], System.Globalization.CultureInfo.InvariantCulture);
 
-        if (a[3] == "sintetica") { Sintetica(canal, irse, w, h, fps, falla); return 0; }
+        if (a[3] == CamaraAparte.Sintetica) { Sintetica(canal, irse, w, h, fps, falla); return 0; }
         var cam = new CamaraDirectShow(canal) { AlLlegar = falla };
         try
         {

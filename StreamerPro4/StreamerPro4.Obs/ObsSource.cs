@@ -165,31 +165,6 @@ public sealed class ObsSource : IDisposable
     }
 
     /// <summary>
-    /// Lee una lista que depende de otro campo: pone <paramref name="trigger"/> = <paramref name="value"/> en unos ajustes
-    /// aparte (la fuente no cambia), avisa a la propiedad (obs_property_modified) y lee <paramref name="property"/>.
-    /// </summary>
-    public IReadOnlyList<PropertyItem> GetListItemsAfter(string trigger, string value, string property) => _engine.Invoke(() =>
-    {
-        var items = new List<PropertyItem>();
-        if (Handle == IntPtr.Zero) return (IReadOnlyList<PropertyItem>)items;
-        IntPtr props = obs_source_properties(Handle);
-        if (props == IntPtr.Zero) return items;
-        IntPtr data = new ObsSettings { [trigger] = value }.ToData();
-        try
-        {
-            IntPtr t = obs_properties_get(props, trigger);
-            if (t != IntPtr.Zero) obs_property_modified(t, data);
-            IntPtr p = obs_properties_get(props, property);
-            if (p == IntPtr.Zero) return items;
-            int count = (int)obs_property_list_item_count(p);
-            for (int i = 0; i < count; i++)
-                items.Add(new PropertyItem(Str(obs_property_list_item_name(p, (nuint)i)) ?? "", Str(obs_property_list_item_string(p, (nuint)i)) ?? ""));
-        }
-        finally { obs_data_release(data); obs_properties_destroy(props); }
-        return items;
-    });
-
-    /// <summary>
     /// Modos de una cámara (dshow_input): se pone el aparato en unos ajustes aparte, se avisa a «video_device_id» (llena
     /// las resoluciones) y, por cada resolución, a «resolution» (llena «frame_interval» y «video_format» con lo que el
     /// aparato acepta en esa resolución). Los deshabilitados no cuentan. La fuente no cambia.

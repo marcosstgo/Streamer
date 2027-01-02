@@ -60,5 +60,7 @@
   <ItemGroup>
     <ProjectReference Include="..\StreamerPro4.Core\StreamerPro4.Core.csproj" />
     <ProjectReference Include="..\StreamerPro4.Obs\StreamerPro4.Obs.csproj" />
+    <!-- El programa aparte de la cámara (sp4-camara.exe): va junto al .exe y usa el mismo .NET. -->
+    <ProjectReference Include="..\StreamerPro4.Camara\StreamerPro4.Camara.csproj" />
   </ItemGroup>
 </Project>

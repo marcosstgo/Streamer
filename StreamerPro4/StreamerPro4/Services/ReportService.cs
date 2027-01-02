@@ -46,6 +46,28 @@ public static class ReportService
         }
         using var me = Process.GetCurrentProcess();
         SessionMarker.Write(dataDir, new SessionInfo(me.Id, me.StartTime.ToUniversalTime(), Updater.CurrentVersion));
+        Obs.ObsCameraAside.Faulted += OnCameraFault;
+    }
+
+    /// <summary>
+    /// La cámara aparte falló (la app sigue): queda en el informe y, si se cayó, también lo que Windows anotó: qué archivo fue.
+    /// Windows tarda un momento en anotarlo.
+    /// </summary>
+    static void OnCameraFault(Obs.CameraAsideFault f)
+    {
+        Session.Add("camara", f.Text);
+        if (!f.Crashed) return;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(3000);
+            var (notes, _) = WindowsNotes(new SessionInfo(f.Pid, f.StartedUtc, ""), Obs.ObsCameraAside.HelperName, DateTime.UtcNow);
+            foreach (var c in notes)
+            {
+                AppLog.Warn($"Windows anotó del programa de la cámara (proceso {f.Pid}): {c.Line}");
+                Session.Add("camara", $"Windows anotó: {c.Line}");
+            }
+            if (notes.Count == 0) AppLog.Info($"Windows no anotó nada del programa de la cámara (proceso {f.Pid})");
+        });
     }
 
     /// <summary>Al cerrar bien (OnExit).</summary>
@@ -274,16 +296,20 @@ public static class ReportService
     /// <summary>Lo que Windows anotó de esa sesión. Se lee cada vez: Windows puede tardar unos segundos en anotarlo.</summary>
     static (List<WindowsCrash> Notes, string? Error) WindowsNotes(SessionInfo u)
     {
+        using var me = Process.GetCurrentProcess();
+        return WindowsNotes(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", me.StartTime.ToUniversalTime().AddMinutes(1));
+    }
+
+    static (List<WindowsCrash> Notes, string? Error) WindowsNotes(SessionInfo u, string exe, DateTime until)
+    {
         if (u.Pid <= 0) return (new(), "marca de sesión dañada");
         try
         {
-            using var me = Process.GetCurrentProcess();
-            var until = me.StartTime.ToUniversalTime().AddMinutes(1);
             using var log = new EventLogReader(new EventLogQuery("Application", PathType.LogName, WindowsCrash.Query(u.StartedUtc.AddSeconds(-5), until)) { ReverseDirection = true });
             var found = new List<WindowsCrash>();
             for (int i = 0; i < 500 && log.ReadEvent() is { } e; i++)
                 using (e) if (WindowsCrash.Parse(e.ToXml()) is { } c) found.Add(c);
-            return (WindowsCrash.Of(u, Path.GetFileName(Environment.ProcessPath) ?? "StreamerPro4.exe", found, until), null);
+            return (WindowsCrash.Of(u, exe, found, until), null);
         }
         catch (Exception ex)
         {

@@ -167,12 +167,15 @@ public static class SourceFactory
     /// <summary>Los ajustes de una cámara tal como van a libobs.</summary>
     public static ObsSettings CameraSettings(SourceConfig c) => SettingsFor(Real(c));
 
+    /// <summary>¿Una cámara que se abre en su propio programa? (GoPro: si su pieza falla, no se lleva la app)</summary>
+    static bool Aside(SourceConfig c) => c.Kind == SourceKind.Camera && ObsCameraAside.Handles(CameraKeys.Get(c, "video_device_id"));
+
     public static ObsSource? Create(ObsEngine engine, SourceConfig c, string? internalName = null)
     {
         // Nombre interno único (en libobs dos fuentes con el mismo nombre se confunden).
         string name = internalName ?? InternalName(c);
         var real = Real(c);
-        var src = ObsSource.Create(engine, AnimatedBackgrounds.Is(real) ? ObsBackground.TypeId : Titles.Is(real) ? ObsTitle.TypeId : ChatPanel.Is(real) || InfoBar.Is(real) ? ObsPanel.TypeId : TypeFor(real.Kind), name, SettingsFor(real));
+        var src = ObsSource.Create(engine, AnimatedBackgrounds.Is(real) ? ObsBackground.TypeId : Titles.Is(real) ? ObsTitle.TypeId : ChatPanel.Is(real) || InfoBar.Is(real) ? ObsPanel.TypeId : Aside(real) ? ObsCameraAside.TypeId : TypeFor(real.Kind), name, SettingsFor(real));
         AppLog.Info(src == null ? $"Fuente NO creada: {c.Kind} «{c.Name}»" : $"Fuente creada: {c.Kind} «{c.Name}»");
         return src;
     }

@@ -47,18 +47,7 @@ public static class ObsCatalog
 
     /// <summary>Cámaras (video_device_id de dshow_input). La fuente de prueba no tiene cámara escogida: no abre ninguna.</summary>
     public static IReadOnlyList<PropertyItem> Cameras(ObsEngine engine) =>
-        PropertyLists.RealItems(Read(engine, SourceTypes.Camera, "video_device_id"));
-
-    /// <summary>
-    /// Resoluciones que da una cámara («1280x720», …). dshow_input las llena cuando cambia el dispositivo
-    /// (DeviceSelectionChanged): se le avisa con obs_property_modified sobre unos ajustes con esa cámara, sin abrirla.
-    /// </summary>
-    public static IReadOnlyList<string> CameraResolutions(ObsEngine engine, string deviceId)
-    {
-        using var probe = ObsSource.Create(engine, SourceTypes.Camera, "sp4-catalogo", null, isPrivate: true);
-        return probe?.GetListItemsAfter("video_device_id", deviceId, "resolution").Select(i => i.Value).Where(v => v.Length > 0).ToList()
-            ?? (IReadOnlyList<string>)Array.Empty<string>();
-    }
+        ObsCameraAside.List() ?? PropertyLists.RealItems(Read(engine, SourceTypes.Camera, "video_device_id"));
 
     /// <summary>
     /// Los modos reales de una cámara o capturadora: cada resolución con los cuadros por segundo y los formatos que acepta.
@@ -66,6 +55,7 @@ public static class ObsCatalog
     /// </summary>
     public static IReadOnlyList<DeviceMode> CameraModes(ObsEngine engine, string deviceId)
     {
+        if (ObsCameraAside.Handles(deviceId)) return ObsCameraAside.Modes(deviceId);
         using var probe = ObsSource.Create(engine, SourceTypes.Camera, "sp4-catalogo", null, isPrivate: true);
         return probe?.ReadCameraModes(deviceId) ?? (IReadOnlyList<DeviceMode>)Array.Empty<DeviceMode>();
     }
