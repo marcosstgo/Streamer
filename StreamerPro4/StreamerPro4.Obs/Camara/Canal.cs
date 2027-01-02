@@ -102,7 +102,8 @@ internal sealed unsafe class Canal : IDisposable
         long bytes = BytesDe(f, w, h);
         if (largo < bytes) return false;
         long n = ++_numero;
-        // Primero se marca y después se mira si lo están leyendo; la app lo hace al revés: uno de los dos siempre se entera.
+        if (Volatile.Read(ref Ocupado) == n % Puestos + 1) n = ++_numero; // lo están leyendo: el siguiente, sin tocarlo
+        // Por si empiezan a leerlo justo ahora. Primero se marca y después se mira si lo están leyendo; la app lo hace al revés: uno de los dos siempre se entera.
         long antes = Volatile.Read(ref *(long*)(_p + 64 + n % Puestos * Fila));
         Volatile.Write(ref *(long*)(_p + 64 + n % Puestos * Fila), 2 * n - 1); // impar: a medio escribir
         Thread.MemoryBarrier();

@@ -127,9 +127,8 @@ internal sealed unsafe class CamaraRemota : IDisposable
                 }
                 if (canal.Leer(visto, out var c))
                 {
-                    _cuadro(c);
-                    if (!canal.SigueEntero(c)) Rotos++;
-                    canal.Soltar();
+                    try { _cuadro(c); if (!canal.SigueEntero(c)) Rotos++; }
+                    finally { canal.Soltar(); }
                     if (visto > 0) Perdidos += (int)Math.Min(c.Numero - visto - 1, 1000);
                     else Avisar(Que.Abrio, p, 0, (long)Stopwatch.GetElapsedTime(UltimoCuadro > 0 ? UltimoCuadro : _nacio).TotalMilliseconds, 0, $"{c.Ancho}x{c.Alto} {c.Formato}");
                     visto = c.Numero; Cuadros++;

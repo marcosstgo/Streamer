@@ -90,6 +90,8 @@ public unsafe class CameraAsideTests
                 }
             });
             long visto = 0;
+            try
+            {
             for (var t = Stopwatch.StartNew(); t.ElapsedMilliseconds < 1500;)
             {
                 if (!app.Leer(visto, out var c)) continue;
@@ -102,7 +104,8 @@ public unsafe class CameraAsideTests
                 app.Soltar();
                 visto = c.Numero; buenos++;
             }
-            fin.Cancel(); escribe.Wait();
+            }
+            finally { fin.Cancel(); escribe.Wait(); } // antes de soltar la memoria, pase lo que pase
             Assert.True(buenos > 50, $"{buenos}");
         }
     }

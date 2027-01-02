@@ -236,6 +236,7 @@ public static unsafe class ObsCameraAside
             catch (Exception ex) // p. ej. sin memoria para otro hilo: la app sigue, y se intenta de nuevo al rato
             {
                 ObsEngine.Emit(ObsLogLevel.Warning, $"[cámara aparte] «{inst.Name}»: {ex.GetType().Name}: {ex.Message}");
+                try { inst.Camera?.Dispose(); Clear(inst); } catch { }
                 inst.Camera = null;
                 lock (inst.State) inst.Open = null;
                 Thread.Sleep(5000);

@@ -183,9 +183,15 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
             l.Add((id, n));
             return true;
         });
-        if (soloNombres) return l;
+        const string elgato = "39F50F4C-99E1-464A-B6F9-D605B4FB5918";
+        if (soloNombres)
+        {
+            using var k = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey($"CLSID\\{{{elgato}}}");
+            if (k != null) l.Add(("Elgato Game Capture HD:__elgato", "Elgato Game Capture HD"));
+            return l;
+        }
         // La misma excepción que hace OBS: una capturadora de Elgato que no se anota entre las cámaras de Windows.
-        try { Marshal.ReleaseComObject(Nuevo("39F50F4C-99E1-464A-B6F9-D605B4FB5918")); l.Add(("Elgato Game Capture HD:__elgato", "Elgato Game Capture HD")); }
+        try { Marshal.ReleaseComObject(Nuevo(elgato)); l.Add(("Elgato Game Capture HD:__elgato", "Elgato Game Capture HD")); }
         catch (Exception ex) when (ex is COMException or InvalidCastException or FileNotFoundException) { }
         return l;
     }
