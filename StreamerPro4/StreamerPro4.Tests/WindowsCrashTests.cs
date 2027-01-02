@@ -61,6 +61,31 @@ public class WindowsCrashTests
             WindowsCrash.Of(Session, "StreamerPro4.exe", new[] { hang, WindowsCrash.Parse(Fail(true, "0x191c"))!, net }, Until).Select(c => c.Kind));
     }
 
+    [Fact]
+    public void La_linea_de_dotnet_dice_la_causa_y_donde()
+    {
+        WindowsCrash Net(string text) => WindowsCrash.Parse(Ev(".NET Runtime", 1025, "2026-12-18T04:35:50Z", 0x191C, ("", text)))!;
+        const string Head = "Application: StreamerPro4.exe\r\nCoreCLR Version: 8.0.3426.52217\r\n.NET Version: 8.0.34\r\n";
+        // Con excepción: la primera línea de la pila que es de la app (la de WPF no dice nada), sin los parámetros.
+        var ex = Net(Head + "Description: The process was terminated due to an unhandled exception.\r\n" +
+            "Exception Info: System.AccessViolationException: Attempted to read or write protected memory.\r\nStack:\r\n" +
+            "   at System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(System.Object, System.ComponentModel.PropertyChangedEventArgs)\r\n" +
+            "   at StreamerPro4.ViewModels.StudioViewModel.TickMeters(Double)\r\n   at System.Windows.Media.MediaContext.RenderMessageHandlerCore(System.Object)\r\n");
+        Assert.Equal("error de .NET: Exception Info: System.AccessViolationException: Attempted to read or write protected memory. · en StreamerPro4.ViewModels.StudioViewModel.TickMeters", ex.Line);
+        // Pila sin nada de la app: el primer paso.
+        Assert.EndsWith(" · en System.Windows.Threading.Dispatcher.ProcessQueue",
+            Net(Head + "Exception Info: System.NullReferenceException\nStack:\n   at System.Windows.Threading.Dispatcher.ProcessQueue()\n").Line);
+        // El runtime mismo se cayó (memoria dañada): no hay pila; antes salía solo «Application: StreamerPro4.exe».
+        var inner = Net(Head + "Description: The process was terminated due to an internal error in the .NET Runtime at IP 0x00007FFC7E4E2620 (0x00007FFC7E490000) with exit code 0x80131506.\r\n");
+        Assert.Equal("error de .NET: error interno del runtime (código 0x80131506)", inner.Line);
+        Assert.Contains("0x00007FFC7E4E2620", inner.Text); // el detalle completo sigue en el informe
+        // Otra descripción: tal cual. Sin nada reconocible: la primera línea, como antes. Nunca una línea enorme.
+        Assert.Equal("error de .NET: Description: The process was terminated due to stack overflow.",
+            Net(Head + "Description: The process was terminated due to stack overflow.\n").Line);
+        Assert.Equal("error de .NET: Application: StreamerPro4.exe", Net(Head).Line);
+        Assert.True(Net("Exception Info: " + new string('x', 2000)).Line.Length <= "error de .NET: ".Length + WindowsCrash.MaxLine + 1);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("<Event/>")]
