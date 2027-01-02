@@ -28,7 +28,9 @@ public sealed unsafe class CamaraRemota : IDisposable
 
     /// <summary>Solo pruebas: los tiempos de cada cuadro (ms entre que lo dio la cámara y libobs ya lo tiene).</summary>
     public List<double>? Tiempos;
-    public int Arranques, Caidas, Trancadas, Cuadros, Perdidos, Rotos;
+    public int Arranques, Caidas, Trancadas, Cuadros, Perdidos, Rotos, Rechazados;
+    /// <summary>false: Windows no aceptó el grupo; queda el vigilante del propio programa de la cámara.</summary>
+    public bool EnGrupo;
     public int UltimaSalida, UltimoError;
     public long UltimoCuadro;
     public Process? Proceso => _proceso;
@@ -38,7 +40,7 @@ public sealed unsafe class CamaraRemota : IDisposable
     public CamaraRemota(string exe, Pedido pedido, AlLlegar cuadro, Action? sinImagen = null, Func<int, string>? falla = null)
     {
         (_exe, _pedido, _cuadro, _sinImagen, _falla) = (exe, pedido, cuadro, sinImagen, falla);
-        _hilo = new Thread(Vigilar) { IsBackground = true, Name = "camara aparte", Priority = ThreadPriority.AboveNormal };
+        _hilo = new Thread(Vigilar) { IsBackground = true, Name = "camara aparte" };
         _hilo.Start();
     }
 
@@ -52,9 +54,20 @@ public sealed unsafe class CamaraRemota : IDisposable
             catch (Exception ex) { UltimoError = ex.HResult; }
             if (_fin.WaitOne(0)) return;
             seguidas = vida.Elapsed > Sano ? 0 : seguidas + 1;
-            if (seguidas >= 3) _sinImagen?.Invoke();
+            QuitarVieja();
             if (_fin.WaitOne(Esperas[Math.Min(Math.Max(seguidas, 1) - 1, Esperas.Length - 1)])) return;
         }
+    }
+
+    static readonly TimeSpan Vieja = TimeSpan.FromSeconds(5);
+    bool _hayImagen;
+
+    /// <summary>Una imagen parada más de 5 s se quita: mejor nada que una cara congelada.</summary>
+    void QuitarVieja()
+    {
+        if (!_hayImagen || Stopwatch.GetElapsedTime(UltimoCuadro) < Vieja) return;
+        _hayImagen = false;
+        _sinImagen?.Invoke();
     }
 
     void UnaVez()
@@ -72,7 +85,7 @@ public sealed unsafe class CamaraRemota : IDisposable
         Arranques++;
         try
         {
-            Trabajo.Meter(p); // si la app muere de golpe, Windows cierra también este
+            EnGrupo = Trabajo.Meter(p); // si la app muere de golpe, Windows cierra también este
             using var murio = new ManualResetEvent(false) { SafeWaitHandle = new(p.Handle, false) };
             var espera = new WaitHandle[] { _fin, murio, canal.Hay };
             long visto = 0;
@@ -89,10 +102,16 @@ public sealed unsafe class CamaraRemota : IDisposable
                     if (visto > 0) Perdidos += (int)Math.Min(c.Numero - visto - 1, 1000);
                     visto = c.Numero; Cuadros++;
                     UltimoCuadro = Stopwatch.GetTimestamp();
+                    _hayImagen = true;
                     if (Tiempos != null) lock (Tiempos) Tiempos.Add((UltimoCuadro - c.Hora) * 1000.0 / Stopwatch.Frequency);
                     desde.Restart();
                 }
-                else if (desde.Elapsed > (visto == 0 ? SinPrimero : SinCuadros)) { Trancadas++; return; }
+                else
+                {
+                    if (cual == 2) Rechazados++;
+                    if (desde.Elapsed > (visto == 0 ? SinPrimero : SinCuadros)) { Trancadas++; return; }
+                    QuitarVieja();
+                }
             }
         }
         finally
@@ -107,7 +126,7 @@ public sealed unsafe class CamaraRemota : IDisposable
         }
     }
 
-    /// <summary>Después de esto no se llama más a <c>cuadro</c>: la fuente ya se puede soltar.</summary>
+    /// <summary>Después de esto no se llama más a <c>cuadro</c>: la fuente ya se puede soltar. Puede tardar ~3.5 s si la cámara está trancada: fuera del hilo de la interfaz.</summary>
     public void Dispose() { _fin.Set(); _hilo.Join(); _fin.Dispose(); }
 
     /// <summary>Grupo de procesos de Windows que se cierra con la app, aunque la app se caiga.</summary>
@@ -124,9 +143,8 @@ public sealed unsafe class CamaraRemota : IDisposable
             byte* info = stackalloc byte[144]; // JOBOBJECT_EXTENDED_LIMIT_INFORMATION (x64)
             new Span<byte>(info, 144).Clear();
             *(uint*)(info + 16) = 0x2000; // KILL_ON_JOB_CLOSE
-            SetInformationJobObject(j, 9, info, 144);
-            return j;
+            return j != IntPtr.Zero && SetInformationJobObject(j, 9, info, 144) != 0 ? j : IntPtr.Zero;
         }
-        public static void Meter(Process p) => AssignProcessToJobObject(Grupo, p.Handle);
+        public static bool Meter(Process p) => Grupo != IntPtr.Zero && AssignProcessToJobObject(Grupo, p.Handle) != 0;
     }
 }

@@ -101,6 +101,7 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
     IMediaControl? _control;
     ISampleGrabber? _toma;
     Formato _formato; int _w, _h; bool _alReves;
+    long _cada, _proximo;
     public int Cuadros, Rechazados;
     /// <summary>Prueba: se llama en el hilo del filtro, antes de cada cuadro.</summary>
     public Action<int>? AlLlegar;
@@ -138,11 +139,26 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         throw new FileNotFoundException("no está esa cámara");
     }
 
+    /// <summary>Hay cámaras con varias salidas (audio, foto): la que ofrece video.</summary>
+    static bool DaVideo(IPin p)
+    {
+        if (p.EnumMediaTypes(out var e) < 0 || e == null || e.Next(1, out IntPtr mt, out _) != 0) return false;
+        bool si = ((MediaType*)mt)->Major == Video;
+        Soltar(mt);
+        return si;
+    }
+
     static IPin Pin(IBaseFilter f, int dir)
     {
         Ver(f.EnumPins(out var e), "conexiones");
+        IPin? primera = null;
         while (e.Next(1, out var p, out _) == 0 && p != null)
-            if (p.QueryDirection(out int d) >= 0 && d == dir) return p;
+        {
+            if (p.QueryDirection(out int d) < 0 || d != dir) continue;
+            if (dir == 0 || DaVideo(p)) return p;
+            primera ??= p;
+        }
+        if (primera != null) return primera;
         throw new InvalidOperationException("sin conexión de video");
     }
 
@@ -164,10 +180,10 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         return f != 0;
     }
 
-    /// <summary>Escoge el modo más parecido a lo pedido; con 0, deja el que la cámara prefiere.</summary>
-    static void Escoger(IPin salida, int w, int h, double fps)
+    /// <summary>Escoge el modo más parecido a lo pedido; con 0, deja el que la cámara prefiere. false: la cámara no se deja escoger así.</summary>
+    static bool Escoger(IPin salida, int w, int h, double fps)
     {
-        if (w <= 0 || salida is not IAMStreamConfig cfg || cfg.GetNumberOfCapabilities(out int n, out int tam) < 0) return;
+        if (w <= 0 || salida is not IAMStreamConfig cfg || cfg.GetNumberOfCapabilities(out int n, out int tam) < 0) return false;
         IntPtr caps = Marshal.AllocCoTaskMem(Math.Max(tam, 128)), mejor = IntPtr.Zero; int nota = -1;
         try
         {
@@ -184,7 +200,7 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
                 }
                 if (puntos > nota) { Soltar(mejor); mejor = mt; nota = puntos; } else Soltar(mt);
             }
-            if (nota >= 0) Ver(cfg.SetFormat(mejor), "modo de la cámara");
+            return nota >= 0 && cfg.SetFormat(mejor) >= 0;
         }
         finally { Soltar(mejor); Marshal.FreeCoTaskMem(caps); }
     }
@@ -242,36 +258,30 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         _toma = (ISampleGrabber)toma;
         Ver(_grafo.AddFilter(camara, "camara"), "añadir cámara"); Ver(_grafo.AddFilter(toma, "toma"), "añadir toma"); Ver(_grafo.AddFilter(nada, "nada"), "añadir final");
         var salida = Pin(camara, 1);
-        Escoger(salida, w, h, fps);
+        bool puesto = Escoger(salida, w, h, fps);
         var entrada = Pin(toma, 0);
         int hr = -1;
-        IntPtr modo = salida is IAMStreamConfig ? IntPtr.Zero : EscogerDeLista(salida, w, h, fps);
+        IntPtr modo = puesto ? IntPtr.Zero : EscogerDeLista(salida, w, h, fps);
         if (modo != IntPtr.Zero)
         {
             _toma.SetMediaType(new MediaType { Major = Video, Sub = ((MediaType*)modo)->Sub, Format = InfoVideo });
             hr = _grafo.ConnectDirect(salida, entrada, modo);
             Soltar(modo);
         }
-        // Primero lo que la cámara tiene puesto; si no es de los nuestros, se le pide cada uno.
-        if (hr < 0) foreach (var x in Formatos)
+        // Primero el formato que la cámara tiene puesto; después, los demás.
+        Guid actual = default;
+        if (salida is IAMStreamConfig c && c.GetFormat(out IntPtr tiene) == 0 && tiene != IntPtr.Zero) { actual = ((MediaType*)tiene)->Sub; Soltar(tiene); }
+        if (hr < 0) foreach (var x in Formatos.OrderByDescending(x => x.Id == actual))
         {
-            var mt = new MediaType { Major = Video, Sub = x.Id, Format = InfoVideo };
-            if (salida is IAMStreamConfig c && c.GetFormat(out IntPtr puesto) == 0)
-            {
-                bool otro = Medidas(*(MediaType*)puesto, out _, out _, out _) && ((MediaType*)puesto)->Sub != x.Id;
-                Soltar(puesto);
-                if (otro) continue;
-            }
-            Ver(_toma.SetMediaType(mt), "formato");
+            Ver(_toma.SetMediaType(new MediaType { Major = Video, Sub = x.Id, Format = InfoVideo }), "formato");
             if ((hr = _grafo.ConnectDirect(salida, entrada, IntPtr.Zero)) >= 0) break;
         }
         Ver(hr, "conectar la cámara");
         Ver(_toma.GetConnectedMediaType(out var conectado), "formato conectado");
-        bool sirve = Medidas(conectado, out _w, out _h, out _formato);
+        bool sirve = Poner(conectado);
         if (conectado.FormatPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(conectado.FormatPtr);
         if (!sirve) throw new InvalidOperationException("formato sin soporte");
-        _alReves = _formato == Formato.BGRX && _h > 0; // RGB de Windows: de abajo arriba
-        _h = Math.Abs(_h);
+        if (fps > 0) _cada = (long)(Stopwatch.Frequency / fps);
         Ver(_grafo.ConnectDirect(Pin(toma, 1), Pin(nada, 0), IntPtr.Zero), "conectar final");
         _toma.SetBufferSamples(0); _toma.SetOneShot(0);
         Ver(_toma.SetCallback(this, 0), "aviso de cuadros");
@@ -281,12 +291,32 @@ sealed unsafe class CamaraDirectShow : ISampleGrabberCB
         return $"{_w}x{_h} {_formato}";
     }
 
+    bool Poner(in MediaType m)
+    {
+        if (!Medidas(m, out int w, out int h, out Formato f)) return false;
+        (_w, _h, _formato, _alReves) = (w, Math.Abs(h), f, f == Formato.BGRX && h > 0); // RGB de Windows: de abajo arriba
+        return true;
+    }
+
     public int SampleCB(double t, IntPtr muestra)
     {
         long ahora = Stopwatch.GetTimestamp();
         AlLlegar?.Invoke(++Cuadros);
+        // Más cuadros de los pedidos no se copian (la pantalla de espera de GoPro manda 60-87 por segundo).
+        if (_cada > 0)
+        {
+            if (ahora < _proximo - _cada / 4) return 0;
+            _proximo = Math.Max(_proximo + _cada, ahora - _cada);
+        }
         // IMediaSample por su tabla: 3 = GetPointer, 11 = GetActualDataLength. Sin crear un objeto por cuadro.
         void** tabla = *(void***)muestra;
+        IntPtr nuevo = IntPtr.Zero; // 13 = GetMediaType: solo trae algo si la cámara cambió de formato sobre la marcha
+        if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)tabla[13])(muestra, &nuevo) == 0 && nuevo != IntPtr.Zero)
+        {
+            bool sirve = Poner(*(MediaType*)nuevo);
+            Soltar(nuevo);
+            if (!sirve) { Rechazados++; return 0; }
+        }
         byte* datos;
         if (((delegate* unmanaged[Stdcall]<IntPtr, byte**, int>)tabla[3])(muestra, &datos) < 0 || datos == null) return 0;
         int largo = ((delegate* unmanaged[Stdcall]<IntPtr, int>)tabla[11])(muestra);

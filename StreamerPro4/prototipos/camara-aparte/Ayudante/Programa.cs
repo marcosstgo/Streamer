@@ -16,6 +16,8 @@ static unsafe class Programa
     [DllImport("user32")] static extern int PeekMessageW(byte* msg, IntPtr w, uint a, uint b, uint quitar);
     [DllImport("user32")] static extern int TranslateMessage(byte* msg);
     [DllImport("user32")] static extern IntPtr DispatchMessageW(byte* msg);
+    [DllImport("kernel32")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+    [DllImport("kernel32")] static extern int TerminateProcess(nint h, uint code);
     [DllImport("winmm")] static extern uint timeBeginPeriod(uint ms);
     [DllImport("kernel32")] static extern IntPtr GetProcessHeap();
     [DllImport("kernel32")] static extern IntPtr HeapAlloc(IntPtr h, uint f, nuint n);
@@ -30,6 +32,9 @@ static unsafe class Programa
         Process app;
         try { app = Process.GetProcessById(int.Parse(a[2])); } catch (ArgumentException) { return 0; }
         using var irse = new ManualResetEvent(false) { SafeWaitHandle = new(app.Handle, false) };
+        // Aunque el filtro tenga trancado el hilo principal, al irse la app se va este programa.
+        IntPtr hApp = app.Handle;
+        new Thread(() => { WaitForSingleObject(hApp, uint.MaxValue); TerminateProcess(-1, 0); }, 64 * 1024) { IsBackground = true }.Start();
         var falla = Falla(a.Length > 7 ? a[7] : "", canal);
         int w = int.Parse(a[4]), h = int.Parse(a[5]); double fps = double.Parse(a[6], System.Globalization.CultureInfo.InvariantCulture);
 
@@ -90,8 +95,8 @@ static unsafe class Programa
                 }
             },
             "congela" => n => { if (n == cuando) Thread.Sleep(Timeout.Infinite); },
-            "basura" => n => { if (n >= cuando) for (int i = 0; i < 50; i++) canal.Ensuciar(r); },
-            "mentira" => n => { if (n >= cuando) { canal.Mentir(int.MaxValue, int.MaxValue, 8); canal.Mentir(-1920, 1080, 4); canal.Mentir(4096, 4096, 99); canal.Mentir(0, 0, 2); } },
+            "basura" => n => { if (n >= cuando) { canal.Ensuciar(r); Thread.Sleep(4); } },
+            "mentira" => n => { if (n >= cuando) { canal.Mentir(int.MaxValue, int.MaxValue, 8); canal.Mentir(-1920, 1080, 4); canal.Mentir(4096, 4096, 99); canal.Mentir(0, 0, 2); Thread.Sleep(4); } },
             _ => throw new ArgumentException(cual),
         };
     }

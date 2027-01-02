@@ -21,14 +21,14 @@ public unsafe struct Cuadro
 }
 
 /// <summary>
-/// La memoria compartida entre la app y el programa de la cámara: tres puestos, el último cuadro gana. El que escribe nunca
-/// espera al que lee. Lo que llega del otro lado no es de fiar (allí puede haber memoria dañada): el que lee revisa cada
+/// La memoria compartida entre la app y el programa de la cámara: cuatro puestos, el último cuadro gana. El que escribe nunca
+/// espera al que lee: solo se pisarían si el que lee se atrasa tres cuadros dentro de una copia. Lo que llega del otro lado no es de fiar (allí puede haber memoria dañada): el que lee revisa cada
 /// número contra el tamaño que él mismo reservó.
 /// </summary>
 public sealed unsafe class Canal : IDisposable
 {
     const uint Marca = 0x34505343; // «CSP4»
-    const int Version = 1, Puestos = 3, Cabecera = 4096, Fila = 64;
+    const int Version = 1, Puestos = 4, Cabecera = 4096, Fila = 64;
     public const int LadoMaximo = 4096;
 
     readonly MemoryMappedFile _mapa;
@@ -124,6 +124,8 @@ public sealed unsafe class Canal : IDisposable
         bool rev = *(int*)(fila + 20) == 1;
         long hora = *(long*)(fila + 24);
         if (!Vale(f, w, h, _puesto)) return false;
+        long ahora = Stopwatch.GetTimestamp();
+        if (hora > ahora || hora < ahora - Stopwatch.Frequency) hora = ahora; // una hora sin sentido no llega a libobs
         c = new Cuadro { Datos = _p + Cabecera + i * _puesto, Ancho = w, Alto = h, Paso = PasoDe(f, w), Formato = f, AlReves = rev, Hora = hora, Numero = n, Puesto = i, Sello = sello };
         return SigueEntero(c);
     }

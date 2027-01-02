@@ -52,7 +52,7 @@ Dictionary<string, object?> Medir(Func<Process?> otro, double seg)
 static double Pct(List<double> l, double p) { lock (l) { if (l.Count == 0) return -1; var s = l.Order().ToList(); return Math.Round(s[(int)Math.Min(s.Count - 1, p * s.Count)], 3); } }
 Dictionary<string, object?> Cuentas(CamaraRemota c) => new()
 {
-    ["arranques"] = c.Arranques, ["caidas"] = c.Caidas, ["trancadas"] = c.Trancadas, ["cuadros"] = c.Cuadros, ["perdidos"] = c.Perdidos, ["rotos"] = c.Rotos,
+    ["arranques"] = c.Arranques, ["caidas"] = c.Caidas, ["trancadas"] = c.Trancadas, ["cuadros"] = c.Cuadros, ["perdidos"] = c.Perdidos, ["rotos"] = c.Rotos, ["rechazados"] = c.Rechazados, ["en_grupo"] = c.EnGrupo,
     ["ultima_salida"] = "0x" + c.UltimaSalida.ToString("X8"), ["ultimo_error"] = "0x" + c.UltimoError.ToString("X8"),
 };
 static bool Esperar(Func<bool> f, double seg) { var t = Stopwatch.StartNew(); while (!f()) { if (t.Elapsed.TotalSeconds > seg) return false; Thread.Sleep(10); } return true; }
@@ -77,6 +77,7 @@ switch (cual)
             var m = Medir(() => f.Camara.Proceso, 8);
             m["cuadros"] = f.Camara.Cuadros - antes; m["perdidos"] = f.Camara.Perdidos - perd; m["rotos"] = f.Camara.Rotos;
             m["ms_mitad"] = Pct(f.Camara.Tiempos, .5); m["ms_99"] = Pct(f.Camara.Tiempos, .99); m["ms_peor"] = Pct(f.Camara.Tiempos, 1);
+            if (f.Camara.Rotos > 0) fallas.Add($"{w}: cuadros rotos");
             m["imagen"] = Foto()?.Imagen; if (Foto()?.Imagen != true) fallas.Add($"{w}: lienzo sin imagen");
             r[$"{w}x{h}@{fps}"] = m;
         }
@@ -131,6 +132,7 @@ switch (cual)
             var b = motor.GetRenderStats(); var m = Cuentas(f.Camara);
             m["volvio_sola"] = volvio; m["mayor_corte_ms"] = Math.Round(peor * 1000.0 / Stopwatch.Frequency); m["cuadros_con_retraso_del_lienzo"] = b.LaggedFrames - a.LaggedFrames; m["imagen_al_final"] = Foto()?.Imagen;
             r[que] = m;
+            if (miente && f.Camara.Rechazados == 0) fallas.Add(que + ": no llegó a rechazar nada");
             if (!volvio) fallas.Add(que + ": no volvió"); if (Foto()?.Imagen != true) fallas.Add(que + ": sin imagen al final");
             if (b.TotalRendered - a.TotalRendered < t.Elapsed.TotalSeconds * 50) fallas.Add(que + ": el lienzo se detuvo");
         }
@@ -145,6 +147,7 @@ switch (cual)
             if (Esperar(() => f.Camara.Cuadros > 0, 6)) primero = Math.Round(t.Elapsed.TotalMilliseconds);
             Thread.Sleep(3000);
             var m = Cuentas(f.Camara); m["ms_primer_cuadro"] = primero; m["imagen"] = Foto()?.Imagen; l.Add(m);
+            if (primero < 0 || !Equals(m["imagen"], true) || f.Camara.Arranques != 1) fallas.Add($"vez {i}: no abrió bien a la primera");
         }
         break;
 }
