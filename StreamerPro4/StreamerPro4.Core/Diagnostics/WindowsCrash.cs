@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -71,8 +72,36 @@ public sealed record WindowsCrash(string Kind, DateTime WhenUtc, int Pid, string
     {
         Crash => $"falló {Module} v{ModuleVersion} (código {Code}, lugar {Offset})",
         Hang => "se quedó trancada (no respondía)",
-        _ => "error de .NET: " + (Text.Split('\n').FirstOrDefault(l => l.StartsWith("Exception Info:", StringComparison.Ordinal)) ?? Text.Split('\n')[0]).Trim(),
+        _ => "error de .NET: " + DotNetSummary(Text),
     };
+
+    public const int MaxLine = 300;
+
+    /// <summary>
+    /// Lo que sirve del texto de «.NET Runtime», en una línea: la excepción y dónde pasó (el primer paso de la pila que es de
+    /// la app, o el primero que haya), o, si el runtime mismo se cayó, su código («internal error … exit code 0x80131506»,
+    /// que no trae pila). La primera línea («Application: StreamerPro4.exe») no dice nada.
+    /// </summary>
+    static string DotNetSummary(string text)
+    {
+        var lines = text.Split('\n').Select(l => l.Trim()).ToList();
+        string? Starts(string p) => lines.FirstOrDefault(l => l.StartsWith(p, StringComparison.Ordinal));
+        string s;
+        if (Starts("Exception Info:") is { } ex)
+        {
+            s = ex;
+            var frames = lines.Where(l => l.StartsWith("at ", StringComparison.Ordinal)).Select(l => l[3..]).ToList();
+            string? at = frames.FirstOrDefault(f => f.StartsWith("StreamerPro4.", StringComparison.Ordinal)) ?? frames.FirstOrDefault();
+            if (at != null) { int paren = at.IndexOf('('); s += " · en " + (paren > 0 ? at[..paren] : at); }
+        }
+        else if (Starts("Description:") is { } d)
+        {
+            var code = Regex.Match(d, @"exit code (0x[0-9A-Fa-f]+)");
+            s = d.Contains("internal error", StringComparison.Ordinal) && code.Success ? $"error interno del runtime (código {code.Groups[1].Value})" : d;
+        }
+        else s = lines.FirstOrDefault() ?? "";
+        return s.Length > MaxLine ? s[..MaxLine] + "…" : s;
+    }
 
     public JsonObject ToJson()
     {
